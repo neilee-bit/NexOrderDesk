@@ -1,4 +1,18 @@
-# NEX ORDER DESK 2.9 (native WPF, .NET 8)
+# PromoSys Demo v0.1 (native WPF, .NET 8) - formerly NEX ORDER DESK
+
+Online order management and production tracking for Promotees: sign-in with access codes, Order Progress dashboard,
+Order Clerk / Marketing layouts, approvals with PDFs, and the NEX ORDER DESK 2.9 order sheets.
+**Start here: [PROMOSYS_SETUP.md](PROMOSYS_SETUP.md)** (releases, Admin and users). Branch `promosys`, tags `promosys-v*` (pre-releases next to NEX ORDER DESK).
+
+- App: `src/NexOrderDesk` (builds `PromoSys.exe`; the folder / namespace names stay NexOrderDesk so the history is kept)
+- Online database: `cloud/supabase` (migrations + the admin-users function)
+- What is new: `release-notes/v0.1.0.md`
+- Self-test: `PromoSys.exe --selftest result.txt` (run by the GitHub test build)
+- Settings: `%LocalAppData%\PromoSys\settings.json` (copied from NexOrderDesk on the first start)
+
+---
+
+## History: NEX ORDER DESK 2.x
 
 Open **NexOrderDesk 2.0 version.sln** in Visual Studio 2022 (workload ".NET desktop development"), set configuration Debug, press F5.
 Or double-click **build.bat** (needs the .NET 8 SDK) - it builds, starts the app, and writes build_errors.txt if anything fails.
@@ -6,7 +20,7 @@ Or double-click **build.bat** (needs the .NET 8 SDK) - it builds, starts the app
 Tips
 - Extract the zip to a short path such as C:\NexOrderDesk (not a deep Downloads path) and right-click the zip > Properties > Unblock before extracting.
 - "The debug executable ... does not exist" only means the build failed. Open View > Error List, build once (Ctrl+Shift+B) and read the first error.
-- Settings (option lists, last order number) are stored in %LocalAppData%\NexOrderDesk\settings.json.
+- Settings (option lists, last order number) are stored in %LocalAppData%\PromoSys\settings.json (NEX ORDER DESK 2.x: %LocalAppData%\NexOrderDesk).
 
 Features: order tabs (T-Shirt, Jacket, Cut and Print, Print and Press, Bottoms), editable option lists, image upload/drag-drop/paste, size tables with live totals, Submit/Edit.
 Added in this build

@@ -1,22 +1,32 @@
 <Project>
   <!-- =======================================================================================
-       NEX ORDER DESK - central version & release configuration (the ONLY place to change it).
+       PromoSys Demo - central version & release configuration (the ONLY place to change it).
        Used by the app (About / update check), the MSI (ProductVersion) and the release scripts.
        On GitHub the release workflow takes the version from the tag (v2.7.1 -> 2.7.1) and the
        repository from GitHub itself, so these values only matter for local builds.
        ======================================================================================= -->
   <PropertyGroup>
     <!-- Semantic version MAJOR.MINOR.PATCH (MSI-compatible: max 255.255.65535) -->
-    <Version>2.9.3</Version>
+    <Version>0.1.0</Version>
 
     <!-- GitHub repository that hosts the releases, as  owner/repo  (e.g. promotees/NexOrderDesk).
          Leave OWNER/REPO for local test builds: online updates are then switched off. -->
     <UpdateRepository>neilee-bit/NexOrderDesk</UpdateRepository>
 
+    <!-- PromoSys releases live in the NEX ORDER DESK repository as PRE-releases tagged promosys-v0.1.0, promosys-v0.1.1 ...
+         The app and the one-click setup only look at releases with this tag prefix, so NEX ORDER DESK (v2.9.x tags,
+         "latest" release) and PromoSys never offer each other's updates. -->
+    <UpdateTagPrefix>promosys-v</UpdateTagPrefix>
+
     <!-- Oldest installed version that may update itself automatically to new releases. -->
-    <MinimumSupportedVersion>2.7.0</MinimumSupportedVersion>
+    <MinimumSupportedVersion>0.1.0</MinimumSupportedVersion>
 
     <!-- light = needs the .NET 8 Desktop Runtime (small MSI), full = self-contained (big MSI). Set by the build scripts. -->
     <Distribution>light</Distribution>
+
+    <!-- PromoSys online database (Supabase project "PromoSys Demo"). The publishable key is public by design:
+         every table is protected by row level security on the server (cloud/supabase/migrations). -->
+    <CloudUrl>https://lmbidqrjroapwfqyadem.supabase.co</CloudUrl>
+    <CloudKey>sb_publishable_DGE_GkSdK34_Zzc9l-OuEw_M2fAe5HY</CloudKey>
   </PropertyGroup>
 </Project>

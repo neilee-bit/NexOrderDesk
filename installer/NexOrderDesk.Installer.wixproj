@@ -1,7 +1,7 @@
 <Project Sdk="WixToolset.Sdk/5.0.2">
   <!-- Builds NexOrderDesk-Setup.msi from the published NexOrderDesk.exe in installer\payload (see build_msi.bat). -->
   <PropertyGroup>
-    <OutputName>NexOrderDesk-Setup</OutputName>
+    <OutputName>PromoSys-Setup</OutputName>
     <InstallerPlatform>x64</InstallerPlatform>
     <!-- MSI ProductVersion = $(Version) from Directory.Build.props (or -p:Version=x.y.z from the release scripts) -->
     <DefineConstants>ProductVersion=$(Version)</DefineConstants>

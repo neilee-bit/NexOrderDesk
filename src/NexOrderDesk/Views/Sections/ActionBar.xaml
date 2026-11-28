@@ -2,20 +2,41 @@
   <!-- 2.9: smaller buttons (24 high, 10.5 pt) so the sheet keeps more space -->
   <Grid Height="24">
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+      <!-- PromoSys Marketing: price + advance payment sheet, before the Flip button (the Order Clerk sees them read-only) -->
+      <Border Height="24" CornerRadius="9" Background="#F6F6F6" BorderBrush="#E0E0E0" BorderThickness="1" Margin="0,0,6,0" Padding="9,0,4,0"
+              Visibility="{Binding ShowFinance, Converter={StaticResource BoolToVis}}" ToolTip="Order price (only Marketing, the Order Clerk and Admin see it)">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Price" FontSize="10" FontWeight="Bold" Foreground="#6B7280" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <TextBox Width="96" FontSize="11" FontWeight="Bold" BorderThickness="0" Background="Transparent" VerticalAlignment="Center"
+                   Text="{Binding Price, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding FinanceReadOnly}"/>
+        </StackPanel>
+      </Border>
+      <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="86" Margin="0,0,6,0" Content="{Binding AdvanceText}"
+              Command="{Binding AdvanceCommand}" Visibility="{Binding ShowFinance, Converter={StaticResource BoolToVis}}"
+              ToolTip="Advance payment sheet: type, paste, attach files and PDFs"/>
+
       <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="104" Margin="0,0,6,0" Content="{Binding FlipText}"
               Command="{Binding FlipCommand}" ToolTip="Flip the sheet to its other side"/>
-      <!-- Print / PDF appear only once the order is submitted (hidden while creating or editing) -->
+      <!-- Print / PDF appear only once the order is submitted (hidden while creating or editing, and in the Marketing layout) -->
       <Button x:Name="PrintButton" FontSize="10.5" Style="{StaticResource ActionButton}" Width="70" Margin="0,0,6,0" Content="&#x1F5A8;  Print" Command="{Binding PrintCommand}"
-              Visibility="{Binding IsEditable, Converter={StaticResource InvBoolToVis}}"
+              Visibility="{Binding ShowPrintPdf, Converter={StaticResource BoolToVis}}"
               ToolTip="Print with preview: single A4, two copies, double-sided, A5 or half A4 (Ctrl+P)"/>
       <Button x:Name="PdfButton" FontSize="10.5" Style="{StaticResource ActionButton}" Width="70" Margin="0,0,6,0" Content="&#x1F4C4;  PDF" Command="{Binding PdfCommand}"
-              Visibility="{Binding IsEditable, Converter={StaticResource InvBoolToVis}}"
+              Visibility="{Binding ShowPrintPdf, Converter={StaticResource BoolToVis}}"
               ToolTip="Save as PDF with the same layouts and an A4 preview"/>
-      <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Width="82" Margin="0,0,6,0" Content="&#x2714;  Submit"
-              Command="{Binding SubmitCommand}" ToolTip="Lock the sheet and save its PDF to Documents\NexOrderDesk Orders automatically"/>
-      <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="66" Content="&#x270E;  Edit"
-              Command="{Binding EditCommand}" ToolTip="Unlock the sheet for editing"/>
+      <StackPanel Orientation="Horizontal" Visibility="{Binding ShowSubmitEdit, Converter={StaticResource BoolToVis}}">
+        <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Width="82" Margin="0,0,6,0" Content="&#x2714;  Submit"
+                Command="{Binding SubmitCommand}" ToolTip="Lock the sheet and submit it (Marketing: sends it to the Order Clerk)"/>
+        <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="66" Content="&#x270E;  Edit"
+                Command="{Binding EditCommand}" ToolTip="Unlock the sheet for editing"/>
+      </StackPanel>
+      <!-- PromoSys Order Clerk: review of a Marketing order -->
+      <StackPanel Orientation="Horizontal" Visibility="{Binding ShowReviewTools, Converter={StaticResource BoolToVis}}">
+        <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Width="92" Margin="0,0,6,0" Content="&#x2714;  Approve"
+                Command="{Binding ApproveCommand}" ToolTip="Approve: the order goes into production, its PDF is saved to Documents and Marketing is notified"/>
+        <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="82" Foreground="#C62828" Content="&#x2715;  Decline"
+                Command="{Binding DeclineCommand}" ToolTip="Decline with a written reason - Marketing corrects and submits again"/>
+      </StackPanel>
     </StackPanel>
-
   </Grid>
 </UserControl>

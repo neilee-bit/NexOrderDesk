@@ -19,7 +19,7 @@ public partial class UpdateWindow : Window
         InitializeComponent();
         _result = preloaded;
         HeaderText.Text = $"Installed: version {AppInfo.Version}" + (AppInfo.UpdatesConfigured ? $"   ·   updates from github.com/{AppInfo.UpdateRepository}" : "");
-        VersionFoot.Text = $"NEX ORDER DESK {AppInfo.Version} ({AppInfo.Distribution})";
+        VersionFoot.Text = $"{AppInfo.Title} ({AppInfo.Version}, {AppInfo.Distribution})";
         AutoCheck.IsChecked = SettingsService.Instance.AutoCheckUpdates;
         _loading = false;
         Loaded += async (_, _) => { if (_result != null) ShowResult(_result); else await CheckAsync(); };
@@ -57,7 +57,7 @@ public partial class UpdateWindow : Window
 
     private void Error(string text)
     {
-        Message("⚠", Brushes.DarkOrange, "Update check failed", text + "\n\nNEX ORDER DESK keeps working normally without the internet.");
+        Message("⚠", Brushes.DarkOrange, "Update check failed", text + "\n\nPromoSys keeps working normally without the internet.");
         RetryBtn.Visibility = Visibility.Visible;
     }
 
@@ -76,7 +76,7 @@ public partial class UpdateWindow : Window
         {
             case UpdateState.UpToDate:
                 Message("✔", new SolidColorBrush(Color.FromRgb(0x0F, 0x7B, 0x3F)), "You are using the latest version.",
-                        $"NEX ORDER DESK {AppInfo.Version}" + (r.Manifest != null && r.Manifest.ReleaseDate.Length > 0 ? $"  (latest release: {r.Manifest.Version}, {r.Manifest.ReleaseDate})" : ""));
+                        $"{AppInfo.Title}" + (r.Manifest != null && r.Manifest.ReleaseDate.Length > 0 ? $"  (latest release: {r.Manifest.Version}, {r.Manifest.ReleaseDate})" : ""));
                 break;
             case UpdateState.NotConfigured:
                 Message("ℹ", Brushes.SteelBlue, "Online updates are not set up", r.Message);
@@ -162,12 +162,12 @@ public partial class UpdateWindow : Window
         int others = UpdateService.OtherInstances();
         if (others > 0)
         {
-            MessageBox.Show(this, $"NEX ORDER DESK is open {others} more time(s). Close the other window(s) first, then click Install again.", "Software update");
+            MessageBox.Show(this, $"PromoSys is open {others} more time(s). Close the other window(s) first, then click Install again.", "Software update");
             return;
         }
         int open = (Application.Current.MainWindow?.DataContext as MainViewModel)?.Tabs.Count(t => t.IsEditable) ?? 0;
         var warn = open > 0 ? $"\n\n{open} open order(s) are not submitted and will be closed. Click No to submit them first." : "";
-        if (MessageBox.Show(this, "NEX ORDER DESK will close and the update will be installed. It starts again by itself when the installation is finished." + warn,
+        if (MessageBox.Show(this, "PromoSys will close and the update will be installed. It starts again by itself when the installation is finished." + warn,
                 "Install update", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         try
         {

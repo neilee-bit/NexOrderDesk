@@ -1,0 +1,166 @@
+using System.Text.Json.Serialization;
+namespace NexOrderDesk.Cloud;
+
+// Rows of the online database (Supabase / Postgres). Column names are snake_case, as in
+// cloud/supabase/migrations/0001_promosys_init.sql. These classes contain no UI code.
+
+/// <summary>A signed-in user with department and permissions (table "profiles").</summary>
+public sealed class Profile
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("display_name")] public string DisplayName { get; set; } = "";
+    [JsonPropertyName("department")] public string Department { get; set; } = "";
+    [JsonPropertyName("is_admin")] public bool IsAdmin { get; set; }
+    [JsonPropertyName("can_view_sheets")] public bool CanViewSheets { get; set; }
+    [JsonPropertyName("can_view_progress")] public bool CanViewProgress { get; set; }
+    /// <summary>"none", "clerk" or "marketing" - the Order Sheets layout this user works in.</summary>
+    [JsonPropertyName("sheet_role")] public string SheetRole { get; set; } = "none";
+    [JsonPropertyName("can_switch_layout")] public bool CanSwitchLayout { get; set; }
+    [JsonPropertyName("stage_permissions")] public List<string> StagePermissions { get; set; } = new();
+    [JsonPropertyName("active")] public bool Active { get; set; } = true;
+    [JsonPropertyName("code_hint")] public string CodeHint { get; set; } = "";
+    [JsonPropertyName("created_at")] public DateTimeOffset? CreatedAt { get; set; }
+
+    // ---- what the interface may show (the database enforces the same rules)
+    [JsonIgnore] public bool SeesSheets => Active && (IsAdmin || CanViewSheets);
+    [JsonIgnore] public bool SeesProgress => Active && (IsAdmin || CanViewProgress);
+    /// <summary>Order Clerk layout available: clerk role, or Admin-authorised to switch layouts.</summary>
+    [JsonIgnore] public bool CanUseClerk => SeesSheets && CanViewSheets && (SheetRole == "clerk" || CanSwitchLayout);
+    [JsonIgnore] public bool CanUseMarketing => SeesSheets && CanViewSheets && (SheetRole == "marketing" || CanSwitchLayout);
+    [JsonIgnore] public bool CanSwitch => CanUseClerk && CanUseMarketing;
+    [JsonIgnore] public bool IsProductionManager => Department == Workflow.ProductionManagerDept;
+    public bool HasStage(string key) => Active && StagePermissions.Contains(key);
+    [JsonIgnore] public string CodeHintText => CodeHint.Length > 0 ? "…" + CodeHint : "";
+    /// <summary>Department name for lists (filled by the Admin window).</summary>
+    [JsonIgnore] public string DepartmentLabel { get; set; } = "";
+
+    public Profile Clone()
+    {
+        var p = (Profile)MemberwiseClone();
+        p.StagePermissions = new List<string>(StagePermissions);
+        return p;
+    }
+}
+
+public sealed class Department
+{
+    [JsonPropertyName("key")] public string Key { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("sort")] public int Sort { get; set; } = 100;
+    public override string ToString() => Name;
+}
+
+/// <summary>One order (table "orders"). The sheet itself (JSON) is only loaded when the order is opened.</summary>
+public sealed class OrderRow
+{
+    /// <summary>Columns loaded for lists / dashboards (everything except the big sheet JSON).</summary>
+    public const string ListColumns =
+        "id,order_number,order_name,customer,customer_number,coordinator,delivery_date,order_type_id,order_type_name,layout," +
+        "status,origin,submit_count,created_by,created_by_name,submitted_at,approved_at,approved_by_name,declined_at,decline_reason," +
+        "current_stage,production_status,completed_at,pdf_path,activity_at,created_at,updated_at";
+
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("order_number")] public string OrderNumber { get; set; } = "";
+    [JsonPropertyName("order_name")] public string OrderName { get; set; } = "";
+    [JsonPropertyName("customer")] public string Customer { get; set; } = "";
+    [JsonPropertyName("customer_number")] public string CustomerNumber { get; set; } = "";
+    [JsonPropertyName("coordinator")] public string Coordinator { get; set; } = "";
+    /// <summary>"yyyy-MM-dd" or null.</summary>
+    [JsonPropertyName("delivery_date")] public string? DeliveryDateText { get; set; }
+    [JsonPropertyName("order_type_id")] public string OrderTypeId { get; set; } = "";
+    [JsonPropertyName("order_type_name")] public string OrderTypeName { get; set; } = "";
+    [JsonPropertyName("layout")] public string Layout { get; set; } = "";
+    /// <summary>draft, submitted, approved, declined.</summary>
+    [JsonPropertyName("status")] public string Status { get; set; } = "draft";
+    [JsonPropertyName("origin")] public string Origin { get; set; } = "marketing";
+    [JsonPropertyName("submit_count")] public int SubmitCount { get; set; }
+    [JsonPropertyName("created_by")] public string? CreatedBy { get; set; }
+    [JsonPropertyName("created_by_name")] public string CreatedByName { get; set; } = "";
+    [JsonPropertyName("submitted_at")] public DateTimeOffset? SubmittedAt { get; set; }
+    [JsonPropertyName("approved_at")] public DateTimeOffset? ApprovedAt { get; set; }
+    [JsonPropertyName("approved_by_name")] public string ApprovedByName { get; set; } = "";
+    [JsonPropertyName("declined_at")] public DateTimeOffset? DeclinedAt { get; set; }
+    [JsonPropertyName("decline_reason")] public string DeclineReason { get; set; } = "";
+    [JsonPropertyName("current_stage")] public string? CurrentStage { get; set; }
+    /// <summary>none, in_production, awaiting_final, completed.</summary>
+    [JsonPropertyName("production_status")] public string ProductionStatus { get; set; } = "none";
+    [JsonPropertyName("completed_at")] public DateTimeOffset? CompletedAt { get; set; }
+    [JsonPropertyName("pdf_path")] public string? PdfPath { get; set; }
+    [JsonPropertyName("activity_at")] public DateTimeOffset ActivityAt { get; set; }
+    [JsonPropertyName("created_at")] public DateTimeOffset CreatedAt { get; set; }
+    [JsonPropertyName("updated_at")] public DateTimeOffset UpdatedAt { get; set; }
+    /// <summary>Only filled when the full order is loaded (select=*).</summary>
+    [JsonPropertyName("sheet")] public System.Text.Json.JsonElement? Sheet { get; set; }
+
+    [JsonIgnore] public DateTime? DeliveryDate =>
+        DateTime.TryParseExact(DeliveryDateText, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var d) ? d : null;
+    [JsonIgnore] public bool IsCompleted => ProductionStatus == "completed";
+    [JsonIgnore] public bool IsResubmitted => Status == "submitted" && SubmitCount > 1;
+}
+
+public sealed class OrderFinance
+{
+    [JsonPropertyName("order_id")] public string OrderId { get; set; } = "";
+    [JsonPropertyName("price")] public string Price { get; set; } = "";
+    [JsonPropertyName("advance")] public System.Text.Json.JsonElement? Advance { get; set; }
+}
+
+public sealed class StageEvent
+{
+    [JsonPropertyName("id")] public long Id { get; set; }
+    [JsonPropertyName("order_id")] public string OrderId { get; set; } = "";
+    [JsonPropertyName("stage_key")] public string StageKey { get; set; } = "";
+    [JsonPropertyName("done_at")] public DateTimeOffset DoneAt { get; set; }
+    [JsonPropertyName("done_by_name")] public string DoneByName { get; set; } = "";
+    [JsonPropertyName("auto")] public bool Auto { get; set; }
+    [JsonPropertyName("note")] public string Note { get; set; } = "";
+}
+
+public sealed class OrderEvent
+{
+    [JsonPropertyName("id")] public long Id { get; set; }
+    [JsonPropertyName("order_id")] public string OrderId { get; set; } = "";
+    /// <summary>submitted, resubmitted, approved, declined, stage_done, stage_undone, completed.</summary>
+    [JsonPropertyName("kind")] public string Kind { get; set; } = "";
+    [JsonPropertyName("message")] public string Message { get; set; } = "";
+    [JsonPropertyName("actor_name")] public string ActorName { get; set; } = "";
+    [JsonPropertyName("for_user")] public string? ForUser { get; set; }
+    [JsonPropertyName("read_at")] public DateTimeOffset? ReadAt { get; set; }
+    [JsonPropertyName("created_at")] public DateTimeOffset CreatedAt { get; set; }
+
+    [JsonIgnore] public string KindText => Kind switch
+    {
+        "submitted" => "Submitted",
+        "resubmitted" => "Re-submitted",
+        "approved" => "Approved",
+        "declined" => "Declined",
+        "stage_done" => "Section done",
+        "stage_undone" => "Section undone",
+        "completed" => "Completed",
+        _ => Kind
+    };
+    [JsonIgnore] public string WhenText => CreatedAt.ToLocalTime().ToString("dd MMM yyyy  HH:mm");
+}
+
+public sealed class DocumentRow
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("order_id")] public string OrderId { get; set; } = "";
+    [JsonPropertyName("file_name")] public string FileName { get; set; } = "";
+    [JsonPropertyName("storage_path")] public string StoragePath { get; set; } = "";
+    [JsonPropertyName("version")] public int Version { get; set; }
+    [JsonPropertyName("created_by_name")] public string CreatedByName { get; set; } = "";
+    [JsonPropertyName("created_at")] public DateTimeOffset CreatedAt { get; set; }
+    [JsonIgnore] public string WhenText => CreatedAt.ToLocalTime().ToString("dd MMM yyyy  HH:mm");
+}
+
+/// <summary>A file attached to the advance payment sheet (stored in the "attachments" bucket).</summary>
+public sealed class AttachmentInfo
+{
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("path")] public string Path { get; set; } = "";
+    [JsonPropertyName("size")] public long Size { get; set; }
+    [JsonPropertyName("type")] public string ContentType { get; set; } = "application/octet-stream";
+    [JsonPropertyName("added_at")] public DateTimeOffset AddedAt { get; set; }
+}

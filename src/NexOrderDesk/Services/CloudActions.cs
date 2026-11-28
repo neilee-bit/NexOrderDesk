@@ -1,0 +1,204 @@
+using System.IO;
+using System.Windows;
+using NexOrderDesk.Cloud;
+using NexOrderDesk.Core;
+using NexOrderDesk.ViewModels;
+using NexOrderDesk.Views;
+namespace NexOrderDesk.Services;
+
+/// <summary>
+/// The online steps behind the order sheet buttons: Marketing Submit, Order Clerk Approve / Decline, an Order Clerk's own
+/// order going into production, attachments. Errors are shown on the sheet and in a message; nothing is lost when the
+/// internet is down (the sheet stays open and can be sent again).
+/// </summary>
+public sealed class CloudActions : ICloudActions
+{
+    private readonly Func<Task> _refresh;
+    private readonly Action<OrderViewModel> _closeTab;
+    private static PromoApi Api => PromoApi.Instance;
+
+    public CloudActions(Func<Task> refresh, Action<OrderViewModel> closeTab) { _refresh = refresh; _closeTab = closeTab; }
+
+    private static void Fail(OrderViewModel o, string what, Exception ex)
+    {
+        var msg = ex is CloudException ? ex.Message : ex.Message + " (" + ex.GetType().Name + ")";
+        o.ShowStatus($"⚠  {what}: {msg}", 12);
+        MessageBox.Show(Application.Current.MainWindow, $"{what}.\n\n{msg}", AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    private static async Task RefreshQuietly(Func<Task> f) { try { await f(); } catch { /* next sync picks it up */ } }
+
+    // ------------------------------------------------------------------ Marketing
+    public async Task SubmitMarketingAsync(OrderViewModel o)
+    {
+        if (o.IsCloudBusy) return;
+        if (!AppSession.IsOnline) { o.ShowStatus("Sign in to send the order", 8); return; }
+        o.IsCloudBusy = true;
+        try
+        {
+            o.ShowStatus("Sending the order to the Order Clerk…", 60);
+            o.CloudId ??= Guid.NewGuid().ToString();
+            await UploadAttachmentsAsync(o);
+            var sheet = o.CaptureSheet(AssetStore.Register);
+            var adv = o.CaptureAdvance(AssetStore.Register);
+            await AssetStore.UploadAsync(sheet.ImageHashes().Concat(adv.Items.Where(i => i.Image != null).Select(i => i.Image!)));
+            var row = await Api.SaveMarketingAsync(o.CloudId, o.Type.Id, o.Type.Name, o.Layout.ToString(), sheet.ToJson(), o.Price.Trim(),
+                                                   adv.ToJson(), submit: true);
+            o.CloudId = row.Id; o.CloudStatus = row.Status; o.DeclineReason = row.DeclineReason;
+            if (row.Coordinator.Length > 0) o.Coordinator = row.Coordinator;
+            o.SetEditable(false);
+            o.ShowStatus(row.SubmitCount > 1 ? "✔  Corrected order sent to the Order Clerk" : "✔  Order sent to the Order Clerk", 8);
+            await RefreshQuietly(_refresh);
+        }
+        catch (Exception ex) { Fail(o, "The order could not be sent", ex); }
+        finally { o.IsCloudBusy = false; }
+    }
+
+    private static async Task UploadAttachmentsAsync(OrderViewModel o)
+    {
+        foreach (var a in o.Attachments.Where(a => a.StoragePath == null && a.LocalPath != null).ToList())
+        {
+            var bytes = await File.ReadAllBytesAsync(a.LocalPath!);
+            var path = $"{o.CloudId}/{Guid.NewGuid():N}_{StorageSafe(a.Name)}";
+            await CloudClient.Instance.UploadAsync("attachments", path, bytes, a.ContentType, upsert: false);
+            a.StoragePath = path;
+        }
+    }
+
+    public async Task AttachFilesAsync(OrderViewModel o, IEnumerable<string> files)
+    {
+        o.AddAttachments(files);
+        await Task.CompletedTask;
+    }
+
+    public async Task OpenAttachmentAsync(AttachmentItem a)
+    {
+        if (a.StoragePath == null) return;
+        try { await OpenStoredFileAsync("attachments", a.StoragePath, a.Name); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    /// <summary>Downloads a stored file to %TEMP%\PromoSys and opens it with its Windows program.</summary>
+    public static async Task OpenStoredFileAsync(string bucket, string path, string fileName)
+    {
+        var bytes = await CloudClient.Instance.DownloadAsync(bucket, path);
+        var dir = Path.Combine(Path.GetTempPath(), "PromoSys", bucket);
+        Directory.CreateDirectory(dir);
+        var safe = string.Concat(fileName.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        var target = Path.Combine(dir, safe.Length > 0 ? safe : Path.GetFileName(path));
+        try { await File.WriteAllBytesAsync(target, bytes); }
+        catch (IOException) { target = Path.Combine(dir, Guid.NewGuid().ToString("N")[..6] + "_" + safe); await File.WriteAllBytesAsync(target, bytes); }
+        SheetOutput.OpenFile(target);
+    }
+
+    // ------------------------------------------------------------------ Order Clerk
+    public async Task ApproveAsync(OrderViewModel o)
+    {
+        if (o.IsCloudBusy || o.CloudId == null) return;
+        if (o.OrderNumber.Trim().Length == 0)
+        {
+            o.ShowStatus("Enter the order number before approving", 8);
+            MessageBox.Show(Application.Current.MainWindow, "Enter the order number before approving.", AppInfo.ProductName,
+                            MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (MessageBox.Show(Application.Current.MainWindow,
+                $"Approve order #{o.OrderNumber.Trim()}?\n\nIt goes into production (Order Progress), its PDF is saved to Documents and Marketing is notified.",
+                "Approve order", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        o.IsCloudBusy = true;
+        try
+        {
+            o.ShowStatus("Approving…", 60);
+            var (pdfPath, fileName) = await UploadPdfAsync(o);
+            var sheet = o.CaptureSheet(AssetStore.Register);
+            await AssetStore.UploadAsync(sheet.ImageHashes());
+            var row = await Api.ApproveAsync(o.CloudId, o.Header(), sheet.ToJson(), pdfPath, fileName);
+            o.CloudStatus = row.Status;
+            o.SetEditable(false);
+            Remember(o);
+            o.ShowStatus($"✔  Order #{row.OrderNumber} approved - in production, Marketing notified", 8);
+            await RefreshQuietly(_refresh);
+        }
+        catch (Exception ex) { Fail(o, "The order could not be approved", ex); }
+        finally { o.IsCloudBusy = false; }
+    }
+
+    public async Task DeclineAsync(OrderViewModel o)
+    {
+        if (o.IsCloudBusy || o.CloudId == null) return;
+        var reason = PromptWindow.Ask(Application.Current.MainWindow, "Decline order",
+            "Why is the order declined? Marketing sees this message and corrects the order.", "", multiline: true, okText: "Decline and send");
+        if (string.IsNullOrWhiteSpace(reason)) return;
+        o.IsCloudBusy = true;
+        try
+        {
+            await Api.DeclineAsync(o.CloudId, reason.Trim());
+            o.CloudStatus = "declined"; o.DeclineReason = reason.Trim();
+            o.IsCloudBusy = false;
+            _closeTab(o);
+            await RefreshQuietly(_refresh);
+        }
+        catch (Exception ex) { Fail(o, "The order could not be declined", ex); }
+        finally { o.IsCloudBusy = false; }
+    }
+
+    /// <summary>The Order Clerk pressed Submit on an own sheet (or after Edit on an approved one): put it online.</summary>
+    public async Task AfterLocalSubmitAsync(OrderViewModel o)
+    {
+        if (!AppSession.IsOnline || !AppSession.CanUseClerk || o.IsMarketingSheet || o.IsCloudBusy) return;
+        if (o.OrderNumber.Trim().Length == 0) { o.ShowStatus("Saved on this PC - enter an order number to send it into production", 10); return; }
+        o.IsCloudBusy = true;
+        try
+        {
+            var (pdfPath, fileName) = await UploadPdfAsync(o, o.LastPdfPath);
+            var sheet = o.CaptureSheet(AssetStore.Register);
+            await AssetStore.UploadAsync(sheet.ImageHashes());
+            if (o.CloudId != null && o.CloudStatus == "approved")
+            {
+                await Api.UpdateApprovedAsync(o.CloudId, o.Header(), sheet.ToJson(), pdfPath, fileName);
+                o.ShowStatus($"✔  Order #{o.OrderNumber} updated online (new PDF version)", 8);
+            }
+            else
+            {
+                o.CloudId ??= Guid.NewGuid().ToString();
+                var row = await Api.ApproveAsync(o.CloudId, o.Header(), sheet.ToJson(), pdfPath, fileName);
+                o.CloudStatus = row.Status;
+                o.ShowStatus($"✔  Order #{row.OrderNumber} submitted - in production", 8);
+            }
+            await RefreshQuietly(_refresh);
+        }
+        catch (Exception ex)
+        {
+            if (o.CloudStatus != "approved") o.CloudId = null;   // not online: Submit again later sends it
+            Fail(o, "Saved on this PC, but it could not be sent into production", ex);
+        }
+        finally { o.IsCloudBusy = false; }
+    }
+
+    /// <summary>Makes the order PDF (or uses the one Submit just saved) and uploads it to Documents online.</summary>
+    private static async Task<(string Path, string FileName)> UploadPdfAsync(OrderViewModel o, string? existing = null)
+    {
+        var local = existing != null && File.Exists(existing) ? existing : SheetOutput.AutoSavePdf(o);
+        if (local == null) throw new CloudException("The PDF could not be made.");
+        var bytes = await File.ReadAllBytesAsync(local);
+        var fileName = Path.GetFileName(local);
+        var remote = $"orders/{o.CloudId}/{DateTime.Now:yyyyMMdd-HHmmss}_{StorageSafe(fileName)}";
+        await CloudClient.Instance.UploadAsync("documents", remote, bytes, "application/pdf", upsert: false);
+        return (remote, fileName);
+    }
+
+    /// <summary>Storage file names: letters, digits, dot, dash and underscore only (the real name is kept in the record).</summary>
+    public static string StorageSafe(string name)
+    {
+        var s = string.Concat(name.Select(c => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '.' or '-' or '_' ? c : '_'));
+        return s.Length > 80 ? s[^80..] : s.Length == 0 ? "file" : s;
+    }
+
+    private static void Remember(OrderViewModel o)
+    {
+        var s = SettingsService.Instance;
+        if (int.TryParse(o.OrderNumber.Trim(), out var n) && n > s.LastOrderNumber) s.LastOrderNumber = n;
+        s.RememberCustomer(o.Customer.Trim());
+        s.Save();
+    }
+}

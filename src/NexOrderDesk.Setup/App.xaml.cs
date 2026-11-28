@@ -8,7 +8,7 @@ namespace NexOrderDeskSetup
     /// <summary>
     /// Command line (all optional):
     ///   /auto      no questions: on an error the setup closes with exit code 1 instead of waiting (for IT / tests)
-    ///   /nolaunch  do not start NEX ORDER DESK at the end
+    ///   /nolaunch  do not start PromoSys Demo at the end
     /// Exit code: 0 = installed, 1 = failed, 2 = cancelled.
     /// </summary>
     public partial class App : Application
@@ -20,11 +20,11 @@ namespace NexOrderDeskSetup
             base.OnStartup(e);
             var args = e.Args.Select(a => a.Trim().TrimStart('/', '-').ToLowerInvariant()).ToArray();
 
-            _single = new Mutex(true, @"Local\NexOrderDesk_Setup_Running", out bool first);
+            _single = new Mutex(true, @"Local\PromoSys_Setup_Running", out bool first);
             if (!first)
             {
                 if (!args.Contains("auto"))
-                    MessageBox.Show("NEX ORDER DESK setup is already running.", "NEX ORDER DESK", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("PromoSys Demo setup is already running.", "PromoSys Demo", MessageBoxButton.OK, MessageBoxImage.Information);
                 Shutdown(2);
                 return;
             }

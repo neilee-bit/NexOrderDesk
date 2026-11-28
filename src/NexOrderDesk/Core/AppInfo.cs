@@ -1,3 +1,4 @@
+using System.IO;
 using System.Reflection;
 namespace NexOrderDesk.Core;
 
@@ -17,7 +18,31 @@ public static class AppInfo
 
     public static bool UpdatesConfigured => UpdateRepository.Length > 0;
 
-    public static string Title => $"NEX ORDER DESK {Version}";
+    /// <summary>Tag prefix of this app's releases ("promosys-v"), or "" = the repository's "latest" release.</summary>
+    public static string UpdateTagPrefix { get; } = Meta("UpdateTagPrefix") is { Length: > 0 } p && p.All(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.') ? p : "";
+
+    /// <summary>Product name shown everywhere (window title, messages, installer).</summary>
+    public const string ProductName = "PromoSys Demo";
+
+    /// <summary>"v0.1" for 0.1.0, "v0.1.2" for 0.1.2.</summary>
+    public static string DisplayVersion
+    {
+        get
+        {
+            var v = Parse(Version);
+            if (v == null) return "v" + Version;
+            return v.Build > 0 ? $"v{v.Major}.{v.Minor}.{v.Build}" : $"v{v.Major}.{v.Minor}";
+        }
+    }
+
+    /// <summary>"PromoSys Demo v0.1".</summary>
+    public static string Title => $"{ProductName} {DisplayVersion}";
+
+    /// <summary>Settings, cache and logs: %LocalAppData%\PromoSys (kept by updates and uninstall).</summary>
+    public static string DataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PromoSys");
+
+    /// <summary>NexOrderDesk 2.x data folder - option lists, customers and order types are copied from it on first start.</summary>
+    public static string LegacyDataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NexOrderDesk");
 
     private static string? Meta(string key) =>
         Asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value;

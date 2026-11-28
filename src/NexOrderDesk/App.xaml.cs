@@ -15,21 +15,33 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        // NexOrderDesk.exe --selftest <result file>   (used by the GitHub test build; no window opens)
+        // PromoSys.exe --selftest <result file>   (used by the GitHub test build; no window opens)
         int i = Array.FindIndex(e.Args, a => a.Equals("--selftest", StringComparison.OrdinalIgnoreCase));
         if (i >= 0)
         {
             _selfTest = true;
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             base.OnStartup(e);
-            var file = i + 1 < e.Args.Length ? e.Args[i + 1] : Path.Combine(Path.GetTempPath(), "NexOrderDesk_selftest.txt");
+            var file = i + 1 < e.Args.Length ? e.Args[i + 1] : Path.Combine(Path.GetTempPath(), "PromoSys_selftest.txt");
             try { File.WriteAllText(file, "started\n"); } catch { }
             Dispatcher.BeginInvoke(new Action(() => Shutdown(NexOrderDesk.Core.SelfTest.Run(file))), DispatcherPriority.Loaded);
             return;
         }
         base.OnStartup(e);
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;    // sign-in window first, the app ends when the main window closes
+        ShowSignIn(null);
+    }
+
+    /// <summary>Sign-in (access code), then the main window. Signing out comes back here.</summary>
+    private void ShowSignIn(string? message)
+    {
+        var login = new Views.LoginWindow(message);
+        login.ShowDialog();
+        if (!login.Accepted) { Shutdown(); return; }
         var main = new Views.MainWindow();
         MainWindow = main;
+        main.SignedOut = msg => Dispatcher.BeginInvoke(new Action(() => ShowSignIn(msg)));
+        main.Closed += (_, _) => { if (!main.IsSigningOut) Shutdown(); };
         main.Show();
     }
 
@@ -37,14 +49,14 @@ public partial class App : Application
     {
         try
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NexOrderDesk");
+            var dir = NexOrderDesk.Core.AppInfo.DataDir;
             Directory.CreateDirectory(dir);
             File.AppendAllText(Path.Combine(dir, "error_log.txt"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {e.Exception}\n\n");
         }
         catch { }
         if (_selfTest) { e.Handled = true; return; }
         MessageBox.Show("Something went wrong, but your open orders are safe.\n\n" + e.Exception.Message +
-                        "\n\n(Details saved to %LocalAppData%\\NexOrderDesk\\error_log.txt)", "NEX ORDER DESK",
+                        "\n\n(Details saved to %LocalAppData%\\PromoSys\\error_log.txt)", NexOrderDesk.Core.AppInfo.ProductName,
                         MessageBoxButton.OK, MessageBoxImage.Warning);
         e.Handled = true;
     }

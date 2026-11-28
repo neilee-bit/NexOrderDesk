@@ -50,7 +50,7 @@ public sealed record UpdateCheckResult(UpdateState State, UpdateManifest? Manife
 ///  - downloads the MSI over HTTPS from that repository's release URL only
 ///  - verifies size, SHA256 and the MSI file signature before anything is run
 ///  - installs with Windows Installer (msiexec) after the app has closed, keeping the install folder; user data
-///    (%LocalAppData%\NexOrderDesk, Documents\NexOrderDesk Orders) is never touched
+///    (%LocalAppData%\PromoSys, Documents\PromoSys Orders) is never touched
 /// No tokens or credentials are stored in the app: releases must be downloadable anonymously (public releases).
 /// </summary>
 public static class UpdateService
@@ -61,14 +61,41 @@ public static class UpdateService
     {
         var handler = new HttpClientHandler { AllowAutoRedirect = true, MaxAutomaticRedirections = 10 };
         var c = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(30) };
-        c.DefaultRequestHeaders.UserAgent.ParseAdd($"NexOrderDesk-Updater/{AppInfo.Version}");
+        c.DefaultRequestHeaders.UserAgent.ParseAdd($"PromoSys-Updater/{AppInfo.Version}");
         return c;
     }
 
     public static string UpdatesFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NexOrderDesk", "updates");
+        Path.Combine(AppInfo.DataDir, "updates");
 
     public static string ManifestUrl => $"https://github.com/{AppInfo.UpdateRepository}/releases/latest/download/update.json";
+
+    /// <summary>
+    /// update.json of the newest published release of THIS app. With a tag prefix (PromoSys: "promosys-v") the repository's
+    /// release list is read and the newest non-draft release with that prefix is used (PromoSys releases are pre-releases,
+    /// so NEX ORDER DESK keeps the repository's "latest" release). Without a prefix: the "latest" release, as before.
+    /// </summary>
+    private static async Task<string> ResolveManifestUrlAsync(CancellationToken ct)
+    {
+        if (AppInfo.UpdateTagPrefix.Length == 0) return ManifestUrl;
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{AppInfo.UpdateRepository}/releases?per_page=30");
+        req.Headers.Accept.ParseAdd("application/vnd.github+json");
+        using var resp = await Http.SendAsync(req, ct).ConfigureAwait(false);
+        if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
+            throw new UpdateException("No release has been published on GitHub yet (or this repository is private).");
+        if ((int)resp.StatusCode == 403 || (int)resp.StatusCode == 429)
+            throw new UpdateException("GitHub is busy (too many update checks from this network). Please try again in an hour.");
+        if (!resp.IsSuccessStatusCode) throw new UpdateException($"GitHub answered {(int)resp.StatusCode} {resp.ReasonPhrase}. Please try again later.");
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+        foreach (var r in doc.RootElement.EnumerateArray())
+        {
+            var tag = r.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
+            bool draft = r.TryGetProperty("draft", out var d) && d.ValueKind == JsonValueKind.True;
+            if (!draft && tag.StartsWith(AppInfo.UpdateTagPrefix, StringComparison.OrdinalIgnoreCase) && AppInfo.Parse(tag[AppInfo.UpdateTagPrefix.Length..]) != null)
+                return $"https://github.com/{AppInfo.UpdateRepository}/releases/download/{Uri.EscapeDataString(tag)}/update.json";
+        }
+        throw new UpdateException("No version of this app has been published on GitHub yet.");
+    }
     public static string ReleasesPage => $"https://github.com/{AppInfo.UpdateRepository}/releases";
 
     // ------------------------------------------------------------------ check
@@ -82,7 +109,7 @@ public static class UpdateService
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(20));
-            using var resp = await Http.GetAsync(ManifestUrl, cts.Token).ConfigureAwait(false);
+            using var resp = await Http.GetAsync(await ResolveManifestUrlAsync(cts.Token).ConfigureAwait(false), cts.Token).ConfigureAwait(false);
             if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
                 throw new UpdateException("No release has been published on GitHub yet (or this repository is private).");
             if (!resp.IsSuccessStatusCode)
@@ -117,7 +144,7 @@ public static class UpdateService
     {
         var inst = m.PickInstaller(AppInfo.Distribution);
         ValidateUrl(inst.DownloadUrl);
-        var fileName = SafeFileName(inst.FileName.Length > 0 ? inst.FileName : $"NexOrderDesk_{m.Version}_Setup.msi");
+        var fileName = SafeFileName(inst.FileName.Length > 0 ? inst.FileName : $"PromoSys_{m.Version}_Setup.msi");
         if (!fileName.EndsWith(".msi", StringComparison.OrdinalIgnoreCase)) throw new UpdateException("The release does not point to an .msi installer.");
         if (!IsSha256(inst.Sha256)) throw new UpdateException("The release has no valid SHA256 checksum - the download will not be used.");
 
@@ -231,15 +258,15 @@ public static class UpdateService
         // (no trailing backslash before the closing quote - Windows Installer adds it itself)
         string installArg = devBuild ? "" : $" INSTALLFOLDER=\"{dir.TrimEnd('\\')}\"";
         string relaunch = devBuild
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "NEX ORDER DESK", "NexOrderDesk.exe")
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PromoSys Demo", "PromoSys.exe")
             : exe;
         var log = Path.Combine(UpdatesFolder, "install.log");
         int pid = Environment.ProcessId;
 
         var cmd = new StringBuilder();
         cmd.AppendLine("@echo off");
-        cmd.AppendLine("title NEX ORDER DESK update");
-        cmd.AppendLine("echo Waiting for NEX ORDER DESK to close...");
+        cmd.AppendLine("title PromoSys Demo update");
+        cmd.AppendLine("echo Waiting for PromoSys to close...");
         cmd.AppendLine(":wait");
         cmd.AppendLine($"tasklist /FI \"PID eq {pid}\" 2>nul | find \"{pid}\" >nul && (timeout /t 1 /nobreak >nul & goto wait)");
         cmd.AppendLine("echo Installing the update - please allow the Windows permission prompt...");

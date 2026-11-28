@@ -78,12 +78,12 @@
         <ProgressBar x:Name="Bar" Height="12" Margin="0,12,0,6" Maximum="100"/>
         <TextBlock x:Name="ProgressText" Style="{StaticResource Body}"/>
         <TextBlock x:Name="ReadyText" Style="{StaticResource Body}" Margin="0,12,0,0" Visibility="Collapsed"
-                   Text="When you click &quot;Install now&quot;: NEX ORDER DESK closes, Windows asks for permission, a small progress window shows the installation, then NEX ORDER DESK starts again by itself. Your settings, option lists, order types, icons and saved PDFs are kept. Open orders that are not submitted will be closed - submit them first."/>
+                   Text="When you click &quot;Install now&quot;: PromoSys closes, Windows asks for permission, a small progress window shows the installation, then PromoSys starts again by itself. Your settings, option lists, order types, icons and saved PDFs are kept. Open orders that are not submitted will be closed - submit them first."/>
       </StackPanel>
     </Grid>
 
     <DockPanel Grid.Row="2" Margin="18,6,18,14">
-      <CheckBox x:Name="AutoCheck" DockPanel.Dock="Top" Margin="0,0,0,10" FontSize="11.5" Content="Check for updates automatically when NEX ORDER DESK starts"
+      <CheckBox x:Name="AutoCheck" DockPanel.Dock="Top" Margin="0,0,0,10" FontSize="11.5" Content="Check for updates automatically when PromoSys starts"
                 Checked="OnAutoCheckChanged" Unchecked="OnAutoCheckChanged"/>
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
         <Button x:Name="SkipBtn" Style="{StaticResource DlgButton}" Content="Skip this version" Click="OnSkip" Visibility="Collapsed"/>

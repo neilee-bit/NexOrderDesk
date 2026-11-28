@@ -59,6 +59,11 @@ namespace NexOrderDeskSetup
             }
         }
 
+        /// <summary>Tag prefix of this app's releases ("promosys-v"), or "" = the repository's latest release.</summary>
+        public static string TagPrefix =>
+            (typeof(SetupInfo).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .FirstOrDefault(a => a.Key == "UpdateTagPrefix")?.Value ?? "").Trim();
+
         /// <summary>owner/repo of the GitHub releases, or "" when not configured.</summary>
         public static string Repository
         {
@@ -74,7 +79,7 @@ namespace NexOrderDeskSetup
             }
         }
 
-        public static string WorkFolder => Path.Combine(Path.GetTempPath(), "NexOrderDesk_Setup");
+        public static string WorkFolder => Path.Combine(Path.GetTempPath(), "PromoSys_Setup");
         public static string LogFile => Path.Combine(WorkFolder, "install.log");
     }
 
@@ -88,25 +93,26 @@ namespace NexOrderDeskSetup
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var c = new HttpClient(new HttpClientHandler { AllowAutoRedirect = true, MaxAutomaticRedirections = 10 })
             { Timeout = TimeSpan.FromMinutes(30) };
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("NexOrderDesk-Setup/" + (SetupInfo.Version.Length > 0 ? SetupInfo.Version : "1.0"));
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("PromoSys-Setup/" + (SetupInfo.Version.Length > 0 ? SetupInfo.Version : "1.0"));
             return c;
         }
 
         public static async Task<ReleaseManifest> GetManifestAsync(CancellationToken ct)
         {
             var repo = SetupInfo.Repository;
-            if (repo.Length == 0) throw new SetupException("This setup was built without a GitHub repository, so it cannot download NEX ORDER DESK. Use the offline setup instead.");
+            if (repo.Length == 0) throw new SetupException("This setup was built without a GitHub repository, so it cannot download PromoSys Demo. Use the offline setup instead.");
             var url = "https://github.com/" + repo + "/releases/latest/download/update.json";
             string json;
             try
             {
+                if (SetupInfo.TagPrefix.Length > 0) url = await FindTaggedManifestAsync(repo, SetupInfo.TagPrefix, ct).ConfigureAwait(false);
                 using (var cts = CancellationTokenSource.CreateLinkedTokenSource(ct))
                 {
                     cts.CancelAfter(TimeSpan.FromSeconds(30));
                     using (var resp = await Http.GetAsync(url, cts.Token).ConfigureAwait(false))
                     {
                         if (resp.StatusCode == HttpStatusCode.NotFound)
-                            throw new SetupException("No version of NEX ORDER DESK has been published on GitHub yet.");
+                            throw new SetupException("No version of PromoSys Demo has been published on GitHub yet.");
                         if (!resp.IsSuccessStatusCode)
                             throw new SetupException("GitHub answered " + (int)resp.StatusCode + ". Please try again in a few minutes.");
                         json = (await resp.Content.ReadAsStringAsync().ConfigureAwait(false)).TrimStart('﻿');
@@ -133,6 +139,34 @@ namespace NexOrderDeskSetup
             catch (Exception) { throw new SetupException("The release information on GitHub (update.json) could not be read."); }
         }
 
+        [DataContract]
+        private sealed class GhRelease
+        {
+            [DataMember(Name = "tag_name")] public string TagName { get; set; }
+            [DataMember(Name = "draft")] public bool Draft { get; set; }
+        }
+
+        /// <summary>update.json of the newest non-draft release whose tag starts with the prefix (PromoSys pre-releases).</summary>
+        private static async Task<string> FindTaggedManifestAsync(string repo, string prefix, CancellationToken ct)
+        {
+            using (var req = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/" + repo + "/releases?per_page=30"))
+            {
+                req.Headers.Accept.ParseAdd("application/vnd.github+json");
+                using (var resp = await Http.SendAsync(req, ct).ConfigureAwait(false))
+                {
+                    if (!resp.IsSuccessStatusCode)
+                        throw new SetupException("GitHub answered " + (int)resp.StatusCode + ". Please try again in a few minutes.");
+                    var bytes = await resp.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                    var ser = new DataContractJsonSerializer(typeof(GhRelease[]));
+                    GhRelease[] list;
+                    using (var ms = new MemoryStream(bytes)) list = (GhRelease[])ser.ReadObject(ms);
+                    var hit = (list ?? new GhRelease[0]).FirstOrDefault(r => r != null && !r.Draft && (r.TagName ?? "").StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+                    if (hit == null) throw new SetupException("No version of PromoSys Demo has been published on GitHub yet.");
+                    return "https://github.com/" + repo + "/releases/download/" + Uri.EscapeDataString(hit.TagName) + "/update.json";
+                }
+            }
+        }
+
         /// <summary>Downloads and verifies the installer; returns the path of the verified .msi.</summary>
         public static async Task<string> DownloadAsync(ReleaseFile f, IProgress<(long done, long total)> progress, CancellationToken ct)
         {
@@ -140,14 +174,14 @@ namespace NexOrderDeskSetup
             var expected = "https://github.com/" + repo + "/releases/download/";
             if (string.IsNullOrEmpty(f.DownloadUrl) || !Uri.TryCreate(f.DownloadUrl, UriKind.Absolute, out var u) ||
                 u.Scheme != Uri.UriSchemeHttps || !f.DownloadUrl.StartsWith(expected, StringComparison.OrdinalIgnoreCase))
-                throw new SetupException("The installer address is not an official NEX ORDER DESK release - setup stopped.");
+                throw new SetupException("The installer address is not an official PromoSys Demo release - setup stopped.");
             var sha = (f.Sha256 ?? "").Trim();
             if (sha.Length != 64 || !sha.All(Uri.IsHexDigit))
                 throw new SetupException("The release has no valid SHA256 checksum - setup stopped.");
 
             var name = Path.GetFileName(f.FileName ?? "");
             if (name.Length == 0 || !name.EndsWith(".msi", StringComparison.OrdinalIgnoreCase) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                name = "NexOrderDesk_Setup.msi";
+                name = "PromoSys_Setup.msi";
 
             Directory.CreateDirectory(SetupInfo.WorkFolder);
             var final = Path.Combine(SetupInfo.WorkFolder, name);
@@ -229,7 +263,7 @@ namespace NexOrderDeskSetup
         public static string Extract(IProgress<(long done, long total)> progress)
         {
             Directory.CreateDirectory(SetupInfo.WorkFolder);
-            var path = Path.Combine(SetupInfo.WorkFolder, "NexOrderDesk_Setup.msi");
+            var path = Path.Combine(SetupInfo.WorkFolder, "PromoSys_Setup.msi");
             Online.TryDelete(path);
             using (var src = typeof(Payload).Assembly.GetManifestResourceStream(Name))
             using (var dst = File.Create(path))

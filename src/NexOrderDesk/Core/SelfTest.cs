@@ -13,12 +13,12 @@ using NexOrderDesk.Views.Sections;
 namespace NexOrderDesk.Core;
 
 /// <summary>
-/// Automatic check of the order sheet, used by the GitHub test build:  NexOrderDesk.exe --selftest result.txt
+/// Automatic check of the order sheet, used by the GitHub test build:  PromoSys.exe --selftest result.txt
 /// It builds real order sheets (the same views the app shows), fills them, submits them (which saves the PDF exactly like
 /// a user's Submit) and checks what is on the sheet. Writes one line per check; exit code 0 = all passed.
 /// Nothing is shown on screen and no window opens.
 /// </summary>
-public static class SelfTest
+public static partial class SelfTest
 {
     private static readonly StringBuilder Log = new();
     private static int _failed, _passed;
@@ -56,10 +56,14 @@ public static class SelfTest
             Step("no cut-off text"); NoClipping(s);
             Step("customers"); Customers(s);
             Step("customer box"); CustomerBoxUi(s);
+            Step("promosys: sheet snapshot"); PromoSnapshot(s);
+            Step("promosys: marketing layout"); PromoMarketing(s);
+            Step("promosys: clerk review"); PromoReview(s);
+            Step("promosys: workflow rules"); PromoWorkflow();
             Step("done");
         }
         catch (Exception ex) { Fail("unexpected error: " + ex); }
-        Log.Insert(0, $"NEX ORDER DESK {AppInfo.Version} self-test: {_passed} passed, {_failed} failed\n");
+        Log.Insert(0, $"{AppInfo.Title} ({AppInfo.Version}) self-test: {_passed} passed, {_failed} failed\n");
         try { File.WriteAllText(resultFile, Log.ToString()); } catch { }
         return _failed == 0 ? 0 : 1;
     }

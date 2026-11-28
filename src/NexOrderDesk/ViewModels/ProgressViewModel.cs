@@ -1,0 +1,296 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Input;
+using NexOrderDesk.Cloud;
+using NexOrderDesk.Core;
+namespace NexOrderDesk.ViewModels;
+
+/// <summary>Order Progress dashboard: All Orders (ongoing) / Completed Orders, filters, counts, quick "done" buttons.</summary>
+public sealed class ProgressViewModel : ObservableObject
+{
+    private List<OrderRow> _all = new();
+    private bool _completedView;
+    private string _filter = "all", _search = "";
+    private bool _busy;
+
+    public ProgressViewModel()
+    {
+        ShowAllCommand = new RelayCommand(_ => CompletedView = false);
+        ShowCompletedCommand = new RelayCommand(_ => CompletedView = true);
+        FilterCommand = new RelayCommand(p => { if (p is string f) Filter = f; });
+        OpenCommand = new RelayCommand(p => { if (p is ProgressItem i) OpenDetail?.Invoke(i.Row); });
+        DoneCommand = new RelayCommand(async p => { if (p is ProgressItem i) await MarkDoneAsync(i); }, _ => !_busy);
+        SearchCommand = new RelayCommand(async _ => await OpenByNumberAsync());
+    }
+
+    /// <summary>Opens the order detail (set by the main window).</summary>
+    public Action<OrderRow>? OpenDetail { get; set; }
+    /// <summary>Asks the main window to reload everything (after a stage was marked done).</summary>
+    public Func<Task>? Reload { get; set; }
+
+    public ObservableCollection<ProgressItem> Items { get; } = new();
+    public ICommand ShowAllCommand { get; }
+    public ICommand ShowCompletedCommand { get; }
+    public ICommand FilterCommand { get; }
+    public ICommand OpenCommand { get; }
+    public ICommand DoneCommand { get; }
+    public ICommand SearchCommand { get; }
+
+    public bool CompletedView
+    {
+        get => _completedView;
+        set { if (Set(ref _completedView, value)) { OnPropertyChanged(nameof(AllView)); Rebuild(); } }
+    }
+    public bool AllView { get => !_completedView; set => CompletedView = !value; }
+
+    /// <summary>all, delayed, due, awaiting, mine.</summary>
+    public string Filter
+    {
+        get => _filter;
+        set
+        {
+            if (!Set(ref _filter, value ?? "all")) return;
+            foreach (var n in new[] { nameof(FilterAll), nameof(FilterDelayed), nameof(FilterDue), nameof(FilterAwaiting), nameof(FilterMine) }) OnPropertyChanged(n);
+            Rebuild();
+        }
+    }
+    // settable for two-way radio buttons (filter chips)
+    public bool FilterAll { get => _filter == "all"; set { if (value) Filter = "all"; } }
+    public bool FilterDelayed { get => _filter == "delayed"; set { if (value) Filter = "delayed"; } }
+    public bool FilterDue { get => _filter == "due"; set { if (value) Filter = "due"; } }
+    public bool FilterAwaiting { get => _filter == "awaiting"; set { if (value) Filter = "awaiting"; } }
+    public bool FilterMine { get => _filter == "mine"; set { if (value) Filter = "mine"; } }
+    /// <summary>"My section" only makes sense for accounts that complete production sections.</summary>
+    public bool ShowMineFilter => AppSession.User?.StagePermissions.Count > 0;
+
+    public string SearchText { get => _search; set { if (Set(ref _search, value ?? "")) Rebuild(); } }
+
+    // ---- counts (KPI strip)
+    public int OngoingCount { get; private set; }
+    public int DelayedCount { get; private set; }
+    public int DueSoonCount { get; private set; }
+    public int AwaitingCount { get; private set; }
+    public int CompletedCount { get; private set; }
+    public int MineCount { get; private set; }
+    public bool IsEmpty => Items.Count == 0;
+    public string EmptyText => _all.Count == 0
+        ? "No orders in production yet. Approved orders appear here automatically."
+        : _completedView ? "No completed orders match." : "No ongoing orders match this filter.";
+
+    private string _signature = "";
+
+    /// <summary>New data from the server. The list is only rebuilt when something changed (keeps the scroll position).</summary>
+    public void Update(List<OrderRow> approved)
+    {
+        var sig = DateTime.Today.ToString("yyyyMMdd") + "|" + string.Join(";", approved.Select(r => r.Id + "@" + r.UpdatedAt.UtcTicks));
+        _all = approved;
+        if (sig == _signature) return;
+        _signature = sig;
+        Rebuild();
+    }
+
+    public void Rebuild()
+    {
+        var me = AppSession.User;
+        var today = DateTime.Today;
+        var items = _all.Select(r => new ProgressItem(r, me, today)).ToList();
+        var ongoing = items.Where(i => !i.Row.IsCompleted).ToList();
+        OngoingCount = ongoing.Count;
+        DelayedCount = ongoing.Count(i => i.Health == OrderHealth.Delayed);
+        DueSoonCount = ongoing.Count(i => i.Health == OrderHealth.DueSoon);
+        AwaitingCount = ongoing.Count(i => i.Row.ProductionStatus == "awaiting_final");
+        CompletedCount = items.Count - ongoing.Count;
+        MineCount = ongoing.Count(i => i.CanAct);
+
+        IEnumerable<ProgressItem> view;
+        if (_completedView)
+            view = items.Where(i => i.Row.IsCompleted).OrderByDescending(i => i.Row.CompletedAt);
+        else
+        {
+            view = ongoing.Where(i => _filter switch
+            {
+                "delayed" => i.Health == OrderHealth.Delayed,
+                "due" => i.Health == OrderHealth.DueSoon,
+                "awaiting" => i.Row.ProductionStatus == "awaiting_final",
+                "mine" => i.CanAct,
+                _ => true
+            })
+            // most urgent first: delayed, then by delivery date, then oldest approval
+            .OrderBy(i => i.Health == OrderHealth.Delayed ? 0 : 1)
+            .ThenBy(i => i.Row.DeliveryDate ?? DateTime.MaxValue)
+            .ThenBy(i => i.Row.ApprovedAt);
+        }
+        var q = _search.Trim();
+        if (q.Length > 0)
+            view = view.Where(i => i.Row.OrderNumber.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                || i.Row.OrderName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                || i.Row.Customer.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                || i.Row.CustomerNumber.Contains(q, StringComparison.OrdinalIgnoreCase));
+
+        Items.Clear();
+        foreach (var i in view) Items.Add(i);
+        foreach (var n in new[] { nameof(OngoingCount), nameof(DelayedCount), nameof(DueSoonCount), nameof(AwaitingCount),
+                     nameof(CompletedCount), nameof(MineCount), nameof(IsEmpty), nameof(EmptyText), nameof(ShowMineFilter) })
+            OnPropertyChanged(n);
+    }
+
+    /// <summary>Enter in the search box: open the order with exactly this number (also completed ones).</summary>
+    private async Task OpenByNumberAsync()
+    {
+        var q = _search.Trim();
+        if (q.Length == 0) return;
+        var row = _all.FirstOrDefault(r => r.OrderNumber.Equals(q, StringComparison.OrdinalIgnoreCase));
+        if (row == null && AppSession.IsOnline)
+        {
+            try { row = await PromoApi.Instance.FindApprovedByNumberAsync(q); } catch (CloudException) { }
+        }
+        if (row != null) OpenDetail?.Invoke(row);
+        else if (Items.Count == 1) OpenDetail?.Invoke(Items[0].Row);
+        else if (Items.Count == 0) MessageBox.Show(Application.Current.MainWindow, $"No order #{q} in production.", AppInfo.ProductName);
+    }
+
+    private async Task MarkDoneAsync(ProgressItem i)
+    {
+        if (i.ActionStage == null || _busy) return;
+        var done = Workflow.DoneFromCurrent(i.Row.CurrentStage, i.Row.ProductionStatus);
+        var also = Workflow.Completes(i.ActionStage, done).Skip(1).Select(Workflow.NameOf).ToList();
+        var what = i.ActionStage == Workflow.FinalApproval
+            ? $"Give the final approval for order #{i.OrderNumber}?\n\nThe order is then completed."
+            : $"Mark \"{Workflow.NameOf(i.ActionStage)}\" as done for order #{i.OrderNumber}?" +
+              (also.Count > 0 ? $"\n\n{string.Join(", ", also)} is completed automatically too." : "");
+        if (MessageBox.Show(Application.Current.MainWindow, what, AppInfo.ProductName, MessageBoxButton.OKCancel, MessageBoxImage.Question)
+            != MessageBoxResult.OK) return;
+        _busy = true;
+        try
+        {
+            await PromoApi.Instance.CompleteStageAsync(i.Id, i.ActionStage);
+            if (Reload != null) await Reload();
+        }
+        catch (CloudException ex) { MessageBox.Show(Application.Current.MainWindow, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+        finally { _busy = false; CommandManager.InvalidateRequerySuggested(); }
+    }
+}
+
+/// <summary>One order's complete progress history (opened by clicking an order or typing its number).</summary>
+public sealed class OrderDetailViewModel : ObservableObject
+{
+    private OrderRow _row;
+    private List<StageRow> _stages = new();
+    private List<OrderEvent> _history = new();
+    private List<DocumentRow> _docs = new();
+    private bool _busy;
+    private string _message = "";
+
+    public OrderDetailViewModel(OrderRow row)
+    {
+        _row = row;
+        CompleteCommand = new RelayCommand(async p => { if (p is StageRow s) await CompleteAsync(s); }, _ => !_busy);
+        UndoCommand = new RelayCommand(async _ => await UndoAsync(), _ => !_busy && IsAdmin);
+        OpenPdfCommand = new RelayCommand(async p => await OpenPdfAsync(p as DocumentRow), _ => _docs.Count > 0 || !string.IsNullOrEmpty(_row.PdfPath));
+        RefreshCommand = new RelayCommand(async _ => await LoadAsync());
+    }
+
+    public event EventHandler? Changed;
+    public OrderRow Row => _row;
+    public string OrderNumber => _row.OrderNumber;
+    public string OrderName => _row.OrderName.Length > 0 ? _row.OrderName : _row.OrderTypeName;
+    public string Customer => _row.Customer.Length > 0 ? _row.Customer : "—";
+    public string CustomerNumber => _row.CustomerNumber.Length > 0 ? _row.CustomerNumber : "—";
+    public string Coordinator => _row.Coordinator.Length > 0 ? _row.Coordinator : "—";
+    public string TypeName => _row.OrderTypeName;
+    public string DeliveryText => TimeText.Date(_row.DeliveryDate);
+    public string ApprovedText => _row.ApprovedAt != null ? $"{TimeText.Full(_row.ApprovedAt)}  ·  {_row.ApprovedByName}" : "—";
+    public string StatusText => _row.IsCompleted ? $"Completed {TimeText.Full(_row.CompletedAt)}" : "Now at: " + Workflow.NameOf(_row.CurrentStage);
+    public string HealthText => Workflow.HealthText(Workflow.Health(_row, DateTime.Today));
+    public System.Windows.Media.Brush HealthBrush => new ProgressItem(_row, null, DateTime.Today).HealthBrush;
+    public string ProgressText => $"{(int)Math.Round(Workflow.Progress(_row.CurrentStage, _row.ProductionStatus) * 100)} %";
+    public double ProgressValue => Workflow.Progress(_row.CurrentStage, _row.ProductionStatus) * 100;
+    public IReadOnlyList<StageRow> Stages => _stages;
+    public IReadOnlyList<OrderEvent> History => _history;
+    public IReadOnlyList<DocumentRow> Documents => _docs;
+    public bool HasDocuments => _docs.Count > 0;
+    public bool IsAdmin => AppSession.IsAdmin;
+    public bool IsBusy { get => _busy; private set { if (Set(ref _busy, value)) CommandManager.InvalidateRequerySuggested(); } }
+    public string Message { get => _message; private set { if (Set(ref _message, value)) OnPropertyChanged(nameof(HasMessage)); } }
+    public bool HasMessage => _message.Length > 0;
+
+    public ICommand CompleteCommand { get; }
+    public ICommand UndoCommand { get; }
+    public ICommand OpenPdfCommand { get; }
+    public ICommand RefreshCommand { get; }
+
+    public async Task LoadAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            var api = PromoApi.Instance;
+            var row = (await api.OrderAsync(_row.Id)) ?? _row;
+            var events = await api.StageEventsAsync(_row.Id);
+            List<OrderEvent> history;
+            try { history = await api.OrderEventsAsync(_row.Id); } catch (CloudException) { history = new(); }
+            List<DocumentRow> docs;
+            try { docs = await api.DocumentsAsync(_row.Id); } catch (CloudException) { docs = new(); }
+            _row = row; _history = history; _docs = docs;
+            BuildStages(events);
+            Message = "";
+        }
+        catch (CloudException ex) { Message = ex.Message; }
+        finally { IsBusy = false; }
+        foreach (var n in new[] { nameof(Row), nameof(OrderNumber), nameof(OrderName), nameof(Customer), nameof(CustomerNumber), nameof(Coordinator),
+                     nameof(TypeName), nameof(DeliveryText), nameof(ApprovedText), nameof(StatusText), nameof(HealthText), nameof(HealthBrush),
+                     nameof(ProgressText), nameof(ProgressValue), nameof(Stages), nameof(History), nameof(Documents), nameof(HasDocuments) })
+            OnPropertyChanged(n);
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    private void BuildStages(List<StageEvent> events)
+    {
+        var me = AppSession.User;
+        var done = events.Select(e => e.StageKey).ToHashSet();
+        _stages = Workflow.Stages.Select(s =>
+        {
+            var e = events.FirstOrDefault(x => x.StageKey == s.Key);
+            string reason = "";
+            bool can = me != null && Workflow.CanComplete(me, s.Key, done, _row.ProductionStatus, out reason);
+            return new StageRow(s, e, s.Key == _row.CurrentStage && !_row.IsCompleted, can, e == null ? reason : "");
+        }).ToList();
+    }
+
+    private async Task CompleteAsync(StageRow s)
+    {
+        var done = _stages.Where(x => x.IsDone).Select(x => x.Stage.Key).ToHashSet();
+        var also = Workflow.Completes(s.Stage.Key, done).Skip(1).Select(Workflow.NameOf).ToList();
+        var q = s.Stage.Key == Workflow.FinalApproval
+            ? $"Give the final approval for order #{OrderNumber}? The order is then completed."
+            : $"Mark \"{s.Name}\" as done?" + (also.Count > 0 ? $"\n\n{string.Join(", ", also)} is completed automatically too." : "");
+        if (MessageBox.Show(Application.Current.MainWindow, q, AppInfo.ProductName, MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        IsBusy = true;
+        try { await PromoApi.Instance.CompleteStageAsync(_row.Id, s.Stage.Key); }
+        catch (CloudException ex) { Message = ex.Message; IsBusy = false; return; }
+        IsBusy = false;
+        await LoadAsync();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task UndoAsync()
+    {
+        if (MessageBox.Show(Application.Current.MainWindow, "Undo the most recent section of this order?", AppInfo.ProductName,
+                            MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        IsBusy = true;
+        try { await PromoApi.Instance.UndoLastStageAsync(_row.Id); }
+        catch (CloudException ex) { Message = ex.Message; IsBusy = false; return; }
+        IsBusy = false;
+        await LoadAsync();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task OpenPdfAsync(DocumentRow? d)
+    {
+        var path = d?.StoragePath ?? _docs.FirstOrDefault()?.StoragePath ?? _row.PdfPath;
+        if (string.IsNullOrEmpty(path)) return;
+        var name = d?.FileName ?? _docs.FirstOrDefault()?.FileName ?? $"Order_{_row.OrderNumber}.pdf";
+        try { await Services.CloudActions.OpenStoredFileAsync("documents", path, name); }
+        catch (Exception ex) { Message = ex.Message; }
+    }
+}

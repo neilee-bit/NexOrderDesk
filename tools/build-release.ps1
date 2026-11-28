@@ -1,11 +1,11 @@
 <#
-  NEX ORDER DESK - release builder (used by build_release.bat, build_msi.bat and the GitHub Actions workflow)
+  PromoSys Demo - release builder (used by build_release.bat, build_msi.bat and the GitHub Actions workflow)
 
   Produces in .\release\ :
-    NexOrderDesk_<ver>_Setup.msi        light installer (needs .NET 8 Desktop Runtime x64)
-    NexOrderDesk_<ver>_Setup_Full.msi   full installer  (self-contained, nothing else needed)
-    NexOrderDesk_Setup.exe              one-click setup (like Chrome): downloads the right MSI from GitHub and installs it
-    NexOrderDesk_Setup_Offline.exe      one-click setup with the full installer inside (no internet needed)
+    PromoSys_<ver>_Setup.msi        light installer (needs .NET 8 Desktop Runtime x64)
+    PromoSys_<ver>_Setup_Full.msi   full installer  (self-contained, nothing else needed)
+    PromoSys_Setup.exe              one-click setup (like Chrome): downloads the right MSI from GitHub and installs it
+    PromoSys_Setup_Offline.exe      one-click setup with the full installer inside (no internet needed)
     install.ps1                         PowerShell installer:  irm <release>/install.ps1 | iex
     update.json                         update manifest read by the installed app
     SHA256SUMS.txt                      checksums of the installers
@@ -22,7 +22,8 @@ param(
   [string]$NotesFile,                   # default: release-notes\v<ver>.md
   [string[]]$Variants = @('light', 'full'),
   [string]$ReleaseDate,                 # yyyy-MM-dd (default: today, UTC)
-  [switch]$SkipSetup                    # only the MSI files (build_msi.bat)
+  [switch]$SkipSetup,                   # only the MSI files (build_msi.bat)
+  [string]$TagPrefix                    # release tag prefix (default: Directory.Build.props UpdateTagPrefix, else 'v')
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -58,9 +59,11 @@ if ($Repository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' -or $Repository -e
   Write-Warning "UpdateRepository is '$Repository' - this build will NOT be able to check for online updates."
 }
 if (-not $ReleaseDate) { $ReleaseDate = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') }
-$tag = "v$Version"
+if (-not $TagPrefix) { $TagPrefix = Prop 'UpdateTagPrefix' }
+if (-not $TagPrefix) { $TagPrefix = 'v' }
+$tag = "$TagPrefix$Version"
 
-Write-Host "NEX ORDER DESK release $Version  (repo: $Repository, minimum supported: $MinimumVersion, variants: $($Variants -join ', '))"
+Write-Host "PromoSys Demo release $Version  (repo: $Repository, minimum supported: $MinimumVersion, variants: $($Variants -join ', '))"
 
 $out = Join-Path $root 'release'
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
@@ -85,7 +88,7 @@ function Get-MsiProperty([string]$path, [string]$prop) {
 
 $installers = [ordered]@{}
 foreach ($variant in $Variants) {
-  Step "Publishing NexOrderDesk.exe ($variant)"
+  Step "Publishing PromoSys.exe ($variant)"
   if (Test-Path 'installer\payload') { Remove-Item 'installer\payload' -Recurse -Force }
   $selfContained = if ($variant -eq 'full') { 'true' } else { 'false' }
   $pub = @('publish', $proj, '-c', 'Release', '-r', 'win-x64', '--self-contained', $selfContained, '-nologo',
@@ -95,8 +98,8 @@ foreach ($variant in $Variants) {
   if ($variant -eq 'full') { $pub += @('-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=true') }
   & dotnet @pub
   if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($variant)." }
-  $exe = 'installer\payload\NexOrderDesk.exe'
-  if (-not (Test-Path $exe)) { throw "NexOrderDesk.exe was not produced ($variant)." }
+  $exe = 'installer\payload\PromoSys.exe'
+  if (-not (Test-Path $exe)) { throw "PromoSys.exe was not produced ($variant)." }
   $exeVer = (Get-Item $exe).VersionInfo.ProductVersion
   if (-not $exeVer.StartsWith($Version)) { throw "Version check failed: exe says '$exeVer', expected '$Version'." }
   Sign $exe
@@ -108,7 +111,7 @@ foreach ($variant in $Variants) {
   $msi = Get-ChildItem 'installer\bin' -Recurse -Filter '*.msi' | Select-Object -First 1
   if (-not $msi) { throw "No MSI produced ($variant)." }
 
-  $name = if ($variant -eq 'full') { "NexOrderDesk_${Version}_Setup_Full.msi" } else { "NexOrderDesk_${Version}_Setup.msi" }
+  $name = if ($variant -eq 'full') { "PromoSys_${Version}_Setup_Full.msi" } else { "PromoSys_${Version}_Setup.msi" }
   $dest = Join-Path $out $name
   Copy-Item $msi.FullName $dest
   Sign $dest
@@ -140,8 +143,8 @@ function Build-Setup([string]$offlineMsi, [string]$destName) {
   if ($offlineMsi) { $b += "-p:OfflineMsi=$((Resolve-Path $offlineMsi).Path)" }
   & dotnet @b | Out-Host
   if ($LASTEXITCODE -ne 0) { throw "Setup build failed ($destName)." }
-  $built = 'installer\setupout\NexOrderDesk_Setup.exe'
-  if (-not (Test-Path $built)) { throw "NexOrderDesk_Setup.exe was not produced ($destName)." }
+  $built = 'installer\setupout\PromoSys_Setup.exe'
+  if (-not (Test-Path $built)) { throw "PromoSys_Setup.exe was not produced ($destName)." }
   $v = (Get-Item $built).VersionInfo.ProductVersion
   if (-not $v.StartsWith($Version)) { throw "Setup version check failed: '$v', expected '$Version'." }
   $dest = Join-Path $out $destName
@@ -155,23 +158,23 @@ function Build-Setup([string]$offlineMsi, [string]$destName) {
 $setups = [ordered]@{}
 if (-not $SkipSetup) {
   Step 'Building the one-click setup (online)'
-  $p = Build-Setup $null 'NexOrderDesk_Setup.exe'
-  $setups['setup'] = FileEntry $p "https://github.com/$Repository/releases/download/$tag/NexOrderDesk_Setup.exe"
+  $p = Build-Setup $null 'PromoSys_Setup.exe'
+  $setups['setup'] = FileEntry $p "https://github.com/$Repository/releases/download/$tag/PromoSys_Setup.exe"
   if ($installers.Contains('full')) {
     Step 'Building the one-click setup (offline, full installer inside)'
-    $p = Build-Setup (Join-Path $out $installers['full'].fileName) 'NexOrderDesk_Setup_Offline.exe'
-    $setups['offlineSetup'] = FileEntry $p "https://github.com/$Repository/releases/download/$tag/NexOrderDesk_Setup_Offline.exe"
+    $p = Build-Setup (Join-Path $out $installers['full'].fileName) 'PromoSys_Setup_Offline.exe'
+    $setups['offlineSetup'] = FileEntry $p "https://github.com/$Repository/releases/download/$tag/PromoSys_Setup_Offline.exe"
   }
   $ps = (Get-Content (Join-Path $PSScriptRoot 'install.ps1') -Raw).Replace('__REPO__', $Repository)
   [IO.File]::WriteAllText((Join-Path $out 'install.ps1'), $ps, (New-Object System.Text.UTF8Encoding($false)))
 }
 
 Step 'Release notes'
-if (-not $NotesFile) { $NotesFile = "release-notes\$tag.md" }
+if (-not $NotesFile) { $NotesFile = "release-notes\v$Version.md" }
 if (Test-Path $NotesFile) { $notes = (Get-Content $NotesFile -Raw).Trim() }
 else {
   Write-Warning "$NotesFile not found - using a short default text."
-  $notes = "NEX ORDER DESK $Version`n`n- Improvements and fixes."
+  $notes = "PromoSys Demo $Version`n`n- Improvements and fixes."
 }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [IO.File]::WriteAllText((Join-Path $out 'RELEASE_NOTES.md'), $notes, $utf8)
@@ -183,7 +186,7 @@ $sums = (@($installers.Values) + @($setups.Values) | ForEach-Object { "$($_.sha2
 $main = if ($installers.Contains('light')) { $installers['light'] } else { $installers[@($installers.Keys)[0]] }
 $manifest = [ordered]@{
   schema                  = 1
-  app                     = 'NexOrderDesk'
+  app                     = 'PromoSys'
   version                 = $Version
   tag                     = $tag
   releaseDate             = $ReleaseDate

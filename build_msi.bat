@@ -1,8 +1,8 @@
 @echo off
 REM ============================================================================
-REM  NEX ORDER DESK - make one installer quickly (version from Directory.Build.props)
-REM    build_msi.bat        -> release\NexOrderDesk_<version>_Setup.msi       (light, 2-4 MB, needs .NET 8 Desktop Runtime)
-REM    build_msi.bat full   -> release\NexOrderDesk_<version>_Setup_Full.msi  (self-contained, 60-70 MB)
+REM  PromoSys Demo - make one installer quickly (version from Directory.Build.props)
+REM    build_msi.bat        -> release\PromoSys_<version>_Setup.msi       (light, 2-4 MB, needs .NET 8 Desktop Runtime)
+REM    build_msi.bat full   -> release\PromoSys_<version>_Setup_Full.msi  (self-contained, 60-70 MB)
 REM  For a complete online release (both MSIs + update.json) use build_release.bat
 REM ============================================================================
 cd /d "%~dp0"

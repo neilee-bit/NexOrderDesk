@@ -1,4 +1,4 @@
-# NEX ORDER DESK - test build (no release is made)
+# PromoSys Demo - test build (no release is made)
 #
 # Runs on every push to a branch (not on version tags - those use release.yml) and can be started by hand.
 # On a clean Windows PC in GitHub's cloud it:
@@ -51,7 +51,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: NexOrderDesk-test-build
+          name: PromoSys-test-build
           path: |
             release/*
             build.log
@@ -60,29 +60,29 @@ jobs:
       - name: Install with the offline setup (like a user)
         shell: pwsh
         run: |
-          $userData = Join-Path $env:LOCALAPPDATA 'NexOrderDesk'
+          $userData = Join-Path $env:LOCALAPPDATA 'PromoSys'
           New-Item -ItemType Directory -Force -Path $userData | Out-Null
           Set-Content (Join-Path $userData 'keep-me.txt') 'user data must survive install, update and uninstall'
-          $p = Start-Process release/NexOrderDesk_Setup_Offline.exe -ArgumentList '/auto', '/nolaunch' -Wait -PassThru
-          $errFile = Join-Path $env:TEMP 'NexOrderDesk_Setup\setup-error.txt'
+          $p = Start-Process release/PromoSys_Setup_Offline.exe -ArgumentList '/auto', '/nolaunch' -Wait -PassThru
+          $errFile = Join-Path $env:TEMP 'PromoSys_Setup\setup-error.txt'
           if ($p.ExitCode -ne 0) {
             $msg = if (Test-Path $errFile) { Get-Content $errFile -Raw } else { 'no message' }
             Write-Host "::error title=Offline setup failed (exit $($p.ExitCode))::$msg"
             exit 1
           }
-          $exe = Join-Path $env:ProgramFiles 'NEX ORDER DESK\NexOrderDesk.exe'
-          if (-not (Test-Path $exe)) { Write-Host "::error::NexOrderDesk.exe not installed"; exit 1 }
+          $exe = Join-Path $env:ProgramFiles 'PromoSys Demo\PromoSys.exe'
+          if (-not (Test-Path $exe)) { Write-Host "::error::PromoSys.exe not installed"; exit 1 }
           $v = (Get-Item $exe).VersionInfo.ProductVersion
-          $folder = (Get-ItemProperty 'HKLM:\Software\Promotees\NexOrderDesk' -ErrorAction SilentlyContinue).InstallFolder
-          $lnk = Test-Path (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'NEX ORDER DESK.lnk')
-          $lnk2 = Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'NEX ORDER DESK.lnk')
+          $folder = (Get-ItemProperty 'HKLM:\Software\Promotees\PromoSys' -ErrorAction SilentlyContinue).InstallFolder
+          $lnk = Test-Path (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'PromoSys Demo.lnk')
+          $lnk2 = Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'PromoSys Demo.lnk')
           Write-Host "::notice title=Offline setup OK::installed $v to $folder  (desktop shortcut: $($lnk -or $lnk2))"
 
       - name: Start the installed app
         shell: pwsh
         run: |
-          $exe = Join-Path $env:ProgramFiles 'NEX ORDER DESK\NexOrderDesk.exe'
-          $log = Join-Path $env:LOCALAPPDATA 'NexOrderDesk\error_log.txt'
+          $exe = Join-Path $env:ProgramFiles 'PromoSys Demo\PromoSys.exe'
+          $log = Join-Path $env:LOCALAPPDATA 'PromoSys\error_log.txt'
           if (Test-Path $log) { Remove-Item $log }
           $p = Start-Process $exe -PassThru
           Start-Sleep -Seconds 15
@@ -98,7 +98,7 @@ jobs:
       - name: Self-test of the order sheet (coordinator, Print/PDF, sizes, customers)
         shell: pwsh
         run: |
-          $exe = Join-Path $env:ProgramFiles 'NEX ORDER DESK\NexOrderDesk.exe'
+          $exe = Join-Path $env:ProgramFiles 'PromoSys Demo\PromoSys.exe'
           $out = Join-Path $env:TEMP 'selftest.txt'
           $p = Start-Process $exe -ArgumentList '--selftest', "`"$out`"" -PassThru
           $finished = $p.WaitForExit(150000)
@@ -117,7 +117,7 @@ jobs:
               foreach ($t in $texts) { if ($t.Current.Name) { $diag += "   $($t.Current.ControlType.ProgrammaticName): $($t.Current.Name -replace "`r?`n", ' / ')" } }
             }
             } catch { $diag += "window scan failed: $_" }
-            $log = Join-Path $env:LOCALAPPDATA 'NexOrderDesk\error_log.txt'
+            $log = Join-Path $env:LOCALAPPDATA 'PromoSys\error_log.txt'
             if (Test-Path $log) { $diag += '--- error_log.txt'; $diag += (Get-Content $log -Tail 30) }
             Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-6) } -ErrorAction SilentlyContinue |
               Where-Object { $_.ProviderName -in '.NET Runtime', 'Application Error', 'Windows Error Reporting' } |
@@ -173,16 +173,16 @@ jobs:
             Write-Host "::error title=MSI reinstall failed ($($p.ExitCode))::$tail"; exit 1
           }
           $entries = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-                       Where-Object { $_.DisplayName -eq 'NEX ORDER DESK' })
-          if ($entries.Count -ne 1) { Write-Host "::error::Expected one 'NEX ORDER DESK' entry in Apps, found $($entries.Count)"; exit 1 }
+                       Where-Object { $_.DisplayName -eq 'PromoSys Demo' })
+          if ($entries.Count -ne 1) { Write-Host "::error::Expected one 'PromoSys Demo' entry in Apps, found $($entries.Count)"; exit 1 }
           Write-Host "::notice title=Upgrade path OK::one entry in Apps, version $($entries[0].DisplayVersion)"
 
       - name: Try the online setup
         shell: pwsh
         run: |
-          $errFile = Join-Path $env:TEMP 'NexOrderDesk_Setup\setup-error.txt'
+          $errFile = Join-Path $env:TEMP 'PromoSys_Setup\setup-error.txt'
           if (Test-Path $errFile) { Remove-Item $errFile }
-          $p = Start-Process release/NexOrderDesk_Setup.exe -ArgumentList '/auto', '/nolaunch' -Wait -PassThru
+          $p = Start-Process release/PromoSys_Setup.exe -ArgumentList '/auto', '/nolaunch' -Wait -PassThru
           $msg = if (Test-Path $errFile) { Get-Content $errFile -Raw } else { 'installed the newest published release' }
           if ($p.ExitCode -gt 1) { Write-Host "::error title=Online setup crashed ($($p.ExitCode))::$msg"; exit 1 }
           Write-Host "::notice title=Online setup (exit $($p.ExitCode))::$msg"
@@ -191,10 +191,10 @@ jobs:
         shell: pwsh
         run: |
           $e = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-               Where-Object { $_.DisplayName -eq 'NEX ORDER DESK' } | Select-Object -First 1
+               Where-Object { $_.DisplayName -eq 'PromoSys Demo' } | Select-Object -First 1
           $code = $e.PSChildName
           $p = Start-Process msiexec.exe -ArgumentList '/x', $code, '/qn', '/norestart' -Wait -PassThru
           if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { Write-Host "::error::Uninstall failed ($($p.ExitCode))"; exit 1 }
-          if (Test-Path (Join-Path $env:ProgramFiles 'NEX ORDER DESK\NexOrderDesk.exe')) { Write-Host "::error::Program file left behind"; exit 1 }
-          if (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'NexOrderDesk\keep-me.txt'))) { Write-Host "::error::User data was deleted"; exit 1 }
+          if (Test-Path (Join-Path $env:ProgramFiles 'PromoSys Demo\PromoSys.exe')) { Write-Host "::error::Program file left behind"; exit 1 }
+          if (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'PromoSys\keep-me.txt'))) { Write-Host "::error::User data was deleted"; exit 1 }
           Write-Host "::notice title=Uninstall OK::program removed, user data kept"

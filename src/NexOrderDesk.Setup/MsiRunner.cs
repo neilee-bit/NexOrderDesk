@@ -11,7 +11,7 @@ namespace NexOrderDeskSetup
 {
     /// <summary>
     /// Runs the MSI through Windows Installer with no Windows Installer windows of its own; progress is reported to our
-    /// window instead (the same technique branded installers use). A full verbose log is written to %TEMP%\NexOrderDesk_Setup.
+    /// window instead (the same technique branded installers use). A full verbose log is written to %TEMP%\PromoSys_Setup.
     /// </summary>
     public static class MsiRunner
     {
@@ -147,7 +147,7 @@ namespace NexOrderDeskSetup
                 case 1602: return "The installation was cancelled. Nothing was changed.";
                 case 1618: return "Another program is being installed right now. Wait until it has finished, then press Try again.";
                 case 1625: case 1643: return "Windows blocked the installation because of a security policy on this PC. Ask your IT administrator.";
-                case 1638: return "Another version of NEX ORDER DESK is installed that cannot be replaced automatically. Remove it in Settings > Apps, then run this setup again.";
+                case 1638: return "Another version of PromoSys Demo is installed that cannot be replaced automatically. Remove it in Settings > Apps, then run this setup again.";
                 case 1612: case 1620: return "The installer file could not be opened. Download the setup again.";
                 case 112: case 1601: return "Not enough free disk space or Windows Installer is not available.";
                 default:
@@ -173,10 +173,10 @@ namespace NexOrderDeskSetup
             catch { return false; }
         }
 
-        /// <summary>Running NEX ORDER DESK windows (they must be closed so the program file can be replaced).</summary>
+        /// <summary>Running PromoSys Demo windows (they must be closed so the program file can be replaced).</summary>
         public static bool AppRunning()
         {
-            var ps = Process.GetProcessesByName("NexOrderDesk");
+            var ps = Process.GetProcessesByName("PromoSys");
             foreach (var p in ps) p.Dispose();
             return ps.Length > 0;
         }
@@ -189,7 +189,7 @@ namespace NexOrderDeskSetup
             return false;
         }
 
-        /// <summary>Version of the installed NEX ORDER DESK, or null when it is not installed.</summary>
+        /// <summary>Version of the installed PromoSys Demo, or null when it is not installed.</summary>
         public static Version InstalledVersion()
         {
             try
@@ -203,18 +203,18 @@ namespace NexOrderDeskSetup
             catch { return null; }
         }
 
-        /// <summary>Where the installed NexOrderDesk.exe is (the MSI records the folder it used).</summary>
+        /// <summary>Where the installed PromoSys.exe is (the MSI records the folder it used).</summary>
         public static string InstalledExe()
         {
             try
             {
                 using (var hk = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
-                using (var k = hk.OpenSubKey(@"Software\Promotees\NexOrderDesk"))
+                using (var k = hk.OpenSubKey(@"Software\Promotees\PromoSys"))
                 {
                     var dir = k?.GetValue("InstallFolder") as string;
                     if (!string.IsNullOrWhiteSpace(dir))
                     {
-                        var exe = Path.Combine(dir.Trim(), "NexOrderDesk.exe");
+                        var exe = Path.Combine(dir.Trim(), "PromoSys.exe");
                         if (File.Exists(exe)) return exe;
                     }
                 }
@@ -222,7 +222,7 @@ namespace NexOrderDeskSetup
             catch { }
             var pf = Environment.GetEnvironmentVariable("ProgramW6432");
             if (string.IsNullOrEmpty(pf)) pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            var def = Path.Combine(pf, "NEX ORDER DESK", "NexOrderDesk.exe");
+            var def = Path.Combine(pf, "PromoSys Demo", "PromoSys.exe");
             return File.Exists(def) ? def : null;
         }
 

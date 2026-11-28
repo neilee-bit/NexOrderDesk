@@ -11,7 +11,7 @@ using NexOrderDesk.Services;
 namespace NexOrderDesk.ViewModels;
 
 /// <summary>All editable data of one open order sheet (one tab).</summary>
-public class OrderViewModel : ObservableObject
+public partial class OrderViewModel : ObservableObject
 {
     private readonly SettingsService _s;
     private bool _busy; private int _seq;
@@ -122,14 +122,15 @@ public class OrderViewModel : ObservableObject
         // submitted sheet / print / PDF: size columns without any quantity are left out; the others share the width
         SizeColumnsView = new ListCollectionView(SizeColumns) { Filter = o => IsEditable || o is not SizeColumn c || c.HasData || !SizeColumns.Any(x => x.HasData) };
 
-        FlipCommand = new RelayCommand(_ => IsBackSide = !IsBackSide);
+        FlipCommand = new RelayCommand(_ => { if (IsAdvanceSide) IsAdvanceSide = false; else IsBackSide = !IsBackSide; });
         // Print / PDF only for submitted orders (the buttons are hidden while the order is being created or edited)
         PrintCommand = new RelayCommand(_ => { if (CanOutput()) Views.PrintPreviewWindow.Open(this, false); }, _ => !IsEditable);
         PdfCommand = new RelayCommand(_ => { if (CanOutput()) Views.PrintPreviewWindow.Open(this, true); }, _ => !IsEditable);
         OpenDocumentsCommand = new RelayCommand(_ => SheetOutput.OpenFolder(LastPdfPath));
 
-        SubmitCommand = new RelayCommand(_ => Submit(), _ => IsEditable);
-        EditCommand = new RelayCommand(_ => IsEditable = true, _ => !IsEditable);
+        SubmitCommand = new RelayCommand(_ => Submit(), _ => IsEditable && !IsCloudBusy);
+        // PromoSys: an approved Marketing order is locked for Marketing (the Order Clerk can still correct it)
+        EditCommand = new RelayCommand(_ => IsEditable = true, _ => !IsEditable && !IsCloudBusy && !(IsMarketingSheet && CloudStatus == "approved"));
     }
 
     private bool CanOutput()
@@ -202,7 +203,9 @@ public class OrderViewModel : ObservableObject
     public void Detach() => Type.PropertyChanged -= OnTypeChanged;
 
     // ---- order info ----
-    public string OrderNumber { get => _orderNumber; set => Set(ref _orderNumber, value ?? ""); }
+    public string OrderNumber { get => _orderNumber; set { if (Set(ref _orderNumber, value ?? "")) OnOrderNumberChanged(); } }
+    partial void OnOrderNumberChanged();
+    partial void OnEditableChanged();
     public string LastOrderText => _s.LastOrderNumber > 0 ? $"Last order: {_s.LastOrderNumber}" : "Last order: –";
     public DateTime DeliveryDate
     {
@@ -661,6 +664,7 @@ public class OrderViewModel : ObservableObject
             BottomSizesView.Refresh(); OptionalSizesView.Refresh(); PrintMethodsView.Refresh(); ExtrasView.Refresh();
             FlagSizesView.Refresh(); JacketExtrasView.Refresh(); SizeColumnsView.Refresh(); RebuildPrintGrid();
             OnPropertyChanged(nameof(SizeRowCount)); OnPropertyChanged(nameof(ShowNoExtras)); OnPropertyChanged(nameof(ShowNoJacketExtras));
+            OnEditableChanged();
         }
     }
 
@@ -671,9 +675,14 @@ public class OrderViewModel : ObservableObject
     public bool IsBackSide
     {
         get => _isBack;
-        set { if (Set(ref _isBack, value)) { OnPropertyChanged(nameof(FlipText)); OnPropertyChanged(nameof(SheetHeight)); } }
+        set
+        {
+            if (!Set(ref _isBack, value)) return;
+            if (value && _isAdvance) IsAdvanceSide = false;
+            OnPropertyChanged(nameof(FlipText)); OnPropertyChanged(nameof(SheetHeight)); OnPropertyChanged(nameof(IsFrontSide));
+        }
     }
-    public string FlipText => _isBack ? "⇄  Flip to Front" : "⇄  Flip to Back";
+    public string FlipText => _isBack || _isAdvance ? "⇄  Flip to Front" : "⇄  Flip to Back";
     public ICommand FlipCommand { get; }
     public ICommand PrintCommand { get; }
     public ICommand PdfCommand { get; }
@@ -681,10 +690,10 @@ public class OrderViewModel : ObservableObject
     /// <summary>Runs <paramref name="render"/> with the sheet in its locked "output" state on the chosen side, then restores the live state.</summary>
     public T RenderAs<T>(bool backSide, Func<T> render)
     {
-        bool editable = _isEditable, back = _isBack;
-        IsEditable = false; IsBackSide = backSide;
+        bool editable = _isEditable, back = _isBack, advance = _isAdvance;
+        IsEditable = false; IsAdvanceSide = false; IsBackSide = backSide;
         try { return render(); }
-        finally { IsBackSide = back; IsEditable = editable; }
+        finally { IsBackSide = back; IsAdvanceSide = advance; IsEditable = editable; }
     }
     public ICommand SubmitCommand { get; }
     public ICommand EditCommand { get; }
@@ -695,6 +704,13 @@ public class OrderViewModel : ObservableObject
     /// </summary>
     private void Submit()
     {
+        // PromoSys: Marketing orders go to the Order Clerk online (no local PDF, no order number on the Marketing sheet)
+        if (IsMarketingSheet)
+        {
+            if (Cloud != null) _ = Cloud.SubmitMarketingAsync(this);
+            else ShowStatus("Sign in to send Marketing orders to the Order Clerk", 8);
+            return;
+        }
         if (int.TryParse(OrderNumber.Trim(), out var n)) _s.LastOrderNumber = n;
         Customer = Customer.Trim();
         _s.RememberCustomer(Customer);          // new customers are suggested next time
@@ -706,6 +722,8 @@ public class OrderViewModel : ObservableObject
             var path = SheetOutput.AutoSavePdf(this);
             if (path != null) { LastPdfPath = path; ShowStatus($"\u2714  Order #{OrderNumber} submitted", 6); }
             else ShowStatus($"\u2714  Order #{OrderNumber} submitted  \u2022  PDF could not be saved automatically (use PDF)", 10);
+            // PromoSys: signed in as Order Clerk -> the order goes into production online (or an approved order is updated)
+            if (Cloud != null) _ = Cloud.AfterLocalSubmitAsync(this);
         }), System.Windows.Threading.DispatcherPriority.Background);
     }
 }

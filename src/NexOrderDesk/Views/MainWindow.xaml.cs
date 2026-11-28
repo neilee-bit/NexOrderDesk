@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using NexOrderDesk.Cloud;
 using NexOrderDesk.Core;
 using NexOrderDesk.Services;
 using NexOrderDesk.ViewModels;
@@ -9,9 +10,21 @@ namespace NexOrderDesk.Views;
 
 public partial class MainWindow : Window
 {
-    public MainWindow() { InitializeComponent(); DataContext = new MainViewModel(); }
+    private readonly MainViewModel _vm;
+    private bool _signingOut;
 
-    private void OnNewType(object sender, RoutedEventArgs e) => AddToggle.IsChecked = false;
+    public MainWindow()
+    {
+        InitializeComponent();
+        _vm = new MainViewModel();
+        DataContext = _vm;
+        _vm.SessionEnded += (_, msg) => Dispatcher.BeginInvoke(new Action(() => SignOut(msg, ask: false)));
+    }
+
+    /// <summary>Set by App: called after sign-out to show the sign-in window again.</summary>
+    public Action<string?>? SignedOut { get; set; }
+    /// <summary>True while the window closes because of a sign-out (the app keeps running).</summary>
+    public bool IsSigningOut => _signingOut;
 
     // ---------------------------------------------------------------- online updates
     private UpdateCheckResult? _startupResult;
@@ -27,7 +40,7 @@ public partial class MainWindow : Window
             if (r.State != UpdateState.Available || r.Manifest == null) return;
             if (string.Equals(SettingsService.Instance.SkippedVersion, r.Manifest.Version, StringComparison.OrdinalIgnoreCase)) return;
             _startupResult = r;
-            UpdatePill.Content = $"\u2B06  Update {r.Manifest.Version} available";
+            UpdatePill.Content = $"⬆  Update {r.Manifest.Version} available";
             UpdatePill.Visibility = Visibility.Visible;
         }
         catch { /* no internet / GitHub unavailable: keep working silently */ }
@@ -37,30 +50,57 @@ public partial class MainWindow : Window
 
     private void OnCheckUpdates(object sender, RoutedEventArgs e) => UpdateWindow.Open();
 
-    private void OnManageTypes(object sender, RoutedEventArgs e)
+    // ---------------------------------------------------------------- account
+    private void OnAdmin(object sender, RoutedEventArgs e)
     {
-        AddToggle.IsChecked = false;
-        // open after the pop-up has closed
-        Dispatcher.BeginInvoke(new Action(() => (DataContext as MainViewModel)?.ManageTypesCommand.Execute(null)),
-                               System.Windows.Threading.DispatcherPriority.Background);
+        if (!AppSession.IsAdmin) return;
+        new AdminWindow { Owner = this }.ShowDialog();
+        _ = _vm.RefreshAsync();
     }
 
+    private void OnSignOut(object sender, RoutedEventArgs e) => SignOut(null, ask: true);
+
+    private void SignOut(string? message, bool ask)
+    {
+        if (_signingOut) return;
+        if (ask && _vm.HasUnsavedSheets &&
+            MessageBox.Show(this, "Sign out? Order sheets that are open and not submitted are closed without saving.", AppInfo.ProductName,
+                            MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        _signingOut = true;
+        _vm.Stop();
+        AppSession.SignOut();
+        var after = SignedOut;
+        Close();
+        after?.Invoke(message);
+    }
+
+    private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_signingOut) return;
+        if (_vm.HasUnsavedSheets &&
+            MessageBox.Show(this, "Close PromoSys? Order sheets that are open and not submitted are lost.", AppInfo.ProductName,
+                            MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) { e.Cancel = true; return; }
+        _vm.Stop();
+    }
+
+    // ---------------------------------------------------------------- keyboard
     // Ctrl+P opens Print / PDF. Ctrl+V:
     //  - typing in any text field (incl. a workspace text box) with text on the clipboard -> normal paste into that field
-    //  - a free workspace on screen (back side, DTF, flag artwork) -> pictures / text become movable objects there
+    //  - a free workspace on screen (back side, advance sheet, DTF, flag artwork) -> pictures / text become movable objects there
     //  - otherwise a picture goes to the selected image card (or the first empty one) on the front side
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        var tab = (DataContext as MainViewModel)?.SelectedTab;
+        if (!_vm.IsSheetsSection) return;                       // keys belong to the order sheets only
+        var tab = _vm.SelectedTab;
         bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
-        if (e.Key == Key.P && ctrl && tab != null) { tab.PrintCommand.Execute(null); e.Handled = true; return; }
+        if (e.Key == Key.P && ctrl && tab != null) { if (tab.ShowPrintPdf) tab.PrintCommand.Execute(null); e.Handled = true; return; }
         // Ctrl+N: new order (opens the order-type menu); Ctrl+Shift+N: new order of the same type as this tab
         if (e.Key == Key.N && ctrl)
         {
             e.Handled = true;
             bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
-            if (shift && tab != null && DataContext is MainViewModel vm) vm.NewOrderCommand.Execute(tab.Type);
-            else AddToggle.IsChecked = true;
+            if (shift && tab != null) _vm.NewOrderCommand.Execute(tab.Type);
+            else SheetsPane.OpenNewOrderMenu();
             return;
         }
         // Ctrl+C on a selected picture (front cards, back side, DTF, flags) copies it; in a text field it copies text as usual
@@ -70,20 +110,22 @@ public partial class MainWindow : Window
             if (FreeCanvasView.ActiveVisible()?.CopySelected() == true) e.Handled = true;
             return;
         }
-        if (e.Key != Key.V || !ctrl || tab?.IsEditable != true) return;
+        if (e.Key != Key.V || !ctrl || tab == null) return;
+        bool advanceEditable = tab.IsAdvanceSide && tab.FinanceEditable;
+        if (!tab.IsEditable && !advanceEditable) return;
         try
         {
-            bool hasImage = Services.ImageLoader.ClipboardHasImage();
+            bool hasImage = ImageLoader.ClipboardHasImage();
             bool inTextField = Keyboard.FocusedElement is TextBox;
             if (inTextField && !hasImage) return;                          // ordinary text paste
 
             var canvas = FreeCanvasView.ActiveVisible();
-            if (canvas != null && (!inTextField || FreeCanvasView.IsCanvasTextBox(Keyboard.FocusedElement) || !tab.IsGarment || tab.IsBackSide))
+            if (canvas != null && (!inTextField || FreeCanvasView.IsCanvasTextBox(Keyboard.FocusedElement) || !tab.IsGarment || tab.IsBackSide || tab.IsAdvanceSide))
             {
                 if (canvas.Paste()) e.Handled = true;
                 return;
             }
-            if (hasImage && !tab.IsBackSide && ImageUploadPanel.PasteFromClipboard()) e.Handled = true;
+            if (hasImage && tab.IsFrontSide && ImageUploadPanel.PasteFromClipboard()) e.Handled = true;
         }
         catch (System.Runtime.InteropServices.COMException) { /* clipboard busy */ }
     }

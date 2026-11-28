@@ -1,15 +1,17 @@
-# NEX ORDER DESK - build and release on GitHub
+# PromoSys Demo - build and release on GitHub (same repository as NEX ORDER DESK, own tag family)
 #
-# Push a version tag (git tag v2.7.1 && git push origin v2.7.1) and this workflow:
+# Push a PromoSys tag (git tag promosys-v0.1.0 && git push origin promosys-v0.1.0) and this workflow:
 #   1. builds the app (light + full)      2. builds both MSI installers + the one-click setups (online / offline)
 #   3. validates versions / MSI files
 #   4. makes SHA256 checksums             5. makes update.json (the manifest the app reads)
 #   6. uploads everything to a GitHub Release with the notes from release-notes/v<version>.md
-#   7. leaves the release as a DRAFT for you to check - press "Publish release" on GitHub.
+#   7. leaves the release as a DRAFT PRE-RELEASE for you to check - press "Publish release" on GitHub.
+#      PromoSys releases are always pre-releases, so NEX ORDER DESK keeps the repository's "latest" release and its
+#      installed apps never see PromoSys (and PromoSys only looks at promosys-v... releases).
 #      (Set the repository variable AUTO_PUBLISH = true to publish immediately.)
 #
 # Only PUBLISHED, non-draft releases are seen by the installed apps
-# (they read https://github.com/<owner>/<repo>/releases/latest/download/update.json).
+# (PromoSys finds the newest promosys-v... release through the GitHub API and reads its update.json).
 #
 # Optional: publish installers to a separate PUBLIC repository (keep the source private):
 #   repository variable RELEASES_REPO = owner/public-repo,  secret RELEASES_TOKEN = token with contents:write there.
@@ -18,11 +20,11 @@ name: Release
 
 on:
   push:
-    tags: ['v*.*.*']
+    tags: ['promosys-v*.*.*']
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Version to release, e.g. v2.7.1 (if the tag does not exist yet it is created on the chosen branch)'
+        description: 'PromoSys version to release, e.g. promosys-v0.1.1 (if the tag does not exist yet it is created on the chosen branch)'
         required: true
       msi_only:
         description: 'Only the .msi installers (no one-click setup .exe, no install.ps1)'
@@ -58,7 +60,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
-          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') { throw "Tag '$env:TAG' must look like v2.7.1" }
+          if ($env:TAG -notmatch '^promosys-v\d+\.\d+\.\d+$') { throw "Tag '$env:TAG' must look like promosys-v0.1.1" }
           git ls-remote --exit-code --tags origin "refs/tags/$env:TAG" *> $null
           if ($LASTEXITCODE -eq 0) {
             git fetch --depth 1 origin "refs/tags/$($env:TAG):refs/tags/$($env:TAG)"
@@ -67,7 +69,7 @@ jobs:
           } else {
             git config user.name 'github-actions[bot]'
             git config user.email 'github-actions[bot]@users.noreply.github.com'
-            git tag -a $env:TAG -m "NEX ORDER DESK $($env:TAG.Substring(1))"
+            git tag -a $env:TAG -m "PromoSys Demo $($env:TAG.Substring(10))"
             git push origin "refs/tags/$env:TAG"
             if ($LASTEXITCODE -ne 0) { throw "Could not create the tag $env:TAG" }
             Write-Host "Created tag $env:TAG on ${{ github.ref_name }} ($(git rev-parse --short HEAD))"
@@ -81,8 +83,8 @@ jobs:
       - name: Work out version and target repository
         shell: pwsh
         run: |
-          if ($env:TAG -notmatch '^v(\d+)\.(\d+)\.(\d+)$') { throw "Tag '$env:TAG' must look like v2.7.1" }
-          $version = $env:TAG.Substring(1)
+          if ($env:TAG -notmatch '^promosys-v(\d+)\.(\d+)\.(\d+)$') { throw "Tag '$env:TAG' must look like promosys-v0.1.1" }
+          $version = $env:TAG.Substring('promosys-v'.Length)
           $repo = if ($env:RELEASES_REPO) { $env:RELEASES_REPO } else { '${{ github.repository }}' }
           "VERSION=$version" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           "TARGET_REPO=$repo" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
@@ -96,8 +98,8 @@ jobs:
           SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
           SIGN_COMMAND: ${{ secrets.SIGN_COMMAND }}
         run: |
-          if ($env:MSI_ONLY -eq 'true') { ./tools/build-release.ps1 -Version $env:VERSION -Repository $env:TARGET_REPO -SkipSetup }
-          else { ./tools/build-release.ps1 -Version $env:VERSION -Repository $env:TARGET_REPO }
+          if ($env:MSI_ONLY -eq 'true') { ./tools/build-release.ps1 -Version $env:VERSION -Repository $env:TARGET_REPO -TagPrefix 'promosys-v' -SkipSetup }
+          else { ./tools/build-release.ps1 -Version $env:VERSION -Repository $env:TARGET_REPO -TagPrefix 'promosys-v' }
 
       - name: Verify release files
         shell: pwsh
@@ -116,7 +118,7 @@ jobs:
       - name: Keep the build files (also downloadable from this workflow run)
         uses: actions/upload-artifact@v5
         with:
-          name: NexOrderDesk-${{ env.VERSION }}
+          name: PromoSys-${{ env.VERSION }}
           path: release/*
 
       - name: Create GitHub release
@@ -136,8 +138,8 @@ jobs:
           } else {
             $target = @()
             if ($env:TARGET_REPO -eq '${{ github.repository }}') { $target = @('--verify-tag') }
-            gh release create $env:TAG @files --repo $env:TARGET_REPO --title "NEX ORDER DESK $env:VERSION" `
-              --notes-file release/RELEASE_NOTES.md --latest @draft @target
+            gh release create $env:TAG @files --repo $env:TARGET_REPO --title "PromoSys Demo $env:VERSION (test version)" `
+              --notes-file release/RELEASE_NOTES.md --prerelease --latest=false @draft @target
           }
           if ($LASTEXITCODE -ne 0) { throw "GitHub release step failed" }
           if ($env:AUTO_PUBLISH -ne 'true') {

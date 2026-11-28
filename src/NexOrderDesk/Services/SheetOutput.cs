@@ -55,7 +55,7 @@ public static class SheetOutput
     private const double A4S = 793.7, A4L = 1122.5;            // A4 short / long side, 1/96 inch
     private const double A5S = 559.4, A5L = 793.7;             // A5 short / long side
     private const double Margin = 18.9;                        // 5 mm
-    public const string AutoFolderName = "NexOrderDesk Orders";
+    public const string AutoFolderName = "PromoSys Orders";
 
     public static PrintLayout ParseLayout(string? s) => Enum.TryParse<PrintLayout>(s, true, out var l) ? l : PrintLayout.Single;
 
@@ -306,6 +306,13 @@ public static class SheetOutput
         }
         catch { return null; }
         finally { Mouse.OverrideCursor = null; }
+    }
+
+    /// <summary>Opens a file with its Windows program (PDF reader, picture viewer ...).</summary>
+    public static void OpenFile(string path)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch (Exception ex) { MessageBox.Show("Could not open the file:\n" + ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     public static void OpenFolder(string? file)

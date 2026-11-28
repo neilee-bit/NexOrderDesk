@@ -52,7 +52,7 @@ public sealed class SettingsService : ObservableObject
     /// <summary>Version not to remind about at start-up ("Skip this version"). Check for Updates still shows it.</summary>
     public string? SkippedVersion { get; set; }
 
-    private static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NexOrderDesk");
+    private static string Dir => AppInfo.DataDir;
     private static string FilePath => Path.Combine(Dir, "settings.json");
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -61,9 +61,38 @@ public sealed class SettingsService : ObservableObject
         Apply(DefaultOptions.Create());
         _schema = 0;
         bool hadFile = false;
+        ImportFromNexOrderDesk();
         try { if (File.Exists(FilePath)) { hadFile = true; Apply(JsonSerializer.Deserialize<SettingsDto>(File.ReadAllText(FilePath))); } } catch { /* corrupt file: keep defaults */ }
         if (!hadFile) _schema = 25;
         Upgrade();
+    }
+
+    /// <summary>
+    /// PromoSys installs next to NexOrderDesk 2.x. On the first start its option lists, customers, coordinators, order types
+    /// (with their own icons) and last order number are copied from %LocalAppData%\NexOrderDesk, so nothing has to be set up
+    /// again. NexOrderDesk's own files are only read, never changed.
+    /// </summary>
+    private static void ImportFromNexOrderDesk()
+    {
+        try
+        {
+            var legacy = AppInfo.LegacyDataDir;
+            var legacyFile = Path.Combine(legacy, "settings.json");
+            if (File.Exists(FilePath) || !File.Exists(legacyFile)) return;
+            Directory.CreateDirectory(Dir);
+            var legacyIcons = Path.Combine(legacy, "icons");
+            if (Directory.Exists(legacyIcons))
+            {
+                Directory.CreateDirectory(IconDir);
+                foreach (var f in Directory.GetFiles(legacyIcons))
+                    File.Copy(f, Path.Combine(IconDir, Path.GetFileName(f)), overwrite: false);
+            }
+            var json = File.ReadAllText(legacyFile);
+            json = json.Replace(legacyIcons.Replace("\\", "\\\\"), IconDir.Replace("\\", "\\\\"), StringComparison.OrdinalIgnoreCase)
+                       .Replace(legacyIcons, IconDir, StringComparison.OrdinalIgnoreCase);
+            File.WriteAllText(FilePath, json);
+        }
+        catch { /* nothing to import or not readable: start with the built-in lists */ }
     }
 
     /// <summary>Title + live list behind every "Add / edit list" key. Colours are handled separately (key "colors").</summary>

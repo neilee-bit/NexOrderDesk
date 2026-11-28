@@ -1,0 +1,279 @@
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+namespace NexOrderDesk.Cloud;
+
+/// <summary>A problem talking to the PromoSys server, with a message that can be shown to the user.</summary>
+public sealed class CloudException : Exception
+{
+    public CloudException(string message, bool offline = false, HttpStatusCode? status = null) : base(message)
+    { IsOffline = offline; Status = status; }
+    /// <summary>No connection (internet down / server not reachable).</summary>
+    public bool IsOffline { get; }
+    public HttpStatusCode? Status { get; }
+}
+
+/// <summary>Server address and public key, compiled into the app from Directory.Build.props (CloudUrl / CloudKey).</summary>
+public static class CloudConfig
+{
+    private static readonly Assembly Asm = Assembly.GetEntryAssembly() ?? typeof(CloudConfig).Assembly;
+    private static string Meta(string key) =>
+        Asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value?.Trim() ?? "";
+
+    /// <summary>e.g. https://xxxx.supabase.co (no trailing slash).</summary>
+    public static string Url { get; } = Meta("CloudUrl").TrimEnd('/');
+    /// <summary>Publishable (public) key. Safe to ship: every table is protected by row level security.</summary>
+    public static string Key { get; } = Meta("CloudKey");
+    public static bool IsConfigured => Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && Key.Length > 10;
+}
+
+/// <summary>Access codes: one code per user, e.g. "K7QM-4XRT-9PWD" (Admin creates them).</summary>
+public static class AccessCode
+{
+    /// <summary>Upper case, letters and digits only (dashes / spaces typed by the user are ignored).</summary>
+    public static string Normalize(string? code) =>
+        new string((code ?? "").ToUpperInvariant().Where(c => c is >= 'A' and <= 'Z' or >= '0' and <= '9').ToArray());
+
+    /// <summary>The sign-in e-mail that belongs to a code (same rule as the admin-users server function).</summary>
+    public static string EmailFor(string code)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(Normalize(code)));
+        return "u" + Convert.ToHexString(hash).ToLowerInvariant()[..24] + "@codes.promosys.app";
+    }
+
+    /// <summary>"K7QM4XRT9PWD" -> "K7QM-4XRT-9PWD".</summary>
+    public static string Format(string? code)
+    {
+        var n = Normalize(code);
+        return string.Join("-", Enumerable.Range(0, (n.Length + 3) / 4).Select(i => n.Substring(i * 4, Math.Min(4, n.Length - i * 4))));
+    }
+
+    public static bool LooksValid(string? code) => Normalize(code).Length >= 8;
+}
+
+public sealed class CloudSession
+{
+    public string AccessToken { get; init; } = "";
+    public string RefreshToken { get; init; } = "";
+    public DateTimeOffset ExpiresAt { get; init; }
+    public string UserId { get; init; } = "";
+}
+
+/// <summary>
+/// Talks to the PromoSys server (Supabase): sign-in with an access code, database reads (REST), workflow functions
+/// (RPC), file storage and the admin function. Plain HTTPS + JSON, no extra packages.
+/// </summary>
+public sealed class CloudClient
+{
+    public static CloudClient Instance { get; } = new(CloudConfig.Url, CloudConfig.Key);
+
+    private readonly HttpClient _http;
+    private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    public static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        NumberHandling = JsonNumberHandling.AllowReadingFromString,
+    };
+
+    public CloudClient(string url, string key, HttpMessageHandler? handler = null)
+    {
+        Url = url.TrimEnd('/'); Key = key;
+        _http = handler == null ? new HttpClient() : new HttpClient(handler);
+        _http.Timeout = TimeSpan.FromSeconds(60);
+    }
+
+    public string Url { get; }
+    public string Key { get; }
+    public bool IsConfigured => Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && Key.Length > 10;
+    public CloudSession? Session { get; private set; }
+    public bool IsSignedIn => Session != null;
+
+    // ================================================================== sign in
+    public async Task<CloudSession> SignInWithCodeAsync(string code, CancellationToken ct = default)
+    {
+        if (!IsConfigured) throw new CloudException("This build has no server address (CloudUrl / CloudKey in Directory.Build.props).");
+        var body = new { email = AccessCode.EmailFor(code), password = AccessCode.Normalize(code) };
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"{Url}/auth/v1/token?grant_type=password") { Content = JsonBody(body) };
+        req.Headers.Add("apikey", Key);
+        var json = await SendRawAsync(req, ct, isAuth: true).ConfigureAwait(false);
+        Session = ParseSession(json);
+        return Session;
+    }
+
+    public void SignOut() => Session = null;
+
+    private static CloudSession ParseSession(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var r = doc.RootElement;
+        long expiresIn = r.TryGetProperty("expires_in", out var e) && e.TryGetInt64(out var v) ? v : 3600;
+        return new CloudSession
+        {
+            AccessToken = r.GetProperty("access_token").GetString() ?? "",
+            RefreshToken = r.TryGetProperty("refresh_token", out var rt) ? rt.GetString() ?? "" : "",
+            ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(expiresIn),
+            UserId = r.TryGetProperty("user", out var u) && u.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "",
+        };
+    }
+
+    /// <summary>Renews the session shortly before it expires (sessions last about an hour).</summary>
+    private async Task EnsureFreshAsync(CancellationToken ct)
+    {
+        var s = Session ?? throw new CloudException("Not signed in.");
+        if (s.ExpiresAt - DateTimeOffset.UtcNow > TimeSpan.FromMinutes(2)) return;
+        await _refreshLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            s = Session ?? throw new CloudException("Not signed in.");
+            if (s.ExpiresAt - DateTimeOffset.UtcNow > TimeSpan.FromMinutes(2)) return;
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"{Url}/auth/v1/token?grant_type=refresh_token")
+            { Content = JsonBody(new { refresh_token = s.RefreshToken }) };
+            req.Headers.Add("apikey", Key);
+            var json = await SendRawAsync(req, ct, isAuth: true).ConfigureAwait(false);
+            var n = ParseSession(json);
+            Session = new CloudSession { AccessToken = n.AccessToken, RefreshToken = n.RefreshToken, ExpiresAt = n.ExpiresAt, UserId = s.UserId };
+        }
+        finally { _refreshLock.Release(); }
+    }
+
+    // ================================================================== database
+    /// <summary>GET /rest/v1/{pathAndQuery}, e.g. "orders?select=*&amp;status=eq.approved".</summary>
+    public async Task<T> GetAsync<T>(string pathAndQuery, CancellationToken ct = default)
+    {
+        var json = await SendAsync(HttpMethod.Get, $"{Url}/rest/v1/{pathAndQuery}", null, ct).ConfigureAwait(false);
+        return JsonSerializer.Deserialize<T>(json, Json) ?? throw new CloudException("The server sent an empty answer.");
+    }
+
+    /// <summary>Calls a database function (POST /rest/v1/rpc/{fn}) with named arguments.</summary>
+    public async Task<T> RpcAsync<T>(string fn, IDictionary<string, object?> args, CancellationToken ct = default)
+    {
+        var json = await SendAsync(HttpMethod.Post, $"{Url}/rest/v1/rpc/{fn}", JsonBody(args), ct).ConfigureAwait(false);
+        return JsonSerializer.Deserialize<T>(json, Json) ?? throw new CloudException("The server sent an empty answer.");
+    }
+
+    public async Task RpcAsync(string fn, IDictionary<string, object?> args, CancellationToken ct = default) =>
+        await SendAsync(HttpMethod.Post, $"{Url}/rest/v1/rpc/{fn}", JsonBody(args), ct).ConfigureAwait(false);
+
+    /// <summary>PATCH rows matching <paramref name="filter"/> (e.g. "id=eq.123") and return them.</summary>
+    public async Task<List<T>> PatchAsync<T>(string table, string filter, object body, CancellationToken ct = default)
+    {
+        var json = await SendAsync(HttpMethod.Patch, $"{Url}/rest/v1/{table}?{filter}", JsonBody(body), ct, preferReturn: true).ConfigureAwait(false);
+        return JsonSerializer.Deserialize<List<T>>(json, Json) ?? new List<T>();
+    }
+
+    /// <summary>INSERT one row and return it.</summary>
+    public async Task<T?> InsertAsync<T>(string table, object body, CancellationToken ct = default)
+    {
+        var json = await SendAsync(HttpMethod.Post, $"{Url}/rest/v1/{table}", JsonBody(body), ct, preferReturn: true).ConfigureAwait(false);
+        return (JsonSerializer.Deserialize<List<T>>(json, Json) ?? new List<T>()).FirstOrDefault();
+    }
+
+    // ================================================================== storage
+    /// <summary>Uploads a file. With <paramref name="upsert"/> false an existing file is kept (and counts as success).</summary>
+    public async Task UploadAsync(string bucket, string path, byte[] data, string contentType, bool upsert, CancellationToken ct = default)
+    {
+        var content = new ByteArrayContent(data);
+        content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        using var req = await AuthorizedAsync(HttpMethod.Post, $"{Url}/storage/v1/object/{bucket}/{EscapePath(path)}", content, ct).ConfigureAwait(false);
+        req.Headers.Add("x-upsert", upsert ? "true" : "false");
+        req.Headers.Add("cache-control", "max-age=31536000");
+        try { await SendRawAsync(req, ct).ConfigureAwait(false); }
+        catch (CloudException ex) when (!upsert && (ex.Status == HttpStatusCode.Conflict || ex.Message.Contains("exists", StringComparison.OrdinalIgnoreCase)
+                                                    || ex.Message.Contains("Duplicate", StringComparison.OrdinalIgnoreCase)))
+        { /* already there: same content (file names are content hashes or unique) */ }
+    }
+
+    public async Task<byte[]> DownloadAsync(string bucket, string path, CancellationToken ct = default)
+    {
+        using var req = await AuthorizedAsync(HttpMethod.Get, $"{Url}/storage/v1/object/authenticated/{bucket}/{EscapePath(path)}", null, ct).ConfigureAwait(false);
+        HttpResponseMessage resp;
+        try { resp = await _http.SendAsync(req, ct).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        { throw Offline(); }
+        using (resp)
+        {
+            if (!resp.IsSuccessStatusCode)
+                throw new CloudException(resp.StatusCode == HttpStatusCode.NotFound || resp.StatusCode == HttpStatusCode.BadRequest
+                    ? "The file was not found on the server." : $"Download failed ({(int)resp.StatusCode}).", status: resp.StatusCode);
+            return await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    private static string EscapePath(string path) => string.Join("/", path.Split('/').Select(Uri.EscapeDataString));
+
+    // ================================================================== server functions (Edge Functions)
+    public async Task<JsonElement> FunctionAsync(string name, object body, CancellationToken ct = default)
+    {
+        var json = await SendAsync(HttpMethod.Post, $"{Url}/functions/v1/{name}", JsonBody(body), ct).ConfigureAwait(false);
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.Clone();
+    }
+
+    // ================================================================== plumbing
+    private static StringContent JsonBody(object body) =>
+        new(JsonSerializer.Serialize(body, body.GetType(), Json), Encoding.UTF8, "application/json");
+
+    private async Task<HttpRequestMessage> AuthorizedAsync(HttpMethod method, string url, HttpContent? content, CancellationToken ct)
+    {
+        await EnsureFreshAsync(ct).ConfigureAwait(false);
+        var req = new HttpRequestMessage(method, url) { Content = content };
+        req.Headers.Add("apikey", Key);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Session!.AccessToken);
+        return req;
+    }
+
+    private async Task<string> SendAsync(HttpMethod method, string url, HttpContent? content, CancellationToken ct, bool preferReturn = false)
+    {
+        using var req = await AuthorizedAsync(method, url, content, ct).ConfigureAwait(false);
+        if (preferReturn) req.Headers.Add("Prefer", "return=representation");
+        return await SendRawAsync(req, ct).ConfigureAwait(false);
+    }
+
+    private async Task<string> SendRawAsync(HttpRequestMessage req, CancellationToken ct, bool isAuth = false)
+    {
+        HttpResponseMessage resp;
+        try { resp = await _http.SendAsync(req, ct).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        { throw Offline(); }
+        using (resp)
+        {
+            var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            if (resp.IsSuccessStatusCode) return text.Length == 0 ? "null" : text;
+            throw new CloudException(ErrorMessage(text, resp.StatusCode, isAuth), status: resp.StatusCode);
+        }
+    }
+
+    private static CloudException Offline() =>
+        new("No connection to the PromoSys server. Check the internet connection and try again.", offline: true);
+
+    /// <summary>Turns server error JSON into a short message for the user.</summary>
+    public static string ErrorMessage(string body, HttpStatusCode status, bool isAuth = false)
+    {
+        string msg = "";
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var r = doc.RootElement;
+            if (r.ValueKind == JsonValueKind.Object)
+                foreach (var key in new[] { "message", "msg", "error_description", "error" })
+                    if (r.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } s)
+                    { msg = s; break; }
+        }
+        catch (JsonException) { msg = body.Length > 200 ? body[..200] : body; }
+
+        if (isAuth && (status is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized ||
+                       msg.Contains("invalid", StringComparison.OrdinalIgnoreCase)))
+            return "This access code is not valid. Check the code or ask the Admin for a new one.";
+        if (status == (HttpStatusCode)429) return "Too many attempts. Wait a minute and try again.";
+        if (status == HttpStatusCode.Unauthorized || msg.Contains("JWT expired", StringComparison.OrdinalIgnoreCase))
+            return "Your session has ended. Please sign in again.";
+        if (msg.Contains("row-level security", StringComparison.OrdinalIgnoreCase) || status == HttpStatusCode.Forbidden && msg.Length == 0)
+            return "Your account does not have permission for this.";
+        return msg.Length > 0 ? msg : $"The server answered {(int)status}.";
+    }
+}

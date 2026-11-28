@@ -1,4 +1,4 @@
-# NEX ORDER DESK - install the newest version from PowerShell (published with every release as install.ps1).
+# PromoSys Demo - install the newest version from PowerShell (published with every release as install.ps1).
 #
 #   irm https://github.com/__REPO__/releases/latest/download/install.ps1 | iex
 #
@@ -10,21 +10,21 @@ $ErrorActionPreference = 'Stop'
 $repo = '__REPO__'
 $base = "https://github.com/$repo/releases/latest/download"
 
-Write-Host 'NEX ORDER DESK - looking for the newest version...' -ForegroundColor Cyan
+Write-Host 'PromoSys Demo - looking for the newest version...' -ForegroundColor Cyan
 $wc = New-Object Net.WebClient
 $wc.Encoding = [Text.Encoding]::UTF8
-$wc.Headers['User-Agent'] = 'NexOrderDesk-Install'
+$wc.Headers['User-Agent'] = 'PromoSys-Install'
 $m = $wc.DownloadString("$base/update.json") | ConvertFrom-Json
 $s = $m.setup
 if (-not $s -or -not $s.downloadUrl -or -not $s.downloadUrl.StartsWith("https://github.com/$repo/releases/download/")) {
   throw 'This release has no setup program.'
 }
 
-$dir = Join-Path $env:TEMP 'NexOrderDesk_Setup'
+$dir = Join-Path $env:TEMP 'PromoSys_Setup'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
-$exe = Join-Path $dir 'NexOrderDesk_Setup.exe'
-Write-Host "Downloading NEX ORDER DESK $($m.version) setup..."
-$wc.Headers['User-Agent'] = 'NexOrderDesk-Install'
+$exe = Join-Path $dir 'PromoSys_Setup.exe'
+Write-Host "Downloading PromoSys Demo $($m.version) setup..."
+$wc.Headers['User-Agent'] = 'PromoSys-Install'
 $wc.DownloadFile($s.downloadUrl, $exe)
 
 $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
