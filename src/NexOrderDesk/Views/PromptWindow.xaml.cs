@@ -42,8 +42,14 @@ public partial class PromptWindow : Window
         w.CopyButton.Visibility = Visibility.Visible;
         w.CancelButton.Visibility = Visibility.Collapsed;
         w.CodeText.Text = code;
-        w.OkButton.Content = "Done";
-        w.OkButton.IsDefault = true;
+        w.OkButton.Content = "I have saved it";
+        w.OkButton.IsDefault = false;                 // Enter must not close it by accident
+        w.Closing += (_, e) =>
+        {
+            if (w.DialogResult == true) return;
+            if (MessageBox.Show(w, "Close without saving the code? It cannot be shown again.", "Access code",
+                                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) e.Cancel = true;
+        };
         w.ShowDialog();
     }
 

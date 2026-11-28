@@ -194,8 +194,13 @@ public sealed class AdminViewModel : ObservableObject
     private async Task ResetCodeAsync()
     {
         if (_selected == null) return;
-        if (MessageBox.Show(Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive), $"Make a new access code for {_selected.DisplayName}?\n\nThe old code stops working immediately.",
-                "New access code", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        bool self = _selected.Id == AppSession.User?.Id;
+        var question = self
+            ? "This is YOUR OWN account.\n\nYour current access code stops working immediately. The new code is shown ONLY ONCE - " +
+              "write it down or press 'Copy code' before closing, or you cannot sign in again.\n\nMake a new code for yourself?"
+            : $"Make a new access code for {_selected.DisplayName}?\n\nThe old code stops working immediately.";
+        if (MessageBox.Show(Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive), question,
+                "New access code", MessageBoxButton.OKCancel, self ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.OK) return;
         IsBusy = true;
         try
         {
