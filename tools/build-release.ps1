@@ -120,7 +120,8 @@ foreach ($variant in $Variants) {
   $msiVer = Get-MsiProperty $dest 'ProductVersion'
   if ($msiVer -and $msiVer -ne $Version) { throw "MSI ProductVersion is '$msiVer', expected '$Version'." }
   $code = Get-MsiProperty $dest 'UpgradeCode'
-  if ($code -and $code -ne '{7F3C2A51-9B64-4E2D-8C1A-5D0E3B7A9C42}') { throw "MSI UpgradeCode changed ($code) - updates would install side by side." }
+  # PromoSys has its OWN UpgradeCode (installs next to NEX ORDER DESK 7F3C2A51-...); it must never change between PromoSys versions
+  if ($code -and $code -ne '{3D8E6A10-52C4-4F7B-9A1E-6C0B2F4D8E71}') { throw "MSI UpgradeCode changed ($code) - updates would install side by side." }
   $size = (Get-Item $dest).Length
   if ($size -lt 100000) { throw "MSI is suspiciously small ($size bytes)." }
   $hash = (Get-FileHash $dest -Algorithm SHA256).Hash.ToUpperInvariant()
