@@ -1,4 +1,4 @@
-# PromoSys Trial - install the newest version from PowerShell (published with every release as install.ps1).
+# PromoSys Demo - install the newest version from PowerShell (published with every release as install.ps1).
 #
 #   irm https://github.com/__REPO__/releases/latest/download/install.ps1 | iex
 #
@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 $repo = '__REPO__'
 $base = "https://github.com/$repo/releases/latest/download"
 
-Write-Host 'PromoSys Trial - looking for the newest version...' -ForegroundColor Cyan
+Write-Host 'PromoSys Demo - looking for the newest version...' -ForegroundColor Cyan
 $wc = New-Object Net.WebClient
 $wc.Encoding = [Text.Encoding]::UTF8
 $wc.Headers['User-Agent'] = 'PromoSys-Install'
@@ -23,7 +23,7 @@ if (-not $s -or -not $s.downloadUrl -or -not $s.downloadUrl.StartsWith("https://
 $dir = Join-Path $env:TEMP 'PromoSys_Setup'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $exe = Join-Path $dir 'PromoSys_Setup.exe'
-Write-Host "Downloading PromoSys Trial $($m.version) setup..."
+Write-Host "Downloading PromoSys Demo $($m.version) setup..."
 $wc.Headers['User-Agent'] = 'PromoSys-Install'
 $wc.DownloadFile($s.downloadUrl, $exe)
 

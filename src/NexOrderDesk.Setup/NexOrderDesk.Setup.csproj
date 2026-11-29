@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- =====================================================================================
-       PromoSys Trial one-click setup (like the Chrome installer).
+       PromoSys Demo one-click setup (like the Chrome installer).
        .NET Framework 4.8 is built into Windows 10/11, so this exe runs on any office PC
        without installing anything first and stays small.
          online build  : PromoSys_Setup.exe                 - downloads the newest release from GitHub
@@ -22,8 +22,8 @@
     <DebugType>none</DebugType>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Company>Promotees Group</Company>
-    <Product>PromoSys Trial</Product>
-    <AssemblyTitle>PromoSys Trial Setup</AssemblyTitle>
+    <Product>PromoSys Demo</Product>
+    <AssemblyTitle>PromoSys Demo Setup</AssemblyTitle>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 

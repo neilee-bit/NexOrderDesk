@@ -1,5 +1,5 @@
 <#
-  PromoSys Trial - optional code signing (called by build-release.ps1 for every exe and msi it makes).
+  PromoSys Demo - optional code signing (called by build-release.ps1 for every exe and msi it makes).
 
   Does NOTHING unless one of these is set (locally as environment variables, on GitHub as repository secrets):
     SIGN_PFX_BASE64 + SIGN_PFX_PASSWORD   a code-signing certificate exported as .pfx, base64-encoded
@@ -29,7 +29,7 @@ if ($env:SIGN_PFX_BASE64) {
   [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGN_PFX_BASE64))
   try {
     Write-Host "  signing $([IO.Path]::GetFileName($File)) (certificate)"
-    & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /d "PromoSys Trial" `
+    & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /d "PromoSys Demo" `
       /f $pfx /p $env:SIGN_PFX_PASSWORD $File
     if ($LASTEXITCODE -ne 0) { throw "Signing failed for $File" }
   } finally { Remove-Item $pfx -Force -ErrorAction SilentlyContinue }

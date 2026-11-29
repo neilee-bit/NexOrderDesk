@@ -1,4 +1,4 @@
-# PromoSys Trial v0.2 — setup guide
+# PromoSys Demo v0.2 — setup guide
 
 PromoSys is NEX ORDER DESK 2.9 upgraded into an online order management and production tracking system.
 It is still the same WPF desktop app (same order sheets, Print, PDF, Flip …); what is new is a shared online
@@ -84,7 +84,7 @@ the Order Clerk and Admin.
 - *"This access code is not valid"* - typo or the code was renewed; Admin → New access code.
 - Errors are logged to `%LocalAppData%\PromoSys\error_log.txt`.
 
-## 6. New in Trial v0.2 (Admin)
+## 6. New in Demo v0.2 (Admin)
 
 ### 6.1 Database upgrade (once)
 Apply `cloud/supabase/migrations/0003_trial_v02.sql` to the Supabase project before installing 0.2 on the PCs. It only adds

@@ -12,7 +12,7 @@ namespace NexOrderDeskSetup
 {
     /// <summary>
     /// One window, no wizard pages: get the installer (download or unpack), install it with a progress bar,
-    /// start PromoSys Trial and close - like the Chrome installer.
+    /// start PromoSys Demo and close - like the Chrome installer.
     /// </summary>
     public partial class SetupWindow : Window
     {
@@ -52,8 +52,8 @@ namespace NexOrderDeskSetup
             // 1. the program file can only be replaced while the app is closed
             if (MsiRunner.AppRunning())
             {
-                if (_auto) throw new SetupException("PromoSys Trial is open. Close it and run the setup again.");
-                Working("Please close PromoSys Trial to continue", "Setup continues by itself as soon as it is closed.");
+                if (_auto) throw new SetupException("PromoSys Demo is open. Close it and run the setup again.");
+                Working("Please close PromoSys Demo to continue", "Setup continues by itself as soon as it is closed.");
                 while (MsiRunner.AppRunning()) await Task.Delay(1000, ct);
             }
 
@@ -72,10 +72,10 @@ namespace NexOrderDeskSetup
                 // a newer version is already on this PC: nothing to do (Windows would refuse to go back to an older one)
                 var installed = MsiRunner.InstalledVersion();
                 if (installed != null && System.Version.TryParse(m.Version, out var latest) && installed > latest)
-                    throw new SetupException($"PromoSys Trial {installed.ToString(3)} is already installed - it is newer than {m.Version}, the latest published version. Nothing needs to be installed.");
+                    throw new SetupException($"PromoSys Demo {installed.ToString(3)} is already installed - it is newer than {m.Version}, the latest published version. Nothing needs to be installed.");
                 // small installer when the .NET 8 Desktop Runtime is already on this PC, otherwise the complete one
                 var file = m.Pick(MsiRunner.HasDesktopRuntime8() ? "light" : "full");
-                Working("Downloading PromoSys Trial " + m.Version + "...", "");
+                Working("Downloading PromoSys Demo " + m.Version + "...", "");
                 var p = new Progress<(long done, long total)>(v => ShowBytes(v.done, v.total, true));
                 msi = await Online.DownloadAsync(file, p, ct);
             }
@@ -108,8 +108,8 @@ namespace NexOrderDeskSetup
             // 5. done - start the app like Chrome does
             _phase = Phase.Finished;
             Bar.IsIndeterminate = false; Bar.Value = 1;
-            StatusText.Text = "PromoSys Trial is installed";
-            DetailText.Text = _launch ? "Starting PromoSys Trial..." : (code == 3010 ? "Restart the PC when convenient." : "");
+            StatusText.Text = "PromoSys Demo is installed";
+            DetailText.Text = _launch ? "Starting PromoSys Demo..." : (code == 3010 ? "Restart the PC when convenient." : "");
             if (_launch) MsiRunner.LaunchApp(MsiRunner.InstalledExe());
             await Task.Delay(_auto ? 300 : 1800);
             Finish(0);
@@ -163,7 +163,7 @@ namespace NexOrderDeskSetup
         private bool ConfirmCancel()
         {
             if (_auto) return true;
-            return MessageBox.Show(this, "Stop installing PromoSys Trial?", "PromoSys Trial",
+            return MessageBox.Show(this, "Stop installing PromoSys Demo?", "PromoSys Demo",
                        MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
         }
 

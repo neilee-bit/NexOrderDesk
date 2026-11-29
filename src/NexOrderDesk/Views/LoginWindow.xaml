@@ -12,7 +12,7 @@
       <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
         <TextBlock Text="PromoSys" FontSize="22" FontWeight="ExtraBold" Foreground="White"/>
         <TextBlock FontSize="11" Foreground="{StaticResource ShellMuted}">
-          <Run Text="Trial"/><Run Text=" "/><Run Text="{x:Static h:AppInfo.DisplayVersion}"/><Run Text="  ·  order management &amp; production tracking"/>
+          <Run Text="Demo"/><Run Text=" "/><Run Text="{x:Static h:AppInfo.DisplayVersion}"/><Run Text="  ·  order management &amp; production tracking"/>
         </TextBlock>
       </StackPanel>
     </StackPanel>

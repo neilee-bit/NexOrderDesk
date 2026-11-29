@@ -1,6 +1,6 @@
 <Project>
   <!-- =======================================================================================
-       PromoSys Trial - central version & release configuration (the ONLY place to change it).
+       PromoSys Demo - central version & release configuration (the ONLY place to change it).
        Used by the app (About / update check), the MSI (ProductVersion) and the release scripts.
        On GitHub the release workflow takes the version from the tag (v2.7.1 -> 2.7.1) and the
        repository from GitHub itself, so these values only matter for local builds.
