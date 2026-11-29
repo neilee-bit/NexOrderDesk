@@ -30,13 +30,14 @@ public partial class App : Application
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;    // sign-in window first, the app ends when the main window closes
         NexOrderDesk.Services.CentralSync.LoadCache();     // v0.2: the company server folder is known even before signing in
+        NexOrderDesk.Services.LoginStore.Attach();         // v0.3: "Keep me signed in"
         ShowSignIn(null);
     }
 
     /// <summary>Sign-in (access code), then the main window. Signing out comes back here.</summary>
     private void ShowSignIn(string? message)
     {
-        var login = new Views.LoginWindow(message);
+        var login = new Views.LoginWindow(message) { SkipAutoSignIn = message != null };
         login.ShowDialog();
         if (!login.Accepted) { Shutdown(); return; }
         var main = new Views.MainWindow();

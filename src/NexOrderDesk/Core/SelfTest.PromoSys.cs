@@ -61,8 +61,8 @@ public static partial class SelfTest
         }
     }
 
-    /// <summary>Marketing sheet (v0.2): header fields filled by Marketing except the order number (Order Clerk only), phone under
-    /// the customer, Price + Advance before Flip, no Print / PDF, Submit needs the server.</summary>
+    /// <summary>Marketing sheet (v0.3): Delivery · Order Name · Customer · Customer No. · Coordinator - no order number (Order Clerk
+    /// only), no phone line, Price + Advance before Flip, no Print / PDF, Submit needs the server.</summary>
     private static void PromoMarketing(SettingsService s)
     {
         var o = NewOrder(s, SheetLayout.Tops);
@@ -70,11 +70,12 @@ public static partial class SelfTest
         var live = Host(o);
         Pump();
         var texts = Texts(live);
-        Check("marketing: header fields shown (delivery, name, customer, coordinator)", IsShown(Find<FrameworkElement>(live, "CoordinatorCombo")), "");
-        Check("marketing: only the Order Clerk gives order numbers", o.OrderNumberLocked && texts.Any(t => t.Contains("given by the Order Clerk")), string.Join(" | ", texts.Take(8)));
-        Check("marketing: phone line under the customer", IsShown(Find<FrameworkElement>(live, "PhoneBox")), "");
+        Check("marketing: header fields shown (delivery, name, customer, customer no, coordinator)",
+              IsShown(Find<FrameworkElement>(live, "CoordinatorCombo")) && IsShown(Find<FrameworkElement>(live, "CustomerNoBox")), "");
+        Check("marketing: no order number in the marketing header (Order Clerk only)", o.OrderNumberLocked && !o.ShowOrderNumberCard && o.NumberColumnWidth.Value == 0, "");
+        Check("marketing: no phone line any more", Find<FrameworkElement>(live, "PhoneBox") == null, "");
+        Check("marketing: no last order / customer no hint in the marketing header", !o.ShowLastOrder && !o.ShowCustomerNoHint, "");
         Check("marketing: status shown", texts.Any(t => t.Contains("not sent yet")), "");
-        Check("marketing: no Customer No column any more", !texts.Contains("Customer No"), "");
         Check("marketing: price and advance shown", texts.Contains("Price") && texts.Any(t => t.Contains("Advance")), "");
         o.SubmitCommand.Execute(null); Pump();
         Check("marketing: submit offline keeps the sheet open (nothing lost)", o.IsEditable, "");
@@ -93,30 +94,74 @@ public static partial class SelfTest
         Close(live, o);
     }
 
+    /// <summary>v0.3 Finance Checking: read-only, same header as Marketing, FIN. OK / Reject only while waiting.</summary>
+    private static void PromoFinance(SettingsService s)
+    {
+        var o = NewOrder(s, SheetLayout.Tops);
+        o.Mode = SheetMode.FinanceReview; o.CloudId = Guid.NewGuid().ToString(); o.CloudStatus = "submitted"; o.FinanceStatus = "pending";
+        o.CustomerNumber = "C-77"; o.SetEditable(false);
+        var live = Host(o);
+        Pump();
+        var texts = Texts(live);
+        Check("finance: marketing header (customer no shown, no order number)", o.UsesMarketingHeader && IsShown(Find<FrameworkElement>(live, "CustomerNoBox")) && !o.ShowOrderNumberCard, "");
+        Check("finance: FIN. OK and Reject shown", o.ShowFinanceTools && texts.Any(t => t.Contains("FIN. OK")) && texts.Any(t => t.Contains("Reject")), string.Join(" | ", texts.Take(12)));
+        Check("finance: read only (no submit, no print, sheet locked)", !o.ShowSubmitEdit && !o.ShowPrintPdf && !o.IsEditable, "");
+        Check("finance: price and advance visible", o.ShowFinance, "");
+        o.FinanceStatus = "approved"; Pump();
+        Check("finance: buttons gone after the check", !o.ShowFinanceTools, "");
+        Close(live, o);
+    }
+
     /// <summary>Order Clerk review of a submitted Marketing order: Approve / Decline instead of Submit.</summary>
     private static void PromoReview(SettingsService s)
     {
         var o = NewOrder(s, SheetLayout.Tops);
         o.Mode = SheetMode.ClerkReview; o.CloudId = Guid.NewGuid().ToString(); o.CloudStatus = "submitted";
+        o.CustomerNumber = "";
         var live = Host(o);
         Pump();
         var texts = Texts(live);
         Check("review: approve and decline shown", texts.Any(t => t.Contains("Approve")) && texts.Any(t => t.Contains("Decline")), "");
         Check("review: submit hidden", !texts.Any(t => t.Contains("Submit")), "");
-        Check("review: header fields shown for the clerk", IsShown(Find<FrameworkElement>(live, "CoordinatorCombo")), "");
+        Check("review: order number box for the clerk", o.ShowOrderNumberCard && !o.OrderNumberLocked && !o.ShowCustomerNoCard, "");
+        Check("review: last order shown when there is no customer no", o.ShowLastOrder && !o.ShowCustomerNoHint, "");
+        o.CustomerNumber = "C-1090"; Pump();
+        var hint = Find<FrameworkElement>(live, "CustomerNoHint");
+        Check("review: customer no tiny in the customer box (replaces last order)", o.ShowCustomerNoHint && !o.ShowLastOrder && IsShown(hint)
+              && hint is System.Windows.Controls.TextBlock tb && tb.Text == "C-1090" && tb.Opacity < 0.6 && tb.FontSize <= 9, "");
         Check("review: no confirmation before approval", !o.ShowShareConfirmation, "");
-        o.OrderNumber = "4321"; o.OrderName = "HASINI TOURS"; o.DeliveryDate = new DateTime(2026, 12, 5); o.OrderDate = new DateTimeOffset(2026, 11, 29, 10, 0, 0, TimeSpan.Zero);
+        o.OrderNumber = "256"; o.OrderName = "T-Shirt Order"; o.DeliveryDate = new DateTime(2026, 11, 29); o.OrderDate = new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero);
         o.CloudStatus = "approved"; o.SetEditable(false); Pump();
         Check("review: approved order shows Print / PDF", IsShown(Find<FrameworkElement>(live, "PrintButton")), "");
         Check("review: share order confirmation shown after approval", o.ShowShareConfirmation && Texts(live).Any(t => t.Contains("Share Order Confirmation")), "");
         var msg = o.ConfirmationText;
-        Check("confirmation: message filled from the order", msg.StartsWith("*Order confirmed!*") && msg.Contains("Order number: 4321") && msg.Contains("Order name: HASINI TOURS")
-              && msg.Contains("Order date: 29-Nov-2026") && msg.Contains("Delivery date: 05-Dec-2026") && msg.EndsWith("Thank you,\n*promotees*"), msg);
-        o.CustomerNumber = ""; Pump();
-        Check("review: empty phone line hidden on the finished sheet", !o.ShowPhoneLine, "");
-        o.CustomerNumber = "0771234567"; Pump();
-        Check("review: phone shown under the customer on the finished sheet", o.ShowPhoneLine && IsShown(Find<FrameworkElement>(live, "PhoneBox")), "");
+        var expected = "\u2705 *ORDER CONFIRMED!*\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
+            + "```Your order has been placed successfully confirmed and is now in production.```\n\U0001F4CB *ORDER DETAILS*\n"
+            + "\u3000 *Order Number:* #256\n\u3000 *Order Name:* T-Shirt Order\n\u3000 *Delivery Date:* 29-Nov-2026\n"
+            + "\U0001F514 We'll notify you once your order is ready.\n\u26A0\uFE0F *PLEASE NOTE:*\n"
+            + "\u2022 Changes to the order may delay production or affect the delivery date.\n\u2022 For any questions, contact us.\n```Thank you.```";
+        Check("confirmation: message exactly as agreed (no order date)", msg == expected && !msg.Contains("20-Nov-2026") && !msg.Contains("Order Date"), msg);
         Close(live, o);
+    }
+
+    /// <summary>v0.3: the printing methods decide the sections (Sublimation = all, DTF = design but no printing / pressing, others = none of the three).</summary>
+    private static void PromoPrintKinds()
+    {
+        var full = Workflow.Stages.Select(x => x.Key).ToList();
+        var fullDef = new WorkflowDef { Key = "full", Name = "Full", Stages = full };
+        Check("print kind: sublimation", Workflow.KindOf(new[] { "Sublimation", "DTF" }) == Workflow.PrintKind.Sublimation, "");
+        Check("print kind: DTF", Workflow.KindOf(new[] { "DTF Print" }) == Workflow.PrintKind.Dtf && Workflow.KindOf(new[] { "dtf" }) == Workflow.PrintKind.Dtf, "");
+        Check("print kind: word inside another word is not DTF", Workflow.KindOf(new[] { "ADTFX" }) == Workflow.PrintKind.Other, "");
+        Check("print kind: screen / embroidery = other", Workflow.KindOf(new[] { "Screen Print", "Embroidery" }) == Workflow.PrintKind.Other, "");
+        Check("print kind: nothing picked = unknown", Workflow.KindOf(Array.Empty<string>()) == Workflow.PrintKind.Unknown, "");
+        var sub = Workflow.StagesFor(fullDef, new[] { "SUBLIMATION" });
+        Check("stages: sublimation keeps every section", sub.SequenceEqual(full), string.Join(",", sub));
+        var dtf = Workflow.StagesFor(fullDef, new[] { "DTF" });
+        Check("stages: DTF keeps design, drops printing and pressing", dtf.Contains("design") && !dtf.Contains("printing") && !dtf.Contains("sublimation_pressing")
+              && dtf[0] == "order_received" && dtf[^1] == "final_approval", string.Join(",", dtf));
+        var other = Workflow.StagesFor(fullDef, new[] { "Screen Print" });
+        Check("stages: other methods skip design, printing and pressing", !other.Contains("design") && !other.Contains("printing") && !other.Contains("sublimation_pressing")
+              && other[0] == "order_received" && other[^1] == "final_approval", string.Join(",", other));
     }
 
     private static void PromoWorkflow()
@@ -144,7 +189,7 @@ public static partial class SelfTest
                               Stages = new() { "order_received", "design", "printing", "sublimation_pressing", "final_approval" } },
         });
         Check("workflow: cut and print type uses its workflow", Workflow.ForOrderType("cutprint")?.Key == "cut_print", "");
-        Check("workflow: unknown type uses the full workflow", Workflow.ForOrderType("dtf")?.Key == "full", "");
+        Check("workflow: unknown type uses the full workflow", Workflow.ForOrderType("no_such_type")?.Key == "full", "");
         var pp = Workflow.FindWorkflow("print_press")!.Stages;
         var row = new OrderRow { WorkflowKey = "print_press", WorkflowStages = pp, CurrentStage = "sublimation_pressing", ProductionStatus = "in_production", Status = "approved" };
         var item = new ProgressItem(row, press, DateTime.Today);

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- PromoSys Server: the company storage server (runs on an old office PC). Order files, the order archive and backups.
+       Build: tools\build-server.ps1 (one self-contained PromoSysServer.exe for Windows x64). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>PromoSysServer</AssemblyName>
+    <RootNamespace>PromoSys.Server</RootNamespace>
+    <Product>PromoSys Server</Product>
+    <Company>Promotees</Company>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+</Project>

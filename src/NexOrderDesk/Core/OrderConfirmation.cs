@@ -9,19 +9,23 @@ public static class OrderConfirmation
 
     public static string Date(DateTime d) => d.ToString("dd-MMM-yyyy", En);
 
-    /// <summary>WhatsApp-ready text (*bold* shows bold in WhatsApp; other apps show the stars as typed).</summary>
-    public static string Text(string orderNumber, string orderName, DateTime orderDate, DateTime deliveryDate) =>
-        "*Order confirmed!*\n\n" +
-        $"Order number: {orderNumber}\n\n" +
-        $"Order name: {(orderName.Length > 0 ? orderName : "-")}\n\n" +
-        $"Order date: {Date(orderDate)}\n\n" +
-        $"Delivery date: {Date(deliveryDate)}\n\n" +
-        "You will be notified once your order is ready.\n\n" +
-        "Please note:\n" +
-        "- Changes to the order may delay production or affect the delivery date.\n" +
-        "- For any questions, please contact us.\n\n" +
-        "Thank you,\n" +
-        "*promotees*";
+    /// <summary>
+    /// The customer message, WhatsApp formatting kept exactly: *bold*, ```monospace```, the emojis and the wide-space indent
+    /// (U+3000) of the detail lines.
+    /// </summary>
+    public static string Text(string orderNumber, string orderName, DateTime deliveryDate) =>
+        "\u2705 *ORDER CONFIRMED!*\n" +
+        "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n" +
+        "```Your order has been placed successfully confirmed and is now in production.```\n" +
+        "\U0001F4CB *ORDER DETAILS*\n" +
+        $"\u3000 *Order Number:* #{orderNumber.TrimStart('#')}\n" +
+        $"\u3000 *Order Name:* {(orderName.Length > 0 ? orderName : "-")}\n" +
+        $"\u3000 *Delivery Date:* {Date(deliveryDate)}\n" +
+        "\U0001F514 We'll notify you once your order is ready.\n" +
+        "\u26A0\uFE0F *PLEASE NOTE:*\n" +
+        "\u2022 Changes to the order may delay production or affect the delivery date.\n" +
+        "\u2022 For any questions, contact us.\n" +
+        "```Thank you.```";
 
     /// <summary>Puts the text on the clipboard (retries briefly when another program holds the clipboard).</summary>
     public static bool CopyText(string text)

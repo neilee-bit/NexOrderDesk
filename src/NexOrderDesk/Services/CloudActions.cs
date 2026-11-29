@@ -102,8 +102,9 @@ public sealed class CloudActions : ICloudActions
                             MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        var workflow = ApproveWindow.Ask(Application.Current.MainWindow, o);
-        if (workflow == null) return;
+        var choice = ApproveWindow.Ask(Application.Current.MainWindow, o);
+        if (choice == null) return;
+        var (workflow, stages) = choice.Value;
         o.IsCloudBusy = true;
         try
         {
@@ -111,7 +112,7 @@ public sealed class CloudActions : ICloudActions
             var (pdfPath, fileName) = await UploadPdfAsync(o);
             var sheet = o.CaptureSheet(AssetStore.Register);
             await AssetStore.UploadAsync(sheet.ImageHashes());
-            var header = o.Header(); header.WorkflowKey = workflow.Length > 0 ? workflow : null;
+            var header = o.Header(); header.WorkflowKey = workflow.Length > 0 ? workflow : null; header.WorkflowStages = stages;
             var json = sheet.ToJson();
             var row = await Api.ApproveAsync(o.CloudId, header, json, pdfPath, fileName);
             o.CloudStatus = row.Status; o.CloudUpdatedAt = row.UpdatedAt; o.OrderDate = row.ApprovedAt ?? DateTimeOffset.Now;
@@ -144,6 +145,39 @@ public sealed class CloudActions : ICloudActions
         finally { o.IsCloudBusy = false; }
     }
 
+    /// <summary>Finance Checking: FIN. OK sends the order to the Order Clerk; Reject sends it back to Marketing with the reason.</summary>
+    public async Task FinanceReviewAsync(OrderViewModel o, bool ok)
+    {
+        if (o.IsCloudBusy || o.CloudId == null) return;
+        string note = "";
+        if (ok)
+        {
+            if (MessageBox.Show(Application.Current.MainWindow,
+                    $"Price, advance amount and payment documents of \"{(o.OrderName.Trim().Length > 0 ? o.OrderName.Trim() : o.Type.Name)}\" are correct?\n\n" +
+                    "The order goes to the Order Clerk, marked FIN. OK.", "Finance check", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        }
+        else
+        {
+            var reason = PromptWindow.Ask(Application.Current.MainWindow, "Reject payment",
+                "What is wrong with the price / advance / payment? Marketing sees this message and corrects the order.", "", multiline: true, okText: "Reject and send back");
+            if (string.IsNullOrWhiteSpace(reason)) return;
+            note = reason.Trim();
+        }
+        o.IsCloudBusy = true;
+        try
+        {
+            var row = await Api.FinanceReviewAsync(o.CloudId, ok, note, o.CloudUpdatedAt);
+            o.CloudStatus = row.Status; o.FinanceStatus = row.FinanceStatus; o.FinanceOk = row.FinanceOk; o.DeclineReason = row.DeclineReason;
+            o.CloudUpdatedAt = row.UpdatedAt;
+            o.ShowStatus(ok ? "✔  FIN. OK - the order is now with the Order Clerk" : "Rejected - Marketing has been told the reason", 8);
+            o.IsCloudBusy = false;
+            _closeTab(o);
+            await RefreshQuietly(_refresh);
+        }
+        catch (Exception ex) { Fail(o, ok ? "The payment check could not be saved" : "The order could not be rejected", ex); }
+        finally { o.IsCloudBusy = false; }
+    }
+
     /// <summary>The Order Clerk pressed Submit on an own sheet (or after Edit on an approved one): put it online.</summary>
     public async Task AfterLocalSubmitAsync(OrderViewModel o)
     {
@@ -166,6 +200,9 @@ public sealed class CloudActions : ICloudActions
             else
             {
                 o.CloudId ??= Guid.NewGuid().ToString();
+                // v0.3: the printing method decides the production sections
+                var methods = o.PrintMethods.Where(m => m.IsSelected).Select(m => m.Name).ToList();
+                header.WorkflowStages = Workflow.StagesFor(Workflow.ForOrderType(o.Type.Id), methods);
                 row = await Api.ApproveAsync(o.CloudId, header, json, pdfPath, fileName);
                 o.CloudStatus = row.Status;
                 o.ShowStatus($"✔  Order #{row.OrderNumber} submitted - in production. Share the confirmation with the customer below.", 10);

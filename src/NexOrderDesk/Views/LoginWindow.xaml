@@ -12,7 +12,7 @@
       <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
         <TextBlock Text="PromoSys" FontSize="22" FontWeight="ExtraBold" Foreground="White"/>
         <TextBlock FontSize="11" Foreground="{StaticResource ShellMuted}">
-          <Run Text="Demo"/><Run Text=" "/><Run Text="{x:Static h:AppInfo.DisplayVersion}"/><Run Text="  ·  order management &amp; production tracking"/>
+          <Run Text="{x:Static h:AppInfo.DisplayVersion}"/><Run Text="  ·  order management &amp; production tracking"/>
         </TextBlock>
       </StackPanel>
     </StackPanel>
@@ -23,7 +23,9 @@
       <TextBlock Text="ACCESS CODE" Style="{StaticResource ShellLabel}" Margin="0,0,0,5"/>
       <TextBox x:Name="CodeBox" Style="{StaticResource ShellTextBox}" Height="40" FontSize="18" FontFamily="Consolas" FontWeight="Bold"
                CharacterCasing="Upper" MaxLength="20" KeyDown="OnCodeKeyDown" TextChanged="OnCodeChanged"/>
-      <Button x:Name="SignInButton" Style="{StaticResource BrandButton}" Height="38" Margin="0,12,0,0" FontSize="13" Click="OnSignIn" IsDefault="True">
+      <CheckBox x:Name="RememberBox" Style="{StaticResource ShellCheck}" Margin="0,10,0,0" IsChecked="True"
+                Content="Keep me signed in on this PC" ToolTip="Next time PromoSys opens without asking for the code (until you sign out). The code itself is never saved."/>
+      <Button x:Name="SignInButton" Style="{StaticResource BrandButton}" Height="38" Margin="0,10,0,0" FontSize="13" Click="OnSignIn" IsDefault="True">
         <TextBlock x:Name="SignInText" Text="Sign in"/>
       </Button>
       <Border x:Name="ErrorBox" Background="#2A1A1B" BorderBrush="#5A2A2D" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,12,0,0" Visibility="Collapsed">

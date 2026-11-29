@@ -23,6 +23,10 @@ public sealed class Profile
     [JsonPropertyName("can_view_history")] public bool CanViewHistory { get; set; }
     /// <summary>Section leader: manages the people (sections, active) of the own department.</summary>
     [JsonPropertyName("is_section_leader")] public bool IsSectionLeader { get; set; }
+    /// <summary>v0.3 Finance Checking: checks price, advance and payment documents of Marketing orders (read-only).</summary>
+    [JsonPropertyName("can_finance_check")] public bool CanFinanceCheck { get; set; }
+    /// <summary>Profile picture: small JPEG as base64 ("" = initials).</summary>
+    [JsonPropertyName("avatar")] public string Avatar { get; set; } = "";
     [JsonPropertyName("code_hint")] public string CodeHint { get; set; } = "";
     [JsonPropertyName("created_at")] public DateTimeOffset? CreatedAt { get; set; }
 
@@ -38,6 +42,7 @@ public sealed class Profile
     [JsonIgnore] public bool SeesDeclined => Active && (IsAdmin || CanViewDeclined);
     [JsonIgnore] public bool SeesHistory => Active && (IsAdmin || CanViewHistory);
     [JsonIgnore] public bool CanManageUsers => Active && (IsAdmin || IsSectionLeader);
+    [JsonIgnore] public bool SeesFinance => Active && (IsAdmin || CanFinanceCheck);
     public bool HasStage(string key) => Active && StagePermissions.Contains(key);
     [JsonIgnore] public string CodeHintText => CodeHint.Length > 0 ? "…" + CodeHint : "";
     /// <summary>Department name for lists (filled by the Admin window).</summary>
@@ -66,7 +71,8 @@ public sealed class OrderRow
     public const string ListColumns =
         "id,order_number,order_name,customer,customer_number,coordinator,delivery_date,order_type_id,order_type_name,layout," +
         "status,origin,submit_count,created_by,created_by_name,submitted_at,approved_at,approved_by_name,declined_at,decline_reason," +
-        "current_stage,production_status,completed_at,pdf_path,activity_at,created_at,updated_at,workflow_key,workflow_stages";
+        "current_stage,production_status,completed_at,pdf_path,activity_at,created_at,updated_at,workflow_key,workflow_stages," +
+        "finance_status,finance_by_name,finance_at,finance_note";
 
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("order_number")] public string OrderNumber { get; set; } = "";
@@ -101,6 +107,11 @@ public sealed class OrderRow
     [JsonPropertyName("workflow_key")] public string? WorkflowKey { get; set; }
     /// <summary>The production stages of this order (its workflow), in order. Null = all stages.</summary>
     [JsonPropertyName("workflow_stages")] public List<string>? WorkflowStages { get; set; }
+    /// <summary>v0.3: not_required, pending (waiting for Finance Checking), approved (FIN. OK), rejected.</summary>
+    [JsonPropertyName("finance_status")] public string FinanceStatus { get; set; } = "not_required";
+    [JsonPropertyName("finance_by_name")] public string FinanceByName { get; set; } = "";
+    [JsonPropertyName("finance_at")] public DateTimeOffset? FinanceAt { get; set; }
+    [JsonPropertyName("finance_note")] public string FinanceNote { get; set; } = "";
     /// <summary>Only filled when the full order is loaded (select=*).</summary>
     [JsonPropertyName("sheet")] public System.Text.Json.JsonElement? Sheet { get; set; }
 
@@ -109,6 +120,10 @@ public sealed class OrderRow
             System.Globalization.DateTimeStyles.None, out var d) ? d : null;
     [JsonIgnore] public bool IsCompleted => ProductionStatus == "completed";
     [JsonIgnore] public bool IsResubmitted => Status == "submitted" && SubmitCount > 1;
+    [JsonIgnore] public bool FinanceOk => FinanceStatus == "approved";
+    [JsonIgnore] public bool WaitsForFinance => Status == "submitted" && FinanceStatus == "pending";
+    /// <summary>The full sheet was moved to the company server archive (old completed order).</summary>
+    [JsonIgnore] public bool SheetArchived => Sheet is { ValueKind: System.Text.Json.JsonValueKind.Object } sh && sh.TryGetProperty("archived", out _);
     [JsonIgnore] public IReadOnlyList<string> Stages => WorkflowStages is { Count: > 0 } w ? w : Workflow.Stages.Select(s => s.Key).ToList();
 }
 

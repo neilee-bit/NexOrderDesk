@@ -45,7 +45,7 @@ public static class CentralSync
             {
                 StorageVersion = s.Version;
                 var c = FileStore.Parse(s.Value);
-                if (c.Mode != FileStore.Config.Mode || c.Path != FileStore.Config.Path)
+                if (c.Mode != FileStore.Config.Mode || c.Path != FileStore.Config.Path || c.Url != FileStore.Config.Url || c.Key != FileStore.Config.Key)
                 {
                     FileStore.Apply(c);
                     try { Directory.CreateDirectory(AppInfo.DataDir); File.WriteAllText(CachePath, JsonSerializer.Serialize(c, Json)); } catch { }

@@ -35,6 +35,11 @@ public sealed class CloudOrderItem : ObservableObject
     public string? PdfName { get; private init; }
     public string SourceText { get; private init; } = "";
     public bool HasSource => SourceText.Length > 0;
+    public string FinanceTip => Row.FinanceOk ? $"Price and advance checked by {Row.FinanceByName} {TimeText.Full(Row.FinanceAt)}" +
+        (Row.FinanceNote.Length > 0 ? " - " + Row.FinanceNote : "") : "";
+    public string FinanceResult => Row.FinanceStatus switch { "approved" => "FIN. OK", "rejected" => "REJECTED", _ => "" };
+    public Brush FinanceBrush => Row.FinanceStatus == "approved" ? StatusBrushes.Green : StatusBrushes.Red;
+    public string FinanceWhen => $"{TimeText.Full(Row.FinanceAt)} · {Row.FinanceByName}" + (Row.FinanceStatus == "rejected" && Row.FinanceNote.Length > 0 ? " · " + Row.FinanceNote : "");
     public DateTimeOffset SortDate => Row.ApprovedAt ?? Row.DeclinedAt ?? Row.SubmittedAt ?? Row.CreatedAt;
 
     public static CloudOrderItem FromArchive(ArchiveEntry a) => new(new OrderRow
@@ -66,6 +71,8 @@ public sealed class CloudOrderItem : ObservableObject
     public bool IsResubmitted => Row.IsResubmitted;
     public string StatusText => Row.Status switch
     {
+        "submitted" when Row.FinanceStatus == "pending" => "At Finance",
+        "submitted" when Row.FinanceOk => "FIN. OK",
         "submitted" => Row.IsResubmitted ? "Re-submitted" : "Submitted",
         "approved" => "Approved",
         "declined" => "Declined",

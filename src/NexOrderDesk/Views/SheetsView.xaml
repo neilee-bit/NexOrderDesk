@@ -1,5 +1,5 @@
 <UserControl x:Class="NexOrderDesk.Views.SheetsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:s="clr-namespace:NexOrderDesk.Views.Sections" xmlns:m="clr-namespace:NexOrderDesk.Models" xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" xmlns:local="clr-namespace:NexOrderDesk.Views"
+             xmlns:s="clr-namespace:NexOrderDesk.Views.Sections" xmlns:m="clr-namespace:NexOrderDesk.Models" xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" xmlns:local="clr-namespace:NexOrderDesk.Views" xmlns:h="clr-namespace:NexOrderDesk.Core"
              x:Name="Root">
   <UserControl.Resources>
     <!-- Each open order tab renders as an A5-landscape sheet: 840 x 592 design canvas (1 unit = 0.25 mm), scaled uniformly.
@@ -15,7 +15,7 @@
     <!-- Order Clerk: incoming order -->
     <DataTemplate x:Key="IncomingItem" DataType="{x:Type vm:CloudOrderItem}">
       <Button Style="{StaticResource RowButton}" Margin="0,0,0,6" Command="{Binding DataContext.OpenCloudOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
-              ToolTip="Open to check, complete and approve or decline">
+              ToolTip="Open to check, complete and approve or decline" h:AdminMenu.DeleteOrder="True">
         <StackPanel Margin="10,8,10,9">
           <DockPanel>
             <TextBlock DockPanel.Dock="Right" Text="{Binding WhenText}" FontSize="10" Foreground="{StaticResource ShellFaint}" VerticalAlignment="Center"/>
@@ -29,6 +29,16 @@
             <Border DockPanel.Dock="Right" Background="#3A2F0A" CornerRadius="3" Padding="5,0" Visibility="{Binding IsResubmitted, Converter={StaticResource BoolToVis}}">
               <TextBlock Text="RE-SUBMITTED" FontSize="8.5" FontWeight="Bold" Foreground="{StaticResource Brand}"/>
             </Border>
+            <!-- v0.3: price / advance checked by Finance -->
+            <Border DockPanel.Dock="Right" Background="#12341C" BorderBrush="#2E7D3E" BorderThickness="1" CornerRadius="3" Padding="4,0,5,0" Margin="0,0,4,0"
+                    Visibility="{Binding Row.FinanceOk, Converter={StaticResource BoolToVis}}" ToolTip="{Binding FinanceTip}">
+              <StackPanel Orientation="Horizontal">
+                <Viewbox Width="8" Height="8" Margin="0,0,3,0" VerticalAlignment="Center">
+                  <Path Data="M2,9 L7,14 L18,3" Stroke="#4CD964" StrokeThickness="3.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                </Viewbox>
+                <TextBlock Text="FIN. OK" FontSize="8.5" FontWeight="Bold" Foreground="#4CD964" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
             <TextBlock Text="{Binding DeliveryText}" FontSize="11" Foreground="{StaticResource ShellMuted}"/>
           </DockPanel>
         </StackPanel>
@@ -37,7 +47,8 @@
 
     <!-- Marketing: own order with its status (and the Order Clerk's message when declined) -->
     <DataTemplate x:Key="MineItem" DataType="{x:Type vm:CloudOrderItem}">
-      <Button Style="{StaticResource RowButton}" Margin="0,0,0,6" Command="{Binding DataContext.OpenCloudOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}">
+      <Button Style="{StaticResource RowButton}" Margin="0,0,0,6" Command="{Binding DataContext.OpenCloudOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
+              h:AdminMenu.DeleteOrder="True">
         <Grid Margin="10,8,10,9">
           <StackPanel>
             <DockPanel>
@@ -235,7 +246,8 @@
                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:CloudOrderItem}">
-            <Border Background="{StaticResource ShellCard}" CornerRadius="8" BorderBrush="#2E2E2E" BorderThickness="1" Padding="14,9" Margin="0,0,8,0">
+            <Border Background="{StaticResource ShellCard}" CornerRadius="8" BorderBrush="#2E2E2E" BorderThickness="1" Padding="14,9" Margin="0,0,8,0"
+                    h:AdminMenu.DeleteOrder="True">
               <Grid>
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="110"/><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/><ColumnDefinition Width="Auto"/>
@@ -261,6 +273,8 @@
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                   <Button Style="{StaticResource ShellButton}" Content="&#x1F4C4;  PDF" Margin="0,0,6,0" Command="{Binding DataContext.OpenDocumentCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
                           CommandParameter="{Binding}" ToolTip="Open the approved order PDF"/>
+                  <Button Style="{StaticResource ShellButton}" Content="View" Margin="0,0,6,0" Command="{Binding DataContext.ViewOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
+                          CommandParameter="{Binding}" ToolTip="View the order and its PDF inside PromoSys"/>
                   <Button Style="{StaticResource ShellButton}" Content="History" Margin="0,0,6,0" Command="{Binding DataContext.OpenProgressDetailCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
                           CommandParameter="{Binding}" ToolTip="Approval and production history with dates and times"
                           Visibility="{Binding CanOpenSheet, Converter={StaticResource BoolToVis}}"/>

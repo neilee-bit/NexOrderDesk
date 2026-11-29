@@ -6,30 +6,32 @@ using NexOrderDesk.Core;
 namespace NexOrderDesk.Services;
 
 /// <summary>
-/// Keys for the AI developer (Anthropic API key, GitHub token), encrypted with Windows DPAPI for the signed-in Windows
-/// user: only this Windows account on this PC can read them. They are never sent to the PromoSys database.
+/// Small secrets of this PC (the remembered sign-in), encrypted with Windows DPAPI for the signed-in Windows user: only
+/// this Windows account on this PC can read them. No password or access code is ever stored.
 /// </summary>
 public static class SecretStore
 {
-    private static string FilePath => Path.Combine(AppInfo.DataDir, "agent", "secrets.bin");
+    private static string FilePath(string name) => Path.Combine(AppInfo.DataDir, name + ".bin");
 
-    public static Dictionary<string, string> Load()
+    public static Dictionary<string, string> Load(string name)
     {
         try
         {
-            if (!File.Exists(FilePath)) return new();
-            var plain = Unprotect(File.ReadAllBytes(FilePath));
+            if (!File.Exists(FilePath(name))) return new();
+            var plain = Unprotect(File.ReadAllBytes(FilePath(name)));
             return JsonSerializer.Deserialize<Dictionary<string, string>>(Encoding.UTF8.GetString(plain)) ?? new();
         }
         catch { return new(); }
     }
 
-    public static void Save(Dictionary<string, string> values)
+    public static void Save(string name, Dictionary<string, string> values)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        Directory.CreateDirectory(AppInfo.DataDir);
         var data = Protect(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(values)));
-        FileStore.WriteAtomicAlways(FilePath, data);
+        FileStore.WriteAtomicAlways(FilePath(name), data);
     }
+
+    public static void Delete(string name) { try { File.Delete(FilePath(name)); } catch { } }
 
     // ---------------------------------------------------------------- DPAPI (crypt32) without extra packages
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

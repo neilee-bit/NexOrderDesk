@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>PromoSys</AssemblyName>
     <RootNamespace>NexOrderDesk</RootNamespace>
-    <ApplicationTitle>PromoSys Demo</ApplicationTitle>
+    <ApplicationTitle>PromoSys</ApplicationTitle>
     <!-- Version comes from Directory.Build.props (repo root) -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -15,9 +15,13 @@
     <!-- app icon: .exe, taskbar, Start menu, installer -->
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Company>Promotees Group</Company>
-    <Product>PromoSys Demo</Product>
+    <Product>PromoSys</Product>
     <NoWarn>$(NoWarn);CS8618;CS8600;CS8601;CS8602;CS8603;CS8604;CS8625</NoWarn>
   </PropertyGroup>
+  <!-- v0.3: PDFs shown inside the app ("View" in Order Progress) with the Windows built-in Edge engine -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+  </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
     <Resource Include="Assets\logo.png" />

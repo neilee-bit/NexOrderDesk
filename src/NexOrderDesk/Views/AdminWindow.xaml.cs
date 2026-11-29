@@ -18,5 +18,5 @@ public partial class AdminWindow : Window
 
     private async void OnLoaded(object sender, RoutedEventArgs e) => await _vm.LoadAsync();
     private void OnClose(object sender, RoutedEventArgs e) => Close();
-    private void OnOpenAgent(object sender, RoutedEventArgs e) => AgentWindow.Open(this);
+
 }

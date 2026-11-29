@@ -118,16 +118,8 @@ public static class AssetStore
     private static async Task<byte[]?> ReadAsync(string hash)
     {
         try { if (File.Exists(CachePath(hash))) return await File.ReadAllBytesAsync(CachePath(hash)).ConfigureAwait(false); } catch { }
-        byte[]? bytes = null;
-        if (FileStore.UseNetwork)
-        {
-            try
-            {
-                var lan = FileStore.LocalPath(Bucket, RemotePath(hash));
-                if (File.Exists(lan)) bytes = await File.ReadAllBytesAsync(lan).ConfigureAwait(false);
-            }
-            catch { /* server not reachable: try online */ }
-        }
+        // company storage first (PromoSys Server / shared folder, also this PC's outbox), then online (older orders)
+        byte[]? bytes = await FileStore.TryLoadCompanyAsync(Bucket, RemotePath(hash)).ConfigureAwait(false);
         if (bytes == null)
         {
             try { bytes = await CloudClient.Instance.DownloadAsync(Bucket, RemotePath(hash)).ConfigureAwait(false); }

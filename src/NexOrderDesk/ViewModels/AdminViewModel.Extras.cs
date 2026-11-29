@@ -32,23 +32,22 @@ public sealed partial class AdminViewModel
 {
     private WorkflowDef? _wf;
     private string _wfName = "", _completeWith = "", _newStageName = "", _storagePath = "", _storageStatus = "", _optionsStatus = "";
-    private bool _wfActive = true, _storageNetwork;
+    private bool _wfActive = true;
 
     public bool IsLeaderMode { get; }
 
-    // ---- tabs: Users · Workflows · Storage & backups · Default options · AI developer
+    // ---- tabs: Users · Workflows · Storage & backups · Default options
     private string _tab = "users";
     private void SetTab(string t)
     {
         _tab = t;
-        foreach (var n in new[] { nameof(TabUsers), nameof(TabWorkflows), nameof(TabStorage), nameof(TabOptions), nameof(TabAgent) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(TabUsers), nameof(TabWorkflows), nameof(TabStorage), nameof(TabOptions) }) OnPropertyChanged(n);
         if (t == "storage") OnPropertyChanged(nameof(ArchiveText));
     }
     public bool TabUsers { get => _tab == "users"; set { if (value) SetTab("users"); } }
     public bool TabWorkflows { get => _tab == "workflows"; set { if (value) SetTab("workflows"); } }
     public bool TabStorage { get => _tab == "storage"; set { if (value) SetTab("storage"); } }
     public bool TabOptions { get => _tab == "options"; set { if (value) SetTab("options"); } }
-    public bool TabAgent { get => _tab == "agent"; set { if (value) SetTab("agent"); } }
     public bool IsFullAdmin => !IsLeaderMode;
     public string WindowTitle => IsLeaderMode ? "My team - sections and access" : "Admin";
     public string WindowHint => IsLeaderMode
@@ -85,16 +84,21 @@ public sealed partial class AdminViewModel
         MoveStageDownCommand = new RelayCommand(p => Move(p as WorkflowStageItem, +1));
         AddStageCommand = new RelayCommand(async _ => await AddStageAsync(), _ => !_busy && _newStageName.Trim().Length > 1);
         BrowseStorageCommand = new RelayCommand(_ => BrowseStorage());
-        TestStorageCommand = new RelayCommand(async _ => await TestStorageAsync(), _ => _storagePath.Trim().Length > 2);
+        TestStorageCommand = new RelayCommand(async _ => await TestStorageAsync(), _ => _storageMode != "cloud");
         SaveStorageCommand = new RelayCommand(async _ => await SaveStorageAsync(), _ => !_busy);
-        BackupNowCommand = new RelayCommand(async _ => await BackupNowAsync(), _ => !_busy && FileStore.UseNetwork);
-        OpenServerFolderCommand = new RelayCommand(_ => { if (FileStore.UseNetwork) SheetOutput.OpenFile(FileStore.Root); }, _ => FileStore.UseNetwork);
-        ImportOldPdfsCommand = new RelayCommand(async _ => await ImportOldPdfsAsync(), _ => !_busy && FileStore.UseNetwork);
+        BackupNowCommand = new RelayCommand(async _ => await BackupNowAsync(), _ => !_busy && FileStore.UseCompany);
+        OpenServerFolderCommand = new RelayCommand(_ => OpenServerFolder(), _ => FileStore.UseCompany);
+        ImportOldPdfsCommand = new RelayCommand(async _ => await ImportOldPdfsAsync(), _ => !_busy && FileStore.UseCompany);
+        MoveOnlineFilesCommand = new RelayCommand(async _ => await MoveOnlineFilesAsync(), _ => !_busy && FileStore.UseCompany);
+        ArchiveOldCommand = new RelayCommand(async _ => await ArchiveOldOrdersAsync(), _ => !_busy && FileStore.UseCompany);
+        UsageCommand = new RelayCommand(async _ => await LoadUsageAsync());
         PublishOptionsCommand = new RelayCommand(async _ => await PublishOptionsAsync(), _ => !_busy);
         ImportAndPublishCommand = new RelayCommand(async _ => await ImportAndPublishAsync(), _ => !_busy);
-        _storageNetwork = FileStore.Config.Mode == "network";
-        _storagePath = FileStore.Config.Path;
+        LoadStorageFields();
     }
+    public ICommand MoveOnlineFilesCommand { get; private set; } = null!;
+    public ICommand ArchiveOldCommand { get; private set; } = null!;
+    public ICommand UsageCommand { get; private set; } = null!;
 
     private async Task LoadExtrasAsync()
     {
@@ -116,8 +120,8 @@ public sealed partial class AdminViewModel
         try
         {
             await CentralSync.PullAsync();
-            StorageNetwork = FileStore.Config.Mode == "network";
-            StoragePath = FileStore.Config.Path;
+            LoadStorageFields();
+            _ = LoadUsageAsync();
             OptionsStatus = CentralSync.OptionsVersion > 0
                 ? $"Published version {CentralSync.OptionsVersion} by {CentralSync.OptionsBy} on {TimeText.Full(CentralSync.OptionsAt)}. This PC uses version {SettingsService.Instance.CentralOptionsVersion}."
                 : "No default options published yet - every PC uses its own lists.";
@@ -244,12 +248,40 @@ public sealed partial class AdminViewModel
         finally { IsBusy = false; }
     }
 
-    // ================================================================ company server storage
-    public bool StorageNetwork { get => _storageNetwork; set { if (Set(ref _storageNetwork, value)) OnPropertyChanged(nameof(StorageCloud)); } }
-    public bool StorageCloud { get => !_storageNetwork; set => StorageNetwork = !value; }
+    // ================================================================ company storage (PromoSys Server / shared folder), Supabase usage
+    private string _storageMode = "cloud", _serverUrl = "", _serverKey = "", _usageText = "", _archiveMonths = "6";
+    public bool StorageServer { get => _storageMode == "server"; set { if (value) SetStorageMode("server"); } }
+    public bool StorageNetwork { get => _storageMode == "network"; set { if (value) SetStorageMode("network"); } }
+    public bool StorageCloud { get => _storageMode == "cloud"; set { if (value) SetStorageMode("cloud"); } }
+    private void SetStorageMode(string m)
+    {
+        _storageMode = m;
+        foreach (var n in new[] { nameof(StorageServer), nameof(StorageNetwork), nameof(StorageCloud) }) OnPropertyChanged(n);
+        CommandManager.InvalidateRequerySuggested();
+    }
     public string StoragePath { get => _storagePath; set { if (Set(ref _storagePath, value ?? "")) CommandManager.InvalidateRequerySuggested(); } }
+    public string ServerUrl { get => _serverUrl; set { if (Set(ref _serverUrl, value ?? "")) CommandManager.InvalidateRequerySuggested(); } }
+    public string ServerKey { get => _serverKey; set { if (Set(ref _serverKey, value ?? "")) CommandManager.InvalidateRequerySuggested(); } }
     public string StorageStatus { get => _storageStatus; private set => Set(ref _storageStatus, value); }
-    public string ArchiveText => FileStore.UseNetwork ? $"{OrderArchive.Count} orders in the archive index on this PC." : "Set up the company server first.";
+    public string UsageText { get => _usageText; private set => Set(ref _usageText, value); }
+    public string ArchiveMonths { get => _archiveMonths; set => Set(ref _archiveMonths, value ?? ""); }
+    public string ArchiveText => FileStore.UseCompany
+        ? (FileStore.UseServer ? "Order history: on the PromoSys Server (searched there by every PC)." : $"{OrderArchive.Count} orders in the archive index on this PC.")
+          + (FileStore.OutboxCount > 0 ? $"  {FileStore.OutboxCount} file(s) on this PC are waiting for the server." : "")
+        : "Set up the company server first.";
+
+    private StorageConfig Draft() => new()
+    {
+        Mode = _storageMode, Path = _storagePath.Trim(), Url = CompanyServer.NormalizeUrl(_serverUrl), Key = _serverKey.Trim(),
+    };
+
+    private void LoadStorageFields()
+    {
+        var c = FileStore.Config;
+        _storagePath = c.Path; _serverUrl = c.Url; _serverKey = c.Key;
+        SetStorageMode(c.Mode is "server" or "network" ? c.Mode : "cloud");
+        foreach (var n in new[] { nameof(StoragePath), nameof(ServerUrl), nameof(ServerKey), nameof(ArchiveText) }) OnPropertyChanged(n);
+    }
 
     private void BrowseStorage()
     {
@@ -261,30 +293,42 @@ public sealed partial class AdminViewModel
     private async Task TestStorageAsync()
     {
         StorageStatus = "Testing…";
-        var (ok, msg) = await FileStore.TestAsync(_storagePath);
-        StorageStatus = (ok ? "✔  " : "⚠  ") + msg + (ok && _storagePath.Length > 1 && char.IsLetter(_storagePath[0]) && _storagePath[1] == ':'
+        var c = Draft();
+        if (c.Mode == "cloud") { StorageStatus = "Online only: nothing to test."; return; }
+        var (ok, msg) = await FileStore.TestAsync(c);
+        StorageStatus = (ok ? "✔  " : "⚠  ") + msg + (ok && c.Mode == "network" && _storagePath.Length > 1 && char.IsLetter(_storagePath[0]) && _storagePath[1] == ':'
             ? "  Tip: use the network path (\\\\server-IP\\share) rather than a drive letter, so every PC finds it." : "");
     }
 
     private async Task SaveStorageAsync()
     {
-        var c = new StorageConfig { Mode = _storageNetwork ? "network" : "cloud", Path = _storagePath.Trim() };
-        if (c.Mode == "network")
+        var c = Draft();
+        if (c.Mode != "cloud")
         {
-            var (ok, msg) = await FileStore.TestAsync(c.Path);
+            var (ok, msg) = await FileStore.TestAsync(c);
             if (!ok) { StorageStatus = "⚠  " + msg; return; }
         }
         IsBusy = true;
         try
         {
             await CentralSync.SaveStorageAsync(c);
-            StorageStatus = c.Mode == "network"
-                ? $"✔  Saved. Every PC keeps new order files (PDFs, pictures, attachments) in {c.Path}. Only order details and progress stay online."
-                : "✔  Saved. New order files are kept online.";
+            StorageStatus = c.Mode switch
+            {
+                "server" => $"✔  Saved. Every PC keeps new order files (PDFs, pictures, attachments) and the order history on the PromoSys Server {c.Url}. Only order details and progress stay online.",
+                "network" => $"✔  Saved. Every PC keeps new order files in {c.Path}. Only order details and progress stay online.",
+                _ => "✔  Saved. New order files are kept online."
+            };
             OnPropertyChanged(nameof(ArchiveText));
+            _ = FileStore.FlushOutboxAsync();
         }
         catch (CloudException ex) { StorageStatus = "⚠  " + ex.Message; }
         finally { IsBusy = false; CommandManager.InvalidateRequerySuggested(); }
+    }
+
+    private void OpenServerFolder()
+    {
+        if (FileStore.UseServer) SheetOutput.OpenFile(FileStore.Config.Url);          // the server's status page
+        else if (FileStore.UseCompany) SheetOutput.OpenFile(FileStore.Root);
     }
 
     private async Task BackupNowAsync()
@@ -293,11 +337,21 @@ public sealed partial class AdminViewModel
         StorageStatus = "Making a backup…";
         try
         {
-            var dir = Path.Combine(FileStore.Root, "backups");
             var data = await PromoApi.Instance.BackupAsync();
-            var path = Path.Combine(dir, $"promosys-{DateTime.Now:yyyy-MM-dd-HHmm}-manual.json");
-            await Task.Run(() => FileStore.WriteAtomicText(path, System.Text.Json.JsonSerializer.Serialize(new { made_at = DateTimeOffset.Now, made_by = AppSession.UserName, data })));
-            StorageStatus = "✔  Backup saved: " + path;
+            var name = $"promosys-{DateTime.Now:yyyy-MM-dd-HHmm}-manual.json";
+            var json = System.Text.Json.JsonSerializer.Serialize(new { made_at = DateTimeOffset.Now, made_by = AppSession.UserName, data });
+            if (FileStore.Server is { } srv)
+            {
+                await srv.PutBackupAsync(name, json);
+                var files = await srv.RunBackupAsync();
+                StorageStatus = $"✔  Online data saved on the server ({name}). Files: {files}";
+            }
+            else
+            {
+                var path = Path.Combine(FileStore.Root, "backups", name);
+                await Task.Run(() => FileStore.WriteAtomicText(path, json));
+                StorageStatus = "✔  Backup saved: " + path;
+            }
         }
         catch (Exception ex) { StorageStatus = "⚠  " + ex.Message; }
         finally { IsBusy = false; }
@@ -316,11 +370,105 @@ public sealed partial class AdminViewModel
             var progress = new Progress<string>(s => StorageStatus = s);
             int n = await OrderArchive.ImportOldPdfsAsync(d.FolderName, progress);
             await OrderArchive.RefreshAsync(force: true);
-            StorageStatus = $"✔  {n} old order PDFs imported into the order history (Approved / Declined → History).";
+            StorageStatus = $"✔  {n} old order PDFs imported into the order history (Order Progress search, Approved / Declined → History).";
             OnPropertyChanged(nameof(ArchiveText));
         }
         catch (Exception ex) { StorageStatus = "⚠  " + ex.Message; }
         finally { IsBusy = false; }
+    }
+
+    /// <summary>Supabase free plan: database and file storage used.</summary>
+    private async Task LoadUsageAsync()
+    {
+        try
+        {
+            var u = await PromoApi.Instance.UsageAsync();
+            double Mb(long b) => b / 1048576.0;
+            long db = u.TryGetProperty("database_bytes", out var d) ? d.GetInt64() : 0;
+            long files = 0, bytes = 0;
+            if (u.TryGetProperty("storage", out var st) && st.ValueKind == System.Text.Json.JsonValueKind.Object)
+                foreach (var b in st.EnumerateObject()) { files += b.Value.GetProperty("files").GetInt64(); bytes += b.Value.GetProperty("bytes").GetInt64(); }
+            int orders = u.TryGetProperty("orders", out var o) ? o.GetInt32() : 0;
+            int withSheet = u.TryGetProperty("orders_with_sheet", out var ws) ? ws.GetInt32() : 0;
+            var level = Mb(db) > 700 || Mb(bytes) > 700 ? "⚠  Too high: archive old orders and move files to the server now." :
+                        Mb(db) > 400 || Mb(bytes) > 400 ? "Getting close to 500 MB: archive old orders / move files to the server." : "✔  Well below the 500 MB target.";
+            UsageText = $"Online database: {Mb(db):0.0} MB  ·  online files: {files} ({Mb(bytes):0.0} MB)  ·  orders: {orders} ({withSheet} with the full sheet online).  {level}";
+        }
+        catch (CloudException ex) { UsageText = "Usage: " + ex.Message; }
+    }
+
+    /// <summary>Copies files kept online (from older versions or when the server was off) to the company server, updates the
+    /// orders to point there and removes them online.</summary>
+    private async Task MoveOnlineFilesAsync()
+    {
+        if (!FileStore.UseCompany) { StorageStatus = "Set up the company server first."; return; }
+        if (MessageBox.Show(ActiveWindow(), "Move every file stored online to the company server?\n\nThe orders are updated to open them from the server, then the online copies are removed. This can take a while.",
+                "Move online files", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        IsBusy = true;
+        int moved = 0, failed = 0;
+        try
+        {
+            foreach (var bucket in new[] { "sheet-assets", "documents", "attachments" })
+            {
+                var list = await CloudClient.Instance.ListObjectsAsync(bucket);
+                foreach (var (path, _) in list)
+                {
+                    StorageStatus = $"Moving {bucket}: {moved} done…";
+                    try
+                    {
+                        var data = await CloudClient.Instance.DownloadAsync(bucket, path);
+                        var reference = await FileStore.SaveAsync(bucket, path, data, "application/octet-stream");
+                        if (!FileStore.IsLan(reference)) throw new CloudException("The company server is not reachable.", offline: true);
+                        if (bucket != "sheet-assets") await PromoApi.Instance.RelocateFileAsync(bucket, path, reference);   // pictures are found by name
+                        await CloudClient.Instance.DeleteObjectsAsync(bucket, new[] { path });
+                        moved++;
+                    }
+                    catch (CloudException ex) when (ex.IsOffline) { throw; }
+                    catch (CloudException) { failed++; }
+                }
+            }
+            StorageStatus = $"✔  {moved} files moved to the company server" + (failed > 0 ? $", {failed} could not be moved (try again)." : ".");
+        }
+        catch (CloudException ex) { StorageStatus = $"⚠  {ex.Message} ({moved} moved so far - run it again to continue)."; }
+        finally { IsBusy = false; }
+        await LoadUsageAsync();
+    }
+
+    /// <summary>Completed orders older than N months: the full sheet stays on the company server only.</summary>
+    private async Task ArchiveOldOrdersAsync()
+    {
+        if (!FileStore.UseCompany) { StorageStatus = "Set up the company server first."; return; }
+        if (!int.TryParse(_archiveMonths, out var months) || months < 1) { StorageStatus = "Enter the number of months (1 or more)."; return; }
+        IsBusy = true;
+        int n = 0;
+        try
+        {
+            var before = DateTimeOffset.Now.AddMonths(-months);
+            while (true)
+            {
+                var batch = await PromoApi.Instance.ArchivableAsync(before, 50);
+                if (batch.Count == 0) break;
+                foreach (var r in batch)
+                {
+                    StorageStatus = $"Archiving old orders: {n} done…";
+                    if (r.Sheet is not { } sheet) continue;
+                    var header = new OrderHeader
+                    {
+                        OrderNumber = r.OrderNumber, OrderName = r.OrderName, Customer = r.Customer, CustomerNumber = r.CustomerNumber,
+                        Coordinator = r.Coordinator, DeliveryDate = r.DeliveryDate, OrderTypeId = r.OrderTypeId, OrderTypeName = r.OrderTypeName, Layout = r.Layout,
+                    };
+                    await OrderArchive.SaveAsync(header, r.Id, sheet, r.PdfPath, null, r.ApprovedAt ?? r.CreatedAt);
+                    // only when the server really has it
+                    if (await OrderArchive.LoadSheetAsync(r.Id) == null) throw new CloudException("The company server did not keep the order - archiving stopped.", offline: true);
+                    await PromoApi.Instance.ArchiveSheetAsync(r.Id, "server");
+                    n++;
+                }
+            }
+            StorageStatus = $"✔  {n} old orders archived: their full sheets are on the company server; the online rows keep the details for progress and search.";
+        }
+        catch (CloudException ex) { StorageStatus = $"⚠  {ex.Message} ({n} archived)."; }
+        finally { IsBusy = false; }
+        await LoadUsageAsync();
     }
 
     // ================================================================ default options for all PCs

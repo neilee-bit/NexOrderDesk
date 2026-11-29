@@ -48,7 +48,7 @@ public static class OrderArchive
     private static string IndexPath => Path.Combine(AppInfo.DataDir, "archive-index.json");
     private static string ArchiveDir => Path.Combine(FileStore.Root, "archive");
 
-    public static bool Available => FileStore.UseNetwork;
+    public static bool Available => FileStore.UseCompany;
     public static int Count => _index.Count;
 
     /// <summary>The full record written on the server (entry + sheet).</summary>
@@ -71,24 +71,94 @@ public static class OrderArchive
             DeliveryDate = h.DeliveryDate?.ToString("yyyy-MM-dd"), OrderDate = orderDate, PdfRef = pdfRef, PdfName = pdfName, Source = "server",
         };
         var rec = new Record { Entry = e, Sheet = sheet, SavedAt = DateTimeOffset.Now, SavedBy = AppSession.UserName };
+        var bytes = System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(rec, Json));
         try
         {
-            await Task.Run(() =>
-            {
-                // one file per order (by id): the folder is the month the order was first archived
-                var existing = Directory.Exists(ArchiveDir) ? Directory.EnumerateFiles(ArchiveDir, id + ".json", SearchOption.AllDirectories).FirstOrDefault() : null;
-                var path = existing ?? Path.Combine(ArchiveDir, orderDate.ToLocalTime().ToString("yyyy-MM"), id + ".json");
-                FileStore.WriteAtomicText(path, JsonSerializer.Serialize(rec, Json));
-                lock (_index) _index[path] = new IndexItem { Ticks = File.GetLastWriteTimeUtc(path).Ticks, Entry = e };
-            }).ConfigureAwait(false);
+            if (FileStore.Server is { } srv) await srv.PutArchiveAsync(id, System.Text.Encoding.UTF8.GetString(bytes)).ConfigureAwait(false);
+            else await Task.Run(() => WriteSharedRecord(id, bytes, orderDate)).ConfigureAwait(false);
         }
-        catch { /* the server is not reachable: the order is still online; the next archive sync adds it */ }
+        catch (Exception ex) when (ex is CloudException or IOException or UnauthorizedAccessException)
+        {
+            // the company storage is not reachable: the record waits on this PC and is sent automatically
+            try { FileStore.ToOutbox("_archive", id + ".json", bytes); } catch { }
+        }
+    }
+
+    /// <summary>Shared-folder mode: one file per order (by id); the folder is the month the order was first archived.</summary>
+    internal static void WriteSharedRecord(string id, byte[] bytes, DateTimeOffset? orderDate = null)
+    {
+        var existing = Directory.Exists(ArchiveDir) ? Directory.EnumerateFiles(ArchiveDir, id + ".json", SearchOption.AllDirectories).FirstOrDefault() : null;
+        var path = existing ?? Path.Combine(ArchiveDir, id.StartsWith("legacy-") ? "imported" : (orderDate ?? DateTimeOffset.Now).ToLocalTime().ToString("yyyy-MM"), id + ".json");
+        FileStore.WriteAtomicAlways(path, bytes);
+        try
+        {
+            using var doc = JsonDocument.Parse(bytes);
+            if (doc.RootElement.TryGetProperty("Entry", out var en) && en.Deserialize<ArchiveEntry>(Json) is { } entry)
+                lock (_index) _index[path] = new IndexItem { Ticks = File.GetLastWriteTimeUtc(path).Ticks, Entry = entry };
+        }
+        catch { }
+    }
+
+    /// <summary>Searches the order history: on the PromoSys Server (all PCs share one index there) or in the shared folder.</summary>
+    public static async Task<List<ArchiveEntry>> SearchAsync(string text, int max = 300)
+    {
+        if (!Available) return new();
+        if (FileStore.Server is { } srv)
+        {
+            try
+            {
+                var list = await srv.SearchArchiveAsync(text, max).ConfigureAwait(false);
+                return list.Select(e => { try { return e.Deserialize<ArchiveEntry>(Json); } catch { return null; } })
+                           .Where(e => e != null).Cast<ArchiveEntry>().ToList();
+            }
+            catch (CloudException) { return new(); }
+        }
+        await RefreshAsync().ConfigureAwait(false);
+        return Search(text, max);
+    }
+
+    /// <summary>The archived order (entry + sheet), or null.</summary>
+    public static async Task<(ArchiveEntry Entry, JsonElement? Sheet)?> LoadRecordAsync(string id)
+    {
+        if (!Available) return null;
+        try
+        {
+            string? text = null;
+            if (FileStore.Server is { } srv) text = await srv.GetArchiveAsync(id).ConfigureAwait(false);
+            else
+            {
+                string? path;
+                lock (_index) path = _index.FirstOrDefault(kv => kv.Value.Entry.Id == id).Key;
+                path ??= Directory.Exists(ArchiveDir) ? Directory.EnumerateFiles(ArchiveDir, id + ".json", SearchOption.AllDirectories).FirstOrDefault() : null;
+                if (path != null) text = await File.ReadAllTextAsync(path).ConfigureAwait(false);
+            }
+            if (text == null) return null;
+            var rec = JsonSerializer.Deserialize<Record>(text, Json);
+            return rec == null ? null : (rec.Entry, rec.Sheet);
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Removes the archive record of a deleted order.</summary>
+    public static async Task DeleteAsync(string id)
+    {
+        if (!Available) return;
+        if (FileStore.Server is { } srv) { await srv.DeleteOrderAsync(id).ConfigureAwait(false); return; }
+        await Task.Run(() =>
+        {
+            lock (_index)
+                foreach (var k in _index.Where(kv => kv.Value.Entry.Id == id).Select(kv => kv.Key).ToList())
+                {
+                    try { File.Delete(k); } catch { }
+                    _index.Remove(k);
+                }
+        }).ConfigureAwait(false);
     }
 
     /// <summary>Brings the index up to date (reads only new or changed records). Fast after the first run.</summary>
     public static async Task RefreshAsync(bool force = false)
     {
-        if (!Available) return;
+        if (!Available || FileStore.UseServer) return;          // the PromoSys Server keeps the index itself
         if (!force && DateTime.UtcNow - _lastScan < TimeSpan.FromSeconds(30) && _index.Count > 0) return;
         await Gate.WaitAsync().ConfigureAwait(false);
         try
@@ -164,19 +234,7 @@ public static class OrderArchive
     }
 
     /// <summary>The full sheet saved with an archived order (for opening it when it is not online any more).</summary>
-    public static async Task<JsonElement?> LoadSheetAsync(string id)
-    {
-        if (!Available) return null;
-        string? path;
-        lock (_index) path = _index.FirstOrDefault(kv => kv.Value.Entry.Id == id).Key;
-        if (path == null) return null;
-        try
-        {
-            var text = await File.ReadAllTextAsync(path).ConfigureAwait(false);
-            return JsonSerializer.Deserialize<Record>(text, Json)?.Sheet;
-        }
-        catch { return null; }
-    }
+    public static async Task<JsonElement?> LoadSheetAsync(string id) => (await LoadRecordAsync(id).ConfigureAwait(false))?.Sheet;
 
     /// <summary>
     /// Admin: imports old order PDFs (NexOrderDesk "Order_1234_Name.pdf" files) from a folder into the history. The PDFs are
@@ -184,36 +242,37 @@ public static class OrderArchive
     /// </summary>
     public static async Task<int> ImportOldPdfsAsync(string folder, IProgress<string>? progress = null)
     {
-        if (!Available) throw new CloudException("Set up the company server folder first (Admin → Storage).");
-        return await Task.Run(() =>
+        if (!Available) throw new CloudException("Set up the company server first (Admin → Company server).");
+        var files = await Task.Run(() => Directory.EnumerateFiles(folder, "*.pdf", SearchOption.AllDirectories).ToList()).ConfigureAwait(false);
+        int n = 0, done = 0;
+        foreach (var f in files)
         {
-            int n = 0;
-            var files = Directory.EnumerateFiles(folder, "*.pdf", SearchOption.AllDirectories).ToList();
-            foreach (var f in files)
+            done++;
+            try
             {
-                try
+                var info = new FileInfo(f);
+                var name = Path.GetFileNameWithoutExtension(f);
+                var id = "legacy-" + Hash(name + "|" + info.Length);
+                if (await LoadRecordAsync(id).ConfigureAwait(false) != null) continue;          // imported before
+                var (number, title) = ParseName(name);
+                var rel = $"legacy/{info.LastWriteTime:yyyy-MM}/{CloudActions.StorageSafe(info.Name)}";
+                var reference = await FileStore.SaveAsync("documents", rel, await File.ReadAllBytesAsync(f).ConfigureAwait(false), "application/pdf").ConfigureAwait(false);
+                if (!FileStore.IsLan(reference)) throw new CloudException("The company server is not reachable - import stopped.", offline: true);
+                var e = new ArchiveEntry
                 {
-                    var info = new FileInfo(f);
-                    var name = Path.GetFileNameWithoutExtension(f);
-                    var id = "legacy-" + Hash(name + "|" + info.Length);
-                    var rec = Path.Combine(ArchiveDir, "imported", id + ".json");
-                    if (File.Exists(rec)) continue;
-                    var (number, title) = ParseName(name);
-                    var rel = $"legacy/{info.LastWriteTime:yyyy-MM}/{CloudActions.StorageSafe(info.Name)}";
-                    FileStore.WriteAtomic(FileStore.LocalPath("documents", rel), File.ReadAllBytes(f));
-                    var e = new ArchiveEntry
-                    {
-                        Id = id, OrderNumber = number, OrderName = title, Status = "approved", Source = "imported",
-                        OrderDate = new DateTimeOffset(info.LastWriteTime), PdfRef = FileStore.LanPrefix + "documents/" + rel, PdfName = info.Name,
-                    };
-                    FileStore.WriteAtomicText(rec, JsonSerializer.Serialize(new Record { Entry = e, SavedAt = DateTimeOffset.Now, SavedBy = AppSession.UserName }, Json));
-                    n++;
-                    if (n % 25 == 0) progress?.Report($"{n} of {files.Count} imported…");
-                }
-                catch { /* unreadable file: skip */ }
+                    Id = id, OrderNumber = number, OrderName = title, Status = "approved", Source = "imported",
+                    OrderDate = new DateTimeOffset(info.LastWriteTime), PdfRef = reference, PdfName = info.Name,
+                };
+                var bytes = System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Record { Entry = e, SavedAt = DateTimeOffset.Now, SavedBy = AppSession.UserName }, Json));
+                if (FileStore.Server is { } srv) await srv.PutArchiveAsync(id, System.Text.Encoding.UTF8.GetString(bytes)).ConfigureAwait(false);
+                else await Task.Run(() => WriteSharedRecord(id, bytes)).ConfigureAwait(false);
+                n++;
+                if (n % 25 == 0) progress?.Report($"{n} imported ({done} of {files.Count} checked)…");
             }
-            return n;
-        }).ConfigureAwait(false);
+            catch (CloudException ex) when (ex.IsOffline) { throw; }
+            catch { /* unreadable file: skip */ }
+        }
+        return n;
     }
 
     /// <summary>"Order_1234_Hasini_Tours" → ("1234", "Hasini Tours").</summary>
@@ -238,6 +297,19 @@ public static class OrderArchive
     public static async Task<string?> DailyBackupAsync()
     {
         if (!Available || !(AppSession.IsAdmin || AppSession.CanUseClerk) || !AppSession.IsOnline) return null;
+        if (FileStore.Server is { } srv)
+        {
+            var name = $"promosys-{DateTime.Now:yyyy-MM-dd}.json";
+            try
+            {
+                var have = await srv.BackupsAsync().ConfigureAwait(false);
+                if (have.Any(b => b.TryGetProperty("name", out var nm) && nm.GetString() == name)) return null;
+                var online = await PromoApi.Instance.BackupAsync().ConfigureAwait(false);
+                await srv.PutBackupAsync(name, JsonSerializer.Serialize(new { made_at = DateTimeOffset.Now, made_by = AppSession.UserName, data = online })).ConfigureAwait(false);
+                return name;
+            }
+            catch { return null; }
+        }
         var dir = Path.Combine(FileStore.Root, "backups");
         var path = Path.Combine(dir, $"promosys-{DateTime.Now:yyyy-MM-dd}.json");
         try

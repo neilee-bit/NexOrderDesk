@@ -1,3 +1,0 @@
-promosys-v0.2.0
-PromoSys_0.2.0_Setup_Full.msi,PromoSys_Setup_Offline.exe
-PromoSys Demo v0.2

@@ -25,7 +25,36 @@ public partial class LoginWindow : Window
     /// <summary>True = signed in (AppSession.User is set) or offline chosen.</summary>
     public bool Accepted { get; private set; }
 
-    private void OnLoaded(object sender, RoutedEventArgs e) => CodeBox.Focus();
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        CodeBox.Focus();
+        // v0.3: signed in before with "Keep me signed in" - sign in by itself
+        var saved = Services.LoginStore.Load();
+        if (saved == null || !CloudConfig.IsConfigured || _skipAuto) return;
+        _busy = true;
+        SignInButton.IsEnabled = false; CodeBox.IsEnabled = false;
+        SignInText.Text = saved.Value.Name.Length > 0 ? $"Signing in as {saved.Value.Name}…" : "Signing in…";
+        try
+        {
+            var me = await Services.LoginStore.TryResumeAsync();
+            if (me != null)
+            {
+                AppSession.SignedIn(me);
+                LastUser.Write(me);
+                Accepted = true;
+                Close();
+                return;
+            }
+            ShowError(Services.LoginStore.HasSaved
+                ? "No connection to the server right now. Try again, or work offline."
+                : "Please sign in again with your access code.");
+        }
+        finally { _busy = false; SignInButton.IsEnabled = true; CodeBox.IsEnabled = true; SignInText.Text = "Sign in"; CodeBox.Focus(); }
+    }
+
+    private bool _skipAuto;
+    /// <summary>After signing out the code is asked again (no automatic sign-in).</summary>
+    public bool SkipAutoSignIn { set => _skipAuto = value; }
 
     private void OnCodeKeyDown(object sender, KeyEventArgs e)
     {
@@ -45,6 +74,7 @@ public partial class LoginWindow : Window
         {
             var me = await PromoApi.Instance.SignInAsync(code);
             AppSession.SignedIn(me);
+            Services.LoginStore.Remember(RememberBox.IsChecked == true);
             LastUser.Write(me);
             Accepted = true;
             Close();

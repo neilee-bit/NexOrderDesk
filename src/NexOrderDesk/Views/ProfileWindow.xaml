@@ -1,0 +1,31 @@
+<Window x:Class="NexOrderDesk.Views.ProfileWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="My profile" Width="440" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource ShellPanel}" FontFamily="Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
+  <StackPanel Margin="22,20,22,18">
+    <StackPanel Orientation="Horizontal">
+      <Grid Width="84" Height="84">
+        <Ellipse Fill="{StaticResource BrandSoft}"/>
+        <TextBlock x:Name="Initials" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Brand}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <Ellipse x:Name="Picture" Visibility="Collapsed"/>
+      </Grid>
+      <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+        <TextBlock x:Name="NameText" FontSize="17" FontWeight="Bold" Foreground="White"/>
+        <TextBlock x:Name="DeptText" FontSize="12" Foreground="{StaticResource ShellMuted}" Margin="0,2,0,8"/>
+        <StackPanel Orientation="Horizontal">
+          <Button Style="{StaticResource ShellButton}" Content="Change picture…" Click="OnPick" Margin="0,0,6,0"/>
+          <Button x:Name="RemoveButton" Style="{StaticResource LinkButton}" Content="Remove" Click="OnRemove"/>
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+    <Border Background="#141414" CornerRadius="7" Padding="12,9" Margin="0,16,0,0">
+      <StackPanel x:Name="FactsPanel"/>
+    </Border>
+    <CheckBox x:Name="RememberBox" Style="{StaticResource ShellCheck}" Margin="0,14,0,0" Content="Keep me signed in on this PC"
+              Click="OnRemember" ToolTip="PromoSys opens without asking for the code until you sign out (the code itself is never saved)"/>
+    <TextBlock x:Name="StatusText" FontSize="11.5" Foreground="#D6D6D6" TextWrapping="Wrap" Margin="0,8,0,0"/>
+    <DockPanel Margin="0,14,0,0">
+      <Button DockPanel.Dock="Right" Style="{StaticResource BrandButton}" Content="Close" MinWidth="80" IsCancel="True" Click="OnClose"/>
+      <Button Style="{StaticResource DangerButton}" Content="Sign out" HorizontalAlignment="Left" Click="OnSignOut"/>
+    </DockPanel>
+  </StackPanel>
+</Window>

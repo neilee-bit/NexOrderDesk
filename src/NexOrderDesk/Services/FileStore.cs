@@ -1,38 +1,59 @@
 using System.IO;
 using System.Text.Json;
 using NexOrderDesk.Cloud;
+using NexOrderDesk.Core;
 namespace NexOrderDesk.Services;
 
-/// <summary>Where order files are kept: the company server (a shared network folder) or online (Supabase storage).</summary>
+/// <summary>Where order files are kept (set by the Admin for every PC).</summary>
 public sealed class StorageConfig
 {
-    /// <summary>"network" = company server folder, "cloud" = online.</summary>
+    /// <summary>"server" = PromoSys Server on the storage PC (v0.3), "network" = shared folder (v0.2), "cloud" = online.</summary>
     public string Mode { get; set; } = "cloud";
-    /// <summary>Shared folder, e.g. \\192.168.1.20\PromoSys or \\SERVER\PromoSys.</summary>
+    /// <summary>Shared folder for "network", e.g. \\192.168.1.20\PromoSys.</summary>
     public string Path { get; set; } = "";
+    /// <summary>PromoSys Server address for "server", e.g. http://192.168.1.20:8765.</summary>
+    public string Url { get; set; } = "";
+    /// <summary>PromoSys Server key (PSK-…).</summary>
+    public string Key { get; set; } = "";
     public bool IsNetwork => Mode == "network" && Path.Trim().Length > 2;
+    public bool IsServer => Mode == "server" && Url.Trim().Length > 3 && Key.Trim().Length > 8;
 }
 
 /// <summary>
-/// Order files - PDFs, pictures on sheets, advance-sheet attachments - on the company server when Admin chose a shared
-/// folder (Admin → Storage), otherwise online. Files on the server are referenced as "lan:…" (relative to the folder),
-/// online files by their plain path, so orders made before the switch keep working.
+/// Order files - PDFs, pictures on sheets, advance / payment attachments - on the company storage (PromoSys Server or a
+/// shared folder) when the Admin set it up, otherwise online. Files on the company storage are referenced as
+/// "lan:&lt;bucket&gt;/&lt;path&gt;", online files by their plain path, so orders from before the switch keep working.
 ///
-/// Company server layout:  &lt;folder&gt;\files\{documents|attachments|sheet-assets}\…,  \archive\…,  \backups\…
-/// Every PC of the company uses the same folder (same server IP), so all of them see the same files. File names are
-/// unique (content hash or time + id), so two PCs never overwrite each other's files.
+/// When the company storage cannot be reached, small files (up to 1 MB) go online so other PCs still see them; bigger files
+/// wait in this PC's outbox (%LocalAppData%\PromoSys\outbox) and are sent automatically when the storage is back.
+/// File names are unique (content hash or time + id), so two PCs never overwrite each other's files.
 /// </summary>
 public static class FileStore
 {
     public const string LanPrefix = "lan:";
+    private const int OnlineFallbackMax = 1024 * 1024;
     public static StorageConfig Config { get; private set; } = new();
-    public static bool UseNetwork => Config.IsNetwork;
-    public static string Root => Config.Path.Trim().TrimEnd('\\', '/');
+    private static CompanyServer? _server;
+    private static readonly SemaphoreSlim FlushGate = new(1, 1);
 
-    /// <summary>Raised when a file had to go online because the company server was not reachable.</summary>
+    /// <summary>Company storage set up (server or shared folder).</summary>
+    public static bool UseCompany => Config.IsServer || Config.IsNetwork;
+    public static bool UseServer => Config.IsServer;
+    /// <summary>v0.2 name, kept for older call sites: the company storage is in use.</summary>
+    public static bool UseNetwork => UseCompany;
+    public static CompanyServer? Server => UseServer ? _server : null;
+    public static string Root => Config.Path.Trim().TrimEnd('\\', '/');
+    public static string Description => UseServer ? $"PromoSys Server {Config.Url}" : Config.IsNetwork ? Root : "online";
+
+    /// <summary>Raised with a short message when a file could not reach the company storage.</summary>
     public static event Action<string>? Fallback;
 
-    public static void Apply(StorageConfig c) => Config = c;
+    public static void Apply(StorageConfig c)
+    {
+        Config = c;
+        _server?.Dispose();
+        _server = c.IsServer ? new CompanyServer(c.Url, c.Key) : null;
+    }
 
     public static StorageConfig Parse(JsonElement e)
     {
@@ -42,10 +63,86 @@ public static class FileStore
 
     public static bool IsLan(string? reference) => reference != null && reference.StartsWith(LanPrefix, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>"lan:documents/orders/x.pdf" → ("documents", "orders/x.pdf").</summary>
+    public static (string Bucket, string Path) SplitLan(string reference, string defaultBucket)
+    {
+        var rel = reference[LanPrefix.Length..];
+        int slash = rel.IndexOf('/');
+        return slash > 0 ? (rel[..slash], rel[(slash + 1)..]) : (defaultBucket, rel);
+    }
+
+    /// <summary>File in the shared folder (v0.2 mode).</summary>
     public static string LocalPath(string bucket, string relPath) =>
         System.IO.Path.Combine(Root, "files", bucket, relPath.Replace('/', System.IO.Path.DirectorySeparatorChar));
 
-    /// <summary>True when the company server folder can be read and written.</summary>
+    // ------------------------------------------------------------------ outbox (files waiting for the company storage)
+    private static string OutboxDir => System.IO.Path.Combine(AppInfo.DataDir, "outbox");
+    private static string OutboxPath(string bucket, string rel) =>
+        System.IO.Path.Combine(OutboxDir, bucket, rel.Replace('/', System.IO.Path.DirectorySeparatorChar));
+
+    public static int OutboxCount
+    {
+        get { try { return Directory.Exists(OutboxDir) ? Directory.EnumerateFiles(OutboxDir, "*", SearchOption.AllDirectories).Count(f => !f.EndsWith(".tmp")) : 0; } catch { return 0; } }
+    }
+
+    /// <summary>Sends the files waiting in the outbox. Returns how many are still waiting.</summary>
+    public static async Task<int> FlushOutboxAsync()
+    {
+        if (!UseCompany || !Directory.Exists(OutboxDir)) return OutboxCount;
+        if (!await FlushGate.WaitAsync(0).ConfigureAwait(false)) return OutboxCount;
+        try
+        {
+            foreach (var f in Directory.EnumerateFiles(OutboxDir, "*", SearchOption.AllDirectories).Where(f => !f.EndsWith(".tmp")).ToList())
+            {
+                var rel = System.IO.Path.GetRelativePath(OutboxDir, f).Replace('\\', '/');
+                int slash = rel.IndexOf('/');
+                if (slash <= 0) continue;
+                var bucket = rel[..slash]; var path = rel[(slash + 1)..];
+                try
+                {
+                    var data = await File.ReadAllBytesAsync(f).ConfigureAwait(false);
+                    if (bucket == "_archive")
+                    {
+                        var id = System.IO.Path.GetFileNameWithoutExtension(path);
+                        if (UseServer) await _server!.PutArchiveAsync(id, System.Text.Encoding.UTF8.GetString(data)).ConfigureAwait(false);
+                        else OrderArchive.WriteSharedRecord(id, data);
+                    }
+                    else await WriteCompanyAsync(bucket, path, data, "application/octet-stream").ConfigureAwait(false);
+                    File.Delete(f);
+                }
+                catch (CloudException ex) when (ex.IsOffline) { break; }          // still unreachable: try again later
+                catch (IOException) { break; }
+                catch (UnauthorizedAccessException) { break; }
+            }
+        }
+        finally { FlushGate.Release(); }
+        return OutboxCount;
+    }
+
+    /// <summary>Keeps a file / archive record on this PC until the company storage can be reached.</summary>
+    internal static void ToOutbox(string bucket, string rel, byte[] data) => WriteAtomicAlways(OutboxPath(bucket, rel), data);
+
+    // ------------------------------------------------------------------ test, save, load, delete
+    /// <summary>Checks the company storage: the PromoSys Server (address + key) or the shared folder (read and write).</summary>
+    public static async Task<(bool Ok, string Message)> TestAsync(StorageConfig c)
+    {
+        if (c.Mode == "server")
+        {
+            try
+            {
+                using var s = new CompanyServer(c.Url, c.Key);
+                var st = await s.PingAsync().ConfigureAwait(false);
+                return (true, $"Connected to PromoSys Server \"{st.Name}\" (version {st.Version}): {st.FreeBytes / 1073741824.0:0.0} GB free, " +
+                              $"{st.Archived} orders in the archive. " +
+                              (st.BackupConfigured ? "Backup: " + st.LastBackupResult : "No backup disk set on the server yet."));
+            }
+            catch (CloudException ex) { return (false, ex.Message); }
+            catch (Exception ex) { return (false, "The address is not valid: " + ex.Message); }
+        }
+        return await TestAsync(c.Path).ConfigureAwait(false);
+    }
+
+    /// <summary>True when the shared folder can be read and written.</summary>
     public static async Task<(bool Ok, string Message)> TestAsync(string path)
     {
         try
@@ -65,47 +162,102 @@ public static class FileStore
         catch (Exception ex) { return (false, "No access to the folder: " + ex.Message); }
     }
 
-    /// <summary>Saves a file; returns the reference to store with the order ("lan:…" on the company server).</summary>
+    private static async Task WriteCompanyAsync(string bucket, string rel, byte[] data, string contentType)
+    {
+        if (UseServer) await _server!.PutFileAsync(bucket, rel, data, contentType).ConfigureAwait(false);
+        else
+        {
+            try { await Task.Run(() => WriteAtomic(LocalPath(bucket, rel), data)).ConfigureAwait(false); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            { throw new CloudException($"The company server folder ({Root}) is not reachable.", offline: true); }
+        }
+    }
+
+    /// <summary>Saves a file; returns the reference to store with the order ("lan:…" on the company storage).</summary>
     public static async Task<string> SaveAsync(string bucket, string relPath, byte[] data, string contentType)
     {
-        if (UseNetwork)
+        if (UseCompany)
         {
             try
             {
-                await Task.Run(() => WriteAtomic(LocalPath(bucket, relPath), data)).ConfigureAwait(false);
+                await WriteCompanyAsync(bucket, relPath, data, contentType).ConfigureAwait(false);
                 return LanPrefix + bucket + "/" + relPath;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (CloudException ex) when (ex.IsOffline)
             {
-                Fallback?.Invoke($"The company server ({Root}) was not reachable - the file was saved online instead.");
+                if (data.Length <= OnlineFallbackMax && AppSession.IsOnline)
+                {
+                    Fallback?.Invoke("The company server was not reachable - a small file was saved online instead (Admin can move it later).");
+                }
+                else
+                {
+                    ToOutbox(bucket, relPath, data);
+                    Fallback?.Invoke($"The company server was not reachable - the file waits on this PC and is sent automatically ({OutboxCount} waiting).");
+                    return LanPrefix + bucket + "/" + relPath;
+                }
             }
         }
         await CloudClient.Instance.UploadAsync(bucket, relPath, data, contentType, upsert: false).ConfigureAwait(false);
         return relPath;
     }
 
-    /// <summary>Reads a file by its reference (company server or online).</summary>
+    /// <summary>A file on the company storage, or null (not there / not reachable). Files still in this PC's outbox count too.</summary>
+    public static async Task<byte[]?> TryLoadCompanyAsync(string bucket, string rel)
+    {
+        var ob = OutboxPath(bucket, rel);
+        try { if (File.Exists(ob)) return await File.ReadAllBytesAsync(ob).ConfigureAwait(false); } catch { }
+        if (!UseCompany) return null;
+        try
+        {
+            if (UseServer) return await _server!.GetFileAsync(bucket, rel).ConfigureAwait(false);
+            var p = LocalPath(bucket, rel);
+            return File.Exists(p) ? await File.ReadAllBytesAsync(p).ConfigureAwait(false) : null;
+        }
+        catch (Exception ex) when (ex is CloudException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>Reads a file by its reference (company storage or online).</summary>
     public static async Task<byte[]> LoadAsync(string bucket, string reference)
     {
         if (IsLan(reference))
         {
-            var rel = reference[LanPrefix.Length..];
-            int slash = rel.IndexOf('/');
-            var b = slash > 0 ? rel[..slash] : bucket;
-            var path = LocalPath(b, slash > 0 ? rel[(slash + 1)..] : rel);
-            if (!UseNetwork) throw new CloudException("This file is on the company server, which is not set up on this PC (Admin → Storage).");
-            try { return await File.ReadAllBytesAsync(path).ConfigureAwait(false); }
+            var (b, rel) = SplitLan(reference, bucket);
+            var ob = OutboxPath(b, rel);
+            if (File.Exists(ob)) return await File.ReadAllBytesAsync(ob).ConfigureAwait(false);
+            if (!UseCompany) throw new CloudException("This file is on the company server, which is not set up on this PC (Admin → Company server).");
+            if (UseServer)
+            {
+                var data = await _server!.GetFileAsync(b, rel).ConfigureAwait(false);
+                return data ?? throw new CloudException("The file was not found on the company server (it may still be waiting on the PC that saved it).");
+            }
+            try { return await File.ReadAllBytesAsync(LocalPath(b, rel)).ConfigureAwait(false); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            { throw new CloudException($"The company server is not reachable ({Root}). Connect to the company network and try again."); }
+            { throw new CloudException($"The company server is not reachable ({Root}). Connect to the company network and try again.", offline: true); }
         }
         return await CloudClient.Instance.DownloadAsync(bucket, reference).ConfigureAwait(false);
     }
 
+    /// <summary>Removes a stored file (Admin deleting an order). Missing files are fine.</summary>
+    public static async Task DeleteAsync(string bucket, string reference)
+    {
+        if (IsLan(reference))
+        {
+            var (b, rel) = SplitLan(reference, bucket);
+            try { File.Delete(OutboxPath(b, rel)); } catch { }
+            if (UseServer) await _server!.DeleteFileAsync(b, rel).ConfigureAwait(false);
+            else if (UseCompany) { try { File.Delete(LocalPath(b, rel)); } catch (IOException) { } }
+            return;
+        }
+        await CloudClient.Instance.DeleteObjectsAsync(bucket, new[] { reference }).ConfigureAwait(false);
+    }
+
+    // ------------------------------------------------------------------ helpers
     /// <summary>Writes to a temporary name first and then renames, so other PCs never read a half-written file.</summary>
     public static void WriteAtomic(string path, byte[] data)
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-        if (File.Exists(path) && new FileInfo(path).Length == data.Length) return;      // same content already there
+        try { if (File.Exists(path) && new FileInfo(path).Length == data.Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(data)) return; }      // same content already there
+        catch (IOException) { }
         var tmp = path + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
         File.WriteAllBytes(tmp, data);
         File.Move(tmp, path, overwrite: true);

@@ -16,8 +16,10 @@ public enum SheetMode
     Local,
     /// <summary>A Marketing order opened by the Order Clerk from the incoming list: check, complete, Approve or Decline.</summary>
     ClerkReview,
-    /// <summary>Marketing layout: no order number / delivery / name / customer / coordinator fields, with Price and Advance.</summary>
-    Marketing
+    /// <summary>Marketing layout: delivery / name / customer / customer no. / coordinator (no order number), with Price and Advance.</summary>
+    Marketing,
+    /// <summary>v0.3 Finance Checking: a Marketing order shown read-only (sheet, price, advance, payment documents) to approve or reject.</summary>
+    FinanceReview
 }
 
 /// <summary>What the order sheet asks the online part of the app to do (implemented by Services.CloudActions).</summary>
@@ -30,6 +32,8 @@ public interface ICloudActions
     Task AfterLocalSubmitAsync(OrderViewModel o);
     Task AttachFilesAsync(OrderViewModel o, IEnumerable<string> files);
     Task OpenAttachmentAsync(AttachmentItem a);
+    /// <summary>Finance Checking: FIN. OK (to the Order Clerk) or reject (back to Marketing with the reason).</summary>
+    Task FinanceReviewAsync(OrderViewModel o, bool ok);
 }
 
 /// <summary>A file on the advance payment sheet: already online (StoragePath) or waiting to be sent with Submit (LocalPath).</summary>
@@ -68,6 +72,22 @@ public partial class OrderViewModel
     public SheetMode Mode { get => _mode; set { if (Set(ref _mode, value)) RaiseCloudUi(); } }
     public bool IsMarketingSheet => _mode == SheetMode.Marketing;
     public bool IsClerkReview => _mode == SheetMode.ClerkReview;
+    public bool IsFinanceReview => _mode == SheetMode.FinanceReview;
+    /// <summary>v0.3: Marketing and Finance Checking see Delivery · Order Name · Customer · Customer No. · Coordinator.</summary>
+    public bool UsesMarketingHeader => IsMarketingSheet || IsFinanceReview;
+    public GridLength NumberColumnWidth => UsesMarketingHeader ? new GridLength(0) : new GridLength(0.95, GridUnitType.Star);
+    public GridLength CustomerNoColumnWidth => UsesMarketingHeader ? new GridLength(1.0, GridUnitType.Star) : new GridLength(0);
+    public bool ShowOrderNumberCard => !UsesMarketingHeader;
+    public bool ShowCustomerNoCard => UsesMarketingHeader;
+    /// <summary>Order Clerk: the customer no. tiny at the top of the customer box (it replaces the "Last order" hint).</summary>
+    public bool ShowCustomerNoHint => !UsesMarketingHeader && _customerNumber.Trim().Length > 0;
+    public bool ShowLastOrder => !UsesMarketingHeader && !ShowCustomerNoHint;
+    /// <summary>FIN. OK given (shown to the Order Clerk).</summary>
+    public bool FinanceOk { get => _financeOk; set { if (Set(ref _financeOk, value)) RaiseCloudUi(); } }
+    private bool _financeOk;
+    public string FinanceStatus { get => _financeStatus; set { if (Set(ref _financeStatus, value ?? "")) RaiseCloudUi(); } }
+    private string _financeStatus = "";
+    public bool ShowFinanceTools => IsFinanceReview && _cloudStatus == "submitted" && _financeStatus == "pending";
 
     /// <summary>Id of the order online (null = not online yet).</summary>
     public string? CloudId { get => _cloudId; set { if (Set(ref _cloudId, value)) RaiseCloudUi(); } }
@@ -78,15 +98,12 @@ public partial class OrderViewModel
     public string DeclinedText => IsDeclined ? "   \u00B7   Declined: " + _declineReason : "";
     public bool IsCloudBusy { get => _cloudBusy; set { if (Set(ref _cloudBusy, value)) CommandManager.InvalidateRequerySuggested(); } }
 
-    /// <summary>Customer phone number (stored as customer_number, like v0.1). Shown in small print under the customer name.</summary>
+    /// <summary>Customer No. (stored as customer_number). Marketing enters it; the Order Clerk sees it tiny in the customer box.</summary>
     public string CustomerNumber
     {
         get => _customerNumber;
-        set { if (Set(ref _customerNumber, value ?? "")) { OnPropertyChanged(nameof(ShowPhoneLine)); OnPropertyChanged(nameof(ShowPhoneHint)); } }
+        set { if (Set(ref _customerNumber, value ?? "")) { OnPropertyChanged(nameof(ShowCustomerNoHint)); OnPropertyChanged(nameof(ShowLastOrder)); } }
     }
-    /// <summary>The phone line shows while editing (to type it) and on the finished sheet when there is a number.</summary>
-    public bool ShowPhoneLine => IsEditable || _customerNumber.Trim().Length > 0;
-    public bool ShowPhoneHint => IsEditable && _customerNumber.Length == 0;
 
     /// <summary>The order's last change online when it was opened / saved (the server refuses to overwrite newer changes).</summary>
     public DateTimeOffset? CloudUpdatedAt { get; set; }
@@ -95,8 +112,7 @@ public partial class OrderViewModel
     private DateTimeOffset? _orderDate;
 
     /// <summary>Only the Order Clerk gives order numbers: Marketing sees the field locked until the clerk has numbered the order.</summary>
-    public bool OrderNumberLocked => IsMarketingSheet;
-    public bool ShowNumberByClerk => IsMarketingSheet && OrderNumber.Trim().Length == 0;
+    public bool OrderNumberLocked => UsesMarketingHeader;
 
     // ---- Marketing: price + advance payment sheet
     public string Price { get => _price; set => Set(ref _price, value ?? ""); }
@@ -127,14 +143,15 @@ public partial class OrderViewModel
     public bool ShowHeaderBar => true;
     public bool ShowMarketingBar => IsMarketingSheet;
     public bool ShowReviewTools => IsClerkReview && _cloudStatus == "submitted";
-    public bool ShowSubmitEdit => !ShowReviewTools;
-    public bool ShowPrintPdf => !IsEditable && !IsMarketingSheet;
-    public bool ShowFinance => IsMarketingSheet || (IsClerkReview && _hasFinance);
+    public bool ShowSubmitEdit => !ShowReviewTools && !IsFinanceReview;
+    public bool ShowPrintPdf => !IsEditable && !UsesMarketingHeader;
+    public bool ShowFinance => IsMarketingSheet || IsFinanceReview || (IsClerkReview && _hasFinance);
     public bool FinanceEditable => IsMarketingSheet && IsEditable;
     public bool FinanceReadOnly => !FinanceEditable;
     public string MarketingStatusText => _cloudStatus switch
     {
-        "submitted" => "Submitted - waiting for the Order Clerk",
+        "submitted" when _financeStatus == "pending" => "Submitted - waiting for Finance Checking",
+        "submitted" => _financeOk ? "FIN. OK - waiting for the Order Clerk" : "Submitted - waiting for the Order Clerk",
         "approved" => "Approved by the Order Clerk",
         "declined" => "Declined - correct the order and submit again",
         "draft" => "Draft - not sent yet",
@@ -150,15 +167,14 @@ public partial class OrderViewModel
     public string SubmittedByText => _mode == SheetMode.Marketing ? $"Coordinator: {(Coordinator.Length > 0 ? Coordinator : AppSession.UserName)}" : "";
 
     /// <summary>After the Order Clerk submitted / approved: the customer confirmation can be shared.</summary>
-    public bool ShowShareConfirmation => !IsMarketingSheet && !IsEditable && OrderNumber.Trim().Length > 0
+    public bool ShowShareConfirmation => !UsesMarketingHeader && !IsEditable && OrderNumber.Trim().Length > 0
                                          && (_cloudStatus == "approved" || Cloud == null || _cloudStatus == "");
 
     /// <summary>The message the Order Clerk sends to the customer (WhatsApp / SMS / e-mail).</summary>
-    public string ConfirmationText => OrderConfirmation.Text(OrderNumber.Trim(), OrderName.Trim(),
-        (OrderDate?.ToLocalTime().DateTime ?? DateTime.Today), DeliveryDate);
+    public string ConfirmationText => OrderConfirmation.Text(OrderNumber.Trim(), OrderName.Trim(), DeliveryDate);
     public string TabTitle => IsMarketingSheet || OrderNumber.Trim().Length == 0 ? (OrderNumber.Trim().Length > 0 ? "#" + OrderNumber : ShortTypeName) : "#" + OrderNumber;
     private string ShortTypeName => Type.Name.Replace(" Order", "", StringComparison.OrdinalIgnoreCase);
-    public string ModeBadge => _mode switch { SheetMode.Marketing => "MKT", SheetMode.ClerkReview => "REVIEW", _ => "" };
+    public string ModeBadge => _mode switch { SheetMode.Marketing => "MKT", SheetMode.ClerkReview => "REVIEW", SheetMode.FinanceReview => "FIN", _ => "" };
     public bool HasModeBadge => ModeBadge.Length > 0;
 
     internal void SetEditable(bool editable) => IsEditable = editable;
@@ -169,7 +185,9 @@ public partial class OrderViewModel
                      nameof(ShowReviewTools), nameof(ShowSubmitEdit), nameof(ShowPrintPdf), nameof(ShowFinance), nameof(FinanceEditable),
                      nameof(FinanceReadOnly), nameof(MarketingStatusText), nameof(MarketingStatusBrush), nameof(IsDeclined), nameof(DeclinedText), nameof(TabTitle),
                      nameof(ModeBadge), nameof(HasModeBadge), nameof(SubmittedByText), nameof(ShowShareConfirmation), nameof(OrderNumberLocked),
-                     nameof(ShowNumberByClerk) })
+                     nameof(IsFinanceReview), nameof(UsesMarketingHeader), nameof(NumberColumnWidth), nameof(CustomerNoColumnWidth),
+                     nameof(ShowOrderNumberCard), nameof(ShowCustomerNoCard), nameof(ShowCustomerNoHint), nameof(ShowLastOrder),
+                     nameof(ShowFinanceTools), nameof(FinanceOk), nameof(FinanceStatus) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();
     }
@@ -177,12 +195,12 @@ public partial class OrderViewModel
     partial void OnEditableChanged()
     {
         OnPropertyChanged(nameof(ShowPrintPdf)); OnPropertyChanged(nameof(FinanceEditable)); OnPropertyChanged(nameof(FinanceReadOnly));
-        OnPropertyChanged(nameof(ShowShareConfirmation)); OnPropertyChanged(nameof(ShowPhoneLine)); OnPropertyChanged(nameof(ShowPhoneHint));
+        OnPropertyChanged(nameof(ShowShareConfirmation));
     }
 
     partial void OnOrderNumberChanged()
     {
-        OnPropertyChanged(nameof(TabTitle)); OnPropertyChanged(nameof(ShowShareConfirmation)); OnPropertyChanged(nameof(ShowNumberByClerk));
+        OnPropertyChanged(nameof(TabTitle)); OnPropertyChanged(nameof(ShowShareConfirmation));
     }
 
     // ---- commands
@@ -200,6 +218,12 @@ public partial class OrderViewModel
         _ => ShowReviewTools && !IsCloudBusy && Cloud != null);
     public ICommand DeclineCommand => _declineCmd ??= new RelayCommand(_ => { if (Cloud != null) _ = Cloud.DeclineAsync(this); },
         _ => ShowReviewTools && !IsCloudBusy && Cloud != null);
+    public ICommand FinanceOkCommand => _finOkCmd ??= new RelayCommand(_ => { if (Cloud != null) _ = Cloud.FinanceReviewAsync(this, true); },
+        _ => ShowFinanceTools && !IsCloudBusy && Cloud != null);
+    public ICommand FinanceRejectCommand => _finNoCmd ??= new RelayCommand(_ => { if (Cloud != null) _ = Cloud.FinanceReviewAsync(this, false); },
+        _ => ShowFinanceTools && !IsCloudBusy && Cloud != null);
+    private ICommand? _finOkCmd, _finNoCmd;
+
     public ICommand AttachCommand => _attachCmd ??= new RelayCommand(_ =>
     {
         var d = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Attach files to the advance payment sheet",

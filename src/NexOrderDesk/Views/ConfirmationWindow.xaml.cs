@@ -20,7 +20,6 @@ public partial class ConfirmationWindow : Window
         MessageTextBox.Text = _text.Replace("\n", Environment.NewLine);
         CardNumber.Text = "#" + _number;
         CardName.Text = o.OrderName.Trim().Length > 0 ? o.OrderName.Trim() : o.Type.Name;
-        CardOrderDate.Text = OrderConfirmation.Date(o.OrderDate?.ToLocalTime().DateTime ?? DateTime.Today);
         CardDelivery.Text = OrderConfirmation.Date(o.DeliveryDate);
     }
 

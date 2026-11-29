@@ -19,7 +19,6 @@
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Workflows" Padding="14,0" IsChecked="{Binding TabWorkflows, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Company server &amp; backups" Padding="14,0" IsChecked="{Binding TabStorage, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Default options" Padding="14,0" IsChecked="{Binding TabOptions, Mode=TwoWay}"/>
-          <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="&#x2728;  AI developer" Padding="14,0" IsChecked="{Binding TabAgent, Mode=TwoWay}"/>
         </StackPanel>
       </Border>
     </StackPanel>
@@ -110,6 +109,8 @@
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Order history (search all)" IsChecked="{Binding EditHistory, Mode=TwoWay}"/>
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Section leader (manages own department)" IsChecked="{Binding EditLeader, Mode=TwoWay}"
                         ToolTip="Can give the people of the same department the sections the leader holds, and switch their accounts on / off"/>
+              <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Finance Checking (price / advance check)" IsChecked="{Binding EditFinance, Mode=TwoWay}"
+                        ToolTip="Checks price, advance amount, advance sheet and payment documents of Marketing orders before they reach the Order Clerk (read-only). As soon as one active account has this, every Marketing order goes through Finance first."/>
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Admin (everything)" IsChecked="{Binding EditIsAdmin, Mode=TwoWay}"/>
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Active (can sign in)" IsChecked="{Binding EditActive, Mode=TwoWay}"/>
             </WrapPanel>
@@ -230,24 +231,52 @@
         <StackPanel MaxWidth="820" HorizontalAlignment="Left">
           <TextBlock Text="Where order files are kept" FontSize="15" FontWeight="Bold" Foreground="White"/>
           <TextBlock FontSize="11.5" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,10"
-                     Text="Company server: PDFs, pictures on the sheets and attachments are saved in a shared folder of your office network. Every PC on the network opens the same folder (use the server's IP address, e.g. \\192.168.1.20\PromoSys). Only order details, approvals and progress go online - nothing heavy, so the free online plan is enough. When the server cannot be reached (e.g. working from outside), a file is saved online instead so no work is lost."/>
-          <RadioButton Style="{StaticResource ShellRadio}" GroupName="Storage" Content="Company server (shared network folder) - recommended" IsChecked="{Binding StorageNetwork, Mode=TwoWay}"/>
+                     Text="PDFs, pictures on the sheets, payment attachments and the order history are kept on the company's storage PC. Every PC on the office network uses the same server. Only order details, approvals and progress go online - nothing heavy, so the free online plan stays far below 500 MB. When the server cannot be reached, files wait on the PC and are sent automatically later."/>
+          <RadioButton Style="{StaticResource ShellRadio}" GroupName="Storage" Content="PromoSys Server on the storage PC - recommended (see SERVER_SETUP.md)" IsChecked="{Binding StorageServer, Mode=TwoWay}"/>
+          <Grid Margin="24,6,0,6" IsEnabled="{Binding StorageServer}">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="230"/></Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="ADDRESS" Style="{StaticResource ShellLabel}"/>
+              <TextBox Style="{StaticResource ShellTextBox}" Height="32" Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}" ToolTip="e.g. http://192.168.1.20:8765 (shown by install-server.ps1)"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Text="SERVER KEY" Style="{StaticResource ShellLabel}"/>
+              <TextBox Style="{StaticResource ShellTextBox}" Height="32" FontFamily="Consolas" Text="{Binding ServerKey, UpdateSourceTrigger=PropertyChanged}" ToolTip="PSK-XXXX-XXXX-XXXX-XXXX"/>
+            </StackPanel>
+          </Grid>
+          <RadioButton Style="{StaticResource ShellRadio}" GroupName="Storage" Content="Shared network folder (as in v0.2)" IsChecked="{Binding StorageNetwork, Mode=TwoWay}" Margin="0,6,0,0"/>
           <DockPanel Margin="24,6,0,6" IsEnabled="{Binding StorageNetwork}">
-            <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Test" Margin="8,0,0,0" Command="{Binding TestStorageCommand}"/>
             <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Browse…" Margin="8,0,0,0" Command="{Binding BrowseStorageCommand}"/>
             <TextBox Style="{StaticResource ShellTextBox}" Height="32" Text="{Binding StoragePath, UpdateSourceTrigger=PropertyChanged}" ToolTip="\\server-IP\share\PromoSys"/>
           </DockPanel>
           <RadioButton Style="{StaticResource ShellRadio}" GroupName="Storage" Content="Online only (as in v0.1)" IsChecked="{Binding StorageCloud, Mode=TwoWay}" Margin="0,4,0,0"/>
           <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+            <Button Style="{StaticResource ShellButton}" Content="Test" Padding="12,7" Margin="0,0,10,0" Command="{Binding TestStorageCommand}"/>
             <Button Style="{StaticResource BrandButton}" Content="Save for every PC" Padding="14,7" Command="{Binding SaveStorageCommand}"/>
-            <Button Style="{StaticResource ShellButton}" Content="Open server folder" Margin="10,0,0,0" Padding="12,7" Command="{Binding OpenServerFolderCommand}"/>
+            <Button Style="{StaticResource ShellButton}" Content="Server status page" Margin="10,0,0,0" Padding="12,7" Command="{Binding OpenServerFolderCommand}"/>
           </StackPanel>
           <TextBlock Text="{Binding StorageStatus}" FontSize="12" Foreground="#D6D6D6" TextWrapping="Wrap" Margin="0,10,0,0"/>
 
           <Border Height="1" Background="{StaticResource ShellLine}" Margin="0,18,0,14"/>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="&#x27F3; Refresh" Command="{Binding UsageCommand}"/>
+            <TextBlock Text="Online free plan (Supabase &quot;PromoSys Demo&quot;)" FontSize="15" FontWeight="Bold" Foreground="White"/>
+          </DockPanel>
+          <TextBlock Text="{Binding UsageText}" FontSize="12" Foreground="#D6D6D6" TextWrapping="Wrap" Margin="0,6,0,8"/>
+          <WrapPanel>
+            <Button Style="{StaticResource ShellButton}" Content="Move online files to the server" Padding="12,7" Margin="0,0,10,6" Command="{Binding MoveOnlineFilesCommand}"
+                    ToolTip="Copies PDFs, pictures and attachments that are online (older versions / server was off) to the company server and removes them online"/>
+            <TextBlock Text="Archive completed orders older than" Foreground="#D6D6D6" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,6"/>
+            <TextBox Style="{StaticResource ShellTextBox}" Width="44" Height="30" Margin="0,0,6,6" Text="{Binding ArchiveMonths, UpdateSourceTrigger=PropertyChanged}" HorizontalContentAlignment="Center"/>
+            <TextBlock Text="months" Foreground="#D6D6D6" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <Button Style="{StaticResource ShellButton}" Content="Archive" Padding="12,7" Margin="0,0,0,6" Command="{Binding ArchiveOldCommand}"
+                    ToolTip="Their full sheets are kept on the company server only; online they keep the light details (progress, search)"/>
+          </WrapPanel>
+
+          <Border Height="1" Background="{StaticResource ShellLine}" Margin="0,18,0,14"/>
           <TextBlock Text="Order history and backups" FontSize="15" FontWeight="Bold" Foreground="White"/>
           <TextBlock FontSize="11.5" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,10"
-                     Text="Every approved order is also archived on the server (folder archive, by month) with its full sheet, and can be searched by customer, order number, order name or phone under Approved / Declined → History - fast even with thousands of orders. Once a day the first Order Clerk / Admin PC saves a backup of all online order data to the folder backups (the last 60 are kept)."/>
+                     Text="Every approved order is also archived on the server with its full sheet, and can be searched by order number, order name, customer or customer no. in Order Progress and under Approved / Declined → History - fast even with thousands of orders. Once a day the first Order Clerk / Admin PC saves a backup of all online order data on the server, and the server copies everything to its backup disk every night."/>
           <TextBlock Text="{Binding ArchiveText}" FontSize="12" Foreground="#D6D6D6" Margin="0,0,0,8"/>
           <StackPanel Orientation="Horizontal">
             <Button Style="{StaticResource ShellButton}" Content="Back up now" Padding="12,7" Command="{Binding BackupNowCommand}"/>
@@ -273,15 +302,6 @@
       </StackPanel>
     </Border>
 
-    <!-- ============================== AI developer ============================== -->
-    <Border Grid.Row="1" Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="22,14,22,18" Visibility="{Binding TabAgent, Converter={StaticResource BoolToVis}}">
-      <StackPanel MaxWidth="820" HorizontalAlignment="Left">
-        <TextBlock Text="&#x2728;  AI developer (Admin only)" FontSize="15" FontWeight="Bold" Foreground="White"/>
-        <TextBlock FontSize="11.5" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,12"
-                   Text="Chat with an AI developer that knows PromoSys' source code. Describe a bug or a new feature: it reads the code, proposes the change, and - only when you approve - commits it on a new branch, builds and tests a new version in the cloud. You can keep it (publish to every user as an update), reject it, or go back to any earlier stable version. Nothing reaches other users without your approval."/>
-        <Button Style="{StaticResource BrandButton}" Content="Open the AI developer" Padding="14,7" HorizontalAlignment="Left" Click="OnOpenAgent"/>
-      </StackPanel>
-    </Border>
 
     <DockPanel Grid.Row="2" Margin="0,12,0,0">
       <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Close" MinWidth="80" IsCancel="True" Click="OnClose"/>

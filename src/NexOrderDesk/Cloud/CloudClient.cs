@@ -102,10 +102,27 @@ public sealed class CloudClient
         req.Headers.Add("apikey", Key);
         var json = await SendRawAsync(req, ct, isAuth: true).ConfigureAwait(false);
         Session = ParseSession(json);
+        SessionChanged?.Invoke(Session);
         return Session;
     }
 
-    public void SignOut() => Session = null;
+    public void SignOut() { Session = null; SessionChanged?.Invoke(null); }
+
+    /// <summary>Raised after sign-in and every session renewal (the app remembers the newest refresh token), and with null at sign-out.</summary>
+    public event Action<CloudSession?>? SessionChanged;
+
+    /// <summary>Signs in again with a remembered refresh token (automatic sign-in).</summary>
+    public async Task<CloudSession> ResumeAsync(string refreshToken, CancellationToken ct = default)
+    {
+        if (!IsConfigured) throw new CloudException("This build has no server address.");
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"{Url}/auth/v1/token?grant_type=refresh_token")
+        { Content = JsonBody(new { refresh_token = refreshToken }) };
+        req.Headers.Add("apikey", Key);
+        var json = await SendRawAsync(req, ct, isAuth: true).ConfigureAwait(false);
+        Session = ParseSession(json);
+        SessionChanged?.Invoke(Session);
+        return Session;
+    }
 
     private static CloudSession ParseSession(string json)
     {
@@ -137,6 +154,7 @@ public sealed class CloudClient
             var json = await SendRawAsync(req, ct, isAuth: true).ConfigureAwait(false);
             var n = ParseSession(json);
             Session = new CloudSession { AccessToken = n.AccessToken, RefreshToken = n.RefreshToken, ExpiresAt = n.ExpiresAt, UserId = s.UserId };
+            SessionChanged?.Invoke(Session);
         }
         finally { _refreshLock.Release(); }
     }
@@ -215,6 +233,43 @@ public sealed class CloudClient
                     ? "The file was not found on the server." : $"Download failed ({(int)resp.StatusCode}).", status: resp.StatusCode);
             return await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Files under a folder of a bucket (recursive), with their sizes.</summary>
+    public async Task<List<(string Path, long Size)>> ListObjectsAsync(string bucket, string prefix = "", CancellationToken ct = default)
+    {
+        var result = new List<(string, long)>();
+        var folders = new Queue<string>(); folders.Enqueue(prefix.Trim('/'));
+        while (folders.Count > 0)
+        {
+            var folder = folders.Dequeue();
+            for (int offset = 0; ; offset += 1000)
+            {
+                var json = await SendAsync(HttpMethod.Post, $"{Url}/storage/v1/object/list/{bucket}",
+                    JsonBody(new { prefix = folder, limit = 1000, offset, sortBy = new { column = "name", order = "asc" } }), ct).ConfigureAwait(false);
+                using var doc = JsonDocument.Parse(json);
+                int n = 0;
+                foreach (var e in doc.RootElement.EnumerateArray())
+                {
+                    n++;
+                    var name = e.GetProperty("name").GetString() ?? "";
+                    var full = folder.Length > 0 ? folder + "/" + name : name;
+                    bool isFolder = !e.TryGetProperty("id", out var id) || id.ValueKind == JsonValueKind.Null;
+                    if (isFolder) { folders.Enqueue(full); continue; }
+                    long size = e.TryGetProperty("metadata", out var m) && m.ValueKind == JsonValueKind.Object && m.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var v) ? v : 0;
+                    result.Add((full, size));
+                }
+                if (n < 1000) break;
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Deletes files from a bucket (Admin).</summary>
+    public async Task DeleteObjectsAsync(string bucket, IEnumerable<string> paths, CancellationToken ct = default)
+    {
+        foreach (var chunk in paths.Chunk(100))
+            await SendAsync(HttpMethod.Delete, $"{Url}/storage/v1/object/{bucket}", JsonBody(new { prefixes = chunk }), ct).ConfigureAwait(false);
     }
 
     private static string EscapePath(string path) => string.Join("/", path.Split('/').Select(Uri.EscapeDataString));

@@ -96,6 +96,8 @@ public sealed partial class AdminViewModel : ObservableObject
     public bool EditDeclined { get => _edit.CanViewDeclined; set { _edit.CanViewDeclined = value; OnPropertyChanged(); } }
     public bool EditHistory { get => _edit.CanViewHistory; set { _edit.CanViewHistory = value; OnPropertyChanged(); } }
     public bool EditLeader { get => _edit.IsSectionLeader; set { _edit.IsSectionLeader = value; OnPropertyChanged(); } }
+    /// <summary>v0.3 Finance Checking: checks price, advance and payment documents before the Order Clerk.</summary>
+    public bool EditFinance { get => _edit.CanFinanceCheck; set { _edit.CanFinanceCheck = value; OnPropertyChanged(); } }
     public bool EditSwitch { get => _edit.CanSwitchLayout; set { _edit.CanSwitchLayout = value && _edit.SheetRole != "none"; OnPropertyChanged(); } }
     public bool CanSwitchEnabled => _edit.SheetRole != "none";
     public string EditCodeHint => _isNew ? "A code is created when you save" : (_edit.CodeHint.Length > 0 ? "Code ends with …" + _edit.CodeHint : "");
@@ -115,7 +117,7 @@ public sealed partial class AdminViewModel : ObservableObject
         UpdateAllowedSections();
         foreach (var n in new[] { nameof(EditName), nameof(EditDepartment), nameof(IsProductionManager), nameof(EditIsAdmin), nameof(EditActive),
                      nameof(EditSheets), nameof(EditProgress), nameof(RoleNone), nameof(RoleClerk), nameof(RoleMarketing), nameof(EditSwitch),
-                     nameof(CanSwitchEnabled), nameof(EditCodeHint), nameof(EditApproved), nameof(EditDeclined), nameof(EditHistory), nameof(EditLeader) })
+                     nameof(CanSwitchEnabled), nameof(EditCodeHint), nameof(EditApproved), nameof(EditDeclined), nameof(EditHistory), nameof(EditLeader), nameof(EditFinance) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();
     }

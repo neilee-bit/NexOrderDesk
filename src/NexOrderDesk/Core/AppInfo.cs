@@ -22,7 +22,7 @@ public static class AppInfo
     public static string UpdateTagPrefix { get; } = Meta("UpdateTagPrefix") is { Length: > 0 } p && p.All(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.') ? p : "";
 
     /// <summary>Product name shown everywhere (window title, messages, installer).</summary>
-    public const string ProductName = "PromoSys Demo";
+    public const string ProductName = "PromoSys";
 
     /// <summary>"v0.1" for 0.1.0, "v0.1.2" for 0.1.2.</summary>
     public static string DisplayVersion
@@ -35,7 +35,7 @@ public static class AppInfo
         }
     }
 
-    /// <summary>"PromoSys Demo v0.1".</summary>
+    /// <summary>"PromoSys v0.3".</summary>
     public static string Title => $"{ProductName} {DisplayVersion}";
 
     /// <summary>Settings, cache and logs: %LocalAppData%\PromoSys (kept by updates and uninstall).</summary>

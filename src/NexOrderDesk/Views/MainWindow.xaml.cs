@@ -59,9 +59,16 @@ public partial class MainWindow : Window
         _ = _vm.RefreshAsync();
     }
 
-    private void OnAgent(object sender, RoutedEventArgs e) { if (AppSession.IsAdmin) AgentWindow.Open(this); }
-
     private void OnSignOut(object sender, RoutedEventArgs e) => SignOut(null, ask: true);
+
+    /// <summary>v0.3: profile (picture, access, keep me signed in).</summary>
+    private void OnProfile(object sender, RoutedEventArgs e)
+    {
+        if (!AppSession.IsOnline) { MessageBox.Show(this, "Working offline - sign in to see your profile.", AppInfo.ProductName); return; }
+        var w = new ProfileWindow(_vm.DepartmentName, _vm.AvatarChanged) { Owner = this };
+        w.ShowDialog();
+        if (w.SignOutRequested) SignOut(null, ask: true);
+    }
 
     private void SignOut(string? message, bool ask)
     {

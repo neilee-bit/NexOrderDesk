@@ -21,6 +21,60 @@ public sealed class ProgressViewModel : ObservableObject
         OpenCommand = new RelayCommand(p => { if (p is ProgressItem i) OpenDetail?.Invoke(i.Row); });
         DoneCommand = new RelayCommand(async p => { if (p is ProgressItem i) await MarkDoneAsync(i); }, _ => !_busy);
         SearchCommand = new RelayCommand(async _ => await OpenByNumberAsync());
+        ViewCommand = new RelayCommand(p => { if (RowOf(p) is { } r) OpenView?.Invoke(r); });
+        OpenPdfCommand = new RelayCommand(async p => { if (RowOf(p) is { } r) await OpenRowPdfAsync(r); });
+        _archiveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _archiveTimer.Tick += async (_, _) => { _archiveTimer.Stop(); await SearchArchiveAsync(); };
+    }
+
+    private static OrderRow? RowOf(object? p) => p switch { ProgressItem i => i.Row, CloudOrderItem c => c.Row, OrderRow r => r, _ => null };
+
+    /// <summary>v0.3 "View": the order and its PDF inside the app (set by the main window).</summary>
+    public Action<OrderRow>? OpenView { get; set; }
+    public ICommand ViewCommand { get; }
+    public ICommand OpenPdfCommand { get; }
+
+    // ---- v0.3: older orders from the company server archive also appear when searching
+    private readonly System.Windows.Threading.DispatcherTimer _archiveTimer;
+    public ObservableCollection<CloudOrderItem> ArchiveResults { get; } = new();
+    public bool HasArchiveResults => ArchiveResults.Count > 0;
+    public string ArchiveTitle => $"OLDER ORDERS ON THE COMPANY SERVER ({ArchiveResults.Count})";
+
+    private async Task SearchArchiveAsync()
+    {
+        var q = _search.Trim();
+        if (q.Length < 2 || !Services.OrderArchive.Available) { ArchiveResults.Clear(); RaiseArchive(); return; }
+        var found = await Services.OrderArchive.SearchAsync(q, 100);
+        if (q != _search.Trim()) return;                                   // typed on: a newer search follows
+        var shown = _all.Select(r => r.Id).ToHashSet();
+        ArchiveResults.Clear();
+        foreach (var e in found.Where(e => !shown.Contains(e.Id))) ArchiveResults.Add(CloudOrderItem.FromArchive(e));
+        RaiseArchive();
+    }
+
+    private void RaiseArchive() { OnPropertyChanged(nameof(HasArchiveResults)); OnPropertyChanged(nameof(ArchiveTitle)); }
+
+    /// <summary>An order was deleted by the Admin: take it out of the archive results too.</summary>
+    public void RemoveArchived(string id)
+    {
+        foreach (var a in ArchiveResults.Where(a => a.Id == id).ToList()) ArchiveResults.Remove(a);
+        RaiseArchive();
+    }
+
+    private static async Task OpenRowPdfAsync(OrderRow r)
+    {
+        try
+        {
+            string? path = r.PdfPath;
+            if (Guid.TryParse(r.Id, out _))
+            {
+                var docs = await PromoApi.Instance.DocumentsAsync(r.Id);
+                path = docs.OrderByDescending(d => d.Version).FirstOrDefault()?.StoragePath ?? path;
+            }
+            if (string.IsNullOrEmpty(path)) { MessageBox.Show(Application.Current.MainWindow, "No PDF was saved for this order.", AppInfo.ProductName); return; }
+            await Services.CloudActions.OpenStoredFileAsync("documents", path, $"Order_{r.OrderNumber}.pdf");
+        }
+        catch (CloudException ex) { MessageBox.Show(Application.Current.MainWindow, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     /// <summary>Opens the order detail (set by the main window).</summary>
@@ -63,7 +117,16 @@ public sealed class ProgressViewModel : ObservableObject
     /// <summary>"My section" only makes sense for accounts that complete production sections.</summary>
     public bool ShowMineFilter => AppSession.User?.StagePermissions.Count > 0;
 
-    public string SearchText { get => _search; set { if (Set(ref _search, value ?? "")) Rebuild(); } }
+    public string SearchText
+    {
+        get => _search;
+        set
+        {
+            if (!Set(ref _search, value ?? "")) return;
+            Rebuild();
+            _archiveTimer.Stop(); _archiveTimer.Start();
+        }
+    }
 
     // ---- counts (KPI strip)
     public int OngoingCount { get; private set; }
@@ -189,6 +252,7 @@ public sealed class OrderDetailViewModel : ObservableObject
         CompleteCommand = new RelayCommand(async p => { if (p is StageRow s) await CompleteAsync(s); }, _ => !_busy);
         UndoCommand = new RelayCommand(async _ => await UndoAsync(), _ => !_busy && IsAdmin);
         OpenPdfCommand = new RelayCommand(async p => await OpenPdfAsync(p as DocumentRow), _ => _docs.Count > 0 || !string.IsNullOrEmpty(_row.PdfPath));
+        ViewCommand = new RelayCommand(_ => Views.OrderViewWindow.Show(_row));
         RefreshCommand = new RelayCommand(async _ => await LoadAsync());
     }
 
@@ -220,6 +284,8 @@ public sealed class OrderDetailViewModel : ObservableObject
     public ICommand CompleteCommand { get; }
     public ICommand UndoCommand { get; }
     public ICommand OpenPdfCommand { get; }
+    /// <summary>v0.3: the order and its PDF inside PromoSys.</summary>
+    public ICommand ViewCommand { get; }
     public ICommand RefreshCommand { get; }
 
     public async Task LoadAsync()

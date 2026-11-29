@@ -1,5 +1,5 @@
 <#
-  PromoSys Demo - release builder (used by build_release.bat, build_msi.bat and the GitHub Actions workflow)
+  PromoSys - release builder (used by build_release.bat, build_msi.bat and the GitHub Actions workflow)
 
   Produces in .\release\ :
     PromoSys_<ver>_Setup.msi        light installer (needs .NET 8 Desktop Runtime x64)
@@ -63,7 +63,7 @@ if (-not $TagPrefix) { $TagPrefix = Prop 'UpdateTagPrefix' }
 if (-not $TagPrefix) { $TagPrefix = 'v' }
 $tag = "$TagPrefix$Version"
 
-Write-Host "PromoSys Demo release $Version  (repo: $Repository, minimum supported: $MinimumVersion, variants: $($Variants -join ', '))"
+Write-Host "PromoSys release $Version  (repo: $Repository, minimum supported: $MinimumVersion, variants: $($Variants -join ', '))"
 
 $out = Join-Path $root 'release'
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
@@ -95,11 +95,15 @@ foreach ($variant in $Variants) {
            '-p:PublishSingleFile=true', '-p:DebugType=none', "-p:Version=$Version",
            "-p:UpdateRepository=$Repository", "-p:MinimumSupportedVersion=$MinimumVersion", "-p:Distribution=$variant",
            '-o', 'installer\payload')
-  if ($variant -eq 'full') { $pub += @('-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=true') }
+  # native parts (WebView2 PDF viewer) go inside PromoSys.exe for both variants: the MSI installs a single file
+  $pub += @('-p:IncludeNativeLibrariesForSelfExtract=true')
+  if ($variant -eq 'full') { $pub += @('-p:EnableCompressionInSingleFile=true') }
   & dotnet @pub
   if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($variant)." }
   $exe = 'installer\payload\PromoSys.exe'
   if (-not (Test-Path $exe)) { throw "PromoSys.exe was not produced ($variant)." }
+  $extra = @(Get-ChildItem 'installer\payload' -File | Where-Object { $_.Name -ne 'PromoSys.exe' -and $_.Extension -ne '.pdb' })
+  if ($extra) { throw "Files next to PromoSys.exe would be missing from the MSI: $($extra.Name -join ', ')" }
   $exeVer = (Get-Item $exe).VersionInfo.ProductVersion
   if (-not $exeVer.StartsWith($Version)) { throw "Version check failed: exe says '$exeVer', expected '$Version'." }
   Sign $exe
@@ -175,7 +179,7 @@ if (-not $NotesFile) { $NotesFile = "release-notes\v$Version.md" }
 if (Test-Path $NotesFile) { $notes = (Get-Content $NotesFile -Raw).Trim() }
 else {
   Write-Warning "$NotesFile not found - using a short default text."
-  $notes = "PromoSys Demo $Version`n`n- Improvements and fixes."
+  $notes = "PromoSys $Version`n`n- Improvements and fixes."
 }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [IO.File]::WriteAllText((Join-Path $out 'RELEASE_NOTES.md'), $notes, $utf8)

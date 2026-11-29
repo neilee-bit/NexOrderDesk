@@ -45,30 +45,56 @@
             </Ellipse>
             <TextBlock Text="{Binding SyncText}" FontSize="10.5" Foreground="{StaticResource ShellMuted}" VerticalAlignment="Center"/>
           </StackPanel>
-          <Button Style="{StaticResource ShellButton}" Padding="9,4" Margin="0,0,6,0" Content="&#x2728; AI" Click="OnAgent"
-                  Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" ToolTip="AI developer: fix bugs, add features, make and publish new versions (Admin only)"/>
           <Button Style="{StaticResource ShellButton}" Padding="9,4" Margin="0,0,6,0" Content="{Binding AdminButtonText}" Click="OnAdmin"
                   Visibility="{Binding CanManageUsers, Converter={StaticResource BoolToVis}}" ToolTip="Users, permissions, workflows, company server and default options"/>
           <Button Style="{StaticResource ShellButton}" Padding="9,4" Margin="0,0,10,0" Content="&#x27F3;" Click="OnCheckUpdates" ToolTip="Check for updates"/>
-          <Border Width="26" Height="26" CornerRadius="13" Background="{StaticResource BrandSoft}" VerticalAlignment="Center">
-            <TextBlock Text="{Binding UserInitials}" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource Brand}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </Border>
-          <StackPanel Margin="7,0,8,0" VerticalAlignment="Center">
-            <TextBlock Text="{Binding UserName}" FontSize="11.5" FontWeight="SemiBold" Foreground="White"/>
-            <TextBlock Text="{Binding DepartmentName}" FontSize="9.5" Foreground="{StaticResource ShellMuted}"/>
-          </StackPanel>
+          <!-- v0.3: profile picture (round) - click for the profile and account settings -->
+          <Button Click="OnProfile" Cursor="Hand" ToolTip="My profile: picture, access, keep me signed in, sign out" VerticalAlignment="Center">
+            <Button.Template>
+              <ControlTemplate TargetType="Button">
+                <StackPanel Orientation="Horizontal" Background="Transparent">
+                  <Grid Width="28" Height="28">
+                    <Ellipse Fill="{StaticResource BrandSoft}"/>
+                    <TextBlock Text="{Binding UserInitials}" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource Brand}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding NoAvatar, Converter={StaticResource BoolToVis}}"/>
+                    <Ellipse Visibility="{Binding HasAvatar, Converter={StaticResource BoolToVis}}">
+                      <Ellipse.Fill><ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill"/></Ellipse.Fill>
+                    </Ellipse>
+                    <Ellipse Stroke="{StaticResource Brand}" StrokeThickness="1.2" Opacity="0.7"/>
+                  </Grid>
+                  <StackPanel Margin="7,0,8,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding UserName}" FontSize="11.5" FontWeight="SemiBold" Foreground="White"/>
+                    <TextBlock Text="{Binding DepartmentName}" FontSize="9.5" Foreground="{StaticResource ShellMuted}"/>
+                  </StackPanel>
+                </StackPanel>
+              </ControlTemplate>
+            </Button.Template>
+          </Button>
           <Button Style="{StaticResource LinkButton}" Content="Sign out" Click="OnSignOut" VerticalAlignment="Center"/>
         </StackPanel>
 
         <!-- sections -->
         <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Visibility="{Binding ShowNav, Converter={StaticResource BoolToVis}}">
-          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" Content="Order Progress" IsChecked="{Binding IsProgressSection, Mode=TwoWay}"/>
-          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsSheetsSection, Mode=TwoWay}">
+          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" Content="Order Progress" IsChecked="{Binding IsProgressSection, Mode=TwoWay}"
+                       Visibility="{Binding CanSeeProgress, Converter={StaticResource BoolToVis}}"/>
+          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsSheetsSection, Mode=TwoWay}"
+                       Visibility="{Binding CanSeeSheets, Converter={StaticResource BoolToVis}}">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="Order Sheets"/>
               <Border Background="{StaticResource Brand}" CornerRadius="7" Padding="5,0" Margin="6,0,0,0" VerticalAlignment="Center"
                       Visibility="{Binding HasIncoming, Converter={StaticResource BoolToVis}}" ToolTip="Incoming orders waiting for the Order Clerk">
                 <TextBlock Text="{Binding IncomingCount}" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource OnBrand}"/>
+              </Border>
+            </StackPanel>
+          </RadioButton>
+          <!-- v0.3 Finance Checking -->
+          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsFinanceSection, Mode=TwoWay}"
+                       Visibility="{Binding CanSeeFinance, Converter={StaticResource BoolToVis}}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="Finance Check"/>
+              <Border Background="#1E8E3E" CornerRadius="7" Padding="5,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                      Visibility="{Binding HasFinanceQueue, Converter={StaticResource BoolToVis}}" ToolTip="Orders waiting for the payment check">
+                <TextBlock Text="{Binding FinanceCount}" FontSize="9.5" FontWeight="Bold" Foreground="White"/>
               </Border>
             </StackPanel>
           </RadioButton>
@@ -79,9 +105,10 @@
     <!-- ======================= content ======================= -->
     <v:ProgressView Grid.Row="1" Visibility="{Binding IsProgressSection, Converter={StaticResource BoolToVis}}"/>
     <v:SheetsView x:Name="SheetsPane" Grid.Row="1" Visibility="{Binding IsSheetsSection, Converter={StaticResource BoolToVis}}"/>
+    <v:FinanceView Grid.Row="1" Visibility="{Binding IsFinanceSection, Converter={StaticResource BoolToVis}}"/>
     <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasNoAccess, Converter={StaticResource BoolToVis}}">
       <TextBlock Text="Your account has no sections yet" FontSize="16" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center"/>
-      <TextBlock Text="Ask the Admin to give you access to Order Progress or Order Sheets." FontSize="12" Foreground="{StaticResource ShellMuted}" Margin="0,6,0,0"/>
+      <TextBlock Text="Ask the Admin to give you access to Order Progress, Order Sheets or Finance Checking." FontSize="12" Foreground="{StaticResource ShellMuted}" Margin="0,6,0,0"/>
     </StackPanel>
 
     <!-- notifications (approved / declined / sync) -->

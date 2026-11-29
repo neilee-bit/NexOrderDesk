@@ -5,13 +5,13 @@
     <Grid.ColumnDefinitions><ColumnDefinition Width="340"/><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
     <!-- ====== picture card (copied / saved as PNG) ====== -->
-    <Border x:Name="Card" Width="340" Height="440" CornerRadius="0" Background="#FBFDF8" ClipToBounds="True">
+    <Border x:Name="Card" Width="340" Height="410" CornerRadius="0" Background="#FBFDF8" ClipToBounds="True">
       <Grid>
         <!-- corner waves -->
         <Path Data="M0,0 L120,0 C80,18 40,40 0,88 Z" Fill="#2E9E3B"/>
         <Path Data="M120,0 L150,0 C100,20 50,50 0,100 L0,88 C40,40 80,18 120,0 Z" Fill="#FFC914"/>
-        <Path Data="M340,440 L220,440 C270,420 310,395 340,352 Z" Fill="#2E9E3B"/>
-        <Path Data="M220,440 L190,440 C240,418 300,380 340,338 L340,352 C310,395 270,420 220,440 Z" Fill="#FFC914"/>
+        <Path Data="M340,410 L220,410 C270,390 310,365 340,322 Z" Fill="#2E9E3B"/>
+        <Path Data="M220,410 L190,410 C240,388 300,350 340,308 L340,322 C310,365 270,390 220,410 Z" Fill="#FFC914"/>
         <StackPanel Margin="22,16,22,0">
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
             <Border Width="16" Height="16" CornerRadius="3,8,3,8" Background="#1F8A2E" Margin="0,0,5,0"/>
@@ -28,7 +28,7 @@
               <TextBlock Text="Confirmed!" FontSize="27" FontWeight="ExtraBold" FontStyle="Italic" Foreground="#0F2A12"/>
             </Border>
           </StackPanel>
-          <TextBlock Text="Your order has been placed successfully." FontSize="11.5" Foreground="#3A4A3C" HorizontalAlignment="Center" Margin="0,4,0,10"/>
+          <TextBlock Text="Your order is confirmed and now in production." FontSize="11.5" Foreground="#3A4A3C" HorizontalAlignment="Center" Margin="0,4,0,10"/>
           <Border Background="White" CornerRadius="12" BorderBrush="#7CC56A" BorderThickness="1.5" Padding="12,4">
             <StackPanel>
               <Grid Margin="0,5"><Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -39,11 +39,6 @@
               <Grid Margin="0,5"><Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <TextBlock Text="Order Name" FontSize="11.5" FontWeight="Bold" Foreground="#16261A" VerticalAlignment="Center"/>
                 <Border Grid.Column="1" Background="#FFF2B8" CornerRadius="9" Padding="8,2"><TextBlock x:Name="CardName" FontSize="12.5" FontWeight="Bold" Foreground="#16261A" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/></Border>
-              </Grid>
-              <Border Height="1" Background="#EEF0EC"/>
-              <Grid Margin="0,5"><Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <TextBlock Text="Order Date" FontSize="11.5" FontWeight="Bold" Foreground="#16261A" VerticalAlignment="Center"/>
-                <Border Grid.Column="1" Background="#FFF2B8" CornerRadius="9" Padding="8,2"><TextBlock x:Name="CardOrderDate" FontSize="12.5" FontWeight="Bold" Foreground="#16261A" HorizontalAlignment="Center"/></Border>
               </Grid>
               <Border Height="1" Background="#EEF0EC"/>
               <Grid Margin="0,5"><Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>

@@ -179,6 +179,8 @@
         <Button Style="{StaticResource DangerButton}" Content="Undo last section" Margin="0,0,8,0" Command="{Binding UndoCommand}"
                 Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" ToolTip="Admin only: undo the most recent section (for mistakes)"/>
         <Button Style="{StaticResource ShellButton}" Content="&#x1F4C4;  Open PDF" Margin="0,0,8,0" Command="{Binding OpenPdfCommand}"/>
+        <Button Style="{StaticResource ShellButton}" Content="&#x1F441;  View" Margin="0,0,8,0" Command="{Binding ViewCommand}"
+                ToolTip="Show the order and its PDF inside PromoSys"/>
         <Button Style="{StaticResource ShellButton}" Content="&#x27F3;  Refresh" Margin="0,0,8,0" Command="{Binding RefreshCommand}"/>
         <Button Style="{StaticResource BrandButton}" Content="Close" MinWidth="80" IsCancel="True" Click="OnClose"/>
       </StackPanel>

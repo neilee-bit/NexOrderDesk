@@ -1,4 +1,4 @@
-# PromoSys Demo v0.1 (native WPF, .NET 8) - formerly NEX ORDER DESK
+# PromoSys v0.3 (native WPF, .NET 8) - formerly NEX ORDER DESK
 
 Online order management and production tracking for Promotees: sign-in with access codes, Order Progress dashboard,
 Order Clerk / Marketing layouts, approvals with PDFs, and the NEX ORDER DESK 2.9 order sheets.
@@ -6,7 +6,8 @@ Order Clerk / Marketing layouts, approvals with PDFs, and the NEX ORDER DESK 2.9
 
 - App: `src/NexOrderDesk` (builds `PromoSys.exe`; the folder / namespace names stay NexOrderDesk so the history is kept)
 - Online database: `cloud/supabase` (migrations + the admin-users function)
-- What is new: `release-notes/v0.1.0.md`
+- Company server: `src/PromoSys.Server` + `server/` (install scripts, `SERVER_SETUP.md`)
+- What is new: `release-notes/v0.3.0.md`
 - Self-test: `PromoSys.exe --selftest result.txt` (run by the GitHub test build)
 - Settings: `%LocalAppData%\PromoSys\settings.json` (copied from NexOrderDesk on the first start)
 

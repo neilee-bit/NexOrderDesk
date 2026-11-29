@@ -52,6 +52,14 @@
         <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="82" Foreground="#C62828" Content="&#x2715;  Decline"
                 Command="{Binding DeclineCommand}" ToolTip="Decline with a written reason - Marketing corrects and submits again"/>
       </StackPanel>
+      <!-- v0.3 Finance Checking: payment check only (nothing can be changed) -->
+      <StackPanel Orientation="Horizontal" Visibility="{Binding ShowFinanceTools, Converter={StaticResource BoolToVis}}">
+        <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Width="140" Margin="0,0,6,0" Background="#1E8E3E" Foreground="White"
+                Content="&#x2714;  FIN. OK - Approve" Command="{Binding FinanceOkCommand}"
+                ToolTip="Price, advance and payment documents are correct: the order goes to the Order Clerk (marked FIN. OK)"/>
+        <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="82" Foreground="#C62828" Content="&#x2715;  Reject"
+                Command="{Binding FinanceRejectCommand}" ToolTip="Send it back to Marketing with the reason (wrong price / advance / payment)"/>
+      </StackPanel>
     </StackPanel>
   </Grid>
 </UserControl>

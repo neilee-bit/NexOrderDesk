@@ -178,7 +178,57 @@ public static class Workflow
             case "printing": p.StagePermissions = new() { Printing }; break;
             case "pressing": p.StagePermissions = new() { Pressing }; break;
             case ProductionManagerDept: p.StagePermissions = ProductionManagerStages.ToList(); break;
+            case "finance": p.CanFinanceCheck = true; p.CanViewProgress = false; break;
         }
         return p;
     }
+
+    // ------------------------------------------------------------------ v0.3: stages from the printing method
+    /// <summary>What the printing method means for production.</summary>
+    public enum PrintKind { Unknown, Sublimation, Dtf, Other }
+
+    /// <summary>Sublimation wins when an order has several methods (it needs paper printing and pressing); no method = unknown.</summary>
+    public static PrintKind KindOf(IEnumerable<string>? printMethods)
+    {
+        var list = (printMethods ?? Enumerable.Empty<string>()).Select(m => (m ?? "").Trim()).Where(m => m.Length > 0).ToList();
+        if (list.Count == 0) return PrintKind.Unknown;
+        if (list.Any(m => m.Contains("sublimation", StringComparison.OrdinalIgnoreCase) || m.Contains("sublimat", StringComparison.OrdinalIgnoreCase)))
+            return PrintKind.Sublimation;
+        if (list.Any(m => System.Text.RegularExpressions.Regex.IsMatch(m, @"(?<![a-z])dtf(?![a-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+            return PrintKind.Dtf;
+        return PrintKind.Other;
+    }
+
+    /// <summary>
+    /// The production stages of an order: the workflow of its type, then by printing method
+    ///   Sublimation → all of them (Design, Paper Printing, Fabric &amp; Cutting, Sublimation Pressing, …)
+    ///   DTF         → without Paper Printing and Sublimation Pressing (Design stays)
+    ///   other       → without Design, Paper Printing and Sublimation Pressing (embroidery, screen print …)
+    ///   none chosen → the workflow as it is (nothing is guessed)
+    /// Order Received is always first and the Final Approval always last.
+    /// </summary>
+    public static List<string> StagesFor(WorkflowDef? workflow, IEnumerable<string>? printMethods)
+    {
+        var stages = (workflow?.Stages ?? AllKeys).ToList();
+        var drop = KindOf(printMethods) switch
+        {
+            PrintKind.Dtf => new[] { Printing, Pressing },
+            PrintKind.Other => new[] { Design, Printing, Pressing },
+            _ => Array.Empty<string>()
+        };
+        stages = stages.Where(s => !drop.Contains(s)).ToList();
+        if (!stages.Contains(OrderReceived)) stages.Insert(0, OrderReceived);
+        if (stages[0] != OrderReceived) { stages.Remove(OrderReceived); stages.Insert(0, OrderReceived); }
+        if (!stages.Contains(FinalApproval)) stages.Add(FinalApproval);
+        if (stages[^1] != FinalApproval) { stages.Remove(FinalApproval); stages.Add(FinalApproval); }
+        return stages;
+    }
+
+    public static string KindText(PrintKind k) => k switch
+    {
+        PrintKind.Sublimation => "Sublimation: all sections",
+        PrintKind.Dtf => "DTF: no Paper Printing or Sublimation Pressing",
+        PrintKind.Other => "Not sublimation: no Design, Paper Printing or Sublimation Pressing",
+        _ => "No printing method chosen: all sections of the workflow"
+    };
 }

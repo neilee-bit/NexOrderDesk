@@ -1,4 +1,4 @@
-# PromoSys Demo - build and release on GitHub (same repository as NEX ORDER DESK, own tag family)
+# PromoSys - build and release on GitHub (same repository as NEX ORDER DESK, own tag family)
 #
 # Push a PromoSys tag (git tag promosys-v0.1.0 && git push origin promosys-v0.1.0) and this workflow:
 #   1. builds the app (light + full)      2. builds both MSI installers + the one-click setups (online / offline)
@@ -34,6 +34,14 @@ on:
         description: 'Publish immediately instead of leaving a draft'
         type: boolean
         default: false
+      keep_files:
+        description: 'Only these release files, separated by commas (empty = all). {v} = the version, e.g. PromoSys_{v}_Setup_Full.msi'
+        required: false
+        default: ''
+      title:
+        description: 'Release title (empty = "PromoSys <version>")'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -50,6 +58,8 @@ jobs:
       RELEASES_REPO: ${{ vars.RELEASES_REPO }}
       AUTO_PUBLISH: ${{ github.event.inputs.publish == 'true' && 'true' || vars.AUTO_PUBLISH }}
       MSI_ONLY: ${{ github.event.inputs.msi_only }}
+      KEEP_FILES: ${{ github.event.inputs.keep_files }}
+      RELEASE_TITLE: ${{ github.event.inputs.title }}
     steps:
       - name: Check out the code
         uses: actions/checkout@v5
@@ -69,7 +79,7 @@ jobs:
           } else {
             git config user.name 'github-actions[bot]'
             git config user.email 'github-actions[bot]@users.noreply.github.com'
-            git tag -a $env:TAG -m "PromoSys Demo $($env:TAG.Substring(10))"
+            git tag -a $env:TAG -m "PromoSys $($env:TAG.Substring(10))"
             git push origin "refs/tags/$env:TAG"
             if ($LASTEXITCODE -ne 0) { throw "Could not create the tag $env:TAG" }
             Write-Host "Created tag $env:TAG on ${{ github.ref_name }} ($(git rev-parse --short HEAD))"
@@ -101,6 +111,10 @@ jobs:
           if ($env:MSI_ONLY -eq 'true') { ./tools/build-release.ps1 -Version $env:VERSION -Repository $env:TARGET_REPO -TagPrefix 'promosys-v' -SkipSetup }
           else { ./tools/build-release.ps1 -Version $env:VERSION -Repository $env:TARGET_REPO -TagPrefix 'promosys-v' }
 
+      - name: Build the PromoSys Server package (storage PC)
+        shell: pwsh
+        run: ./tools/build-server.ps1 -Version $env:VERSION -Out release
+
       - name: Verify release files
         shell: pwsh
         run: |
@@ -129,6 +143,12 @@ jobs:
           $files = @(Get-ChildItem release -File | Where-Object { $_.Name -ne 'RELEASE_NOTES.md' } | ForEach-Object { $_.FullName })
           # .msi only: the installers plus update.json (the installed apps need it to find the update)
           if ($env:MSI_ONLY -eq 'true') { $files = @($files | Where-Object { $_ -like '*.msi' -or (Split-Path $_ -Leaf) -eq 'update.json' }) }
+          if ($env:KEEP_FILES) {
+            $keep = @($env:KEEP_FILES.Split(',') | ForEach-Object { $_.Trim().Replace('{v}', $env:VERSION) } | Where-Object { $_ })
+            foreach ($k in $keep) { if (-not ($files | Where-Object { (Split-Path $_ -Leaf) -eq $k })) { throw "keep_files: $k was not built" } }
+            $files = @($files | Where-Object { $keep -contains (Split-Path $_ -Leaf) })
+            Write-Host "Only these files: $($keep -join ', ')"
+          }
           # @( ) keeps this an array: a bare string would be splatted one character at a time (gh: no matches found for `-`)
           $draft = @(if ($env:AUTO_PUBLISH -ne 'true') { '--draft' })
           gh release view $env:TAG --repo $env:TARGET_REPO *> $null
@@ -138,7 +158,8 @@ jobs:
           } else {
             $target = @()
             if ($env:TARGET_REPO -eq '${{ github.repository }}') { $target = @('--verify-tag') }
-            gh release create $env:TAG @files --repo $env:TARGET_REPO --title "PromoSys Demo $env:VERSION (test version)" `
+            $title = if ($env:RELEASE_TITLE) { $env:RELEASE_TITLE } else { "PromoSys $env:VERSION" }
+            gh release create $env:TAG @files --repo $env:TARGET_REPO --title $title `
               --notes-file release/RELEASE_NOTES.md --prerelease --latest=false @draft @target
           }
           if ($LASTEXITCODE -ne 0) { throw "GitHub release step failed" }

@@ -23,15 +23,73 @@ public sealed class PromoApi
         return me;
     }
 
+    /// <summary>Automatic sign-in with the session remembered on this PC (no access code needed).</summary>
+    public async Task<Profile> ResumeAsync(string refreshToken, CancellationToken ct = default)
+    {
+        var s = await Client.ResumeAsync(refreshToken, ct).ConfigureAwait(false);
+        var me = await MyProfileAsync(s.UserId, ct).ConfigureAwait(false);
+        if (me == null || !me.Active) { Client.SignOut(); throw new CloudException("This account is not active any more. Sign in again."); }
+        return me;
+    }
+
+    /// <summary>The signed-in user's profile picture (tiny JPEG as base64, "" removes it).</summary>
+    public Task SetAvatarAsync(string base64, CancellationToken ct = default) =>
+        Client.RpcAsync("set_my_avatar", new Dictionary<string, object?> { ["p_avatar"] = base64 }, ct);
+
     public async Task<Profile?> MyProfileAsync(string userId, CancellationToken ct = default) =>
         (await Client.GetAsync<List<Profile>>($"profiles?select=*&id=eq.{Q(userId)}", ct).ConfigureAwait(false)).FirstOrDefault();
 
     // ------------------------------------------------------------------ lists
     private const string Cols = OrderRow.ListColumns;
 
-    /// <summary>Order Clerk: submitted orders, oldest activity first (new and edited ones at the bottom).</summary>
+    /// <summary>Order Clerk: submitted orders, oldest activity first (new and edited ones at the bottom). Orders still waiting
+    /// for Finance Checking are not shown - they come in as soon as Finance gives FIN. OK.</summary>
     public Task<List<OrderRow>> IncomingAsync(CancellationToken ct = default) =>
-        Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=eq.submitted&order=activity_at.asc", ct);
+        Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=eq.submitted&finance_status=neq.pending&order=activity_at.asc", ct);
+
+    // ------------------------------------------------------------------ v0.3 Finance Checking
+    /// <summary>Marketing orders waiting for the payment check, oldest first.</summary>
+    public Task<List<OrderRow>> FinanceQueueAsync(CancellationToken ct = default) =>
+        Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=eq.submitted&finance_status=eq.pending&order=activity_at.asc", ct);
+
+    /// <summary>Orders Finance checked recently (approved or rejected), newest first.</summary>
+    public Task<List<OrderRow>> FinanceCheckedAsync(int limit = 60, CancellationToken ct = default) =>
+        Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&finance_at=not.is.null&order=finance_at.desc&limit={limit}", ct);
+
+    /// <summary>Finance: FIN. OK (to the Order Clerk) or reject with the reason (back to Marketing).</summary>
+    public Task<OrderRow> FinanceReviewAsync(string id, bool ok, string note, DateTimeOffset? expected, CancellationToken ct = default) =>
+        Client.RpcAsync<OrderRow>("finance_review", new Dictionary<string, object?>
+        {
+            ["p_id"] = id, ["p_ok"] = ok, ["p_note"] = note,
+            ["p_expected"] = expected?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'", System.Globalization.CultureInfo.InvariantCulture),
+        }, ct);
+
+    // ------------------------------------------------------------------ v0.3 Admin: delete orders, keep the free plan small
+    /// <summary>Deletes a complete order online (rows of progress, history, documents go with it). Returns its files.</summary>
+    public async Task<(string Number, List<(string Bucket, string Path)> Files)> AdminDeleteOrderAsync(string id, CancellationToken ct = default)
+    {
+        var r = await Client.RpcAsync<JsonElement>("admin_delete_order", new Dictionary<string, object?> { ["p_id"] = id }, ct).ConfigureAwait(false);
+        var files = new List<(string, string)>();
+        if (r.TryGetProperty("files", out var f) && f.ValueKind == JsonValueKind.Array)
+            foreach (var x in f.EnumerateArray())
+                if (x.TryGetProperty("path", out var p) && p.GetString() is { Length: > 0 } path)
+                    files.Add((x.TryGetProperty("bucket", out var b) ? b.GetString() ?? "documents" : "documents", path));
+        return (r.TryGetProperty("order_number", out var n) ? n.GetString() ?? "" : "", files.Distinct().ToList());
+    }
+
+    public Task<JsonElement> UsageAsync(CancellationToken ct = default) =>
+        Client.RpcAsync<JsonElement>("admin_usage", new Dictionary<string, object?>(), ct);
+
+    public Task ArchiveSheetAsync(string id, string reference, CancellationToken ct = default) =>
+        Client.RpcAsync("admin_archive_sheet", new Dictionary<string, object?> { ["p_id"] = id, ["p_ref"] = reference }, ct);
+
+    public Task<int> RelocateFileAsync(string bucket, string oldPath, string newPath, CancellationToken ct = default) =>
+        Client.RpcAsync<int>("admin_relocate_file", new Dictionary<string, object?> { ["p_bucket"] = bucket, ["p_old"] = oldPath, ["p_new"] = newPath }, ct);
+
+    /// <summary>Completed orders approved before the date whose full sheet is still online (oldest first).</summary>
+    public Task<List<OrderRow>> ArchivableAsync(DateTimeOffset before, int limit = 200, CancellationToken ct = default) =>
+        Client.GetAsync<List<OrderRow>>($"orders?select=*&status=eq.approved&production_status=eq.completed&sheet->archived=is.null" +
+            $"&approved_at=lt.{Q(before.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture))}&order=approved_at.asc&limit={limit}", ct);
 
     /// <summary>Approved orders (Order Progress, Approved Orders), newest approval first.</summary>
     /// <param name="changedSince">Only orders changed after this time (incremental refresh), or null for all.</param>
@@ -189,6 +247,7 @@ public sealed class PromoApi
         ["can_view_declined"] = p.CanViewDeclined,
         ["can_view_history"] = p.CanViewHistory,
         ["is_section_leader"] = p.IsSectionLeader,
+        ["can_finance_check"] = p.CanFinanceCheck,
         ["stage_permissions"] = Workflow.CleanPermissions(p.Department, p.StagePermissions),
         ["active"] = p.Active,
     };
@@ -198,7 +257,10 @@ public sealed class PromoApi
     {
         var body = PermissionBody(p); body["action"] = "create";
         var r = await Client.FunctionAsync("admin-users", body, ct).ConfigureAwait(false);
-        return (Str(r, "user_id"), Str(r, "code"));
+        var (id, code) = (Str(r, "user_id"), Str(r, "code"));
+        // newer permission switches (finance checking ...) are saved on the profile right away
+        try { p.Id = id; await UpdateProfileAsync(p, ct).ConfigureAwait(false); } catch (CloudException) { }
+        return (id, code);
     }
 
     public async Task<string> ResetCodeAsync(string userId, CancellationToken ct = default) =>
@@ -226,6 +288,8 @@ public sealed class OrderHeader
     public DateTime? DeliveryDate { get; set; }
     /// <summary>Workflow chosen by the Order Clerk at approval (null = by order type).</summary>
     public string? WorkflowKey { get; set; }
+    /// <summary>v0.3: the stages of this order from its printing method (checked by the server).</summary>
+    public List<string>? WorkflowStages { get; set; }
     /// <summary>The order's updated_at when it was opened: the server refuses to overwrite newer changes.</summary>
     public DateTimeOffset? ExpectedUpdatedAt { get; set; }
     public string OrderTypeId { get; set; } = "";
@@ -238,6 +302,7 @@ public sealed class OrderHeader
         ["coordinator"] = Coordinator, ["delivery_date"] = DeliveryDate?.ToString("yyyy-MM-dd"),
         ["order_type_id"] = OrderTypeId, ["order_type_name"] = OrderTypeName, ["layout"] = Layout,
         ["workflow_key"] = WorkflowKey,
+        ["workflow_stages"] = WorkflowStages,
         ["expected_updated_at"] = ExpectedUpdatedAt?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'", System.Globalization.CultureInfo.InvariantCulture),
     };
 }

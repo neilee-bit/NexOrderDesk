@@ -1,4 +1,4 @@
-# PromoSys Demo v0.2 — setup guide
+# PromoSys v0.3 — setup guide
 
 PromoSys is NEX ORDER DESK 2.9 upgraded into an online order management and production tracking system.
 It is still the same WPF desktop app (same order sheets, Print, PDF, Flip …); what is new is a shared online
@@ -9,8 +9,11 @@ database, sign-in with access codes, the Order Progress dashboard, and separate 
  Design PC ─────┤   PromoSys desktop app (Windows)  ├── Printing / Pressing PCs
  Prod. Manager ─┘                │                  └── Admin
                                  ▼
-                Supabase (online): database + sign-in + file storage
+                Supabase (online): database + sign-in (light data only)
                 project "PromoSys Demo", region Mumbai (ap-south-1)
+                                 +
+        PromoSys Server (old office PC, LAN): PDFs, pictures, attachments,
+        order archive, nightly backups  -> see server/SERVER_SETUP.md
 ```
 
 ## 1. One-time setup
@@ -32,7 +35,7 @@ built on top of NEX ORDER DESK 2.9.3.
 3. The workflow makes a **draft pre-release**; open it on GitHub and press **Publish release**.
 
 Install on each PC with `PromoSys_Setup.exe` (downloads the right installer) or `PromoSys_Setup_Offline.exe` from the
-PromoSys release. It installs to *C:\Program Files\PromoSys Demo* with a "PromoSys Demo" shortcut.
+PromoSys release. It installs to *C:\Program Files\PromoSys* with a "PromoSys" shortcut (PCs updated from 0.1 / 0.2 keep their folder).
 NEX ORDER DESK stays installed.
 
 ### 1.3 First sign-in (Admin) and users
@@ -49,6 +52,7 @@ NEX ORDER DESK stays installed.
 | Admin | ✓ | ✓ Order Clerk layout + switch | – (can undo the last section) |
 | Order Clerk | ✓ | ✓ Order Clerk layout | Order Received (by approving) |
 | Marketing | ✓ (view) | ✓ Marketing layout | – |
+| Finance Checking | – | Finance Check tab (read-only) | FIN. OK / Reject |
 | Design | ✓ | – | Design |
 | Printing | ✓ | – | Printing (Sublimation Paper Printing) |
 | Sublimation Pressing | ✓ | – | Sublimation Pressing (also closes Fabric Prep & Cutting) |
@@ -62,11 +66,13 @@ the Order Clerk and Admin.
 ## 3. Daily flow
 1. **Marketing** → Order Sheets → `+` → fill the sheet, **Price**, **Advance** (paste payment details, attach the
    receipt / PDF) → **Submit**. The order appears in *My orders* with its status.
-2. **Order Clerk** → the order appears in *Incoming orders* (oldest on top). Open it, add order number (suggested),
+2. **Finance Checking** (when a Finance user exists) → *Finance Check* tab → open the order, check price, advance and
+   payment attachments → **FIN. OK** or **Reject** (reason goes back to Marketing).
+3. **Order Clerk** → the order appears in *Incoming orders* (oldest on top). Open it, add order number (suggested),
    delivery date, order name, customer, customer number, check everything → **Approve** or **Decline** (with reason).
    The Order Clerk's own new sheets go into production when submitted, as before.
-3. **Production** → Order Progress → each section clicks **✔ … done** on its orders; the order moves to the next section.
-4. **Production Manager** → **✔ Order OK** when QC & Packing is done → the order is completed.
+4. **Production** → Order Progress → each section clicks **✔ … done** on its orders; the order moves to the next section.
+5. **Production Manager** → **✔ Order OK** when QC & Packing is done → the order is completed.
 
 ## 4. Online database (Supabase)
 - Project **PromoSys Demo** (`lmbidqrjroapwfqyadem`), free plan, region ap-south-1.
@@ -112,8 +118,30 @@ version within a minute (order data and order numbers are never changed).
 - **Admin → Users:** Approved / Declined / History access, *Section leader* (manages the own department via **My team**),
   and any section - including **Final Approval** - can be given to anyone.
 
-### 6.5 AI developer
-**✨ AI** (Admin only) needs an Anthropic API key and a GitHub token (fine-grained, this repository: *Contents* and *Actions*
-read & write). Both are stored encrypted for the Windows user on that PC only. Approved changes go to an `ai/…` branch and
-are built + self-tested by GitHub Actions; **Keep & publish** merges and releases a new version (every PC is offered the
-update), **Reject** deletes the branch, **Go back to this version** republishes an earlier release under a new number.
+## 7. New in v0.3 (Admin)
+
+### 7.1 Database upgrade
+`cloud/supabase/migrations/0004_v03.sql` (already applied to "PromoSys Demo"). It adds the Finance Checking department,
+FIN. OK fields, the DTF workflow, Admin delete, usage and archive functions, and profile pictures. Nothing is removed.
+
+### 7.2 Finance Checking
+Admin → Users → create the finance person with department **Finance Checking** (tick *Finance Checking*). From then on every
+order Marketing submits waits for FIN. OK before the Order Clerk sees it. Untick / deactivate all finance users to switch
+the step off again (orders then go straight to the Order Clerk, as in 0.2).
+
+### 7.3 PromoSys Server (old computer)
+Download `PromoSys_Server_0.3.0.zip` from the release and follow `server/SERVER_SETUP.md` (copy the folder to the old PC,
+double-click `Install.cmd`, note the address and key it prints). Then **Admin → Company server & backups → PromoSys Server**:
+enter the address (e.g. `192.168.1.20`) and key → **Test** → **Save for every PC**. Afterwards:
+- **Move online files to the server** - moves existing PDFs and attachments off Supabase;
+- **Archive finished orders older than N months** - their sheets go to the server; they stay searchable in Order Progress.
+- Usage of the online plan is shown there; keep it under 500 MB (warning at 400 MB, red at 700 MB).
+
+### 7.4 Deleting orders
+Right-click an order anywhere (Admin only) → **Delete order…** → Yes → type DELETE. Removes the order, progress, history,
+PDFs and attachments online and on the server.
+
+### 7.5 Sections from the printing method
+When the Order Clerk approves, the sections are chosen from the ticked printing methods: Sublimation = all sections;
+DTF = Design, no Paper Printing / Pressing; anything else = no Design / Paper Printing / Pressing. The approve window shows
+the sections that will be used (no printing method ticked = the workflow is kept as it is).
