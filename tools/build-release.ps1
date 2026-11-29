@@ -102,6 +102,8 @@ foreach ($variant in $Variants) {
   if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($variant)." }
   $exe = 'installer\payload\PromoSys.exe'
   if (-not (Test-Path $exe)) { throw "PromoSys.exe was not produced ($variant)." }
+  # documentation files of packages are not needed at run time
+  Get-ChildItem 'installer\payload' -File -Filter '*.xml' | Remove-Item -Force
   $extra = @(Get-ChildItem 'installer\payload' -File | Where-Object { $_.Name -ne 'PromoSys.exe' -and $_.Extension -ne '.pdb' })
   if ($extra) { throw "Files next to PromoSys.exe would be missing from the MSI: $($extra.Name -join ', ')" }
   $exeVer = (Get-Item $exe).VersionInfo.ProductVersion
