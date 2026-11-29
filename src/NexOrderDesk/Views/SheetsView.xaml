@@ -110,8 +110,8 @@
         </ScrollViewer>
 
         <!-- bottom (dark grey): Approved Orders -->
-        <Border Grid.Row="3" Background="#2A2A2A" Padding="10" Visibility="{Binding IsClerkLayout, Converter={StaticResource BoolToVis}}">
-          <ToggleButton IsChecked="{Binding ShowApproved, Mode=TwoWay}" Cursor="Hand" ToolTip="All approved orders, their PDFs and approval history">
+        <Border Grid.Row="3" Background="#2A2A2A" Padding="10" Visibility="{Binding CanSeeRecords, Converter={StaticResource BoolToVis}}">
+          <ToggleButton IsChecked="{Binding ShowApproved, Mode=TwoWay}" Cursor="Hand" ToolTip="Approved and declined orders, their PDFs, history and the search of all old orders">
             <ToggleButton.Template>
               <ControlTemplate TargetType="ToggleButton">
                 <Border x:Name="Bd" Background="#333333" CornerRadius="7" Padding="11,8" BorderBrush="Transparent" BorderThickness="1">
@@ -120,7 +120,7 @@
                       <TextBlock Text="{Binding ApprovedCount}" FontSize="10" FontWeight="Bold" Foreground="White"/>
                     </Border>
                     <TextBlock Text="&#x2714;" Foreground="{StaticResource StatusGreen}" FontWeight="Bold" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="Approved Orders" FontSize="12" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                    <TextBlock Text="Approved / Declined" FontSize="12" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
                   </DockPanel>
                 </Border>
                 <ControlTemplate.Triggers>
@@ -192,7 +192,15 @@
           </StackPanel>
         </DockPanel>
       </Border>
-      <ContentControl Grid.Row="1" Content="{Binding SelectedTab}"/>
+      <!-- v0.2: every open tab keeps its sheet ready (only the selected one is shown), so switching tabs is instant -->
+      <ItemsControl Grid.Row="1" ItemsSource="{Binding TabsView}" Focusable="False">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><Grid/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemContainerStyle>
+          <Style TargetType="ContentPresenter">
+            <Setter Property="Visibility" Value="{Binding IsSelectedTab, Converter={StaticResource BoolToVis}}"/>
+          </Style>
+        </ItemsControl.ItemContainerStyle>
+      </ItemsControl>
       <TextBlock Grid.Row="1" Text="{Binding EmptyText}" Foreground="#9A9A9A" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"
                  Visibility="{Binding HasNoTabs, Converter={StaticResource BoolToVis}}"/>
     </Grid>
@@ -203,13 +211,25 @@
       <DockPanel Margin="22,16,22,10">
         <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="&#x2190;  Back to order sheets" Command="{Binding ShowSheetsCommand}"/>
         <StackPanel>
-          <TextBlock Text="Approved Orders" FontSize="19" FontWeight="Bold" Foreground="White"/>
-          <TextBlock Text="Documents: every approval is saved as a PDF (with versions when corrected). Open an order for its full history." FontSize="11.5"
-                     Foreground="{StaticResource ShellMuted}" Margin="0,3,0,0"/>
+          <TextBlock Text="{Binding RecordsTitle}" FontSize="19" FontWeight="Bold" Foreground="White"/>
+          <TextBlock Text="{Binding RecordsHint}" FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource ShellMuted}" Margin="0,3,0,0"/>
         </StackPanel>
       </DockPanel>
-      <TextBox Grid.Row="1" Style="{StaticResource ShellTextBox}" Margin="22,0,22,10" Height="32" HorizontalAlignment="Left" Width="340"
-               Text="{Binding ApprovedSearch, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search by order number, order name or customer"/>
+      <DockPanel Grid.Row="1" Margin="22,0,22,10">
+        <!-- v0.2: switch between approved and declined orders (and the search of all old orders) -->
+        <Border DockPanel.Dock="Left" Style="{StaticResource SegGroup}" Margin="0,0,12,0" Width="360">
+          <UniformGrid Rows="1">
+            <RadioButton Style="{StaticResource SegButton}" GroupName="Records" Content="&#x2714;  Approved" IsChecked="{Binding IsApprovedMode, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeApproved, Converter={StaticResource BoolToVis}}"/>
+            <RadioButton Style="{StaticResource SegButton}" GroupName="Records" Content="&#x2715;  Declined" IsChecked="{Binding IsDeclinedMode, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeDeclined, Converter={StaticResource BoolToVis}}"/>
+            <RadioButton Style="{StaticResource SegButton}" GroupName="Records" Content="&#x1F50D;  History" IsChecked="{Binding IsHistoryMode, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeHistory, Converter={StaticResource BoolToVis}}"/>
+          </UniformGrid>
+        </Border>
+        <TextBox Style="{StaticResource ShellTextBox}" Height="32" HorizontalAlignment="Left" Width="340"
+                 Text="{Binding ApprovedSearch, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search by customer, order number, order name or phone"/>
+      </DockPanel>
       <ListBox Grid.Row="2" ItemsSource="{Binding ApprovedView}" Background="Transparent" BorderThickness="0" Margin="22,0,14,10"
                ItemContainerStyle="{StaticResource PlainListItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
@@ -222,12 +242,17 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="{Binding OrderNumberText}" FontSize="16" FontWeight="ExtraBold" Foreground="{StaticResource Brand}"/>
-                  <TextBlock Text="{Binding TypeName}" FontSize="10" Foreground="{StaticResource ShellMuted}"/>
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding TypeName}" FontSize="10" Foreground="{StaticResource ShellMuted}"/>
+                    <Border Background="#2E2E2E" CornerRadius="3" Padding="4,0" Margin="5,0,0,0" Visibility="{Binding HasSource, Converter={StaticResource BoolToVis}}">
+                      <TextBlock Text="{Binding SourceText}" FontSize="8" FontWeight="Bold" Foreground="#BDBDBD"/>
+                    </Border>
+                  </StackPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                   <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
                   <TextBlock FontSize="10.5" Foreground="{StaticResource ShellMuted}" TextTrimming="CharacterEllipsis">
-                    <Run Text="{Binding Row.Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding ApprovedText, Mode=OneWay}"/>
+                    <Run Text="{Binding Row.Customer, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding Row.CustomerNumber, Mode=OneWay}" Foreground="{StaticResource ShellFaint}"/><Run Text="  ·  "/><Run Text="{Binding ApprovedText, Mode=OneWay}"/>
                   </TextBlock>
                 </StackPanel>
                 <Border Grid.Column="2" Style="{StaticResource Pill}" Background="#1A1A1A">
@@ -237,15 +262,19 @@
                   <Button Style="{StaticResource ShellButton}" Content="&#x1F4C4;  PDF" Margin="0,0,6,0" Command="{Binding DataContext.OpenDocumentCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
                           CommandParameter="{Binding}" ToolTip="Open the approved order PDF"/>
                   <Button Style="{StaticResource ShellButton}" Content="History" Margin="0,0,6,0" Command="{Binding DataContext.OpenProgressDetailCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
-                          CommandParameter="{Binding}" ToolTip="Approval and production history with dates and times"/>
+                          CommandParameter="{Binding}" ToolTip="Approval and production history with dates and times"
+                          Visibility="{Binding CanOpenSheet, Converter={StaticResource BoolToVis}}"/>
                   <Button Style="{StaticResource ShellButton}" Content="Open sheet" Command="{Binding DataContext.OpenCloudOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
-                          CommandParameter="{Binding}" ToolTip="Open the order sheet (Edit + Submit makes a corrected PDF version)"/>
+                          CommandParameter="{Binding}" ToolTip="Open the order sheet (Edit + Submit makes a corrected PDF version)"
+                          Visibility="{Binding CanOpenSheet, Converter={StaticResource BoolToVis}}"/>
                 </StackPanel>
               </Grid>
             </Border>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
+      <TextBlock Grid.Row="2" Text="No orders found." FontSize="13" Foreground="{StaticResource ShellFaint}" HorizontalAlignment="Center" Margin="0,40,0,0"
+                 Visibility="{Binding HasNoRecords, Converter={StaticResource BoolToVis}}"/>
     </Grid>
   </Grid>
 </UserControl>

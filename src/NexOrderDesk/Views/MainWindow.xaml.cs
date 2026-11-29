@@ -53,10 +53,13 @@ public partial class MainWindow : Window
     // ---------------------------------------------------------------- account
     private void OnAdmin(object sender, RoutedEventArgs e)
     {
-        if (!AppSession.IsAdmin) return;
-        new AdminWindow { Owner = this }.ShowDialog();
+        if (AppSession.IsAdmin) new AdminWindow { Owner = this }.ShowDialog();
+        else if (AppSession.User?.CanManageUsers == true) new AdminWindow(leaderMode: true) { Owner = this }.ShowDialog();
+        else return;
         _ = _vm.RefreshAsync();
     }
+
+    private void OnAgent(object sender, RoutedEventArgs e) { if (AppSession.IsAdmin) AgentWindow.Open(this); }
 
     private void OnSignOut(object sender, RoutedEventArgs e) => SignOut(null, ask: true);
 

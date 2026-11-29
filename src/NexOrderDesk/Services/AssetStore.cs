@@ -69,45 +69,72 @@ public static class AssetStore
         return rtb;
     }
 
-    /// <summary>Uploads the pictures that are not on the server yet.</summary>
+    /// <summary>Stores the pictures that are not stored yet: on the company server when it is set up (no cloud use),
+    /// otherwise online. Runs up to 4 at once.</summary>
     public static async Task UploadAsync(IEnumerable<string> hashes)
     {
-        foreach (var hash in hashes.Distinct())
+        var todo = hashes.Distinct().Where(h => { lock (Gate) return !Uploaded.Contains(h); }).ToList();
+        using var gate = new SemaphoreSlim(4);
+        await Task.WhenAll(todo.Select(async hash =>
         {
-            lock (Gate) if (Uploaded.Contains(hash)) continue;
-            var p = CachePath(hash);
-            if (!File.Exists(p)) continue;                       // registered before the cache existed: nothing to send
-            var bytes = await File.ReadAllBytesAsync(p).ConfigureAwait(false);
-            bool png = bytes.Length > 4 && bytes[0] == 0x89 && bytes[1] == 0x50;
-            await CloudClient.Instance.UploadAsync(Bucket, RemotePath(hash), bytes, png ? "image/png" : "image/jpeg", upsert: false).ConfigureAwait(false);
-            lock (Gate) Uploaded.Add(hash);
-        }
+            await gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                var p = CachePath(hash);
+                if (!File.Exists(p)) return;                       // registered before the cache existed: nothing to send
+                var bytes = await File.ReadAllBytesAsync(p).ConfigureAwait(false);
+                bool png = bytes.Length > 4 && bytes[0] == 0x89 && bytes[1] == 0x50;
+                await FileStore.SaveAsync(Bucket, RemotePath(hash), bytes, png ? "image/png" : "image/jpeg").ConfigureAwait(false);
+                lock (Gate) Uploaded.Add(hash);
+            }
+            finally { gate.Release(); }
+        })).ConfigureAwait(false);
     }
 
-    /// <summary>Loads pictures by hash (cache first, then the server). Missing pictures are left out. Call from the UI thread.</summary>
+    /// <summary>Loads pictures by hash: this PC's cache first, then the company server, then online (4 at once).
+    /// Missing pictures are left out. Call from the UI thread (decoding needs it).</summary>
     public static async Task<Dictionary<string, ImageSource>> LoadAsync(IEnumerable<string> hashes)
     {
-        var result = new Dictionary<string, ImageSource>();
-        foreach (var hash in hashes.Distinct())
+        var list = hashes.Distinct().Where(h => h.Length >= 8 && h.All(Uri.IsHexDigit)).ToList();
+        using var gate = new SemaphoreSlim(4);
+        var bytesByHash = await Task.WhenAll(list.Select(async hash =>
         {
-            if (hash.Length < 8 || !hash.All(Uri.IsHexDigit)) continue;
-            byte[]? bytes = null;
-            try { if (File.Exists(CachePath(hash))) bytes = await File.ReadAllBytesAsync(CachePath(hash)); } catch { }
-            if (bytes == null)
-            {
-                try
-                {
-                    bytes = await CloudClient.Instance.DownloadAsync(Bucket, RemotePath(hash));
-                    lock (Gate) Uploaded.Add(hash);
-                    try { Directory.CreateDirectory(CacheDir); await File.WriteAllBytesAsync(CachePath(hash), bytes); } catch { }
-                }
-                catch (CloudException) { continue; }
-            }
+            await gate.WaitAsync().ConfigureAwait(false);
+            try { return (hash, bytes: await ReadAsync(hash).ConfigureAwait(false)); }
+            finally { gate.Release(); }
+        }));
+        var result = new Dictionary<string, ImageSource>();
+        foreach (var (hash, bytes) in bytesByHash)
+        {
+            if (bytes == null) continue;
             var img = ImageLoader.Decode(bytes);
             if (img == null) continue;
             Known.AddOrUpdate(img, hash);
             result[hash] = img;
         }
         return result;
+    }
+
+    private static async Task<byte[]?> ReadAsync(string hash)
+    {
+        try { if (File.Exists(CachePath(hash))) return await File.ReadAllBytesAsync(CachePath(hash)).ConfigureAwait(false); } catch { }
+        byte[]? bytes = null;
+        if (FileStore.UseNetwork)
+        {
+            try
+            {
+                var lan = FileStore.LocalPath(Bucket, RemotePath(hash));
+                if (File.Exists(lan)) bytes = await File.ReadAllBytesAsync(lan).ConfigureAwait(false);
+            }
+            catch { /* server not reachable: try online */ }
+        }
+        if (bytes == null)
+        {
+            try { bytes = await CloudClient.Instance.DownloadAsync(Bucket, RemotePath(hash)).ConfigureAwait(false); }
+            catch (CloudException) { return null; }
+        }
+        lock (Gate) Uploaded.Add(hash);
+        try { Directory.CreateDirectory(CacheDir); await File.WriteAllBytesAsync(CachePath(hash), bytes).ConfigureAwait(false); } catch { }
+        return bytes;
     }
 }

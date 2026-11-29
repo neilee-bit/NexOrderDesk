@@ -66,20 +66,73 @@ public sealed class PromoApi
     public Task MarkReadAsync(IEnumerable<long> ids, CancellationToken ct = default) =>
         Client.RpcAsync("mark_events_read", new Dictionary<string, object?> { ["p_ids"] = ids.ToArray() }, ct);
 
+    /// <summary>Orders that were declined at least once (newest first) - current status shows what happened next.</summary>
+    public Task<List<OrderRow>> DeclinedAsync(int limit = 500, CancellationToken ct = default) =>
+        Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&declined_at=not.is.null&order=declined_at.desc&limit={limit}", ct);
+
+    /// <summary>Search all orders (number, name, customer, phone) - newest first.</summary>
+    public Task<List<OrderRow>> SearchOrdersAsync(string text, int limit = 200, CancellationToken ct = default)
+    {
+        var t = new string(text.Trim().Where(c => !"(),*\\\"".Contains(c)).ToArray());
+        var p = Q("*" + t + "*");
+        return Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=neq.draft&or=(order_number.ilike.{p},order_name.ilike.{p},customer.ilike.{p},customer_number.ilike.{p})&order=created_at.desc&limit={limit}", ct);
+    }
+
+    /// <summary>Everything for the daily backup (lightweight data only - files are on the company server).</summary>
+    public async Task<Dictionary<string, JsonElement>> BackupAsync(CancellationToken ct = default)
+    {
+        var r = new Dictionary<string, JsonElement>();
+        foreach (var t in new[] { "orders", "order_finance", "stage_events", "order_events", "documents", "profiles", "departments", "stages", "workflows", "app_settings" })
+            r[t] = await Client.GetAsync<JsonElement>($"{t}?select=*&limit=100000", ct).ConfigureAwait(false);
+        return r;
+    }
+
+    // ------------------------------------------------------------------ catalog (stages, workflows) and central settings
+    public Task<List<StageDef>> StagesAsync(CancellationToken ct = default) =>
+        Client.GetAsync<List<StageDef>>("stages?select=*&order=seq.asc", ct);
+    public Task<List<WorkflowDef>> WorkflowsAsync(CancellationToken ct = default) =>
+        Client.GetAsync<List<WorkflowDef>>("workflows?select=*&order=sort.asc,name.asc", ct);
+    public Task<WorkflowDef?> SaveWorkflowAsync(WorkflowDef w, CancellationToken ct = default) =>
+        Client.UpsertAsync<WorkflowDef>("workflows", new Dictionary<string, object?>
+        {
+            ["key"] = w.Key, ["name"] = w.Name.Trim(), ["stages"] = w.Stages, ["order_types"] = w.OrderTypes,
+            ["complete_with_stage"] = string.IsNullOrEmpty(w.CompleteWithStage) ? null : w.CompleteWithStage,
+            ["sort"] = w.Sort, ["active"] = w.Active, ["updated_at"] = DateTimeOffset.UtcNow,
+        }, ct);
+    public Task DeleteWorkflowAsync(string key, CancellationToken ct = default) => Client.DeleteAsync("workflows", $"key=eq.{Q(key)}", ct);
+    public Task<StageDef?> AddStageAsync(string key, string name, int seq, bool skippable, CancellationToken ct = default) =>
+        Client.InsertAsync<StageDef>("stages", new { key, name, seq, skippable }, ct);
+
+    public Task<List<AppSetting>> SettingsAsync(CancellationToken ct = default) =>
+        Client.GetAsync<List<AppSetting>>("app_settings?select=*", ct);
+    public Task<AppSetting?> SaveSettingAsync(string key, JsonElement value, int version, string byName, CancellationToken ct = default) =>
+        Client.UpsertAsync<AppSetting>("app_settings", new Dictionary<string, object?>
+        {
+            ["key"] = key, ["value"] = value, ["version"] = version, ["updated_at"] = DateTimeOffset.UtcNow, ["updated_by_name"] = byName,
+        }, ct);
+
+    /// <summary>Section leader: change a member's sections (only those the leader holds) and Active.</summary>
+    public Task<Profile> LeaderUpdateAsync(string userId, IEnumerable<string> stages, bool active, CancellationToken ct = default) =>
+        Client.RpcAsync<Profile>("leader_update_member", new Dictionary<string, object?>
+        { ["p_user"] = userId, ["p_stages"] = stages.ToArray(), ["p_active"] = active }, ct);
+
     public Task<List<DocumentRow>> DocumentsAsync(string? orderId = null, CancellationToken ct = default) =>
         Client.GetAsync<List<DocumentRow>>("documents?select=*&order=created_at.desc" + (orderId != null ? $"&order_id=eq.{Q(orderId)}" : "&limit=1000"), ct);
 
     // ------------------------------------------------------------------ workflow
-    public Task<OrderRow> SaveMarketingAsync(string? id, string typeId, string typeName, string layout,
-        JsonElement sheet, string price, JsonElement advance, bool submit, CancellationToken ct = default) =>
-        Client.RpcAsync<OrderRow>("save_marketing_order", new Dictionary<string, object?>
+    /// <summary>Marketing: saves / submits the order with its header (the server ignores any order number from Marketing).</summary>
+    public Task<OrderRow> SaveMarketingAsync(string? id, OrderHeader header, JsonElement sheet, string price, JsonElement advance, bool submit,
+        CancellationToken ct = default)
+    {
+        var h = header.ToJson();
+        h.Remove("order_number");
+        return Client.RpcAsync<OrderRow>("save_marketing_order", new Dictionary<string, object?>
         {
-            ["p_id"] = id,
-            ["p_order"] = new Dictionary<string, object?> { ["order_type_id"] = typeId, ["order_type_name"] = typeName, ["layout"] = layout },
-            ["p_sheet"] = sheet,
+            ["p_id"] = id, ["p_order"] = h, ["p_sheet"] = sheet,
             ["p_finance"] = new Dictionary<string, object?> { ["price"] = price, ["advance"] = advance },
             ["p_submit"] = submit,
         }, ct);
+    }
 
     public Task<OrderRow> ApproveAsync(string? id, OrderHeader header, JsonElement sheet, string? pdfPath, string? fileName,
         CancellationToken ct = default) =>
@@ -132,6 +185,10 @@ public sealed class PromoApi
         ["can_view_progress"] = p.CanViewProgress,
         ["sheet_role"] = p.SheetRole,
         ["can_switch_layout"] = p.CanSwitchLayout,
+        ["can_view_approved"] = p.CanViewApproved,
+        ["can_view_declined"] = p.CanViewDeclined,
+        ["can_view_history"] = p.CanViewHistory,
+        ["is_section_leader"] = p.IsSectionLeader,
         ["stage_permissions"] = Workflow.CleanPermissions(p.Department, p.StagePermissions),
         ["active"] = p.Active,
     };
@@ -167,6 +224,10 @@ public sealed class OrderHeader
     public string CustomerNumber { get; set; } = "";
     public string Coordinator { get; set; } = "";
     public DateTime? DeliveryDate { get; set; }
+    /// <summary>Workflow chosen by the Order Clerk at approval (null = by order type).</summary>
+    public string? WorkflowKey { get; set; }
+    /// <summary>The order's updated_at when it was opened: the server refuses to overwrite newer changes.</summary>
+    public DateTimeOffset? ExpectedUpdatedAt { get; set; }
     public string OrderTypeId { get; set; } = "";
     public string OrderTypeName { get; set; } = "";
     public string Layout { get; set; } = "";
@@ -176,5 +237,7 @@ public sealed class OrderHeader
         ["order_number"] = OrderNumber, ["order_name"] = OrderName, ["customer"] = Customer, ["customer_number"] = CustomerNumber,
         ["coordinator"] = Coordinator, ["delivery_date"] = DeliveryDate?.ToString("yyyy-MM-dd"),
         ["order_type_id"] = OrderTypeId, ["order_type_name"] = OrderTypeName, ["layout"] = Layout,
+        ["workflow_key"] = WorkflowKey,
+        ["expected_updated_at"] = ExpectedUpdatedAt?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'", System.Globalization.CultureInfo.InvariantCulture),
     };
 }

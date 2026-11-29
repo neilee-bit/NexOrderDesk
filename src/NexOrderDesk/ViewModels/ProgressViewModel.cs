@@ -152,9 +152,11 @@ public sealed class ProgressViewModel : ObservableObject
     private async Task MarkDoneAsync(ProgressItem i)
     {
         if (i.ActionStage == null || _busy) return;
-        var done = Workflow.DoneFromCurrent(i.Row.CurrentStage, i.Row.ProductionStatus);
-        var also = Workflow.Completes(i.ActionStage, done).Skip(1).Select(Workflow.NameOf).ToList();
-        var what = i.ActionStage == Workflow.FinalApproval
+        var also = i.AlsoCompletes.Select(Workflow.NameOf).ToList();
+        bool finishes = i.AlsoCompletes.Contains(Workflow.FinalApproval);
+        var what = finishes
+            ? $"Mark \"{Workflow.NameOf(i.ActionStage)}\" as done for order #{i.OrderNumber}?\n\nThis is the last section of this order: it is then completed (final approval)."
+            : i.ActionStage == Workflow.FinalApproval
             ? $"Give the final approval for order #{i.OrderNumber}?\n\nThe order is then completed."
             : $"Mark \"{Workflow.NameOf(i.ActionStage)}\" as done for order #{i.OrderNumber}?" +
               (also.Count > 0 ? $"\n\n{string.Join(", ", also)} is completed automatically too." : "");
@@ -203,8 +205,9 @@ public sealed class OrderDetailViewModel : ObservableObject
     public string StatusText => _row.IsCompleted ? $"Completed {TimeText.Full(_row.CompletedAt)}" : "Now at: " + Workflow.NameOf(_row.CurrentStage);
     public string HealthText => Workflow.HealthText(Workflow.Health(_row, DateTime.Today));
     public System.Windows.Media.Brush HealthBrush => new ProgressItem(_row, null, DateTime.Today).HealthBrush;
-    public string ProgressText => $"{(int)Math.Round(Workflow.Progress(_row.CurrentStage, _row.ProductionStatus) * 100)} %";
-    public double ProgressValue => Workflow.Progress(_row.CurrentStage, _row.ProductionStatus) * 100;
+    public string ProgressText => $"{(int)Math.Round(Workflow.Progress(_row.CurrentStage, _row.ProductionStatus, _row.Stages) * 100)} %";
+    public double ProgressValue => Workflow.Progress(_row.CurrentStage, _row.ProductionStatus, _row.Stages) * 100;
+    public string WorkflowText => Workflow.FindWorkflow(_row.WorkflowKey)?.Name is { } n ? "Workflow: " + n : "Workflow: all stages";
     public IReadOnlyList<StageRow> Stages => _stages;
     public IReadOnlyList<OrderEvent> History => _history;
     public IReadOnlyList<DocumentRow> Documents => _docs;
@@ -239,7 +242,7 @@ public sealed class OrderDetailViewModel : ObservableObject
         finally { IsBusy = false; }
         foreach (var n in new[] { nameof(Row), nameof(OrderNumber), nameof(OrderName), nameof(Customer), nameof(CustomerNumber), nameof(Coordinator),
                      nameof(TypeName), nameof(DeliveryText), nameof(ApprovedText), nameof(StatusText), nameof(HealthText), nameof(HealthBrush),
-                     nameof(ProgressText), nameof(ProgressValue), nameof(Stages), nameof(History), nameof(Documents), nameof(HasDocuments) })
+                     nameof(ProgressText), nameof(ProgressValue), nameof(WorkflowText), nameof(Stages), nameof(History), nameof(Documents), nameof(HasDocuments) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();
     }
@@ -248,19 +251,21 @@ public sealed class OrderDetailViewModel : ObservableObject
     {
         var me = AppSession.User;
         var done = events.Select(e => e.StageKey).ToHashSet();
-        _stages = Workflow.Stages.Select(s =>
+        var keys = _row.Stages;
+        int n = 0;
+        _stages = keys.Select(k => Workflow.Find(k) ?? new StageInfo(k, k, k, 99, false)).Select(s =>
         {
             var e = events.FirstOrDefault(x => x.StageKey == s.Key);
             string reason = "";
-            bool can = me != null && Workflow.CanComplete(me, s.Key, done, _row.ProductionStatus, out reason);
-            return new StageRow(s, e, s.Key == _row.CurrentStage && !_row.IsCompleted, can, e == null ? reason : "");
+            bool can = me != null && Workflow.CanComplete(me, s.Key, done, _row.ProductionStatus, out reason, keys);
+            return new StageRow(s, e, s.Key == _row.CurrentStage && !_row.IsCompleted, can, e == null ? reason : "", ++n);
         }).ToList();
     }
 
     private async Task CompleteAsync(StageRow s)
     {
         var done = _stages.Where(x => x.IsDone).Select(x => x.Stage.Key).ToHashSet();
-        var also = Workflow.Completes(s.Stage.Key, done).Skip(1).Select(Workflow.NameOf).ToList();
+        var also = Workflow.Completes(s.Stage.Key, done, _row.Stages, _row.WorkflowKey).Skip(1).Select(Workflow.NameOf).ToList();
         var q = s.Stage.Key == Workflow.FinalApproval
             ? $"Give the final approval for order #{OrderNumber}? The order is then completed."
             : $"Mark \"{s.Name}\" as done?" + (also.Count > 0 ? $"\n\n{string.Join(", ", also)} is completed automatically too." : "");

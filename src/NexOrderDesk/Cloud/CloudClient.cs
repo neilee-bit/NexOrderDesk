@@ -173,6 +173,19 @@ public sealed class CloudClient
         return (JsonSerializer.Deserialize<List<T>>(json, Json) ?? new List<T>()).FirstOrDefault();
     }
 
+    /// <summary>INSERT or UPDATE (by primary key) one row and return it.</summary>
+    public async Task<T?> UpsertAsync<T>(string table, object body, CancellationToken ct = default)
+    {
+        using var req = await AuthorizedAsync(HttpMethod.Post, $"{Url}/rest/v1/{table}", JsonBody(body), ct).ConfigureAwait(false);
+        req.Headers.Add("Prefer", "resolution=merge-duplicates,return=representation");
+        var json = await SendRawAsync(req, ct).ConfigureAwait(false);
+        return (JsonSerializer.Deserialize<List<T>>(json, Json) ?? new List<T>()).FirstOrDefault();
+    }
+
+    /// <summary>DELETE rows matching <paramref name="filter"/>.</summary>
+    public async Task DeleteAsync(string table, string filter, CancellationToken ct = default) =>
+        await SendAsync(HttpMethod.Delete, $"{Url}/rest/v1/{table}?{filter}", null, ct).ConfigureAwait(false);
+
     // ================================================================== storage
     /// <summary>Uploads a file. With <paramref name="upsert"/> false an existing file is kept (and counts as success).</summary>
     public async Task UploadAsync(string bucket, string path, byte[] data, string contentType, bool upsert, CancellationToken ct = default)

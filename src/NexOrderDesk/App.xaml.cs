@@ -29,6 +29,7 @@ public partial class App : Application
         }
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;    // sign-in window first, the app ends when the main window closes
+        NexOrderDesk.Services.CentralSync.LoadCache();     // v0.2: the company server folder is known even before signing in
         ShowSignIn(null);
     }
 

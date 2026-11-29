@@ -258,14 +258,14 @@ public static class UpdateService
         // (no trailing backslash before the closing quote - Windows Installer adds it itself)
         string installArg = devBuild ? "" : $" INSTALLFOLDER=\"{dir.TrimEnd('\\')}\"";
         string relaunch = devBuild
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PromoSys Demo", "PromoSys.exe")
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PromoSys Trial", "PromoSys.exe")
             : exe;
         var log = Path.Combine(UpdatesFolder, "install.log");
         int pid = Environment.ProcessId;
 
         var cmd = new StringBuilder();
         cmd.AppendLine("@echo off");
-        cmd.AppendLine("title PromoSys Demo update");
+        cmd.AppendLine("title PromoSys Trial update");
         cmd.AppendLine("echo Waiting for PromoSys to close...");
         cmd.AppendLine(":wait");
         cmd.AppendLine($"tasklist /FI \"PID eq {pid}\" 2>nul | find \"{pid}\" >nul && (timeout /t 1 /nobreak >nul & goto wait)");

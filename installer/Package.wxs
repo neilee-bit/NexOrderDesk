@@ -1,7 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-  <!-- PromoSys Demo installer (WiX 5). Installs one file (PromoSys.exe) next to NEX ORDER DESK 2.x (separate product) + Start menu and desktop shortcuts.
+  <!-- PromoSys Trial installer (WiX 5). Installs one file (PromoSys.exe) next to NEX ORDER DESK 2.x (separate product) + Start menu and desktop shortcuts.
        UpgradeCode never changes: installing a newer version replaces the old one automatically. -->
-  <Package Name="PromoSys Demo" Manufacturer="Promotees Group" Version="$(var.ProductVersion)" Language="1033"
+  <Package Name="PromoSys Trial" Manufacturer="Promotees Group" Version="$(var.ProductVersion)" Language="1033"
            UpgradeCode="3D8E6A10-52C4-4F7B-9A1E-6C0B2F4D8E71" Scope="perMachine">
 
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
@@ -17,7 +17,7 @@
     </Property>
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="PromoSys Demo">
+      <Directory Id="INSTALLFOLDER" Name="PromoSys Trial">
         <Component Id="MainExe">
           <File Id="PromoSysExe" Source="$(sys.SOURCEFILEDIR)payload\PromoSys.exe" KeyPath="yes" />
           <RegistryValue Root="HKLM" Key="Software\Promotees\PromoSys" Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" />
@@ -27,7 +27,7 @@
 
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="StartMenuShortcut">
-        <Shortcut Id="StartShortcut" Name="PromoSys Demo" Description="Order management and production tracking"
+        <Shortcut Id="StartShortcut" Name="PromoSys Trial" Description="Order management and production tracking"
                   Target="[#PromoSysExe]" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" />
         <RegistryValue Root="HKCU" Key="Software\Promotees\PromoSys" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
@@ -35,13 +35,13 @@
 
     <StandardDirectory Id="DesktopFolder">
       <Component Id="DesktopShortcut">
-        <Shortcut Id="DeskShortcut" Name="PromoSys Demo" Description="Order management and production tracking"
+        <Shortcut Id="DeskShortcut" Name="PromoSys Trial" Description="Order management and production tracking"
                   Target="[#PromoSysExe]" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" />
         <RegistryValue Root="HKCU" Key="Software\Promotees\PromoSys" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
 
-    <Feature Id="Main" Title="PromoSys Demo" Level="1">
+    <Feature Id="Main" Title="PromoSys Trial" Level="1">
       <ComponentRef Id="MainExe" />
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="DesktopShortcut" />

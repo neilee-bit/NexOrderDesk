@@ -707,6 +707,8 @@ public partial class OrderViewModel : ObservableObject
         // PromoSys: Marketing orders go to the Order Clerk online (no local PDF, no order number on the Marketing sheet)
         if (IsMarketingSheet)
         {
+            Customer = Customer.Trim();
+            if (_s.RememberCustomer(Customer)) _s.Save();
             if (Cloud != null) _ = Cloud.SubmitMarketingAsync(this);
             else ShowStatus("Sign in to send Marketing orders to the Order Clerk", 8);
             return;
@@ -715,6 +717,7 @@ public partial class OrderViewModel : ObservableObject
         Customer = Customer.Trim();
         _s.RememberCustomer(Customer);          // new customers are suggested next time
         _s.Save();
+        OrderDate ??= DateTimeOffset.Now;
         IsEditable = false;
         ShowStatus($"\u2714  Order #{OrderNumber} submitted", 6);
         System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() =>

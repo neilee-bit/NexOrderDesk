@@ -32,6 +32,12 @@ public class MainViewModel : ObservableObject
     private int _tick;
     private readonly CloudActions _cloud;
     private readonly Dictionary<string, OrderRow> _approvedCache = new();
+    /// <summary>Orders being opened right now (by id): a second click while loading does not open a second tab.</summary>
+    private readonly HashSet<string> _opening = new();
+    private DateTime _lastNew;
+    private string _recordsMode = "approved";
+    private List<CloudOrderItem> _declined = new();
+    private DispatcherTimer? _searchTimer;
     private DateTimeOffset? _approvedStamp;
     private DateTimeOffset _lastFull;
 
@@ -39,8 +45,10 @@ public class MainViewModel : ObservableObject
     {
         Settings = SettingsService.Instance;
         _cloud = new CloudActions(RefreshAsync, o => RemoveTab(o));
-        Tabs.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(HasNoTabs)); TabsView.Refresh(); };
+        // v0.2 fix (duplicate tabs): the view follows the collection by itself. Calling Refresh() inside CollectionChanged
+        // rebuilt the view before the view handled the same Add, so every new / opened order appeared as two tabs.
         TabsView = new ListCollectionView(Tabs) { Filter = o => o is OrderViewModel t && t.IsMarketingSheet == _marketingLayout };
+        Tabs.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasNoTabs));
 
         NewOrderCommand = new RelayCommand(p => { if (p is OrderTypeDef t) NewOrder(t); }, _ => CanSeeSheets);
         CloseTabCommand = new RelayCommand(p => { if (p is OrderViewModel o) CloseTab(o); });
@@ -52,13 +60,14 @@ public class MainViewModel : ObservableObject
         ShowSheetsCommand = new RelayCommand(_ => { Section = AppSection.Sheets; ShowApproved = false; }, _ => CanSeeSheets);
         SetLayoutCommand = new RelayCommand(p => IsMarketingLayout = p as string == "marketing", _ => CanSwitchLayout);
         OpenCloudOrderCommand = new RelayCommand(async p => { if (p is CloudOrderItem i) await OpenCloudOrderAsync(i); });
-        ShowApprovedCommand = new RelayCommand(_ => { Section = AppSection.Sheets; ShowApproved = !ShowApproved; });
+        ShowApprovedCommand = new RelayCommand(_ => { Section = AppSection.Sheets; ShowApproved = !ShowApproved; }, _ => CanSeeRecords);
         OpenDocumentCommand = new RelayCommand(async p => { if (p is CloudOrderItem i) await OpenPdfAsync(i); });
         OpenProgressDetailCommand = new RelayCommand(p => { if (p is CloudOrderItem i) OpenDetail(i.Row); });
         DeleteMyOrderCommand = new RelayCommand(async p => { if (p is CloudOrderItem i) await DeleteMineAsync(i); });
         RefreshCommand = new RelayCommand(async _ => await RefreshAsync());
         DismissToastCommand = new RelayCommand(p => { if (p is ToastItem t) Toasts.Remove(t); });
 
+        FileStore.Fallback += msg => Application.Current?.Dispatcher.InvokeAsync(() => Toast("Company server", msg, StatusBrushes.Amber));
         Progress.OpenDetail = OpenDetail;
         Progress.Reload = RefreshAsync;
 
@@ -71,7 +80,7 @@ public class MainViewModel : ObservableObject
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         _timer.Tick += async (_, _) => await RefreshAsync(quiet: true);
-        if (AppSession.IsOnline) { _timer.Start(); _ = RefreshAsync(); }
+        if (AppSession.IsOnline) { _timer.Start(); _ = StartOnlineAsync(); }
         SyncText = AppSession.IsOnline ? "Connecting…" : "Offline - order sheets on this PC only";
     }
 
@@ -93,6 +102,9 @@ public class MainViewModel : ObservableObject
     public string UserInitials => string.Concat(UserName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
     public bool IsOnline => AppSession.IsOnline;
     public bool IsAdmin => AppSession.IsAdmin;
+    /// <summary>Admin, or a section leader (manages the own department).</summary>
+    public bool CanManageUsers => AppSession.User?.CanManageUsers ?? false;
+    public string AdminButtonText => AppSession.IsAdmin ? "Admin" : "My team";
     public bool CanSeeProgress => AppSession.CanSeeProgress;
     public bool CanSeeSheets => AppSession.CanSeeSheets;
     public bool CanSwitchLayout => AppSession.CanSwitchLayout;
@@ -166,10 +178,64 @@ public class MainViewModel : ObservableObject
     public bool ShowApproved
     {
         get => _showApproved;
-        set { if (Set(ref _showApproved, value)) OnPropertyChanged(nameof(ShowTabsArea)); }
+        set
+        {
+            if (value && !CanSeeRecords) value = false;
+            if (!Set(ref _showApproved, value)) return;
+            OnPropertyChanged(nameof(ShowTabsArea));
+            if (!value) return;
+            // first available view for this account
+            if (_recordsMode == "approved" && !CanSeeApproved) RecordsMode = CanSeeDeclined ? "declined" : "history";
+            else if (_recordsMode == "declined") _ = LoadDeclinedAsync();
+            else if (_recordsMode == "history") ScheduleHistorySearch(immediate: true);
+        }
     }
     public bool ShowTabsArea => !_showApproved;
-    public string ApprovedSearch { get => _approvedSearch; set { if (Set(ref _approvedSearch, value ?? "")) FilterApproved(); } }
+    public string ApprovedSearch
+    {
+        get => _approvedSearch;
+        set
+        {
+            if (!Set(ref _approvedSearch, value ?? "")) return;
+            if (_recordsMode == "history") ScheduleHistorySearch(); else FilterApproved();
+        }
+    }
+
+    // v0.2: Approved Orders section with a switch: Approved / Declined / Order history (search all old orders)
+    public bool CanSeeApproved => AppSession.User?.SeesApproved ?? false;
+    public bool CanSeeDeclined => AppSession.User?.SeesDeclined ?? false;
+    public bool CanSeeHistory => AppSession.User?.SeesHistory ?? false;
+    public bool CanSeeRecords => CanSeeApproved || CanSeeDeclined || CanSeeHistory;
+    public string RecordsMode
+    {
+        get => _recordsMode;
+        set
+        {
+            if (!Set(ref _recordsMode, value)) return;
+            foreach (var n in new[] { nameof(IsApprovedMode), nameof(IsDeclinedMode), nameof(IsHistoryMode), nameof(RecordsTitle), nameof(RecordsHint),
+                         nameof(SearchHint), nameof(CanOpenSheetInList) })
+                OnPropertyChanged(n);
+            ApprovedView.Clear();
+            if (value == "declined") _ = LoadDeclinedAsync();
+            else if (value == "history") ScheduleHistorySearch(immediate: true);
+            else FilterApproved();
+        }
+    }
+    public bool IsApprovedMode { get => _recordsMode == "approved"; set { if (value) RecordsMode = "approved"; } }
+    public bool IsDeclinedMode { get => _recordsMode == "declined"; set { if (value) RecordsMode = "declined"; } }
+    public bool IsHistoryMode { get => _recordsMode == "history"; set { if (value) RecordsMode = "history"; } }
+    public string RecordsTitle => _recordsMode switch { "declined" => "Declined Orders", "history" => "Order History", _ => "Approved Orders" };
+    public string RecordsHint => _recordsMode switch
+    {
+        "declined" => "Every order the Order Clerk declined, with the reason - the status shows what happened next. The full history is kept.",
+        "history" => OrderArchive.Available
+            ? "All orders - online and in the company server archive (also old imported PDFs). Search by customer, order number, order name or phone."
+            : "All orders online. Search by customer, order number, order name or phone. (Admin can set up the company server archive.)",
+        _ => "Documents: every approval is saved as a PDF (with versions when corrected). Open an order for its full history."
+    };
+    public string SearchHint => _recordsMode == "history" ? "Customer, order number, order name or phone…" : "Search…";
+    public bool CanOpenSheetInList => _recordsMode != "history" || true;
+    public bool HasNoRecords => ApprovedView.Count == 0;
 
     // ---------------------------------------------------------------- tabs
     public ObservableCollection<OrderViewModel> Tabs { get; } = new();
@@ -205,8 +271,8 @@ public class MainViewModel : ObservableObject
         {
             var old = _selected;
             if (!Set(ref _selected, value)) return;
-            if (old != null) old.PropertyChanged -= OnSelectedChanged;
-            if (value != null) { value.PropertyChanged += OnSelectedChanged; ThemeService.Apply(value.AccentHex); }
+            if (old != null) { old.PropertyChanged -= OnSelectedChanged; old.IsSelectedTab = false; }
+            if (value != null) { value.PropertyChanged += OnSelectedChanged; value.IsSelectedTab = true; ThemeService.Apply(value.AccentHex); }
         }
     }
 
@@ -225,11 +291,15 @@ public class MainViewModel : ObservableObject
 
     private void NewOrder(OrderTypeDef t, bool showSheets = true)
     {
+        // one click = one new sheet (a double click / key repeat within half a second is ignored)
+        if (DateTime.UtcNow - _lastNew < TimeSpan.FromMilliseconds(500)) return;
+        _lastNew = DateTime.UtcNow;
         if (showSheets) { Section = AppSection.Sheets; ShowApproved = false; }
         if (_marketingLayout)
         {
             var m = MakeOrder(t, 0);
-            m.OrderNumber = ""; m.Mode = SheetMode.Marketing; m.Coordinator = AppSession.UserName;
+            m.OrderNumber = ""; m.Mode = SheetMode.Marketing;
+            m.Coordinator = PickCoordinator(AppSession.UserName);          // Marketing can pick another coordinator from the list
             Tabs.Add(m); SelectedTab = m;
             return;
         }
@@ -239,6 +309,16 @@ public class MainViewModel : ObservableObject
         foreach (var a in Approved) if (int.TryParse(a.Row.OrderNumber.Trim(), out var n) && n > max) max = n;
         var order = MakeOrder(t, max + 1);
         Tabs.Add(order); SelectedTab = order;
+    }
+
+    /// <summary>The coordinator from the list (added to the list when it is a new name).</summary>
+    private string PickCoordinator(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "";
+        var found = Settings.Coordinators.FirstOrDefault(c => c.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (found != null) return found;
+        Settings.Coordinators.Add(name.Trim());
+        return name.Trim();
     }
 
     private void CloseTab(OrderViewModel o)
@@ -263,42 +343,38 @@ public class MainViewModel : ObservableObject
     // ---------------------------------------------------------------- open an online order in a tab
     private async Task OpenCloudOrderAsync(CloudOrderItem item)
     {
+        if (item.IsArchiveOnly) { await OpenPdfAsync(item); return; }
         Section = AppSection.Sheets; ShowApproved = false;
-        var existing = Tabs.FirstOrDefault(t => t.CloudId == item.Id);
-        if (existing != null)
-        {
-            if (existing.IsMarketingSheet != _marketingLayout) IsMarketingLayout = existing.IsMarketingSheet;
-            SelectedTab = existing;
-            return;
-        }
-        Mouse.OverrideCursor = Cursors.Wait;
+        if (SelectExisting(item.Id)) return;
+        if (!_opening.Add(item.Id)) return;                    // already loading (double click): one tab only
+        Mouse.OverrideCursor = Cursors.AppStarting;
         try
         {
             var api = PromoApi.Instance;
-            var row = await api.OrderAsync(item.Id) ?? throw new CloudException("The order was not found (it may have been deleted).");
+            // the order and its price / advance sheet load at the same time
+            var rowTask = api.OrderAsync(item.Id);
+            var finTask = AppSession.CanUseClerk || AppSession.CanUseMarketing ? SafeFinanceAsync(item.Id) : Task.FromResult<OrderFinance?>(null);
+            var row = await rowTask ?? throw new CloudException("The order was not found (it may have been deleted).");
             var mode = _marketingLayout ? SheetMode.Marketing : SheetMode.ClerkReview;
             var type = Settings.OrderTypes.FirstOrDefault(t => t.Id == row.OrderTypeId)
                        ?? Settings.OrderTypes.FirstOrDefault(t => t.Layout.ToString() == row.Layout)
                        ?? Settings.OrderTypes.First();
+            var dto = SheetDto.FromJson(row.Sheet) ?? new SheetDto();
+            var fin = await finTask;
+            var adv = AdvanceDto.FromJson(fin?.Advance);
+            var images = await AssetStore.LoadAsync(dto.ImageHashes().Concat(adv.Items.Where(i => i.Image != null).Select(i => i.Image!)));
+            if (SelectExisting(item.Id)) return;               // opened meanwhile (another way): keep that one
+
             var o = MakeOrder(type, 0);
             o.Mode = mode;
             o.CloudId = row.Id;
-            var dto = SheetDto.FromJson(row.Sheet) ?? new SheetDto();
-            OrderFinance? fin = null;
-            try { fin = await api.FinanceAsync(row.Id); } catch (CloudException) { }
-            var adv = AdvanceDto.FromJson(fin?.Advance);
-            var images = await AssetStore.LoadAsync(dto.ImageHashes().Concat(adv.Items.Where(i => i.Image != null).Select(i => i.Image!)));
             o.ApplySheet(dto, images, includeHeader: false);
             o.ApplyAdvance(adv, fin?.Price ?? "", images);
 
-            // header fields come from the order record (the Order Clerk fills them in)
+            // header fields come from the order record (Marketing fills them in, the Order Clerk adds the order number)
             o.OrderNumber = row.OrderNumber; o.OrderName = row.OrderName; o.Customer = row.Customer; o.CustomerNumber = row.CustomerNumber;
             var coord = row.Coordinator.Length > 0 ? row.Coordinator : row.CreatedByName;
-            if (coord.Length > 0)
-            {
-                if (!Settings.Coordinators.Any(c => c.Equals(coord, StringComparison.OrdinalIgnoreCase))) Settings.Coordinators.Add(coord);
-                o.Coordinator = Settings.Coordinators.First(c => c.Equals(coord, StringComparison.OrdinalIgnoreCase));
-            }
+            if (coord.Length > 0) o.Coordinator = PickCoordinator(coord);
             if (row.DeliveryDate is { } dd) o.DeliveryDate = dd;
             if (mode == SheetMode.ClerkReview && row.Status == "submitted" && o.OrderNumber.Trim().Length == 0)
             {
@@ -307,21 +383,44 @@ public class MainViewModel : ObservableObject
                 o.OrderNumber = (max + 1).ToString();
             }
             o.CloudStatus = row.Status; o.DeclineReason = row.DeclineReason;
+            o.CloudUpdatedAt = row.UpdatedAt; o.OrderDate = row.ApprovedAt;
             bool editable = mode == SheetMode.Marketing ? row.Status is "draft" or "declined" : row.Status == "submitted";
             o.SetEditable(editable);
             if (row.Status == "declined" && mode == SheetMode.Marketing) o.ShowStatus("Declined: " + row.DeclineReason, 15);
 
+            if (SelectExisting(item.Id)) return;
             Tabs.Add(o); SelectedTab = o;
-            await MarkReadAsync(row.Id);
+            _ = MarkReadAsync(row.Id);
         }
         catch (CloudException ex) { MessageBox.Show(Application.Current.MainWindow, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
-        finally { Mouse.OverrideCursor = null; }
+        finally { _opening.Remove(item.Id); Mouse.OverrideCursor = null; }
+    }
+
+    private static async Task<OrderFinance?> SafeFinanceAsync(string id)
+    {
+        try { return await PromoApi.Instance.FinanceAsync(id); } catch (CloudException) { return null; }
+    }
+
+    /// <summary>Selects the tab of an order that is already open (in its layout). True when found.</summary>
+    private bool SelectExisting(string id)
+    {
+        var existing = Tabs.FirstOrDefault(t => t.CloudId == id);
+        if (existing == null) return false;
+        if (existing.IsMarketingSheet != _marketingLayout) IsMarketingLayout = existing.IsMarketingSheet;
+        SelectedTab = existing;
+        return true;
     }
 
     private async Task OpenPdfAsync(CloudOrderItem i)
     {
         try
         {
+            if (i.IsArchiveOnly)
+            {
+                if (string.IsNullOrEmpty(i.Row.PdfPath)) { MessageBox.Show(Application.Current.MainWindow, "This old order has no PDF.", AppInfo.ProductName); return; }
+                await CloudActions.OpenStoredFileAsync("documents", i.Row.PdfPath, i.PdfName ?? $"Order_{i.Row.OrderNumber}.pdf");
+                return;
+            }
             var docs = await PromoApi.Instance.DocumentsAsync(i.Id);
             var d = docs.FirstOrDefault();
             var path = d?.StoragePath ?? i.Row.PdfPath;
@@ -347,6 +446,7 @@ public class MainViewModel : ObservableObject
 
     private void OpenDetail(OrderRow row)
     {
+        if (!Guid.TryParse(row.Id, out _)) return;            // old imported order: PDF only
         var vm = new OrderDetailViewModel(row);
         vm.Changed += async (_, _) => await RefreshAsync(quiet: true);
         OrderDetailWindow.Open(vm);
@@ -363,8 +463,14 @@ public class MainViewModel : ObservableObject
         try
         {
             var api = PromoApi.Instance;
-            if (++_tick % 6 == 0) await CheckAccountAsync(me);
-            if (CanSeeProgress || AppSession.CanUseClerk)
+            if (++_tick % 6 == 0)
+            {
+                await CheckAccountAsync(me);
+                try { if (await CentralSync.PullAsync() is { } note) SyncNote(note); }
+                catch (CloudException) { /* central settings not available: keep this PC's settings */ }
+            }
+            if (_tick % 30 == 0) await LoadCatalogAsync();
+            if (CanSeeProgress || AppSession.CanUseClerk || CanSeeApproved)
             {
                 // full list at the start and every 5 minutes, otherwise only the orders changed since the last refresh
                 bool full = _approvedStamp == null || DateTimeOffset.UtcNow - _lastFull > TimeSpan.FromMinutes(5);
@@ -376,7 +482,7 @@ public class MainViewModel : ObservableObject
                 var approved = _approvedCache.Values.OrderByDescending(r => r.ApprovedAt).ToList();
                 Progress.Update(approved);
                 Replace(Approved, approved.Select(r => new CloudOrderItem(r)));
-                FilterApproved();
+                if (_recordsMode == "approved") FilterApproved();
             }
             if (AppSession.CanUseClerk) Replace(Incoming, (await api.IncomingAsync()).Select(r => new CloudOrderItem(r)));
             if (AppSession.CanUseMarketing)
@@ -402,10 +508,12 @@ public class MainViewModel : ObservableObject
                 {
                     var r = Mine.FirstOrDefault(m => m.Id == t.CloudId)?.Row;
                     if (r == null || r.Status == t.CloudStatus) continue;
-                    t.CloudStatus = r.Status; t.DeclineReason = r.DeclineReason;
+                    t.CloudStatus = r.Status; t.DeclineReason = r.DeclineReason; t.CloudUpdatedAt = r.UpdatedAt;
+                    if (r.OrderNumber.Length > 0) t.OrderNumber = r.OrderNumber;      // the number the Order Clerk gave
                     if (r.Status == "declined") t.SetEditable(true);
                 }
             }
+            if (_showApproved && _recordsMode == "declined" && _tick % 3 == 0) await LoadDeclinedAsync();
             foreach (var n in new[] { nameof(IncomingCount), nameof(ApprovedCount), nameof(MineUnread), nameof(HasIncoming), nameof(HasMine) })
                 OnPropertyChanged(n);
             SyncText = "Synced " + DateTime.Now.ToString("HH:mm");
@@ -426,6 +534,72 @@ public class MainViewModel : ObservableObject
 
     /// <summary>Raised when the server ends the session (account switched off / signed out): the window goes back to sign-in.</summary>
     public event EventHandler<string>? SessionEnded;
+
+    /// <summary>First sync after sign-in: workflows, the Admin's central settings (storage, options), then the order lists.
+    /// The daily backup to the company server runs in the background.</summary>
+    private async Task StartOnlineAsync()
+    {
+        try { await LoadCatalogAsync(); } catch (CloudException) { }
+        try { if (await CentralSync.PullAsync() is { } note) SyncNote(note); } catch (CloudException) { }
+        await RefreshAsync();
+        _ = Task.Run(async () =>
+        {
+            await OrderArchive.DailyBackupAsync();
+            await OrderArchive.RefreshAsync();
+        });
+    }
+
+    private void SyncNote(string note) => Toast("Admin update", note, StatusBrushes.Green);
+
+    private static async Task LoadCatalogAsync()
+    {
+        var api = PromoApi.Instance;
+        var stages = api.StagesAsync();
+        var workflows = api.WorkflowsAsync();
+        try { Workflow.LoadCatalog(await stages, await workflows); }
+        catch (CloudException) { /* database not upgraded yet: all stages, as in v0.1 */ }
+    }
+
+    private async Task LoadDeclinedAsync()
+    {
+        if (!CanSeeDeclined || !AppSession.IsOnline) return;
+        try
+        {
+            _declined = (await PromoApi.Instance.DeclinedAsync()).Select(r => new CloudOrderItem(r)).ToList();
+            if (_recordsMode == "declined") FilterApproved();
+        }
+        catch (CloudException ex) { Toast("Declined orders", ex.Message, StatusBrushes.Amber); }
+    }
+
+    private void ScheduleHistorySearch(bool immediate = false)
+    {
+        _searchTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        _searchTimer.Stop();
+        _searchTimer.Tick -= OnSearchTick;
+        _searchTimer.Tick += OnSearchTick;
+        if (immediate) OnSearchTick(null, EventArgs.Empty); else _searchTimer.Start();
+    }
+
+    private async void OnSearchTick(object? sender, EventArgs e)
+    {
+        _searchTimer?.Stop();
+        var q = _approvedSearch.Trim();
+        var local = OrderArchive.Available ? Task.Run(async () => { await OrderArchive.RefreshAsync(); return OrderArchive.Search(q); }) : Task.FromResult(new List<ArchiveEntry>());
+        List<OrderRow> online = new();
+        if (AppSession.IsOnline && CanSeeHistory)
+        {
+            try { online = q.Length == 0 ? await PromoApi.Instance.ApprovedAsync(limit: 200) : await PromoApi.Instance.SearchOrdersAsync(q); }
+            catch (CloudException ex) { Toast("Order history", ex.Message, StatusBrushes.Amber); }
+        }
+        var archived = await local;
+        if (_recordsMode != "history" || q != _approvedSearch.Trim()) return;     // the user typed on: a newer search follows
+        var ids = online.Select(r => r.Id).ToHashSet();
+        var items = online.Select(r => new CloudOrderItem(r))
+            .Concat(archived.Where(a => !ids.Contains(a.Id)).Select(CloudOrderItem.FromArchive))
+            .OrderByDescending(i => i.SortDate).Take(400).ToList();
+        Replace(ApprovedView, items);
+        OnPropertyChanged(nameof(HasNoRecords));
+    }
 
     private async Task CheckAccountAsync(Profile me)
     {
@@ -458,11 +632,15 @@ public class MainViewModel : ObservableObject
 
     private void FilterApproved()
     {
+        if (_recordsMode == "history") return;
         var q = _approvedSearch.Trim();
-        var list = Approved.Where(a => q.Length == 0 || a.Row.OrderNumber.Contains(q, StringComparison.OrdinalIgnoreCase)
+        var source = _recordsMode == "declined" ? _declined : (IEnumerable<CloudOrderItem>)Approved;
+        var list = source.Where(a => q.Length == 0 || a.Row.OrderNumber.Contains(q, StringComparison.OrdinalIgnoreCase)
                                        || a.Row.OrderName.Contains(q, StringComparison.OrdinalIgnoreCase)
-                                       || a.Row.Customer.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+                                       || a.Row.Customer.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                       || a.Row.CustomerNumber.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
         Replace(ApprovedView, list);
+        OnPropertyChanged(nameof(HasNoRecords));
     }
 
     public void Toast(string title, string text, System.Windows.Media.Brush accent)

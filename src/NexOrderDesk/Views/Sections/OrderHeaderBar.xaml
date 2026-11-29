@@ -1,13 +1,19 @@
 <UserControl x:Class="NexOrderDesk.Views.Sections.OrderHeaderBar" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:NexOrderDesk.Views.Sections" xmlns:m="clr-namespace:NexOrderDesk.Models" xmlns:h="clr-namespace:NexOrderDesk.Core">
   <Grid>
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="0.95*"/><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="1.1*"/>
-      <ColumnDefinition Width="1.2*"/><ColumnDefinition Width="0.78*"/><ColumnDefinition Width="1.3*"/>
+      <ColumnDefinition Width="0.95*"/><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="1.25*"/>
+      <ColumnDefinition Width="1.45*"/><ColumnDefinition Width="1.3*"/>
     </Grid.ColumnDefinitions>
     <HeaderedContentControl Style="{StaticResource FieldCard}" Header="Order Number" Margin="0,0,8,0"
                             Background="{DynamicResource AccentBrush}">
-      <TextBox Style="{StaticResource ValueBox}" FontSize="17" FontWeight="ExtraBold" h:FitText.Enabled="True" Foreground="{DynamicResource OnAccentBrush}" CaretBrush="{DynamicResource OnAccentBrush}" Text="{Binding OrderNumber, UpdateSourceTrigger=PropertyChanged}"
-               ToolTip="Auto-suggested (last order + 1). Click to override."/>
+      <Grid>
+        <!-- v0.2: only the Order Clerk gives order numbers (locked on the Marketing sheet) -->
+        <TextBox Style="{StaticResource ValueBox}" FontSize="17" FontWeight="ExtraBold" h:FitText.Enabled="True" Foreground="{DynamicResource OnAccentBrush}" CaretBrush="{DynamicResource OnAccentBrush}" Text="{Binding OrderNumber, UpdateSourceTrigger=PropertyChanged}"
+                 IsReadOnly="{Binding OrderNumberLocked}" ToolTip="Auto-suggested (last order + 1). Click to override."/>
+        <TextBlock Text="given by the Order Clerk" FontSize="8.5" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentBrush}" Opacity="0.6"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                   Visibility="{Binding ShowNumberByClerk, Converter={StaticResource BoolToVis}}"/>
+      </Grid>
     </HeaderedContentControl>
     <HeaderedContentControl Grid.Column="1" Style="{StaticResource FieldCard}" Header="Delivery Date" Margin="0,0,8,0">
       <Grid>
@@ -49,14 +55,20 @@
       <TextBox Style="{StaticResource ValueBox}" h:FitText.Enabled="True" Text="{Binding OrderName, UpdateSourceTrigger=PropertyChanged}"/>
     </HeaderedContentControl>
     <HeaderedContentControl Grid.Column="3" Style="{StaticResource FieldCard}" Header="Customer" Margin="0,0,8,0">
-      <s:CustomerBox/>
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <s:CustomerBox/>
+        <!-- v0.2: customer phone, small and plain under the name (same look as "Last order" on the banner) -->
+        <Grid Grid.Row="1" Margin="0,-3,0,1" Visibility="{Binding ShowPhoneLine, Converter={StaticResource BoolToVis}}">
+          <TextBox x:Name="PhoneBox" Text="{Binding CustomerNumber, UpdateSourceTrigger=PropertyChanged}" FontSize="8" FontWeight="SemiBold"
+                   Foreground="#1E1E1E" Opacity="0.55" Background="Transparent" BorderThickness="0" Padding="0" HorizontalContentAlignment="Center"
+                   MaxLength="40" ToolTip="Customer phone number"/>
+          <TextBlock Text="customer phone" FontSize="8" FontWeight="SemiBold" Foreground="#1E1E1E" Opacity="0.3" HorizontalAlignment="Center"
+                     IsHitTestVisible="False" Visibility="{Binding ShowPhoneHint, Converter={StaticResource BoolToVis}}"/>
+        </Grid>
+      </Grid>
     </HeaderedContentControl>
-    <!-- PromoSys: customer number (shown on the Order Progress dashboard) -->
-    <HeaderedContentControl Grid.Column="4" Style="{StaticResource FieldCard}" Header="Customer No" Margin="0,0,8,0">
-      <TextBox Style="{StaticResource ValueBox}" h:FitText.Enabled="True" Text="{Binding CustomerNumber, UpdateSourceTrigger=PropertyChanged}"
-               ToolTip="Customer number"/>
-    </HeaderedContentControl>
-    <HeaderedContentControl Grid.Column="5" Style="{StaticResource FieldCard}" Header="Coordinator">
+    <HeaderedContentControl Grid.Column="4" Style="{StaticResource FieldCard}" Header="Coordinator">
       <Grid>
         <!-- editing: pick from the list -->
         <ComboBox x:Name="CoordinatorCombo" FontSize="13" FontWeight="Bold" h:ComboHelper.ManageKey="coordinators"

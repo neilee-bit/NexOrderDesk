@@ -56,7 +56,11 @@ public partial class OrderViewModel
     private string? _cloudId;
     private string _cloudStatus = "", _declineReason = "", _customerNumber = "", _price = "";
     private bool _isAdvance, _hasFinance, _cloudBusy;
-    private ICommand? _advanceCmd, _approveCmd, _declineCmd, _attachCmd, _openAttCmd, _removeAttCmd;
+    private ICommand? _advanceCmd, _approveCmd, _declineCmd, _attachCmd, _openAttCmd, _removeAttCmd, _shareCmd;
+    private bool _isSelectedTab;
+
+    /// <summary>The tab on screen. Every open tab keeps its sheet ready (hidden), so switching tabs is instant.</summary>
+    public bool IsSelectedTab { get => _isSelectedTab; set => Set(ref _isSelectedTab, value); }
 
     /// <summary>Set by the main window when signed in; null offline (and in the self-test) = NexOrderDesk 2.9 behaviour.</summary>
     public ICloudActions? Cloud { get; set; }
@@ -74,7 +78,25 @@ public partial class OrderViewModel
     public string DeclinedText => IsDeclined ? "   \u00B7   Declined: " + _declineReason : "";
     public bool IsCloudBusy { get => _cloudBusy; set { if (Set(ref _cloudBusy, value)) CommandManager.InvalidateRequerySuggested(); } }
 
-    public string CustomerNumber { get => _customerNumber; set => Set(ref _customerNumber, value ?? ""); }
+    /// <summary>Customer phone number (stored as customer_number, like v0.1). Shown in small print under the customer name.</summary>
+    public string CustomerNumber
+    {
+        get => _customerNumber;
+        set { if (Set(ref _customerNumber, value ?? "")) { OnPropertyChanged(nameof(ShowPhoneLine)); OnPropertyChanged(nameof(ShowPhoneHint)); } }
+    }
+    /// <summary>The phone line shows while editing (to type it) and on the finished sheet when there is a number.</summary>
+    public bool ShowPhoneLine => IsEditable || _customerNumber.Trim().Length > 0;
+    public bool ShowPhoneHint => IsEditable && _customerNumber.Length == 0;
+
+    /// <summary>The order's last change online when it was opened / saved (the server refuses to overwrite newer changes).</summary>
+    public DateTimeOffset? CloudUpdatedAt { get; set; }
+    /// <summary>Order date for the customer confirmation (approval date).</summary>
+    public DateTimeOffset? OrderDate { get => _orderDate; set { if (Set(ref _orderDate, value)) RaiseCloudUi(); } }
+    private DateTimeOffset? _orderDate;
+
+    /// <summary>Only the Order Clerk gives order numbers: Marketing sees the field locked until the clerk has numbered the order.</summary>
+    public bool OrderNumberLocked => IsMarketingSheet;
+    public bool ShowNumberByClerk => IsMarketingSheet && OrderNumber.Trim().Length == 0;
 
     // ---- Marketing: price + advance payment sheet
     public string Price { get => _price; set => Set(ref _price, value ?? ""); }
@@ -100,7 +122,9 @@ public partial class OrderViewModel
     public string AdvanceText => _isAdvance ? "←  Sheet" : "$  Advance";
 
     // ---- what the sheet shows
-    public bool ShowHeaderBar => !IsMarketingSheet;
+    /// <summary>v0.2: Marketing fills the header too (delivery date, order name, customer, phone, coordinator) - only the
+    /// order number is left to the Order Clerk.</summary>
+    public bool ShowHeaderBar => true;
     public bool ShowMarketingBar => IsMarketingSheet;
     public bool ShowReviewTools => IsClerkReview && _cloudStatus == "submitted";
     public bool ShowSubmitEdit => !ShowReviewTools;
@@ -124,6 +148,14 @@ public partial class OrderViewModel
         _ => StatusBrushes.Grey
     };
     public string SubmittedByText => _mode == SheetMode.Marketing ? $"Coordinator: {(Coordinator.Length > 0 ? Coordinator : AppSession.UserName)}" : "";
+
+    /// <summary>After the Order Clerk submitted / approved: the customer confirmation can be shared.</summary>
+    public bool ShowShareConfirmation => !IsMarketingSheet && !IsEditable && OrderNumber.Trim().Length > 0
+                                         && (_cloudStatus == "approved" || Cloud == null || _cloudStatus == "");
+
+    /// <summary>The message the Order Clerk sends to the customer (WhatsApp / SMS / e-mail).</summary>
+    public string ConfirmationText => OrderConfirmation.Text(OrderNumber.Trim(), OrderName.Trim(),
+        (OrderDate?.ToLocalTime().DateTime ?? DateTime.Today), DeliveryDate);
     public string TabTitle => IsMarketingSheet || OrderNumber.Trim().Length == 0 ? (OrderNumber.Trim().Length > 0 ? "#" + OrderNumber : ShortTypeName) : "#" + OrderNumber;
     private string ShortTypeName => Type.Name.Replace(" Order", "", StringComparison.OrdinalIgnoreCase);
     public string ModeBadge => _mode switch { SheetMode.Marketing => "MKT", SheetMode.ClerkReview => "REVIEW", _ => "" };
@@ -136,7 +168,8 @@ public partial class OrderViewModel
         foreach (var n in new[] { nameof(IsMarketingSheet), nameof(IsClerkReview), nameof(ShowHeaderBar), nameof(ShowMarketingBar),
                      nameof(ShowReviewTools), nameof(ShowSubmitEdit), nameof(ShowPrintPdf), nameof(ShowFinance), nameof(FinanceEditable),
                      nameof(FinanceReadOnly), nameof(MarketingStatusText), nameof(MarketingStatusBrush), nameof(IsDeclined), nameof(DeclinedText), nameof(TabTitle),
-                     nameof(ModeBadge), nameof(HasModeBadge), nameof(SubmittedByText) })
+                     nameof(ModeBadge), nameof(HasModeBadge), nameof(SubmittedByText), nameof(ShowShareConfirmation), nameof(OrderNumberLocked),
+                     nameof(ShowNumberByClerk) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();
     }
@@ -144,11 +177,24 @@ public partial class OrderViewModel
     partial void OnEditableChanged()
     {
         OnPropertyChanged(nameof(ShowPrintPdf)); OnPropertyChanged(nameof(FinanceEditable)); OnPropertyChanged(nameof(FinanceReadOnly));
+        OnPropertyChanged(nameof(ShowShareConfirmation)); OnPropertyChanged(nameof(ShowPhoneLine)); OnPropertyChanged(nameof(ShowPhoneHint));
     }
 
-    partial void OnOrderNumberChanged() => OnPropertyChanged(nameof(TabTitle));
+    partial void OnOrderNumberChanged()
+    {
+        OnPropertyChanged(nameof(TabTitle)); OnPropertyChanged(nameof(ShowShareConfirmation)); OnPropertyChanged(nameof(ShowNumberByClerk));
+    }
 
     // ---- commands
+    /// <summary>Copies the order confirmation for the customer to the clipboard and shows it (with a picture version).</summary>
+    public ICommand ShareConfirmationCommand => _shareCmd ??= new RelayCommand(_ =>
+    {
+        var text = ConfirmationText;
+        if (OrderConfirmation.CopyText(text)) ShowStatus("✔  Order confirmation copied - paste it in WhatsApp, SMS or e-mail", 8);
+        else ShowStatus("The clipboard is busy - try again", 6);
+        Views.ConfirmationWindow.Show(this);
+    }, _ => ShowShareConfirmation);
+
     public ICommand AdvanceCommand => _advanceCmd ??= new RelayCommand(_ => IsAdvanceSide = !IsAdvanceSide, _ => ShowFinance);
     public ICommand ApproveCommand => _approveCmd ??= new RelayCommand(_ => { if (Cloud != null) _ = Cloud.ApproveAsync(this); },
         _ => ShowReviewTools && !IsCloudBusy && Cloud != null);
@@ -199,6 +245,7 @@ public partial class OrderViewModel
     {
         OrderNumber = OrderNumber.Trim(), OrderName = OrderName.Trim(), Customer = Customer.Trim(), CustomerNumber = CustomerNumber.Trim(),
         Coordinator = Coordinator, DeliveryDate = DeliveryDate, OrderTypeId = Type.Id, OrderTypeName = Type.Name, Layout = Layout.ToString(),
+        ExpectedUpdatedAt = CloudUpdatedAt,
     };
 
     // ===================================================================== snapshot: sheet <-> JSON

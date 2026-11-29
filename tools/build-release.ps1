@@ -1,5 +1,5 @@
 <#
-  PromoSys Demo - release builder (used by build_release.bat, build_msi.bat and the GitHub Actions workflow)
+  PromoSys Trial - release builder (used by build_release.bat, build_msi.bat and the GitHub Actions workflow)
 
   Produces in .\release\ :
     PromoSys_<ver>_Setup.msi        light installer (needs .NET 8 Desktop Runtime x64)
@@ -63,7 +63,7 @@ if (-not $TagPrefix) { $TagPrefix = Prop 'UpdateTagPrefix' }
 if (-not $TagPrefix) { $TagPrefix = 'v' }
 $tag = "$TagPrefix$Version"
 
-Write-Host "PromoSys Demo release $Version  (repo: $Repository, minimum supported: $MinimumVersion, variants: $($Variants -join ', '))"
+Write-Host "PromoSys Trial release $Version  (repo: $Repository, minimum supported: $MinimumVersion, variants: $($Variants -join ', '))"
 
 $out = Join-Path $root 'release'
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
@@ -175,7 +175,7 @@ if (-not $NotesFile) { $NotesFile = "release-notes\v$Version.md" }
 if (Test-Path $NotesFile) { $notes = (Get-Content $NotesFile -Raw).Trim() }
 else {
   Write-Warning "$NotesFile not found - using a short default text."
-  $notes = "PromoSys Demo $Version`n`n- Improvements and fixes."
+  $notes = "PromoSys Trial $Version`n`n- Improvements and fixes."
 }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [IO.File]::WriteAllText((Join-Path $out 'RELEASE_NOTES.md'), $notes, $utf8)

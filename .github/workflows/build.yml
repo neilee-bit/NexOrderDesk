@@ -1,4 +1,4 @@
-# PromoSys Demo - test build (no release is made)
+# PromoSys Trial - test build (no release is made)
 #
 # Runs on every push to a branch (not on version tags - those use release.yml) and can be started by hand.
 # On a clean Windows PC in GitHub's cloud it:
@@ -70,18 +70,18 @@ jobs:
             Write-Host "::error title=Offline setup failed (exit $($p.ExitCode))::$msg"
             exit 1
           }
-          $exe = Join-Path $env:ProgramFiles 'PromoSys Demo\PromoSys.exe'
+          $exe = Join-Path $env:ProgramFiles 'PromoSys Trial\PromoSys.exe'
           if (-not (Test-Path $exe)) { Write-Host "::error::PromoSys.exe not installed"; exit 1 }
           $v = (Get-Item $exe).VersionInfo.ProductVersion
           $folder = (Get-ItemProperty 'HKLM:\Software\Promotees\PromoSys' -ErrorAction SilentlyContinue).InstallFolder
-          $lnk = Test-Path (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'PromoSys Demo.lnk')
-          $lnk2 = Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'PromoSys Demo.lnk')
+          $lnk = Test-Path (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'PromoSys Trial.lnk')
+          $lnk2 = Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'PromoSys Trial.lnk')
           Write-Host "::notice title=Offline setup OK::installed $v to $folder  (desktop shortcut: $($lnk -or $lnk2))"
 
       - name: Start the installed app
         shell: pwsh
         run: |
-          $exe = Join-Path $env:ProgramFiles 'PromoSys Demo\PromoSys.exe'
+          $exe = Join-Path $env:ProgramFiles 'PromoSys Trial\PromoSys.exe'
           $log = Join-Path $env:LOCALAPPDATA 'PromoSys\error_log.txt'
           if (Test-Path $log) { Remove-Item $log }
           $p = Start-Process $exe -PassThru
@@ -98,7 +98,7 @@ jobs:
       - name: Self-test of the order sheet (coordinator, Print/PDF, sizes, customers)
         shell: pwsh
         run: |
-          $exe = Join-Path $env:ProgramFiles 'PromoSys Demo\PromoSys.exe'
+          $exe = Join-Path $env:ProgramFiles 'PromoSys Trial\PromoSys.exe'
           $out = Join-Path $env:TEMP 'selftest.txt'
           $p = Start-Process $exe -ArgumentList '--selftest', "`"$out`"" -PassThru
           $finished = $p.WaitForExit(150000)
@@ -173,8 +173,8 @@ jobs:
             Write-Host "::error title=MSI reinstall failed ($($p.ExitCode))::$tail"; exit 1
           }
           $entries = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-                       Where-Object { $_.DisplayName -eq 'PromoSys Demo' })
-          if ($entries.Count -ne 1) { Write-Host "::error::Expected one 'PromoSys Demo' entry in Apps, found $($entries.Count)"; exit 1 }
+                       Where-Object { $_.DisplayName -eq 'PromoSys Trial' })
+          if ($entries.Count -ne 1) { Write-Host "::error::Expected one 'PromoSys Trial' entry in Apps, found $($entries.Count)"; exit 1 }
           Write-Host "::notice title=Upgrade path OK::one entry in Apps, version $($entries[0].DisplayVersion)"
 
       - name: Try the online setup
@@ -191,10 +191,10 @@ jobs:
         shell: pwsh
         run: |
           $e = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-               Where-Object { $_.DisplayName -eq 'PromoSys Demo' } | Select-Object -First 1
+               Where-Object { $_.DisplayName -eq 'PromoSys Trial' } | Select-Object -First 1
           $code = $e.PSChildName
           $p = Start-Process msiexec.exe -ArgumentList '/x', $code, '/qn', '/norestart' -Wait -PassThru
           if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { Write-Host "::error::Uninstall failed ($($p.ExitCode))"; exit 1 }
-          if (Test-Path (Join-Path $env:ProgramFiles 'PromoSys Demo\PromoSys.exe')) { Write-Host "::error::Program file left behind"; exit 1 }
+          if (Test-Path (Join-Path $env:ProgramFiles 'PromoSys Trial\PromoSys.exe')) { Write-Host "::error::Program file left behind"; exit 1 }
           if (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'PromoSys\keep-me.txt'))) { Write-Host "::error::User data was deleted"; exit 1 }
           Write-Host "::notice title=Uninstall OK::program removed, user data kept"

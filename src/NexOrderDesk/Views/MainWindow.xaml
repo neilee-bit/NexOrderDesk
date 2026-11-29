@@ -45,8 +45,10 @@
             </Ellipse>
             <TextBlock Text="{Binding SyncText}" FontSize="10.5" Foreground="{StaticResource ShellMuted}" VerticalAlignment="Center"/>
           </StackPanel>
-          <Button Style="{StaticResource ShellButton}" Padding="9,4" Margin="0,0,6,0" Content="Admin" Click="OnAdmin"
-                  Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" ToolTip="Users, access codes, departments and permissions"/>
+          <Button Style="{StaticResource ShellButton}" Padding="9,4" Margin="0,0,6,0" Content="&#x2728; AI" Click="OnAgent"
+                  Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" ToolTip="AI developer: fix bugs, add features, make and publish new versions (Admin only)"/>
+          <Button Style="{StaticResource ShellButton}" Padding="9,4" Margin="0,0,6,0" Content="{Binding AdminButtonText}" Click="OnAdmin"
+                  Visibility="{Binding CanManageUsers, Converter={StaticResource BoolToVis}}" ToolTip="Users, permissions, workflows, company server and default options"/>
           <Button Style="{StaticResource ShellButton}" Padding="9,4" Margin="0,0,10,0" Content="&#x27F3;" Click="OnCheckUpdates" ToolTip="Check for updates"/>
           <Border Width="26" Height="26" CornerRadius="13" Background="{StaticResource BrandSoft}" VerticalAlignment="Center">
             <TextBlock Text="{Binding UserInitials}" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource Brand}" HorizontalAlignment="Center" VerticalAlignment="Center"/>

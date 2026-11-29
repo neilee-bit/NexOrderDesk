@@ -18,20 +18,23 @@ public sealed class StagePermission : ObservableObject
 }
 
 /// <summary>Admin: users, access codes, departments and permissions.</summary>
-public sealed class AdminViewModel : ObservableObject
+public sealed partial class AdminViewModel : ObservableObject
 {
     private Profile? _selected;
     private Profile _edit = new();
     private bool _busy, _isNew;
     private string _message = "", _newDeptName = "";
 
-    public AdminViewModel()
+    /// <param name="leaderMode">A section leader (not Admin): manages the people of the own department only.</param>
+    public AdminViewModel(bool leaderMode = false)
     {
+        IsLeaderMode = leaderMode;
+        InitExtras();
         Sections = new ObservableCollection<StagePermission>(Workflow.Stages.Where(s => s.Key != Workflow.OrderReceived).Select(s => new StagePermission(s)));
-        NewUserCommand = new RelayCommand(_ => StartNew());
+        NewUserCommand = new RelayCommand(_ => StartNew(), _ => !IsLeaderMode);
         SaveCommand = new RelayCommand(async _ => await SaveAsync(), _ => !_busy && _edit.DisplayName.Trim().Length > 0);
-        ResetCodeCommand = new RelayCommand(async _ => await ResetCodeAsync(), _ => !_busy && !_isNew && _selected != null);
-        DeleteCommand = new RelayCommand(async _ => await DeleteAsync(), _ => !_busy && !_isNew && _selected != null && _selected.Id != AppSession.User?.Id);
+        ResetCodeCommand = new RelayCommand(async _ => await ResetCodeAsync(), _ => !IsLeaderMode && !_busy && !_isNew && _selected != null);
+        DeleteCommand = new RelayCommand(async _ => await DeleteAsync(), _ => !IsLeaderMode && !_busy && !_isNew && _selected != null && _selected.Id != AppSession.User?.Id);
         PresetCommand = new RelayCommand(_ => ApplyPreset());
         AddDepartmentCommand = new RelayCommand(async _ => await AddDepartmentAsync(), _ => !_busy && _newDeptName.Trim().Length > 1);
         RefreshCommand = new RelayCommand(async _ => await LoadAsync());
@@ -89,6 +92,10 @@ public sealed class AdminViewModel : ObservableObject
     public bool RoleNone { get => _edit.SheetRole == "none"; set { if (value) SetRole("none"); } }
     public bool RoleClerk { get => _edit.SheetRole == "clerk"; set { if (value) SetRole("clerk"); } }
     public bool RoleMarketing { get => _edit.SheetRole == "marketing"; set { if (value) SetRole("marketing"); } }
+    public bool EditApproved { get => _edit.CanViewApproved; set { _edit.CanViewApproved = value; OnPropertyChanged(); } }
+    public bool EditDeclined { get => _edit.CanViewDeclined; set { _edit.CanViewDeclined = value; OnPropertyChanged(); } }
+    public bool EditHistory { get => _edit.CanViewHistory; set { _edit.CanViewHistory = value; OnPropertyChanged(); } }
+    public bool EditLeader { get => _edit.IsSectionLeader; set { _edit.IsSectionLeader = value; OnPropertyChanged(); } }
     public bool EditSwitch { get => _edit.CanSwitchLayout; set { _edit.CanSwitchLayout = value && _edit.SheetRole != "none"; OnPropertyChanged(); } }
     public bool CanSwitchEnabled => _edit.SheetRole != "none";
     public string EditCodeHint => _isNew ? "A code is created when you save" : (_edit.CodeHint.Length > 0 ? "Code ends with …" + _edit.CodeHint : "");
@@ -108,18 +115,17 @@ public sealed class AdminViewModel : ObservableObject
         UpdateAllowedSections();
         foreach (var n in new[] { nameof(EditName), nameof(EditDepartment), nameof(IsProductionManager), nameof(EditIsAdmin), nameof(EditActive),
                      nameof(EditSheets), nameof(EditProgress), nameof(RoleNone), nameof(RoleClerk), nameof(RoleMarketing), nameof(EditSwitch),
-                     nameof(CanSwitchEnabled), nameof(EditCodeHint) })
+                     nameof(CanSwitchEnabled), nameof(EditCodeHint), nameof(EditApproved), nameof(EditDeclined), nameof(EditHistory), nameof(EditLeader) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();
     }
 
-    /// <summary>Production Manager: only Fabric &amp; Cutting, Sewing &amp; Bundling, QC &amp; Packing and the final approval.
-    /// Other departments: never the final approval.</summary>
+    /// <summary>v0.2: every section - including the final approval - can be given to anyone (e.g. the Order Clerk marks
+    /// orders OK when the Production Manager asks). A section leader can only hand out the sections they hold themselves.</summary>
     private void UpdateAllowedSections()
     {
-        bool pm = _edit.Department == Workflow.ProductionManagerDept;
-        foreach (var s in Sections)
-            s.IsAllowed = pm ? Workflow.ProductionManagerStages.Contains(s.Stage.Key) : s.Stage.Key != Workflow.FinalApproval;
+        var mine = AppSession.User?.StagePermissions ?? new List<string>();
+        foreach (var s in Sections) s.IsAllowed = !IsLeaderMode || mine.Contains(s.Stage.Key);
     }
 
     private void StartNew()
@@ -150,14 +156,17 @@ public sealed class AdminViewModel : ObservableObject
         {
             var depts = await PromoApi.Instance.DepartmentsAsync();
             var users = await PromoApi.Instance.ProfilesAsync();
+            if (IsLeaderMode)
+                users = users.Where(u => u.Department == AppSession.User?.Department && !u.IsAdmin).ToList();
             Departments.Clear(); foreach (var d in depts) Departments.Add(d);
             var keep = _selected?.Id;
             foreach (var u in users) u.DepartmentLabel = depts.FirstOrDefault(d => d.Key == u.Department)?.Name ?? u.Department;
             Users.Clear(); foreach (var u in users) Users.Add(u);
             var sel = Users.FirstOrDefault(u => u.Id == keep) ?? Users.FirstOrDefault();
             _selected = sel; OnPropertyChanged(nameof(SelectedUser));
-            if (sel != null) Edit(sel.Clone(), false); else StartNew();
+            if (sel != null) Edit(sel.Clone(), false); else if (!IsLeaderMode) StartNew();
             OnPropertyChanged(nameof(EditDepartment));
+            if (!IsLeaderMode) await LoadExtrasAsync();
         }
         catch (CloudException ex) { Message = ex.Message; }
         finally { IsBusy = false; }
@@ -178,6 +187,13 @@ public sealed class AdminViewModel : ObservableObject
                 IsBusy = false;
                 await LoadAsync();
                 ShowCode?.Invoke(p.DisplayName, code);
+            }
+            else if (IsLeaderMode)
+            {
+                await PromoApi.Instance.LeaderUpdateAsync(p.Id, p.StagePermissions, p.Active);
+                Message = $"Saved. {p.DisplayName} sees the changes the next time they sign in.";
+                IsBusy = false;
+                await LoadAsync();
             }
             else
             {

@@ -42,9 +42,8 @@ public sealed class CloudActions : ICloudActions
             var sheet = o.CaptureSheet(AssetStore.Register);
             var adv = o.CaptureAdvance(AssetStore.Register);
             await AssetStore.UploadAsync(sheet.ImageHashes().Concat(adv.Items.Where(i => i.Image != null).Select(i => i.Image!)));
-            var row = await Api.SaveMarketingAsync(o.CloudId, o.Type.Id, o.Type.Name, o.Layout.ToString(), sheet.ToJson(), o.Price.Trim(),
-                                                   adv.ToJson(), submit: true);
-            o.CloudId = row.Id; o.CloudStatus = row.Status; o.DeclineReason = row.DeclineReason;
+            var row = await Api.SaveMarketingAsync(o.CloudId, o.Header(), sheet.ToJson(), o.Price.Trim(), adv.ToJson(), submit: true);
+            o.CloudId = row.Id; o.CloudStatus = row.Status; o.DeclineReason = row.DeclineReason; o.CloudUpdatedAt = row.UpdatedAt;
             if (row.Coordinator.Length > 0) o.Coordinator = row.Coordinator;
             o.SetEditable(false);
             o.ShowStatus(row.SubmitCount > 1 ? "✔  Corrected order sent to the Order Clerk" : "✔  Order sent to the Order Clerk", 8);
@@ -60,8 +59,8 @@ public sealed class CloudActions : ICloudActions
         {
             var bytes = await File.ReadAllBytesAsync(a.LocalPath!);
             var path = $"{o.CloudId}/{Guid.NewGuid():N}_{StorageSafe(a.Name)}";
-            await CloudClient.Instance.UploadAsync("attachments", path, bytes, a.ContentType, upsert: false);
-            a.StoragePath = path;
+            // company server when it is set up (no cloud space used), otherwise online
+            a.StoragePath = await FileStore.SaveAsync("attachments", path, bytes, a.ContentType);
         }
     }
 
@@ -78,10 +77,11 @@ public sealed class CloudActions : ICloudActions
         catch (Exception ex) { MessageBox.Show(ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
-    /// <summary>Downloads a stored file to %TEMP%\PromoSys and opens it with its Windows program.</summary>
+    /// <summary>Opens a stored file (company server or online) with its Windows program. Files on the company server are
+    /// opened straight from there; online files are downloaded to %TEMP%\PromoSys first.</summary>
     public static async Task OpenStoredFileAsync(string bucket, string path, string fileName)
     {
-        var bytes = await CloudClient.Instance.DownloadAsync(bucket, path);
+        var bytes = await FileStore.LoadAsync(bucket, path);
         var dir = Path.Combine(Path.GetTempPath(), "PromoSys", bucket);
         Directory.CreateDirectory(dir);
         var safe = string.Concat(fileName.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
@@ -102,9 +102,8 @@ public sealed class CloudActions : ICloudActions
                             MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        if (MessageBox.Show(Application.Current.MainWindow,
-                $"Approve order #{o.OrderNumber.Trim()}?\n\nIt goes into production (Order Progress), its PDF is saved to Documents and Marketing is notified.",
-                "Approve order", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        var workflow = ApproveWindow.Ask(Application.Current.MainWindow, o);
+        if (workflow == null) return;
         o.IsCloudBusy = true;
         try
         {
@@ -112,11 +111,14 @@ public sealed class CloudActions : ICloudActions
             var (pdfPath, fileName) = await UploadPdfAsync(o);
             var sheet = o.CaptureSheet(AssetStore.Register);
             await AssetStore.UploadAsync(sheet.ImageHashes());
-            var row = await Api.ApproveAsync(o.CloudId, o.Header(), sheet.ToJson(), pdfPath, fileName);
-            o.CloudStatus = row.Status;
+            var header = o.Header(); header.WorkflowKey = workflow.Length > 0 ? workflow : null;
+            var json = sheet.ToJson();
+            var row = await Api.ApproveAsync(o.CloudId, header, json, pdfPath, fileName);
+            o.CloudStatus = row.Status; o.CloudUpdatedAt = row.UpdatedAt; o.OrderDate = row.ApprovedAt ?? DateTimeOffset.Now;
             o.SetEditable(false);
             Remember(o);
-            o.ShowStatus($"✔  Order #{row.OrderNumber} approved - in production, Marketing notified", 8);
+            _ = OrderArchive.SaveAsync(header, row.Id, json, pdfPath, fileName, o.OrderDate.Value);
+            o.ShowStatus($"✔  Order #{row.OrderNumber} approved - in production, Marketing notified. Share the confirmation with the customer below.", 10);
             await RefreshQuietly(_refresh);
         }
         catch (Exception ex) { Fail(o, "The order could not be approved", ex); }
@@ -153,18 +155,24 @@ public sealed class CloudActions : ICloudActions
             var (pdfPath, fileName) = await UploadPdfAsync(o, o.LastPdfPath);
             var sheet = o.CaptureSheet(AssetStore.Register);
             await AssetStore.UploadAsync(sheet.ImageHashes());
+            var header = o.Header();
+            var json = sheet.ToJson();
+            OrderRow row;
             if (o.CloudId != null && o.CloudStatus == "approved")
             {
-                await Api.UpdateApprovedAsync(o.CloudId, o.Header(), sheet.ToJson(), pdfPath, fileName);
+                row = await Api.UpdateApprovedAsync(o.CloudId, header, json, pdfPath, fileName);
                 o.ShowStatus($"✔  Order #{o.OrderNumber} updated online (new PDF version)", 8);
             }
             else
             {
                 o.CloudId ??= Guid.NewGuid().ToString();
-                var row = await Api.ApproveAsync(o.CloudId, o.Header(), sheet.ToJson(), pdfPath, fileName);
+                row = await Api.ApproveAsync(o.CloudId, header, json, pdfPath, fileName);
                 o.CloudStatus = row.Status;
-                o.ShowStatus($"✔  Order #{row.OrderNumber} submitted - in production", 8);
+                o.ShowStatus($"✔  Order #{row.OrderNumber} submitted - in production. Share the confirmation with the customer below.", 10);
             }
+            o.CloudUpdatedAt = row.UpdatedAt;
+            o.OrderDate ??= row.ApprovedAt ?? DateTimeOffset.Now;
+            _ = OrderArchive.SaveAsync(header, row.Id, json, pdfPath, fileName, o.OrderDate.Value);
             await RefreshQuietly(_refresh);
         }
         catch (Exception ex)
@@ -175,7 +183,7 @@ public sealed class CloudActions : ICloudActions
         finally { o.IsCloudBusy = false; }
     }
 
-    /// <summary>Makes the order PDF (or uses the one Submit just saved) and uploads it to Documents online.</summary>
+    /// <summary>Makes the order PDF (or uses the one Submit just saved) and stores it in Documents (company server or online).</summary>
     private static async Task<(string Path, string FileName)> UploadPdfAsync(OrderViewModel o, string? existing = null)
     {
         var local = existing != null && File.Exists(existing) ? existing : SheetOutput.AutoSavePdf(o);
@@ -183,8 +191,8 @@ public sealed class CloudActions : ICloudActions
         var bytes = await File.ReadAllBytesAsync(local);
         var fileName = Path.GetFileName(local);
         var remote = $"orders/{o.CloudId}/{DateTime.Now:yyyyMMdd-HHmmss}_{StorageSafe(fileName)}";
-        await CloudClient.Instance.UploadAsync("documents", remote, bytes, "application/pdf", upsert: false);
-        return (remote, fileName);
+        var stored = await FileStore.SaveAsync("documents", remote, bytes, "application/pdf");
+        return (stored, fileName);
     }
 
     /// <summary>Storage file names: letters, digits, dot, dash and underscore only (the real name is kept in the record).</summary>

@@ -18,6 +18,11 @@ public sealed class Profile
     [JsonPropertyName("can_switch_layout")] public bool CanSwitchLayout { get; set; }
     [JsonPropertyName("stage_permissions")] public List<string> StagePermissions { get; set; } = new();
     [JsonPropertyName("active")] public bool Active { get; set; } = true;
+    [JsonPropertyName("can_view_approved")] public bool CanViewApproved { get; set; }
+    [JsonPropertyName("can_view_declined")] public bool CanViewDeclined { get; set; }
+    [JsonPropertyName("can_view_history")] public bool CanViewHistory { get; set; }
+    /// <summary>Section leader: manages the people (sections, active) of the own department.</summary>
+    [JsonPropertyName("is_section_leader")] public bool IsSectionLeader { get; set; }
     [JsonPropertyName("code_hint")] public string CodeHint { get; set; } = "";
     [JsonPropertyName("created_at")] public DateTimeOffset? CreatedAt { get; set; }
 
@@ -29,6 +34,10 @@ public sealed class Profile
     [JsonIgnore] public bool CanUseMarketing => SeesSheets && CanViewSheets && (SheetRole == "marketing" || CanSwitchLayout);
     [JsonIgnore] public bool CanSwitch => CanUseClerk && CanUseMarketing;
     [JsonIgnore] public bool IsProductionManager => Department == Workflow.ProductionManagerDept;
+    [JsonIgnore] public bool SeesApproved => Active && (IsAdmin || CanViewApproved);
+    [JsonIgnore] public bool SeesDeclined => Active && (IsAdmin || CanViewDeclined);
+    [JsonIgnore] public bool SeesHistory => Active && (IsAdmin || CanViewHistory);
+    [JsonIgnore] public bool CanManageUsers => Active && (IsAdmin || IsSectionLeader);
     public bool HasStage(string key) => Active && StagePermissions.Contains(key);
     [JsonIgnore] public string CodeHintText => CodeHint.Length > 0 ? "…" + CodeHint : "";
     /// <summary>Department name for lists (filled by the Admin window).</summary>
@@ -57,7 +66,7 @@ public sealed class OrderRow
     public const string ListColumns =
         "id,order_number,order_name,customer,customer_number,coordinator,delivery_date,order_type_id,order_type_name,layout," +
         "status,origin,submit_count,created_by,created_by_name,submitted_at,approved_at,approved_by_name,declined_at,decline_reason," +
-        "current_stage,production_status,completed_at,pdf_path,activity_at,created_at,updated_at";
+        "current_stage,production_status,completed_at,pdf_path,activity_at,created_at,updated_at,workflow_key,workflow_stages";
 
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("order_number")] public string OrderNumber { get; set; } = "";
@@ -89,6 +98,9 @@ public sealed class OrderRow
     [JsonPropertyName("activity_at")] public DateTimeOffset ActivityAt { get; set; }
     [JsonPropertyName("created_at")] public DateTimeOffset CreatedAt { get; set; }
     [JsonPropertyName("updated_at")] public DateTimeOffset UpdatedAt { get; set; }
+    [JsonPropertyName("workflow_key")] public string? WorkflowKey { get; set; }
+    /// <summary>The production stages of this order (its workflow), in order. Null = all stages.</summary>
+    [JsonPropertyName("workflow_stages")] public List<string>? WorkflowStages { get; set; }
     /// <summary>Only filled when the full order is loaded (select=*).</summary>
     [JsonPropertyName("sheet")] public System.Text.Json.JsonElement? Sheet { get; set; }
 
@@ -97,6 +109,7 @@ public sealed class OrderRow
             System.Globalization.DateTimeStyles.None, out var d) ? d : null;
     [JsonIgnore] public bool IsCompleted => ProductionStatus == "completed";
     [JsonIgnore] public bool IsResubmitted => Status == "submitted" && SubmitCount > 1;
+    [JsonIgnore] public IReadOnlyList<string> Stages => WorkflowStages is { Count: > 0 } w ? w : Workflow.Stages.Select(s => s.Key).ToList();
 }
 
 public sealed class OrderFinance
@@ -163,4 +176,38 @@ public sealed class AttachmentInfo
     [JsonPropertyName("size")] public long Size { get; set; }
     [JsonPropertyName("type")] public string ContentType { get; set; } = "application/octet-stream";
     [JsonPropertyName("added_at")] public DateTimeOffset AddedAt { get; set; }
+}
+
+/// <summary>A production stage (table "stages"). Admin can add new ones.</summary>
+public sealed class StageDef
+{
+    [JsonPropertyName("key")] public string Key { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("seq")] public int Seq { get; set; }
+    [JsonPropertyName("skippable")] public bool Skippable { get; set; }
+}
+
+/// <summary>A production workflow (table "workflows"): which stages, for which order types.</summary>
+public sealed class WorkflowDef
+{
+    [JsonPropertyName("key")] public string Key { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("stages")] public List<string> Stages { get; set; } = new();
+    [JsonPropertyName("order_types")] public List<string> OrderTypes { get; set; } = new();
+    /// <summary>That section's Done also gives the final approval (Cut and Print, Print and Press).</summary>
+    [JsonPropertyName("complete_with_stage")] public string? CompleteWithStage { get; set; }
+    [JsonPropertyName("sort")] public int Sort { get; set; } = 100;
+    [JsonPropertyName("active")] public bool Active { get; set; } = true;
+    public override string ToString() => Name;
+    public WorkflowDef Clone() => new() { Key = Key, Name = Name, Stages = new(Stages), OrderTypes = new(OrderTypes), CompleteWithStage = CompleteWithStage, Sort = Sort, Active = Active };
+}
+
+/// <summary>A central setting (table "app_settings"): default options for every PC, company server storage.</summary>
+public sealed class AppSetting
+{
+    [JsonPropertyName("key")] public string Key { get; set; } = "";
+    [JsonPropertyName("value")] public System.Text.Json.JsonElement Value { get; set; }
+    [JsonPropertyName("version")] public int Version { get; set; }
+    [JsonPropertyName("updated_at")] public DateTimeOffset UpdatedAt { get; set; }
+    [JsonPropertyName("updated_by_name")] public string UpdatedByName { get; set; } = "";
 }

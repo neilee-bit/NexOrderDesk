@@ -13,6 +13,8 @@ public class OrderTypeDto
     public string Icon { get; set; } = "tshirt";
     /// <summary>Uploaded icon file (optional).</summary>
     public string? IconFile { get; set; }
+    /// <summary>PromoSys: the icon picture itself (base64) when options are published by the Admin to every PC.</summary>
+    public string? IconData { get; set; }
 }
 
 public class SettingsDto
@@ -56,6 +58,8 @@ public class SettingsDto
     public bool? AutoCheckUpdates { get; set; }
     /// <summary>A version the user chose to skip in the start-up reminder.</summary>
     public string? SkippedVersion { get; set; }
+    /// <summary>PromoSys: version of the Admin's central options last applied on this PC (0 = none yet).</summary>
+    public int CentralOptionsVersion { get; set; }
     public int LastOrderNumber { get; set; }
 }
 

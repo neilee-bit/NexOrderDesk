@@ -1,4 +1,4 @@
-# PromoSys Demo - build and release on GitHub (same repository as NEX ORDER DESK, own tag family)
+# PromoSys Trial - build and release on GitHub (same repository as NEX ORDER DESK, own tag family)
 #
 # Push a PromoSys tag (git tag promosys-v0.1.0 && git push origin promosys-v0.1.0) and this workflow:
 #   1. builds the app (light + full)      2. builds both MSI installers + the one-click setups (online / offline)
@@ -69,7 +69,7 @@ jobs:
           } else {
             git config user.name 'github-actions[bot]'
             git config user.email 'github-actions[bot]@users.noreply.github.com'
-            git tag -a $env:TAG -m "PromoSys Demo $($env:TAG.Substring(10))"
+            git tag -a $env:TAG -m "PromoSys Trial $($env:TAG.Substring(10))"
             git push origin "refs/tags/$env:TAG"
             if ($LASTEXITCODE -ne 0) { throw "Could not create the tag $env:TAG" }
             Write-Host "Created tag $env:TAG on ${{ github.ref_name }} ($(git rev-parse --short HEAD))"
@@ -138,7 +138,7 @@ jobs:
           } else {
             $target = @()
             if ($env:TARGET_REPO -eq '${{ github.repository }}') { $target = @('--verify-tag') }
-            gh release create $env:TAG @files --repo $env:TARGET_REPO --title "PromoSys Demo $env:VERSION (test version)" `
+            gh release create $env:TAG @files --repo $env:TARGET_REPO --title "PromoSys Trial $env:VERSION (test version)" `
               --notes-file release/RELEASE_NOTES.md --prerelease --latest=false @draft @target
           }
           if ($LASTEXITCODE -ne 0) { throw "GitHub release step failed" }

@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>PromoSys</AssemblyName>
     <RootNamespace>NexOrderDesk</RootNamespace>
-    <ApplicationTitle>PromoSys Demo</ApplicationTitle>
+    <ApplicationTitle>PromoSys Trial</ApplicationTitle>
     <!-- Version comes from Directory.Build.props (repo root) -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -15,11 +15,12 @@
     <!-- app icon: .exe, taskbar, Start menu, installer -->
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Company>Promotees Group</Company>
-    <Product>PromoSys Demo</Product>
+    <Product>PromoSys Trial</Product>
     <NoWarn>$(NoWarn);CS8618;CS8600;CS8601;CS8602;CS8603;CS8604;CS8625</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\logo.png" />
   </ItemGroup>
   <!-- release info compiled into the app (read by AppInfo / the update checker) -->
   <ItemGroup>

@@ -1,4 +1,4 @@
-# PromoSys Demo v0.1 — setup guide
+# PromoSys Trial v0.2 — setup guide
 
 PromoSys is NEX ORDER DESK 2.9 upgraded into an online order management and production tracking system.
 It is still the same WPF desktop app (same order sheets, Print, PDF, Flip …); what is new is a shared online
@@ -83,3 +83,37 @@ the Order Clerk and Admin.
 - *"No connection to the PromoSys server"* - internet down; Order Clerk PCs can choose *Work offline*.
 - *"This access code is not valid"* - typo or the code was renewed; Admin → New access code.
 - Errors are logged to `%LocalAppData%\PromoSys\error_log.txt`.
+
+## 6. New in Trial v0.2 (Admin)
+
+### 6.1 Database upgrade (once)
+Apply `cloud/supabase/migrations/0003_trial_v02.sql` to the Supabase project before installing 0.2 on the PCs. It only adds
+(columns, tables, functions); every v0.1 order, history entry and PDF stays. Order Clerks and Admins automatically get
+access to Approved, Declined and History.
+
+### 6.2 Company server (shared folder)
+1. On the server PC, make a folder (e.g. `D:\PromoSys`) and share it with read/write for the office users.
+2. In PromoSys: **Admin → Company server & backups** → choose *Company server*, enter the network path with the server's IP
+   (`\\192.168.1.20\PromoSys`), press **Test**, then **Save for every PC**.
+3. From then on PDFs, sheet pictures and attachments are written to `files\…` in that folder; order records to
+   `archive\yyyy-MM\…` (searchable history); a daily backup of the online data to `backups\` (60 kept).
+4. Old NEX ORDER DESK PDFs: **Import old order PDFs…** (they appear under Approved / Declined → History).
+
+Only order details, approvals and progress stay online, which keeps the free Supabase plan light. A PC that cannot reach the
+server (e.g. working from home) saves its files online instead, so no work is lost.
+
+### 6.3 Default options for every section
+Set up the option lists and order types on the Admin PC, then **Admin → Default options → Publish**. Every PC applies the new
+version within a minute (order data and order numbers are never changed).
+
+### 6.4 Workflows and permissions
+- **Admin → Workflows:** T-Shirt / Jacket (8 sections), Cut and Print, Print and Press are ready. Tick / reorder sections, set
+  which section's Done completes the order, and which order types use it. New sections can be added.
+- **Admin → Users:** Approved / Declined / History access, *Section leader* (manages the own department via **My team**),
+  and any section - including **Final Approval** - can be given to anyone.
+
+### 6.5 AI developer
+**✨ AI** (Admin only) needs an Anthropic API key and a GitHub token (fine-grained, this repository: *Contents* and *Actions*
+read & write). Both are stored encrypted for the Windows user on that PC only. Approved changes go to an `ai/…` branch and
+are built + self-tested by GitHub Actions; **Keep & publish** merges and releases a new version (every PC is offered the
+update), **Reject** deletes the branch, **Go back to this version** republishes an earlier release under a new number.

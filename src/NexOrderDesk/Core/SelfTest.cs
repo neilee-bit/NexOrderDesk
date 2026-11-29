@@ -60,6 +60,7 @@ public static partial class SelfTest
             Step("promosys: marketing layout"); PromoMarketing(s);
             Step("promosys: clerk review"); PromoReview(s);
             Step("promosys: workflow rules"); PromoWorkflow();
+            Step("promosys: tabs"); PromoTabs();
             Step("done");
         }
         catch (Exception ex) { Fail("unexpected error: " + ex); }

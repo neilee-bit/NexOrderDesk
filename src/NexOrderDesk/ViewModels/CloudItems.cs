@@ -28,6 +28,22 @@ public sealed class CloudOrderItem : ObservableObject
     private bool _unread;
     public CloudOrderItem(OrderRow row) { Row = row; }
     public OrderRow Row { get; }
+
+    /// <summary>An order only in the company server archive (old imported PDF, or no longer online): it opens as PDF.</summary>
+    public bool IsArchiveOnly { get; private init; }
+    public bool CanOpenSheet => !IsArchiveOnly;
+    public string? PdfName { get; private init; }
+    public string SourceText { get; private init; } = "";
+    public bool HasSource => SourceText.Length > 0;
+    public DateTimeOffset SortDate => Row.ApprovedAt ?? Row.DeclinedAt ?? Row.SubmittedAt ?? Row.CreatedAt;
+
+    public static CloudOrderItem FromArchive(ArchiveEntry a) => new(new OrderRow
+    {
+        Id = a.Id, OrderNumber = a.OrderNumber, OrderName = a.OrderName, Customer = a.Customer, CustomerNumber = a.Phone,
+        Coordinator = a.Coordinator, OrderTypeName = a.TypeName, Status = a.Status, PdfPath = a.PdfRef, DeliveryDateText = a.DeliveryDate,
+        ApprovedAt = a.OrderDate, CreatedAt = a.OrderDate ?? DateTimeOffset.MinValue,
+    })
+    { IsArchiveOnly = true, PdfName = a.PdfName, SourceText = a.Source == "imported" ? "OLD PDF" : "ARCHIVE" };
     public string Id => Row.Id;
 
     private Models.OrderTypeDef? LocalType =>
@@ -64,8 +80,22 @@ public sealed class CloudOrderItem : ObservableObject
     };
     public bool IsDeclined => Row.Status == "declined";
     public string DeclineReason => Row.DeclineReason;
-    public string ApprovedText => Row.ApprovedAt != null ? $"Approved {TimeText.Full(Row.ApprovedAt)} by {Row.ApprovedByName}" : "";
-    public string StageText => Row.IsCompleted ? "Completed" : Workflow.NameOf(Row.CurrentStage);
+    public string ApprovedText => IsArchiveOnly ? (Row.ApprovedAt != null ? "Order date " + TimeText.Full(Row.ApprovedAt) : "") :
+        Row.Status switch
+        {
+            "declined" => $"Declined {TimeText.Full(Row.DeclinedAt)}",
+            "submitted" when Row.DeclinedAt != null => $"Declined {TimeText.Full(Row.DeclinedAt)} · corrected and sent again",
+            _ when Row.ApprovedAt != null => $"Approved {TimeText.Full(Row.ApprovedAt)} by {Row.ApprovedByName}",
+            _ => TimeText.Full(Row.SubmittedAt ?? Row.CreatedAt)
+        };
+    public string StageText => IsArchiveOnly ? "Archived" :
+        Row.Status switch
+        {
+            "declined" => "Declined: " + (Row.DeclineReason.Length > 0 ? Row.DeclineReason : "-"),
+            "submitted" => Row.IsResubmitted ? "Re-submitted" : "Waiting for the Order Clerk",
+            "draft" => "Draft",
+            _ => Row.IsCompleted ? "Completed" : Workflow.NameOf(Row.CurrentStage)
+        };
     public bool HasPdf => !string.IsNullOrEmpty(Row.PdfPath);
     /// <summary>A new message from the Order Clerk (approved / declined) not opened yet.</summary>
     public bool HasUnread { get => _unread; set => Set(ref _unread, value); }
@@ -81,14 +111,22 @@ public sealed class ProgressItem
     {
         Row = row;
         Health = Workflow.Health(row, today);
-        var done = Workflow.DoneFromCurrent(row.CurrentStage, row.ProductionStatus);
-        Segments = Workflow.Stages.Select(s => new StageSegment(s.ShortName, done.Contains(s.Key), s.Key == row.CurrentStage && !row.IsCompleted)).ToList();
+        // v0.2: each order follows its own workflow (Cut and Print / Print and Press have fewer stages - the others are hidden)
+        var stages = row.Stages;
+        var done = Workflow.DoneFromCurrent(row.CurrentStage, row.ProductionStatus, stages);
+        Segments = stages.Select(k => new StageSegment(Workflow.ShortNameOf(k), done.Contains(k), k == row.CurrentStage && !row.IsCompleted)).ToList();
+        _count = stages.Count;
+        _pos = row.IsCompleted ? stages.Count : Math.Max(1, stages.ToList().IndexOf(row.CurrentStage ?? "") + 1);
+        WorkflowName = Workflow.FindWorkflow(row.WorkflowKey)?.Name ?? "";
         if (me != null)
         {
-            var act = Workflow.Actionable(me, done, row.ProductionStatus);
+            var act = Workflow.Actionable(me, done, row.ProductionStatus, stages);
             ActionStage = act.FirstOrDefault();
         }
     }
+    private readonly int _count, _pos;
+    /// <summary>Cut and Print, Print and Press, T-Shirt / Jacket ... ("" for orders from before workflows).</summary>
+    public string WorkflowName { get; }
     public OrderRow Row { get; }
     public string Id => Row.Id;
     public string OrderNumber => Row.OrderNumber.Length > 0 ? Row.OrderNumber : "—";
@@ -98,8 +136,8 @@ public sealed class ProgressItem
     public string TypeName => Row.OrderTypeName.Replace(" Order", "", StringComparison.OrdinalIgnoreCase);
     public string CurrentStageName => Row.IsCompleted ? "Completed" : Workflow.Find(Row.CurrentStage)?.ShortName ?? "—";
     public string CurrentStageFull => Row.IsCompleted ? "Completed" : Workflow.NameOf(Row.CurrentStage);
-    public int StageNumber => Row.IsCompleted ? 8 : Workflow.SeqOf(Row.CurrentStage);
-    public string StepText => Row.IsCompleted ? "8 / 8" : $"{Workflow.SeqOf(Row.CurrentStage)} / 8";
+    public int StageNumber => _pos;
+    public string StepText => $"{_pos} / {_count}";
     public IReadOnlyList<StageSegment> Segments { get; }
     public OrderHealth Health { get; }
     public string HealthText => Workflow.HealthText(Health);
@@ -119,16 +157,20 @@ public sealed class ProgressItem
     public string? ActionStage { get; }
     public bool CanAct => ActionStage != null;
     public string ActionText => ActionStage == Workflow.FinalApproval ? "✔  Order OK" : "✔  " + (Workflow.Find(ActionStage)?.ShortName ?? "") + " done";
+    /// <summary>Stages that this Done completes too (skipped stages, the final OK in Cut and Print / Print and Press).</summary>
+    public List<string> AlsoCompletes => ActionStage == null ? new() :
+        Workflow.Completes(ActionStage, Workflow.DoneFromCurrent(Row.CurrentStage, Row.ProductionStatus, Row.Stages), Row.Stages, Row.WorkflowKey).Skip(1).ToList();
 }
 
 /// <summary>A stage in the order detail timeline.</summary>
 public sealed class StageRow
 {
-    public StageRow(StageInfo s, StageEvent? e, bool isCurrent, bool canAct, string waitReason)
-    { Stage = s; Event = e; IsCurrent = isCurrent; CanAct = canAct; WaitReason = waitReason; }
+    public StageRow(StageInfo s, StageEvent? e, bool isCurrent, bool canAct, string waitReason, int number = 0)
+    { Stage = s; Event = e; IsCurrent = isCurrent; CanAct = canAct; WaitReason = waitReason; _number = number > 0 ? number : s.Seq; }
+    private readonly int _number;
     public StageInfo Stage { get; }
     public StageEvent? Event { get; }
-    public string Number => Stage.Seq.ToString();
+    public string Number => _number.ToString();
     public string Name => Stage.Name;
     public bool IsDone => Event != null;
     public bool IsCurrent { get; }

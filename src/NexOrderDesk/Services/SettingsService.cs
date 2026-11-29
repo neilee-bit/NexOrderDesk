@@ -152,6 +152,7 @@ public sealed class SettingsService : ObservableObject
         if (d.AutoCheckUpdates.HasValue) AutoCheckUpdates = d.AutoCheckUpdates.Value;
         if (d.SkippedVersion != null) SkippedVersion = d.SkippedVersion;
         LastOrderNumber = d.LastOrderNumber;
+        CentralOptionsVersion = d.CentralOptionsVersion;
         _schema = Math.Max(_schema, d.SchemaVersion);
     }
 
@@ -209,8 +210,62 @@ public sealed class SettingsService : ObservableObject
         AutoCheckUpdates = AutoCheckUpdates,
         SkippedVersion = SkippedVersion,
         SchemaVersion = _schema,
-        LastOrderNumber = LastOrderNumber
+        LastOrderNumber = LastOrderNumber,
+        CentralOptionsVersion = CentralOptionsVersion
     };
+
+    // ------------------------------------------------------------------ PromoSys: Admin's central default options
+    /// <summary>Version of the Admin's central options applied on this PC.</summary>
+    public int CentralOptionsVersion { get; set; }
+
+    /// <summary>Raised after central options from the Admin were applied (lists on open sheets refresh themselves).</summary>
+    public event EventHandler? CentralApplied;
+
+    /// <summary>The option lists and order types (with their icon pictures) the Admin publishes to every PC.
+    /// Personal things (last order number, paper size, update reminders) are not included, and no order data is.</summary>
+    public SettingsDto OptionsDto()
+    {
+        var d = ToDto();
+        d.LastOrderNumber = 0; d.PaperSize = null; d.PrintLayout = null; d.AutoCheckUpdates = null; d.SkippedVersion = null;
+        d.CentralOptionsVersion = 0;
+        foreach (var t in d.OrderTypes ?? new())
+        {
+            try { if (t.IconFile != null && File.Exists(t.IconFile) && new FileInfo(t.IconFile).Length < 400_000) t.IconData = Convert.ToBase64String(File.ReadAllBytes(t.IconFile)); }
+            catch { /* icon not readable: the type keeps its built-in symbol */ }
+            t.IconFile = t.IconFile != null ? Path.GetFileName(t.IconFile) : null;
+        }
+        return d;
+    }
+
+    /// <summary>Applies the Admin's central options: lists and order types are replaced (customers are merged, so names this
+    /// PC learned stay). Last order number, print settings and every order stay as they are.</summary>
+    public void ApplyCentral(SettingsDto d, int version)
+    {
+        var keepCustomers = Customers.ToList();
+        var keep = (LastOrderNumber, PaperSize, PrintLayout, AutoCheckUpdates, SkippedVersion);
+        foreach (var t in d.OrderTypes ?? new())
+        {
+            if (t.IconData == null || string.IsNullOrWhiteSpace(t.IconFile)) { if (t.IconData == null) t.IconFile = null; continue; }
+            try
+            {
+                Directory.CreateDirectory(IconDir);
+                var path = Path.Combine(IconDir, "central_" + Path.GetFileName(t.IconFile));
+                File.WriteAllBytes(path, Convert.FromBase64String(t.IconData));
+                t.IconFile = path;
+            }
+            catch { t.IconFile = null; }
+            t.IconData = null;
+        }
+        d.LastOrderNumber = keep.LastOrderNumber; d.PaperSize = keep.PaperSize; d.PrintLayout = keep.PrintLayout;
+        d.AutoCheckUpdates = keep.AutoCheckUpdates; d.SkippedVersion = keep.SkippedVersion;
+        d.SchemaVersion = Math.Max(d.SchemaVersion, _schema);
+        d.CentralOptionsVersion = version;
+        Apply(d);
+        foreach (var c in keepCustomers) if (!ContainsName(Customers, c)) Customers.Add(c);
+        CentralOptionsVersion = version;
+        Save();
+        CentralApplied?.Invoke(this, EventArgs.Empty);
+    }
 
     private static bool ContainsName(IEnumerable<string> list, string name) =>
         list.Any(x => string.Equals(x.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -226,5 +281,13 @@ public sealed class SettingsService : ObservableObject
 
     public void Save() { try { Directory.CreateDirectory(Dir); File.WriteAllText(FilePath, JsonSerializer.Serialize(ToDto(), Json)); } catch { } }
     public void ExportTo(string path) => File.WriteAllText(path, JsonSerializer.Serialize(ToDto(), Json));
+    /// <summary>Admin: imports option lists / order types from a file, keeping this PC's order number and print settings.</summary>
+    public void ImportOptionsFrom(string path)
+    {
+        var d = JsonSerializer.Deserialize<SettingsDto>(File.ReadAllText(path)) ?? throw new InvalidDataException("Not a PromoSys / NexOrderDesk options file.");
+        d.LastOrderNumber = LastOrderNumber; d.PaperSize = PaperSize; d.PrintLayout = PrintLayout; d.AutoCheckUpdates = AutoCheckUpdates;
+        d.SkippedVersion = SkippedVersion; d.CentralOptionsVersion = CentralOptionsVersion;
+        Apply(d); Upgrade(); Save();
+    }
     public void ImportFrom(string path) { Apply(JsonSerializer.Deserialize<SettingsDto>(File.ReadAllText(path))); Upgrade(); Save(); }
 }

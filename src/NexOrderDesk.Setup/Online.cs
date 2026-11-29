@@ -100,7 +100,7 @@ namespace NexOrderDeskSetup
         public static async Task<ReleaseManifest> GetManifestAsync(CancellationToken ct)
         {
             var repo = SetupInfo.Repository;
-            if (repo.Length == 0) throw new SetupException("This setup was built without a GitHub repository, so it cannot download PromoSys Demo. Use the offline setup instead.");
+            if (repo.Length == 0) throw new SetupException("This setup was built without a GitHub repository, so it cannot download PromoSys Trial. Use the offline setup instead.");
             var url = "https://github.com/" + repo + "/releases/latest/download/update.json";
             string json;
             try
@@ -112,7 +112,7 @@ namespace NexOrderDeskSetup
                     using (var resp = await Http.GetAsync(url, cts.Token).ConfigureAwait(false))
                     {
                         if (resp.StatusCode == HttpStatusCode.NotFound)
-                            throw new SetupException("No version of PromoSys Demo has been published on GitHub yet.");
+                            throw new SetupException("No version of PromoSys Trial has been published on GitHub yet.");
                         if (!resp.IsSuccessStatusCode)
                             throw new SetupException("GitHub answered " + (int)resp.StatusCode + ". Please try again in a few minutes.");
                         json = (await resp.Content.ReadAsStringAsync().ConfigureAwait(false)).TrimStart('﻿');
@@ -161,7 +161,7 @@ namespace NexOrderDeskSetup
                     GhRelease[] list;
                     using (var ms = new MemoryStream(bytes)) list = (GhRelease[])ser.ReadObject(ms);
                     var hit = (list ?? new GhRelease[0]).FirstOrDefault(r => r != null && !r.Draft && (r.TagName ?? "").StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
-                    if (hit == null) throw new SetupException("No version of PromoSys Demo has been published on GitHub yet.");
+                    if (hit == null) throw new SetupException("No version of PromoSys Trial has been published on GitHub yet.");
                     return "https://github.com/" + repo + "/releases/download/" + Uri.EscapeDataString(hit.TagName) + "/update.json";
                 }
             }
@@ -174,7 +174,7 @@ namespace NexOrderDeskSetup
             var expected = "https://github.com/" + repo + "/releases/download/";
             if (string.IsNullOrEmpty(f.DownloadUrl) || !Uri.TryCreate(f.DownloadUrl, UriKind.Absolute, out var u) ||
                 u.Scheme != Uri.UriSchemeHttps || !f.DownloadUrl.StartsWith(expected, StringComparison.OrdinalIgnoreCase))
-                throw new SetupException("The installer address is not an official PromoSys Demo release - setup stopped.");
+                throw new SetupException("The installer address is not an official PromoSys Trial release - setup stopped.");
             var sha = (f.Sha256 ?? "").Trim();
             if (sha.Length != 64 || !sha.All(Uri.IsHexDigit))
                 throw new SetupException("The release has no valid SHA256 checksum - setup stopped.");

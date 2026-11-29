@@ -61,7 +61,8 @@ public static partial class SelfTest
         }
     }
 
-    /// <summary>Marketing sheet: no order header fields, Price + Advance before Flip, no Print / PDF, Submit needs the server.</summary>
+    /// <summary>Marketing sheet (v0.2): header fields filled by Marketing except the order number (Order Clerk only), phone under
+    /// the customer, Price + Advance before Flip, no Print / PDF, Submit needs the server.</summary>
     private static void PromoMarketing(SettingsService s)
     {
         var o = NewOrder(s, SheetLayout.Tops);
@@ -69,8 +70,11 @@ public static partial class SelfTest
         var live = Host(o);
         Pump();
         var texts = Texts(live);
-        Check("marketing: order header fields hidden", Find<FrameworkElement>(live, "CoordinatorCombo") is var c && !IsShown(c), "");
-        Check("marketing: marketing bar shown", texts.Any(t => t.Contains("MARKETING ORDER")), string.Join(" | ", texts.Take(8)));
+        Check("marketing: header fields shown (delivery, name, customer, coordinator)", IsShown(Find<FrameworkElement>(live, "CoordinatorCombo")), "");
+        Check("marketing: only the Order Clerk gives order numbers", o.OrderNumberLocked && texts.Any(t => t.Contains("given by the Order Clerk")), string.Join(" | ", texts.Take(8)));
+        Check("marketing: phone line under the customer", IsShown(Find<FrameworkElement>(live, "PhoneBox")), "");
+        Check("marketing: status shown", texts.Any(t => t.Contains("not sent yet")), "");
+        Check("marketing: no Customer No column any more", !texts.Contains("Customer No"), "");
         Check("marketing: price and advance shown", texts.Contains("Price") && texts.Any(t => t.Contains("Advance")), "");
         o.SubmitCommand.Execute(null); Pump();
         Check("marketing: submit offline keeps the sheet open (nothing lost)", o.IsEditable, "");
@@ -100,8 +104,18 @@ public static partial class SelfTest
         Check("review: approve and decline shown", texts.Any(t => t.Contains("Approve")) && texts.Any(t => t.Contains("Decline")), "");
         Check("review: submit hidden", !texts.Any(t => t.Contains("Submit")), "");
         Check("review: header fields shown for the clerk", IsShown(Find<FrameworkElement>(live, "CoordinatorCombo")), "");
+        Check("review: no confirmation before approval", !o.ShowShareConfirmation, "");
+        o.OrderNumber = "4321"; o.OrderName = "HASINI TOURS"; o.DeliveryDate = new DateTime(2026, 12, 5); o.OrderDate = new DateTimeOffset(2026, 11, 29, 10, 0, 0, TimeSpan.Zero);
         o.CloudStatus = "approved"; o.SetEditable(false); Pump();
         Check("review: approved order shows Print / PDF", IsShown(Find<FrameworkElement>(live, "PrintButton")), "");
+        Check("review: share order confirmation shown after approval", o.ShowShareConfirmation && Texts(live).Any(t => t.Contains("Share Order Confirmation")), "");
+        var msg = o.ConfirmationText;
+        Check("confirmation: message filled from the order", msg.StartsWith("*Order confirmed!*") && msg.Contains("Order number: 4321") && msg.Contains("Order name: HASINI TOURS")
+              && msg.Contains("Order date: 29-Nov-2026") && msg.Contains("Delivery date: 05-Dec-2026") && msg.EndsWith("Thank you,\n*promotees*"), msg);
+        o.CustomerNumber = ""; Pump();
+        Check("review: empty phone line hidden on the finished sheet", !o.ShowPhoneLine, "");
+        o.CustomerNumber = "0771234567"; Pump();
+        Check("review: phone shown under the customer on the finished sheet", o.ShowPhoneLine && IsShown(Find<FrameworkElement>(live, "PhoneBox")), "");
         Close(live, o);
     }
 
@@ -112,11 +126,61 @@ public static partial class SelfTest
         var afterPrint = Workflow.DoneFromCurrent("fabric_cutting", "in_production");
         Check("workflow: pressing can be done while fabric & cutting is open", Workflow.CanComplete(press, "sublimation_pressing", afterPrint, "in_production", out _), "");
         Check("workflow: pressing completes fabric & cutting", Workflow.Completes("sublimation_pressing", afterPrint).Contains("fabric_cutting"), "");
-        Check("workflow: production manager only has its four sections",
-              Workflow.CleanPermissions("production_manager", Workflow.Stages.Select(x => x.Key)).SequenceEqual(Workflow.ProductionManagerStages), "");
-        Check("workflow: final approval only by the production manager",
-              !Workflow.CleanPermissions("design", new[] { "final_approval" }).Any(), "");
         var all7 = Workflow.DoneFromCurrent("final_approval", "awaiting_final");
         Check("workflow: production manager gives the final OK", Workflow.CanComplete(pm, "final_approval", all7, "awaiting_final", out _), "");
+        // v0.2: final approval can be given to anyone (e.g. the Order Clerk)
+        var clerk = Workflow.Preset("order_clerk", "Clerk");
+        clerk.StagePermissions = Workflow.CleanPermissions("order_clerk", new[] { "final_approval" });
+        Check("workflow: final approval can be given to the Order Clerk", Workflow.CanComplete(clerk, "final_approval", all7, "awaiting_final", out _), "");
+
+        // v0.2: workflows per order type
+        var stages = Workflow.Stages.Select(x => new StageDef { Key = x.Key, Name = x.Name, Seq = x.Seq, Skippable = x.Skippable }).ToList();
+        Workflow.LoadCatalog(stages, new[]
+        {
+            new WorkflowDef { Key = "full", Name = "T-Shirt / Jacket", Stages = Workflow.Stages.Select(x => x.Key).ToList(), OrderTypes = new() { "tshirt" }, Sort = 10 },
+            new WorkflowDef { Key = "cut_print", Name = "Cut and Print", OrderTypes = new() { "cutprint" }, CompleteWithStage = "sublimation_pressing", Sort = 20,
+                              Stages = new() { "order_received", "design", "printing", "fabric_cutting", "sublimation_pressing", "final_approval" } },
+            new WorkflowDef { Key = "print_press", Name = "Print and Press", OrderTypes = new() { "printpress" }, CompleteWithStage = "sublimation_pressing", Sort = 30,
+                              Stages = new() { "order_received", "design", "printing", "sublimation_pressing", "final_approval" } },
+        });
+        Check("workflow: cut and print type uses its workflow", Workflow.ForOrderType("cutprint")?.Key == "cut_print", "");
+        Check("workflow: unknown type uses the full workflow", Workflow.ForOrderType("dtf")?.Key == "full", "");
+        var pp = Workflow.FindWorkflow("print_press")!.Stages;
+        var row = new OrderRow { WorkflowKey = "print_press", WorkflowStages = pp, CurrentStage = "sublimation_pressing", ProductionStatus = "in_production", Status = "approved" };
+        var item = new ProgressItem(row, press, DateTime.Today);
+        Check("workflow: print and press shows only its 5 sections", item.Segments.Count == 5 && item.StepText == "4 / 5", item.StepText);
+        Check("workflow: pressing's Done completes a print and press order", item.CanAct && item.AlsoCompletes.Contains("final_approval"), string.Join(",", item.AlsoCompletes));
+        var cp = Workflow.FindWorkflow("cut_print")!.Stages;
+        var cpRow = new OrderRow { WorkflowKey = "cut_print", WorkflowStages = cp, CurrentStage = "fabric_cutting", ProductionStatus = "in_production", Status = "approved" };
+        var cpItem = new ProgressItem(cpRow, press, DateTime.Today);
+        Check("workflow: cut and print - pressing completes cutting and the order", cpItem.ActionStage == "sublimation_pressing"
+              && cpItem.AlsoCompletes.Contains("fabric_cutting") && cpItem.AlsoCompletes.Contains("final_approval"), string.Join(",", cpItem.AlsoCompletes));
+        var old = new OrderRow { CurrentStage = "design", ProductionStatus = "in_production", Status = "approved" };
+        Check("workflow: orders from v0.1 keep all 8 sections", new ProgressItem(old, null, DateTime.Today).Segments.Count == 8, "");
+
+        // v0.2: order history (old PDF names) and the duplicate-tab fix
+        Check("archive: old PDF name gives number and name", OrderArchive.ParseName("Order_1234_HASINI_TOURS") == ("1234", "HASINI TOURS"), "");
+        var tabs = new System.Collections.ObjectModel.ObservableCollection<OrderViewModel>();
+        var view = new System.Windows.Data.ListCollectionView(tabs) { Filter = x => x is OrderViewModel t && !t.IsMarketingSheet };
+        var one = NewOrder(SettingsService.Instance, SheetLayout.Tops);
+        tabs.Add(one);
+        Check("tabs: a new order appears as one tab", view.Count == 1, view.Count.ToString());
+        one.Detach();
+    }
+
+    /// <summary>v0.2: opening the main window offline makes exactly one first tab, and a new order makes exactly one more.</summary>
+    private static void PromoTabs()
+    {
+        var vm = new MainViewModel();
+        int first = vm.TabsView.Cast<object>().Count();
+        Check("tabs: start with one order sheet", first == 1 && vm.Tabs.Count == 1, $"{first} / {vm.Tabs.Count}");
+        Thread.Sleep(600);
+        vm.NewOrderCommand.Execute(SettingsService.Instance.OrderTypes[0]);
+        vm.NewOrderCommand.Execute(SettingsService.Instance.OrderTypes[0]);      // a double click
+        int after = vm.TabsView.Cast<object>().Count();
+        Check("tabs: a new order (even double-clicked) adds exactly one tab", after == 2 && vm.Tabs.Count == 2, $"{after} / {vm.Tabs.Count}");
+        Check("tabs: only the selected sheet is shown", vm.Tabs.Count(t => t.IsSelectedTab) == 1 && vm.SelectedTab?.IsSelectedTab == true, "");
+        vm.Stop();
+        foreach (var t in vm.Tabs) t.Detach();
     }
 }
