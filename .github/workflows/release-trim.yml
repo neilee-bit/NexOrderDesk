@@ -2,6 +2,9 @@
 name: Release trim
 
 on:
+  # pushing the branch "release-trim" runs it with the defaults in release-trim.txt (tag / keep / title, one per line)
+  push:
+    branches: ['release-trim']
   workflow_dispatch:
     inputs:
       tag:
@@ -27,6 +30,13 @@ jobs:
       KEEP: ${{ github.event.inputs.keep }}
       TITLE: ${{ github.event.inputs.title }}
     steps:
+      - uses: actions/checkout@v5
+        if: github.event_name == 'push'
+      - name: Read release-trim.txt (push)
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          { echo "TAG=$(sed -n 1p release-trim.txt)"; echo "KEEP=$(sed -n 2p release-trim.txt)"; echo "TITLE=$(sed -n 3p release-trim.txt)"; } >> "$GITHUB_ENV"
       - name: Remove the other files
         shell: bash
         run: |
