@@ -42,6 +42,10 @@ on:
         description: 'Release title (empty = "PromoSys <version>")'
         required: false
         default: ''
+      latest:
+        description: 'Make it the repository''s latest release (not a pre-release)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -60,6 +64,7 @@ jobs:
       MSI_ONLY: ${{ github.event.inputs.msi_only }}
       KEEP_FILES: ${{ github.event.inputs.keep_files }}
       RELEASE_TITLE: ${{ github.event.inputs.title }}
+      MAKE_LATEST: ${{ github.event.inputs.latest }}
     steps:
       - name: Check out the code
         uses: actions/checkout@v5
@@ -159,8 +164,10 @@ jobs:
             $target = @()
             if ($env:TARGET_REPO -eq '${{ github.repository }}') { $target = @('--verify-tag') }
             $title = if ($env:RELEASE_TITLE) { $env:RELEASE_TITLE } else { "PromoSys $env:VERSION" }
+            # PromoSys apps find their update by the tag prefix either way; "latest" only changes how GitHub shows it
+            $kind = @(if ($env:MAKE_LATEST -eq 'true') { '--latest' } else { '--prerelease'; '--latest=false' })
             gh release create $env:TAG @files --repo $env:TARGET_REPO --title $title `
-              --notes-file release/RELEASE_NOTES.md --prerelease --latest=false @draft @target
+              --notes-file release/RELEASE_NOTES.md @kind @draft @target
           }
           if ($LASTEXITCODE -ne 0) { throw "GitHub release step failed" }
           if ($env:AUTO_PUBLISH -ne 'true') {
