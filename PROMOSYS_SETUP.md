@@ -1,4 +1,4 @@
-# PromoSys v0.3 — setup guide
+# PromoSys v0.3.1 — setup guide
 
 PromoSys is NEX ORDER DESK 2.9 upgraded into an online order management and production tracking system.
 It is still the same WPF desktop app (same order sheets, Print, PDF, Flip …); what is new is a shared online
@@ -130,9 +130,12 @@ order Marketing submits waits for FIN. OK before the Order Clerk sees it. Untick
 the step off again (orders then go straight to the Order Clerk, as in 0.2).
 
 ### 7.3 PromoSys Server (old computer)
-Download `PromoSys_Server_0.3.0.zip` from the release and follow `server/SERVER_SETUP.md` (copy the folder to the old PC,
-double-click `Install.cmd`, note the address and key it prints). Then **Admin → Company server & backups → PromoSys Server**:
+Download `PromoSys_Server_<version>.zip` from the release and follow `server/SERVER_SETUP.md` (copy the folder to the old PC,
+double-click `Install.cmd`, note the address and key it prints). Data goes to `D:\PromoSysData`, one folder per order
+(`Orders\yyyy-MM\number - customer - order name - coordinator`), and the PC is set to stay on (power plan, no Shut down,
+Wake-on-LAN, watchdog). Then **Admin → Company server & backups → PromoSys Server**:
 enter the address (e.g. `192.168.1.20`) and key → **Test** → **Save for every PC**. Afterwards:
+- **Name order folders** - gives every existing order its readable folder on the server (run once after connecting);
 - **Move online files to the server** - moves existing PDFs and attachments off Supabase;
 - **Archive finished orders older than N months** - their sheets go to the server; they stay searchable in Order Progress.
 - Usage of the online plan is shown there; keep it under 500 MB (warning at 400 MB, red at 700 MB).

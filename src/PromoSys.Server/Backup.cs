@@ -4,7 +4,9 @@ namespace PromoSys.Server;
 
 /// <summary>
 /// Nightly backup to a second disk (BackupPath):
-///   BackupPath\current\...                    copy of DataPath (new and changed files are copied; nothing is ever deleted there)
+///   BackupPath\current\...                    copy of DataPath (Orders, files, archive, backups)
+///   BackupPath\removed\yyyy-MM-dd\...         files that were renamed / deleted on the server that day (kept KeepSnapshots days),
+///                                              so a renamed order folder is not kept twice, and nothing is lost at once
 ///   BackupPath\snapshots\archive-yyyy-MM-dd.zip   the order archive of that day (the last KeepSnapshots days are kept)
 /// Restore: tools\restore-server.ps1 copies "current" back (see SERVER_SETUP.md).
 /// </summary>
@@ -76,14 +78,18 @@ public sealed class Backup : BackgroundService
         var dest = Path.Combine(_cfg.BackupPath, "current");
         Directory.CreateDirectory(dest);
         long copied = 0, bytes = 0, checkedFiles = 0;
-        foreach (var dirName in new[] { "files", "archive", "backups" })
+        long removed = 0;
+        var removedDir = Path.Combine(_cfg.BackupPath, "removed", DateTime.Now.ToString("yyyy-MM-dd"));
+        foreach (var dirName in new[] { "Orders", "files", "archive", "backups" })
         {
             var src = Path.Combine(_store.Root, dirName);
             if (!Directory.Exists(src)) continue;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var f in new DirectoryInfo(src).EnumerateFiles("*", SearchOption.AllDirectories))
             {
                 ct.ThrowIfCancellationRequested();
                 if (f.Name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) continue;
+                seen.Add(Path.GetRelativePath(_store.Root, f.FullName));
                 checkedFiles++;
                 var target = new FileInfo(Path.Combine(dest, Path.GetRelativePath(_store.Root, f.FullName)));
                 if (target.Exists && target.Length == f.Length && target.LastWriteTimeUtc >= f.LastWriteTimeUtc) continue;
@@ -94,7 +100,29 @@ public sealed class Backup : BackgroundService
                 File.SetLastWriteTimeUtc(target.FullName, f.LastWriteTimeUtc);
                 copied++; bytes += f.Length;
             }
+            // files no longer on the server (renamed order folders, deleted orders): out of "current", into "removed"
+            var destDir = Path.Combine(dest, dirName);
+            if (!Directory.Exists(destDir)) continue;
+            foreach (var t in new DirectoryInfo(destDir).EnumerateFiles("*", SearchOption.AllDirectories).ToList())
+            {
+                var rel = Path.GetRelativePath(dest, t.FullName);
+                if (seen.Contains(rel) || t.Name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    var to = Path.Combine(removedDir, rel);
+                    Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                    File.Move(t.FullName, to, overwrite: true);
+                    removed++;
+                }
+                catch { }
+            }
+            foreach (var d in Directory.GetDirectories(destDir, "*", SearchOption.AllDirectories).OrderByDescending(x => x.Length))
+                try { if (!Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d); } catch { }
         }
+        var removedRoot = Path.Combine(_cfg.BackupPath, "removed");
+        if (Directory.Exists(removedRoot))
+            foreach (var old in Directory.GetDirectories(removedRoot).OrderByDescending(x => x).Skip(Math.Max(1, _cfg.KeepSnapshots)))
+                try { Directory.Delete(old, true); } catch { }
         // daily snapshot of the archive (small JSON files) - lets you go back to an earlier day
         var snaps = Path.Combine(_cfg.BackupPath, "snapshots");
         Directory.CreateDirectory(snaps);
@@ -103,7 +131,7 @@ public sealed class Backup : BackgroundService
         ZipFile.CreateFromDirectory(_store.ArchiveDir, zip, CompressionLevel.Optimal, includeBaseDirectory: false);
         foreach (var old in Directory.GetFiles(snaps, "archive-*.zip").OrderByDescending(x => x).Skip(Math.Max(1, _cfg.KeepSnapshots)))
             try { File.Delete(old); } catch { }
-        return $"{checkedFiles} files checked, {copied} copied ({bytes / 1048576.0:0.0} MB) to {_cfg.BackupPath}";
+        return $"{checkedFiles} files checked, {copied} copied ({bytes / 1048576.0:0.0} MB)" + (removed > 0 ? $", {removed} renamed / removed kept aside" : "") + $" to {_cfg.BackupPath}";
     }
 }
 

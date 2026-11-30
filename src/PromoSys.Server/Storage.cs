@@ -3,9 +3,10 @@ using System.Text.Json;
 namespace PromoSys.Server;
 
 /// <summary>
-/// Files and the order archive on this PC. Layout (same as the PromoSys "shared folder" mode, so a folder from v0.2 can be
-/// used as DataPath as it is):
-///   DataPath\files\&lt;bucket&gt;\&lt;path&gt;          order PDFs, pictures on the sheets, advance / payment attachments
+/// Files and the order archive on this PC. Layout:
+///   DataPath\Orders\yyyy-MM\&lt;number - customer - order name - coordinator&gt;\   one folder per order: PDFs, attachments,
+///                                              "Order details.txt" (see OrderFolders)
+///   DataPath\files\&lt;bucket&gt;\&lt;path&gt;          pictures on the sheets, profile pictures, imported old PDFs
 ///   DataPath\archive\yyyy-MM\&lt;order id&gt;.json   every approved order with its full sheet (searchable)
 ///   DataPath\backups\                          daily backups of the online order data
 /// Every write goes to a temporary file first and is then renamed, so a power cut never leaves a half-written file.
@@ -18,7 +19,34 @@ public sealed class Storage
     private readonly SemaphoreSlim _archiveWrite = new(1, 1);
     public DateTimeOffset? IndexedAt { get; private set; }
 
-    public Storage(ServerConfig cfg) { _cfg = cfg; Directory.CreateDirectory(FilesDir); Directory.CreateDirectory(ArchiveDir); Directory.CreateDirectory(BackupsDir); }
+    public Storage(ServerConfig cfg, Log? log = null)
+    {
+        _cfg = cfg; Directory.CreateDirectory(FilesDir); Directory.CreateDirectory(ArchiveDir); Directory.CreateDirectory(BackupsDir);
+        Folders = new OrderFolders(cfg.DataPath, log);
+    }
+
+    /// <summary>The readable order folders (DataPath\Orders).</summary>
+    public OrderFolders Folders { get; }
+
+    /// <summary>Start: order folders, archive index, then v0.3.0 files moved into the order folders and a folder for every archived order.</summary>
+    public (int moved, int created) Prepare()
+    {
+        Folders.Load();
+        BuildIndex();
+        int before = Folders.Count;
+        int moved = Folders.MigrateLegacy(FilesDir, id => _index.TryGetValue(id, out var e) ? InfoOf(e.Data) : null);
+        // a folder for every archived order that has none yet (existing folders keep their newer details)
+        foreach (var e in _index.Values.Where(e => Guid.TryParse(e.Id, out _) && !Folders.Has(e.Id))) Folders.SetInfo(e.Id, InfoOf(e.Data));
+        return (moved, Folders.Count - before);
+    }
+
+    /// <summary>Order details from an archive record's Entry.</summary>
+    public static OrderInfo InfoOf(JsonElement e) => new()
+    {
+        OrderNumber = Str(e, "OrderNumber"), OrderName = Str(e, "OrderName"), Customer = Str(e, "Customer"), CustomerNo = Str(e, "Phone"),
+        Coordinator = Str(e, "Coordinator"), TypeName = Str(e, "TypeName"), DeliveryDate = Str(e, "DeliveryDate"),
+        OrderDate = Str(e, "OrderDate"), Status = Str(e, "Status"),
+    };
 
     public string Root => _cfg.DataPath;
     public string FilesDir => Path.Combine(Root, "files");
@@ -94,6 +122,7 @@ public sealed class Storage
         int n = 0;
         foreach (var dir in new[] { Path.Combine(FilesDir, "attachments", id), Path.Combine(FilesDir, "documents", "orders", id) })
             if (Directory.Exists(dir)) { n += Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length; Directory.Delete(dir, true); }
+        if (Guid.TryParse(id, out var g)) n += Folders.DeleteOrder(g.ToString());
         if (DeleteArchive(id)) n++;
         return n;
     }
@@ -151,7 +180,11 @@ public sealed class Storage
                 path = existing ?? Path.Combine(ArchiveDir, id.StartsWith("legacy-") ? "imported" : DateTime.Now.ToString("yyyy-MM"), id + ".json");
             }
             WriteAtomic(path, body);
-            if (Read(path) is { } e) _index[id] = e;
+            if (Read(path) is { } e)
+            {
+                _index[id] = e;
+                if (Guid.TryParse(id, out _)) Folders.SetInfo(id, InfoOf(e.Data));      // folder named after the order
+            }
             return true;
         }
         finally { _archiveWrite.Release(); }
@@ -175,10 +208,19 @@ public sealed class Storage
     }
 
     // ------------------------------------------------------------------ status
+    private (long, long) _stats; private DateTime _statsAt;
+    /// <summary>Number and size of the stored files (counted at most every 5 minutes - the archive can be big).</summary>
     public (long files, long bytes) FileStats()
     {
+        lock (_archiveWrite) { if (DateTime.UtcNow - _statsAt < TimeSpan.FromMinutes(5)) return _stats; }
         long n = 0, b = 0;
-        foreach (var f in new DirectoryInfo(FilesDir).EnumerateFiles("*", SearchOption.AllDirectories)) { n++; b += f.Length; }
+        foreach (var dir in new[] { FilesDir, Folders.Root })
+            foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories))
+            {
+                if (f.Name is "folder.json" or "Order details.txt") continue;
+                n++; b += f.Length;
+            }
+        lock (_archiveWrite) { _stats = (n, b); _statsAt = DateTime.UtcNow; }
         return (n, b);
     }
 

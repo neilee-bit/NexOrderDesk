@@ -264,6 +264,8 @@
           </DockPanel>
           <TextBlock Text="{Binding UsageText}" FontSize="12" Foreground="#D6D6D6" TextWrapping="Wrap" Margin="0,6,0,8"/>
           <WrapPanel>
+            <Button Style="{StaticResource ShellButton}" Content="Name order folders" Padding="12,7" Margin="0,0,10,6" Command="{Binding NameFoldersCommand}"
+                    ToolTip="Gives every order its own folder on the server: Orders\yyyy-MM\'number - customer - order name - coordinator' (PDFs, attachments, Order details.txt)"/>
             <Button Style="{StaticResource ShellButton}" Content="Move online files to the server" Padding="12,7" Margin="0,0,10,6" Command="{Binding MoveOnlineFilesCommand}"
                     ToolTip="Copies PDFs, pictures and attachments that are online (older versions / server was off) to the company server and removes them online"/>
             <TextBlock Text="Archive completed orders older than" Foreground="#D6D6D6" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,6"/>

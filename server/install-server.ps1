@@ -1,18 +1,22 @@
 <#
-  PromoSys Server - install / update on the storage PC (Windows 10 / 11, run as Administrator).
-
-    powershell -ExecutionPolicy Bypass -File install-server.ps1 -DataPath D:\PromoSysData -BackupPath E:\PromoSysBackup
+  PromoSys Server - install or update on the storage PC (Windows 10 / 11, run as Administrator). Double-click Install.cmd,
+  or:  powershell -ExecutionPolicy Bypass -File install-server.ps1 [-DataPath D:\PromoSysData] [-BackupPath E:\PromoSysBackup]
 
   What it does:
-    1. copies PromoSysServer.exe to C:\Program Files\PromoSys Server
-    2. writes %ProgramData%\PromoSysServer\server.json (keeps the existing key and settings when updating)
-    3. opens the port in Windows Firewall for the office network (Private / Domain networks only)
-    4. registers the task "PromoSys Server": starts with Windows (before anyone signs in), restarts itself if it stops
-    5. keeps the PC from going to sleep, starts the server and shows the address + key for PromoSys (Admin → Company server)
+    1. copies PromoSysServer.exe to C:\Program Files\PromoSys Server (an update keeps the key, settings and all data)
+    2. data folder D:\PromoSysData (C:\PromoSysData only on a PC without a D: drive); data of an older install in another
+       folder is copied there first. Everything is kept in it: Orders\ (one folder per order), archive, backups, logs
+    3. writes %ProgramData%\PromoSysServer\server.json, opens the port in Windows Firewall for the office network
+    4. task "PromoSys Server": starts with Windows before anyone signs in and restarts itself if it stops;
+       task "PromoSys Server watchdog": every 5 minutes checks the server answers, restarts it when not
+    5. always-on.ps1: power plan "PromoSys Server (always on)", no sleep, no Shut down in the Start menu, Wake-on-LAN,
+       restarts after crashes / power cuts, Windows Update restarts only at night  (skip with -SkipAlwaysOn)
+    6. shortcut "PromoSys Orders" on the desktop of this PC, then shows the address + key for PromoSys (Admin -> Company server)
 #>
 param(
-  [string]$DataPath = 'C:\PromoSysData',
+  [string]$DataPath = '',
   [string]$BackupPath = '',
+  [switch]$SkipAlwaysOn,
   [int]$Port = 8765,
   [int]$BackupHour = 21,
   [string]$Name = $env:COMPUTERNAME
@@ -23,8 +27,10 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $admin) {
   Write-Host 'Asking for Administrator rights...'
-  $argList = "-ExecutionPolicy Bypass -File `"$($MyInvocation.MyCommand.Path)`" -DataPath `"$DataPath`" -Port $Port -BackupHour $BackupHour -Name `"$Name`""
+  $argList = "-ExecutionPolicy Bypass -File `"$($MyInvocation.MyCommand.Path)`" -Port $Port -BackupHour $BackupHour -Name `"$Name`""
+  if ($DataPath) { $argList += " -DataPath `"$DataPath`"" }
   if ($BackupPath) { $argList += " -BackupPath `"$BackupPath`"" }
+  if ($SkipAlwaysOn) { $argList += ' -SkipAlwaysOn' }
   Start-Process powershell -Verb RunAs -ArgumentList $argList
   exit
 }
@@ -36,16 +42,40 @@ $installDir = Join-Path $env:ProgramFiles 'PromoSys Server'
 $cfgDir = Join-Path $env:ProgramData 'PromoSysServer'
 $cfgPath = Join-Path $cfgDir 'server.json'
 $taskName = 'PromoSys Server'
+$oldCfg = if (Test-Path $cfgPath) { Get-Content $cfgPath -Raw | ConvertFrom-Json } else { $null }
+
+# ---- data folder: D:\PromoSysData (or what was asked); backup on another drive
+function FixedDrive($letter) { Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='${letter}:' AND DriveType=3" -ErrorAction SilentlyContinue }
+if (-not $DataPath) { $DataPath = if (FixedDrive 'D') { 'D:\PromoSysData' } else { 'C:\PromoSysData' } }
+$DataPath = $DataPath.TrimEnd('\')
+if (-not $BackupPath -and $oldCfg -and $oldCfg.BackupPath) { $BackupPath = $oldCfg.BackupPath }
+if (-not $BackupPath) {
+  # another fixed drive than the data drive (not C: when there is a choice) with 20 GB free
+  $dataDrive = $DataPath.Substring(0, 1).ToUpper()
+  $other = Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Where-Object { $_.DeviceID[0] -ne $dataDrive -and $_.FreeSpace -gt 20GB } |
+           Sort-Object @{ Expression = { $_.DeviceID -eq 'C:' } }, @{ Expression = { -$_.FreeSpace } } | Select-Object -First 1
+  if ($other) { $BackupPath = "$($other.DeviceID)\PromoSysBackup" }
+}
 
 Step 'Stopping the running server (update)'
+if (Get-ScheduledTask -TaskName "$taskName watchdog" -ErrorAction SilentlyContinue) { Disable-ScheduledTask -TaskName "$taskName watchdog" -ErrorAction SilentlyContinue | Out-Null }
 if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue }
 Get-Process PromoSysServer -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 2
 
+if ($oldCfg -and $oldCfg.DataPath -and ($oldCfg.DataPath.TrimEnd('\') -ne $DataPath) -and (Test-Path $oldCfg.DataPath)) {
+  Step "Moving the data from $($oldCfg.DataPath) to $DataPath"
+  robocopy $oldCfg.DataPath $DataPath /E /XO /R:2 /W:2 /NP /NFL /NDL | Out-Host
+  if ($LASTEXITCODE -ge 8) { throw "Copying the data to $DataPath failed (robocopy $LASTEXITCODE). Nothing was changed - the old folder is still used." }
+  $moved = "$($oldCfg.DataPath)-moved-$(Get-Date -Format yyyyMMdd)"
+  Rename-Item $oldCfg.DataPath (Split-Path $moved -Leaf) -ErrorAction SilentlyContinue
+  Write-Host "  Copied. The old folder is kept as $moved - delete it when PromoSys works from $DataPath."
+}
+
 Step "Copying the program to $installDir"
 New-Item -ItemType Directory -Force -Path $installDir | Out-Null
 Copy-Item $exeSrc (Join-Path $installDir 'PromoSysServer.exe') -Force
-foreach ($s in 'restore-server.ps1', 'uninstall-server.ps1', 'SERVER_SETUP.md') { if (Test-Path (Join-Path $here $s)) { Copy-Item (Join-Path $here $s) $installDir -Force } }
+foreach ($s in 'restore-server.ps1', 'uninstall-server.ps1', 'always-on.ps1', 'restart-server-pc.cmd', 'SERVER_SETUP.md') { if (Test-Path (Join-Path $here $s)) { Copy-Item (Join-Path $here $s) $installDir -Force } }
 
 Step 'Settings (server.json)'
 New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
@@ -62,7 +92,10 @@ if (-not $cfg.PSObject.Properties['ApiKey'] -or -not $cfg.ApiKey) { SetProp $cfg
 Remove-Item "$env:TEMP\promosys-key.json" -ErrorAction SilentlyContinue
 $cfg | ConvertTo-Json | Set-Content -Path $cfgPath -Encoding UTF8
 New-Item -ItemType Directory -Force -Path $DataPath | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $DataPath 'Orders') | Out-Null
 if ($BackupPath) { New-Item -ItemType Directory -Force -Path $BackupPath | Out-Null }
+# people on this PC can open and search the order folders; only the server (SYSTEM) and Administrators change them
+icacls $DataPath /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
 # only Administrators and SYSTEM can read the key file
 icacls $cfgDir /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' | Out-Null
 
@@ -83,9 +116,28 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
 
-Step 'Keep the server PC awake'
-powercfg /change standby-timeout-ac 0 | Out-Null
-powercfg /change hibernate-timeout-ac 0 | Out-Null
+Step 'Watchdog (task "PromoSys Server watchdog", every 5 minutes)'
+$check = "try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 -Uri 'http://127.0.0.1:$Port/' | Out-Null } catch { Stop-ScheduledTask -TaskName '$taskName'; Get-Process PromoSysServer -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 3; Start-ScheduledTask -TaskName '$taskName' }"
+$wAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"$check`""
+$wTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes 5)
+$wSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -MultipleInstances IgnoreNew
+Register-ScheduledTask -TaskName "$taskName watchdog" -Action $wAction -Trigger $wTrigger -Settings $wSettings -Principal $principal -Force | Out-Null
+
+if (-not $SkipAlwaysOn) { & (Join-Path $here 'always-on.ps1') }
+else {
+  Step 'Keep the server PC awake'
+  powercfg /change standby-timeout-ac 0 | Out-Null
+  powercfg /change hibernate-timeout-ac 0 | Out-Null
+}
+
+Step 'Desktop shortcut "PromoSys Orders"'
+try {
+  $ws = New-Object -ComObject WScript.Shell
+  $lnk = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'PromoSys Orders.lnk'))
+  $lnk.TargetPath = Join-Path $DataPath 'Orders'
+  $lnk.Description = 'One folder per order: number - customer - order name - coordinator'
+  $lnk.Save()
+} catch { Write-Host "  (shortcut not made: $_)" }
 
 Step 'Starting'
 Start-ScheduledTask -TaskName $taskName
@@ -105,7 +157,8 @@ foreach ($ip in $ips) { Write-Host "     Address:  http://${ip}:$Port" -Foregrou
 Write-Host "     Key:      $($cfg.ApiKey)" -ForegroundColor Cyan
 Write-Host ''
 Write-Host '  Give this PC a fixed IP address in your router (DHCP reservation), so the address never changes.'
-Write-Host "  Status page: http://localhost:$Port"
-if (-not $BackupPath) { Write-Host '  No backup disk set: run again with -BackupPath E:\PromoSysBackup (a second disk or USB drive).' -ForegroundColor Yellow }
+Write-Host "  Status page: http://localhost:$Port      Order folders: $DataPath\Orders  (shortcut 'PromoSys Orders' on the desktop)"
+if ($BackupPath) { Write-Host "  Nightly backup copy: $BackupPath (at ${BackupHour}:00)" }
+if (-not $BackupPath) { Write-Host '  No backup disk found: run again with -BackupPath E:\PromoSysBackup (a second disk or USB drive).' -ForegroundColor Yellow }
 Write-Host ''
 Read-Host 'Press Enter to close'

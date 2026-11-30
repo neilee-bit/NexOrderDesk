@@ -21,6 +21,43 @@ public sealed class ServerStatus
     public bool BackupConfigured { get; set; }
     public DateTimeOffset? LastBackup { get; set; }
     public string LastBackupResult { get; set; } = "";
+    /// <summary>v0.3.1: where the readable order folders are, how many, and the network adapters (to wake the PC).</summary>
+    public string OrdersPath { get; set; } = "";
+    public int OrderFolders { get; set; }
+    public List<string> Macs { get; set; } = new();
+}
+
+/// <summary>Details the server uses to name an order's folder ("4455 - Customer - Order name - Coordinator").</summary>
+public sealed class ServerOrderInfo
+{
+    public string OrderNumber { get; set; } = "";
+    public string OrderName { get; set; } = "";
+    public string Customer { get; set; } = "";
+    public string CustomerNo { get; set; } = "";
+    public string Coordinator { get; set; } = "";
+    public string TypeName { get; set; } = "";
+    public string DeliveryDate { get; set; } = "";
+    public string OrderDate { get; set; } = "";
+    public string Status { get; set; } = "";
+}
+
+/// <summary>A file in an order's folder on the server.</summary>
+public sealed class ServerFile
+{
+    public string Name { get; set; } = "";
+    public string Bucket { get; set; } = "";
+    public string Path { get; set; } = "";
+    public long Size { get; set; }
+    public DateTime Modified { get; set; }
+    public string FileName => System.IO.Path.GetFileName(Name.Replace('\\', '/').Replace('/', System.IO.Path.DirectorySeparatorChar));
+    public string SizeText => Size >= 1048576 ? $"{Size / 1048576.0:0.0} MB" : $"{Math.Max(1, Size / 1024)} KB";
+    public string Kind => Bucket == "documents" ? "Order PDF" : "Attachment";
+}
+
+public sealed class ServerFolder
+{
+    public string? Folder { get; set; }
+    public List<ServerFile> Files { get; set; } = new();
 }
 
 /// <summary>
@@ -103,6 +140,71 @@ public sealed class CompanyServer : IDisposable
     public async Task DeleteOrderAsync(string orderId, CancellationToken ct = default)
     {
         using var res = await SendAsync(new HttpRequestMessage(HttpMethod.Delete, $"api/orders/{Uri.EscapeDataString(orderId)}"), ct).ConfigureAwait(false);
+    }
+
+    // ------------------------------------------------------------------ order folders (v0.3.1)
+    /// <summary>Order details for the readable folder name on the server (an older server answers 404: ignored).</summary>
+    public async Task PutOrderInfoAsync(string orderId, ServerOrderInfo info, CancellationToken ct = default)
+    {
+        using var res = await SendAsync(new HttpRequestMessage(HttpMethod.Put, $"api/orders/{Uri.EscapeDataString(orderId)}/info")
+        { Content = new StringContent(JsonSerializer.Serialize(info), Encoding.UTF8, "application/json") }, ct, allow404: true).ConfigureAwait(false);
+    }
+
+    /// <summary>Details of many orders at once (Admin: name every order folder); returns how many the server took.</summary>
+    public async Task<int> PutOrderInfosAsync(Dictionary<string, ServerOrderInfo> infos, CancellationToken ct = default)
+    {
+        using var res = await SendAsync(new HttpRequestMessage(HttpMethod.Post, "api/orders/info")
+        { Content = new StringContent(JsonSerializer.Serialize(infos), Encoding.UTF8, "application/json") }, ct, allow404: true).ConfigureAwait(false);
+        if (res.StatusCode == HttpStatusCode.NotFound) throw new CloudException("The company server is an older version - install PromoSys Server 0.3.1 or newer on the server PC.");
+        using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+        return doc.RootElement.TryGetProperty("updated", out var u) ? u.GetInt32() : 0;
+    }
+
+    /// <summary>The files in an order's folder on the server (empty for an older server).</summary>
+    public async Task<ServerFolder> OrderFilesAsync(string orderId, CancellationToken ct = default)
+    {
+        using var res = await SendAsync(new HttpRequestMessage(HttpMethod.Get, $"api/orders/{Uri.EscapeDataString(orderId)}/files"), ct, allow404: true).ConfigureAwait(false);
+        if (res.StatusCode == HttpStatusCode.NotFound) return new ServerFolder();
+        return JsonSerializer.Deserialize<ServerFolder>(await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false), Json) ?? new ServerFolder();
+    }
+
+    // ------------------------------------------------------------------ Wake-on-LAN
+    /// <summary>The "magic packet" that switches on a PC with this network adapter (6 x FF, then the MAC 16 times).</summary>
+    public static byte[]? MagicPacket(string mac)
+    {
+        var hex = new string((mac ?? "").Where(Uri.IsHexDigit).ToArray());
+        if (hex.Length != 12) return null;
+        var m = Enumerable.Range(0, 6).Select(i => Convert.ToByte(hex.Substring(i * 2, 2), 16)).ToArray();
+        var packet = new byte[102];
+        for (int i = 0; i < 6; i++) packet[i] = 0xFF;
+        for (int r = 0; r < 16; r++) Array.Copy(m, 0, packet, 6 + r * 6, 6);
+        return packet;
+    }
+
+    /// <summary>Sends the magic packet to the whole office network (and the server's subnet) on ports 7 and 9.</summary>
+    public static int Wake(IEnumerable<string> macs, string serverUrl)
+    {
+        int sent = 0;
+        var targets = new List<IPAddress> { IPAddress.Broadcast };
+        try
+        {
+            var host = new Uri(NormalizeUrl(serverUrl)).Host;
+            if (IPAddress.TryParse(host, out var ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+            {
+                var b = ip.GetAddressBytes(); b[3] = 255;
+                targets.Add(new IPAddress(b));
+            }
+        }
+        catch { }
+        using var udp = new System.Net.Sockets.UdpClient { EnableBroadcast = true };
+        foreach (var mac in macs)
+        {
+            if (MagicPacket(mac) is not { } p) continue;
+            foreach (var t in targets)
+                foreach (var port in new[] { 9, 7 })
+                    try { udp.Send(p, p.Length, new IPEndPoint(t, port)); sent++; } catch { }
+        }
+        return sent;
     }
 
     // ------------------------------------------------------------------ archive

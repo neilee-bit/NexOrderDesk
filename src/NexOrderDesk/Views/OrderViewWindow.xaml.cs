@@ -54,6 +54,7 @@ public partial class OrderViewWindow : Window
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         ShowFacts(_row);
+        _ = LoadServerFilesAsync();
         try
         {
             // the newest PDF: online documents (orders online), or the archive record (old orders on the company server)
@@ -89,8 +90,56 @@ public partial class OrderViewWindow : Window
         }
     }
 
+    /// <summary>The order's folder on the PromoSys Server: every PDF version and attachment, one click to open.</summary>
+    private async Task LoadServerFilesAsync()
+    {
+        if (FileStore.Server is not { } srv || !Guid.TryParse(_row.Id, out _)) return;
+        try
+        {
+            var folder = await srv.OrderFilesAsync(_row.Id);
+            if (folder.Files.Count == 0 && folder.Folder == null) return;
+            FilesTitle.Visibility = Visibility.Visible;
+            if (!string.IsNullOrEmpty(folder.Folder))
+            {
+                FolderText.Text = "Server folder: " + folder.Folder.Replace('/', '\\');
+                FolderText.Visibility = Visibility.Visible;
+            }
+            FilesList.ItemsSource = folder.Files;
+        }
+        catch (CloudException) { }
+    }
+
+    private async void OnOpenFile(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not ServerFile f || FileStore.Server is not { } srv) return;
+        try
+        {
+            var bytes = await srv.GetFileAsync(f.Bucket, f.Path);
+            if (bytes == null) { MessageBox.Show(this, "The file is no longer on the server.", AppInfo.ProductName); return; }
+            var dir = Path.Combine(Path.GetTempPath(), "PromoSys", "view", Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, f.FileName.Length > 0 ? f.FileName : "file");
+            await File.WriteAllBytesAsync(file, bytes);
+            if (file.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                _pdfFile = file; ExternalButton.IsEnabled = true;
+                await ShowPdfAsync(file);
+            }
+            else SheetOutput.OpenFile(file);
+        }
+        catch (Exception ex) when (ex is CloudException or IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, "The file could not be opened: " + ex.Message, AppInfo.ProductName);
+        }
+    }
+
     private async Task ShowPdfAsync(string file)
     {
+        if (_web?.CoreWebView2 != null)
+        {
+            _web.CoreWebView2.Navigate(new Uri(file).AbsoluteUri);
+            return;
+        }
         try
         {
             var dataDir = Path.Combine(AppInfo.DataDir, "WebView2");

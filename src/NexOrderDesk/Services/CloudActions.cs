@@ -53,8 +53,17 @@ public sealed class CloudActions : ICloudActions
         finally { o.IsCloudBusy = false; }
     }
 
+    /// <summary>Order details for the company server's readable order folder ("4455 - Customer - Order name - Coordinator").</summary>
+    internal static ServerOrderInfo ServerInfo(OrderHeader h, string status) => new()
+    {
+        OrderNumber = h.OrderNumber.Trim(), OrderName = h.OrderName.Trim(), Customer = h.Customer.Trim(), CustomerNo = h.CustomerNumber.Trim(),
+        Coordinator = h.Coordinator.Trim(), TypeName = h.OrderTypeName.Replace(" Order", "", StringComparison.OrdinalIgnoreCase),
+        DeliveryDate = h.DeliveryDate?.ToString("yyyy-MM-dd") ?? "", Status = status,
+    };
+
     private static async Task UploadAttachmentsAsync(OrderViewModel o)
     {
+        if (FileStore.UseServer && o.CloudId != null) await FileStore.SendOrderInfoAsync(o.CloudId, ServerInfo(o.Header(), "submitted"));
         foreach (var a in o.Attachments.Where(a => a.StoragePath == null && a.LocalPath != null).ToList())
         {
             var bytes = await File.ReadAllBytesAsync(a.LocalPath!);
@@ -186,6 +195,7 @@ public sealed class CloudActions : ICloudActions
         o.IsCloudBusy = true;
         try
         {
+            o.CloudId ??= Guid.NewGuid().ToString();          // the PDF is filed under the order id (company server folder)
             var (pdfPath, fileName) = await UploadPdfAsync(o, o.LastPdfPath);
             var sheet = o.CaptureSheet(AssetStore.Register);
             await AssetStore.UploadAsync(sheet.ImageHashes());
@@ -227,6 +237,7 @@ public sealed class CloudActions : ICloudActions
         if (local == null) throw new CloudException("The PDF could not be made.");
         var bytes = await File.ReadAllBytesAsync(local);
         var fileName = Path.GetFileName(local);
+        if (FileStore.UseServer && o.CloudId != null) await FileStore.SendOrderInfoAsync(o.CloudId, ServerInfo(o.Header(), "approved"));
         var remote = $"orders/{o.CloudId}/{DateTime.Now:yyyyMMdd-HHmmss}_{StorageSafe(fileName)}";
         var stored = await FileStore.SaveAsync("documents", remote, bytes, "application/pdf");
         return (stored, fileName);

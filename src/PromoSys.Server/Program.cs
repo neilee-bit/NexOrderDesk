@@ -27,11 +27,13 @@ if (!string.IsNullOrWhiteSpace(cfg.BackupPath) &&
 
 var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.3.0";
 var log = new Log(cfg);
-var store = new Storage(cfg);
+var store = new Storage(cfg, log);
+try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.AboveNormal; } catch { }
 log.Write($"PromoSys Server {version} starting - data {cfg.DataPath}, port {cfg.Port}, config {configPath}");
 var sw = System.Diagnostics.Stopwatch.StartNew();
-store.BuildIndex();
-log.Write($"archive: {store.ArchiveCount} orders indexed in {sw.ElapsedMilliseconds} ms");
+var (movedFiles, newFolders) = store.Prepare();
+log.Write($"archive: {store.ArchiveCount} orders indexed, {store.Folders.Count} order folders in {store.Folders.Root}" +
+          (movedFiles + newFolders > 0 ? $" ({movedFiles} files moved into order folders, {newFolders} folders made)" : "") + $" - {sw.ElapsedMilliseconds} ms");
 
 var builder = WebApplication.CreateSlimBuilder(args);
 builder.Logging.ClearProviders();
@@ -80,7 +82,8 @@ object Status()
     var (files, bytes) = store.FileStats();
     return new
     {
-        ok = true, name = cfg.Name, version, machine = Environment.MachineName, dataPath = cfg.DataPath,
+        ok = true, name = cfg.Name, version, machine = Environment.MachineName, dataPath = cfg.DataPath, ordersPath = store.Folders.Root,
+        orderFolders = store.Folders.Count, macs = Macs(),
         freeBytes = free, totalBytes = total, files, fileBytes = bytes, archived = store.ArchiveCount,
         backupConfigured = backup.Configured, lastBackup = backup.LastRun, lastBackupResult = backup.LastResult,
         startedAt = started, time = DateTimeOffset.Now,
@@ -90,17 +93,27 @@ object Status()
 app.MapGet("/api/ping", () => Results.Json(Status(), json));
 
 // ---- files:  PUT / GET / HEAD / DELETE  /api/files/{bucket}/{path...}
+//      order files (attachments/<id>/…, documents/orders/<id>/…) are kept in the readable order folders (OrderFolders)
 app.MapPut("/api/files/{bucket}/{**path}", async (string bucket, string path, HttpRequest req, CancellationToken ct) =>
 {
     var full = store.FilePath(bucket, path);
     if (full == null) return Results.BadRequest("Bad file name.");
-    await Storage.WriteAtomicAsync(full, req.Body, (long)cfg.MaxFileMb * 1024 * 1024, ct);
-    return Results.Json(new { path = $"{bucket}/{Storage.Clean(path)}", size = new FileInfo(full).Length }, json);
+    var clean = Storage.Clean(path)!;
+    long max = (long)cfg.MaxFileMb * 1024 * 1024;
+    if (OrderFolders.IsOrderPath(bucket, clean, out var orderId))
+    {
+        var (_, size) = await store.Folders.PutAsync(orderId, bucket, clean, req.Body, max, ct);
+        if (File.Exists(full)) try { File.Delete(full); } catch { }            // an older copy in the v0.3.0 place
+        return Results.Json(new { path = $"{bucket}/{clean}", size }, json);
+    }
+    await Storage.WriteAtomicAsync(full, req.Body, max, ct);
+    return Results.Json(new { path = $"{bucket}/{clean}", size = new FileInfo(full).Length }, json);
 });
 app.MapMethods("/api/files/{bucket}/{**path}", new[] { "GET", "HEAD" }, (string bucket, string path) =>
 {
     var full = store.FilePath(bucket, path);
     if (full == null) return Results.BadRequest("Bad file name.");
+    full = store.Folders.Resolve(bucket, Storage.Clean(path)!) ?? full;
     if (!File.Exists(full)) return Results.NotFound();
     if (!types.TryGetContentType(full, out var type)) type = "application/octet-stream";
     return Results.File(full, type, enableRangeProcessing: true);
@@ -109,7 +122,9 @@ app.MapDelete("/api/files/{bucket}/{**path}", (string bucket, string path) =>
 {
     var full = store.FilePath(bucket, path);
     if (full == null) return Results.BadRequest("Bad file name.");
-    if (File.Exists(full)) { File.Delete(full); log.Write($"deleted file {bucket}/{path}"); }
+    bool done = store.Folders.Delete(bucket, Storage.Clean(path)!);
+    if (File.Exists(full)) { File.Delete(full); done = true; }
+    if (done) log.Write($"deleted file {bucket}/{path}");
     return Results.Ok();
 });
 
@@ -120,6 +135,26 @@ app.MapDelete("/api/orders/{id}", (string id) =>
     log.Write($"deleted order {id}: {n} files");
     return Results.Json(new { removed = n }, json);
 });
+
+// ---- order details for the readable folder names, and the files of an order
+app.MapPut("/api/orders/{id}/info", async (string id, HttpRequest req, CancellationToken ct) =>
+{
+    if (!Guid.TryParse(id, out _)) return Results.BadRequest("Bad order id.");
+    var info = await JsonSerializer.DeserializeAsync<OrderInfo>(req.Body, ServerConfig.Json, ct);
+    if (info == null) return Results.BadRequest("No details.");
+    store.Folders.SetInfo(id, info);
+    return Results.Json(new { folder = store.Folders.FolderOf(Guid.Parse(id).ToString()) }, json);
+});
+app.MapPost("/api/orders/info", async (HttpRequest req, CancellationToken ct) =>
+{
+    var list = await JsonSerializer.DeserializeAsync<Dictionary<string, OrderInfo>>(req.Body, ServerConfig.Json, ct) ?? new();
+    int n = 0;
+    foreach (var (id, info) in list) if (Guid.TryParse(id, out _) && info != null) { store.Folders.SetInfo(id, info); n++; }
+    log.Write($"order details for {n} orders");
+    return Results.Json(new { updated = n, folders = store.Folders.Count }, json);
+});
+app.MapGet("/api/orders/{id}/files", (string id) =>
+    Results.Json(new { folder = Guid.TryParse(id, out var g) ? store.Folders.FolderOf(g.ToString()) : null, files = store.Folders.List(id) }, json));
 
 // ---- archive (searchable order history)
 app.MapPut("/api/archive/{id}", async (string id, HttpRequest req, CancellationToken ct) =>
@@ -160,6 +195,7 @@ app.MapGet("/", () =>
         <div class="card"><table>
         <tr><td>Connect PromoSys to</td><td><b>http://{{string.Join(" or http://", LocalIps())}}:{{cfg.Port}}</b></td></tr>
         <tr><td>Data folder</td><td>{{WebUtility.HtmlEncode(cfg.DataPath)}}</td></tr>
+        <tr><td>Order folders</td><td>{{store.Folders.Count}} in {{WebUtility.HtmlEncode(store.Folders.Root)}}</td></tr>
         <tr><td>Free disk space</td><td>{{Gb(free)}} of {{Gb(total)}}</td></tr>
         <tr><td>Orders in the archive</td><td>{{store.ArchiveCount}}</td></tr>
         <tr><td>Backup copy</td><td>{{(backup.Configured ? WebUtility.HtmlEncode(cfg.BackupPath) : "<span style='color:#f6c343'>not set - add BackupPath in server.json</span>")}}</td></tr>
@@ -171,6 +207,21 @@ app.MapGet("/", () =>
 
 log.Write($"listening on http://{string.Join(", http://", LocalIps())}:{cfg.Port}");
 app.Run();
+
+// MAC addresses of the wired / wireless adapters: the apps keep them to wake this PC (Wake-on-LAN) when it is off
+static List<string> Macs()
+{
+    try
+    {
+        return System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.NetworkInterfaceType is System.Net.NetworkInformation.NetworkInterfaceType.Ethernet
+                        or System.Net.NetworkInformation.NetworkInterfaceType.GigabitEthernet or System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211
+                     && n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up)
+            .Select(n => string.Join("-", n.GetPhysicalAddress().GetAddressBytes().Select(b => b.ToString("X2"))))
+            .Where(m => m.Length == 17 && m != "00-00-00-00-00-00").Distinct().ToList();
+    }
+    catch { return new(); }
+}
 
 static IEnumerable<string> LocalIps()
 {

@@ -24,6 +24,22 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- v0.3.1: everything in the order's folder on the company server -->
+            <TextBlock x:Name="FilesTitle" Text="FILES ON THE SERVER" Style="{StaticResource ShellLabel}" Margin="0,8,0,2" Visibility="Collapsed"/>
+            <TextBlock x:Name="FolderText" FontSize="10.5" Foreground="#9A9A9A" TextWrapping="Wrap" Margin="0,0,0,6" Visibility="Collapsed"/>
+            <ItemsControl x:Name="FilesList">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Style="{StaticResource ShellButton}" Click="OnOpenFile" Tag="{Binding}" HorizontalContentAlignment="Left" Padding="10,6" Margin="0,0,0,5"
+                          ToolTip="{Binding Name}">
+                    <StackPanel>
+                      <TextBlock Text="{Binding FileName}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock FontSize="10.5" Foreground="#A8A8A8"><Run Text="{Binding Kind, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding SizeText, Mode=OneWay}"/></TextBlock>
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
         </ScrollViewer>
       </DockPanel>

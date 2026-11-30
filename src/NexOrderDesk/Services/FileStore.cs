@@ -101,7 +101,13 @@ public static class FileStore
                 try
                 {
                     var data = await File.ReadAllBytesAsync(f).ConfigureAwait(false);
-                    if (bucket == "_archive")
+                    if (bucket == "_info")
+                    {
+                        var id = System.IO.Path.GetFileNameWithoutExtension(path);
+                        if (UseServer && System.Text.Json.JsonSerializer.Deserialize<ServerOrderInfo>(data) is { } info)
+                            await _server!.PutOrderInfoAsync(id, info).ConfigureAwait(false);
+                    }
+                    else if (bucket == "_archive")
                     {
                         var id = System.IO.Path.GetFileNameWithoutExtension(path);
                         if (UseServer) await _server!.PutArchiveAsync(id, System.Text.Encoding.UTF8.GetString(data)).ConfigureAwait(false);
@@ -110,13 +116,64 @@ public static class FileStore
                     else await WriteCompanyAsync(bucket, path, data, "application/octet-stream").ConfigureAwait(false);
                     File.Delete(f);
                 }
-                catch (CloudException ex) when (ex.IsOffline) { break; }          // still unreachable: try again later
+                catch (CloudException ex) when (ex.IsOffline) { TryWakeServer(); break; }          // still unreachable: try again later
                 catch (IOException) { break; }
                 catch (UnauthorizedAccessException) { break; }
             }
         }
         finally { FlushGate.Release(); }
         return OutboxCount;
+    }
+
+    // ------------------------------------------------------------------ server state, order folders, Wake-on-LAN (v0.3.1)
+    /// <summary>null = not checked yet / no server; true = answered at the last check.</summary>
+    public static bool? ServerOnline { get; private set; }
+    public static ServerStatus? LastStatus { get; private set; }
+    private static DateTime _lastWake = DateTime.MinValue;
+    private static string WakeFile => System.IO.Path.Combine(AppInfo.DataDir, "server-wake.txt");
+
+    /// <summary>Pings the PromoSys Server (every minute from the main window); remembers its network adapters; wakes it when it does not answer.</summary>
+    public static async Task<bool?> CheckServerAsync()
+    {
+        if (!UseServer || _server == null) { ServerOnline = null; return null; }
+        try
+        {
+            var st = await _server.PingAsync().ConfigureAwait(false);
+            LastStatus = st; ServerOnline = true;
+            if (st.Macs.Count > 0) try { WriteAtomicText(WakeFile, Config.Url + "\n" + string.Join("\n", st.Macs)); } catch { }
+        }
+        catch (CloudException ex) when (ex.IsOffline) { ServerOnline = false; TryWakeServer(); }
+        catch (CloudException) { ServerOnline = false; }
+        return ServerOnline;
+    }
+
+    /// <summary>Sends Wake-on-LAN to the server PC (at most every 3 minutes) - it switches on when it was shut down or sleeps.</summary>
+    public static void TryWakeServer()
+    {
+        if (!UseServer || DateTime.UtcNow - _lastWake < TimeSpan.FromMinutes(3)) return;
+        _lastWake = DateTime.UtcNow;
+        try
+        {
+            if (!File.Exists(WakeFile)) return;
+            var lines = File.ReadAllLines(WakeFile);
+            if (lines.Length < 2) return;
+            CompanyServer.Wake(lines.Skip(1), Config.Url);
+        }
+        catch { }
+    }
+
+    /// <summary>Tells the server the order details, so its folder is named "4455 - Customer - Order name - Coordinator".
+    /// Waits in the outbox when the server is off.</summary>
+    public static async Task SendOrderInfoAsync(string orderId, ServerOrderInfo info)
+    {
+        if (!UseServer || _server == null || !Guid.TryParse(orderId, out _)) return;
+        try { await _server.PutOrderInfoAsync(orderId, info).ConfigureAwait(false); }
+        catch (CloudException ex) when (ex.IsOffline)
+        {
+            TryWakeServer();
+            try { ToOutbox("_info", orderId + ".json", System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(info)); } catch { }
+        }
+        catch (CloudException) { }
     }
 
     /// <summary>Keeps a file / archive record on this PC until the company storage can be reached.</summary>
@@ -132,8 +189,9 @@ public static class FileStore
             {
                 using var s = new CompanyServer(c.Url, c.Key);
                 var st = await s.PingAsync().ConfigureAwait(false);
+                if (st.Macs.Count > 0) try { WriteAtomicText(WakeFile, CompanyServer.NormalizeUrl(c.Url) + "\n" + string.Join("\n", st.Macs)); } catch { }
                 return (true, $"Connected to PromoSys Server \"{st.Name}\" (version {st.Version}): {st.FreeBytes / 1073741824.0:0.0} GB free, " +
-                              $"{st.Archived} orders in the archive. " +
+                              $"{st.Archived} orders in the archive" + (st.OrdersPath.Length > 0 ? $", {st.OrderFolders} order folders in {st.OrdersPath}. " : ". ") +
                               (st.BackupConfigured ? "Backup: " + st.LastBackupResult : "No backup disk set on the server yet."));
             }
             catch (CloudException ex) { return (false, ex.Message); }
@@ -185,6 +243,7 @@ public static class FileStore
             }
             catch (CloudException ex) when (ex.IsOffline)
             {
+                TryWakeServer();
                 if (data.Length <= OnlineFallbackMax && AppSession.IsOnline)
                 {
                     Fallback?.Invoke("The company server was not reachable - a small file was saved online instead (Admin can move it later).");

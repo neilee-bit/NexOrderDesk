@@ -8,7 +8,7 @@ public sealed class ServerConfig
     /// <summary>TCP port the PromoSys apps connect to (http://SERVER-IP:PORT).</summary>
     public int Port { get; set; } = 8765;
     /// <summary>Where order files, the archive and backups of online data are kept.</summary>
-    public string DataPath { get; set; } = @"C:\PromoSysData";
+    public string DataPath { get; set; } = DefaultDataPath();
     /// <summary>Second disk / USB drive for the nightly backup copy ("" = no backup copy).</summary>
     public string BackupPath { get; set; } = "";
     /// <summary>Hour of the nightly backup (0-23, local time).</summary>
@@ -21,6 +21,14 @@ public sealed class ServerConfig
     public int MaxFileMb { get; set; } = 200;
     /// <summary>Name shown in the apps.</summary>
     public string Name { get; set; } = Environment.MachineName;
+
+    /// <summary>D:\PromoSysData (the data disk); C:\PromoSysData only when the PC has no fixed D: drive.</summary>
+    public static string DefaultDataPath()
+    {
+        if (!OperatingSystem.IsWindows()) return Path.Combine(AppContext.BaseDirectory, "PromoSysData");
+        try { var d = new DriveInfo("D"); if (d.IsReady && d.DriveType == DriveType.Fixed) return @"D:\PromoSysData"; } catch { }
+        return @"C:\PromoSysData";
+    }
 
     public static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 

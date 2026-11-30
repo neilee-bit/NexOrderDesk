@@ -608,8 +608,16 @@ public class MainViewModel : ObservableObject
                 if (FinanceOrder is { } fo && FinanceQueue.All(q => q.Id != fo.CloudId) && fo.ShowFinanceTools)
                     fo.FinanceStatus = "";                               // checked / changed elsewhere meanwhile: no buttons
             }
+            // the company server: answering? (wakes it with Wake-on-LAN when not)
+            if (FileStore.UseServer && (_tick % 6 == 1 || FileStore.ServerOnline == false && _tick % 3 == 0))
+            {
+                var before = FileStore.ServerOnline;
+                await FileStore.CheckServerAsync();
+                if (before == true && FileStore.ServerOnline == false)
+                    Toast("Company server", "The company server is not answering - files wait on this PC and are sent when it is back. Trying to switch it on…", StatusBrushes.Amber);
+            }
             // files that waited on this PC for the company server
-            if (_tick % 3 == 0 && FileStore.OutboxCount > 0)
+            if (_tick % 3 == 0 && FileStore.OutboxCount > 0 && FileStore.ServerOnline != false)
             {
                 int left = await FileStore.FlushOutboxAsync();
                 if (left == 0) Toast("Company server", "All waiting files were sent to the company server.", StatusBrushes.Green);
@@ -648,7 +656,9 @@ public class MainViewModel : ObservableObject
                          nameof(FinanceCount), nameof(HasFinanceQueue) })
                 OnPropertyChanged(n);
             var waiting = FileStore.OutboxCount;
-            SyncText = "Synced " + DateTime.Now.ToString("HH:mm") + (waiting > 0 ? $" · {waiting} file(s) waiting for the server" : "");
+            SyncText = "Synced " + DateTime.Now.ToString("HH:mm")
+                       + (FileStore.ServerOnline == true ? " · Server ✓" : FileStore.ServerOnline == false ? " · Server offline" : "")
+                       + (waiting > 0 ? $" · {waiting} file(s) waiting for the server" : "");
         }
         catch (CloudException ex)
         {

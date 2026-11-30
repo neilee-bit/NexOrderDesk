@@ -91,6 +91,7 @@ public sealed partial class AdminViewModel
         ImportOldPdfsCommand = new RelayCommand(async _ => await ImportOldPdfsAsync(), _ => !_busy && FileStore.UseCompany);
         MoveOnlineFilesCommand = new RelayCommand(async _ => await MoveOnlineFilesAsync(), _ => !_busy && FileStore.UseCompany);
         ArchiveOldCommand = new RelayCommand(async _ => await ArchiveOldOrdersAsync(), _ => !_busy && FileStore.UseCompany);
+        NameFoldersCommand = new RelayCommand(async _ => await NameOrderFoldersAsync(), _ => !_busy && FileStore.UseServer);
         UsageCommand = new RelayCommand(async _ => await LoadUsageAsync());
         PublishOptionsCommand = new RelayCommand(async _ => await PublishOptionsAsync(), _ => !_busy);
         ImportAndPublishCommand = new RelayCommand(async _ => await ImportAndPublishAsync(), _ => !_busy);
@@ -98,6 +99,7 @@ public sealed partial class AdminViewModel
     }
     public ICommand MoveOnlineFilesCommand { get; private set; } = null!;
     public ICommand ArchiveOldCommand { get; private set; } = null!;
+    public ICommand NameFoldersCommand { get; private set; } = null!;
     public ICommand UsageCommand { get; private set; } = null!;
 
     private async Task LoadExtrasAsync()
@@ -432,6 +434,37 @@ public sealed partial class AdminViewModel
         catch (CloudException ex) { StorageStatus = $"⚠  {ex.Message} ({moved} moved so far - run it again to continue)."; }
         finally { IsBusy = false; }
         await LoadUsageAsync();
+    }
+
+    /// <summary>Sends the details of every order to the PromoSys Server, which makes / renames a readable folder for each one:
+    /// Orders\yyyy-MM\"4455 - Customer - Order name - Coordinator" with its PDFs, attachments and "Order details.txt".</summary>
+    private async Task NameOrderFoldersAsync()
+    {
+        if (FileStore.Server is not { } srv) { StorageStatus = "Set up the PromoSys Server first."; return; }
+        IsBusy = true;
+        int sent = 0;
+        try
+        {
+            for (int offset = 0; ; offset += 500)
+            {
+                StorageStatus = $"Naming order folders on the server: {sent} orders…";
+                var page = await PromoApi.Instance.AllOrdersPageAsync(offset);
+                if (page.Count == 0) break;
+                var infos = page.Where(r => Guid.TryParse(r.Id, out _)).ToDictionary(r => r.Id, r => new ServerOrderInfo
+                {
+                    OrderNumber = r.OrderNumber, OrderName = r.OrderName, Customer = r.Customer, CustomerNo = r.CustomerNumber, Coordinator = r.Coordinator,
+                    TypeName = r.OrderTypeName.Replace(" Order", "", StringComparison.OrdinalIgnoreCase), DeliveryDate = r.DeliveryDateText ?? "",
+                    OrderDate = (r.ApprovedAt ?? r.CreatedAt).ToString("o"),
+                    Status = r.ProductionStatus == "completed" ? "completed" : r.Status,
+                });
+                sent += await srv.PutOrderInfosAsync(infos);
+                if (page.Count < 500) break;
+            }
+            var st = await srv.PingAsync();
+            StorageStatus = $"✔  {sent} orders named on the server - {st.OrderFolders} order folders in {st.OrdersPath}.";
+        }
+        catch (CloudException ex) { StorageStatus = $"⚠  {ex.Message} ({sent} orders done - run it again to continue)."; }
+        finally { IsBusy = false; }
     }
 
     /// <summary>Completed orders older than N months: the full sheet stays on the company server only.</summary>

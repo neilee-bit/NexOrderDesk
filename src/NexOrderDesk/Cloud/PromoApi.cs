@@ -91,6 +91,11 @@ public sealed class PromoApi
         Client.GetAsync<List<OrderRow>>($"orders?select=*&status=eq.approved&production_status=eq.completed&sheet->archived=is.null" +
             $"&approved_at=lt.{Q(before.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture))}&order=approved_at.asc&limit={limit}", ct);
 
+    /// <summary>Every sent order (not drafts), oldest first, a page at a time (Admin: name the order folders on the server).</summary>
+    public Task<List<OrderRow>> AllOrdersPageAsync(int offset, int limit = 500, CancellationToken ct = default) =>
+        Client.GetAsync<List<OrderRow>>($"orders?select=id,order_number,order_name,customer,customer_number,coordinator,delivery_date,order_type_name,status," +
+            $"production_status,created_at,approved_at&status=neq.draft&order=created_at.asc&offset={offset}&limit={limit}", ct);
+
     /// <summary>Approved orders (Order Progress, Approved Orders), newest approval first.</summary>
     /// <param name="changedSince">Only orders changed after this time (incremental refresh), or null for all.</param>
     public Task<List<OrderRow>> ApprovedAsync(int limit = 1000, DateTimeOffset? changedSince = null, CancellationToken ct = default) =>
