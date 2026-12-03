@@ -5,12 +5,12 @@ using NexOrderDesk.ViewModels;
 namespace NexOrderDesk.Views.Sections;
 
 /// <summary>
-/// Advance payment sheet (Marketing). Pictures dropped on the workspace become movable pictures (handled by the workspace);
+/// v0.4 PAYS sheet (Marketing). Pictures dropped on the workspace become movable pictures (handled by the workspace);
 /// any other file - PDFs, documents, receipts - dropped anywhere on the sheet becomes an attachment.
 /// </summary>
-public partial class AdvanceSheetView : UserControl
+public partial class PaysSheetView : UserControl
 {
-    public AdvanceSheetView() { InitializeComponent(); }
+    public PaysSheetView() { InitializeComponent(); }
 
     private OrderViewModel? Order => DataContext as OrderViewModel;
 

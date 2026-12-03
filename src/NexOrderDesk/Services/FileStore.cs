@@ -275,8 +275,52 @@ public static class FileStore
         catch (Exception ex) when (ex is CloudException or IOException or UnauthorizedAccessException) { return null; }
     }
 
-    /// <summary>Reads a file by its reference (company storage or online).</summary>
+    // ------------------------------------------------------------------ v0.4 local read cache
+    // Stored files never change under the same reference (every upload gets a new name), so a copy on this PC can be
+    // reused: old PDFs, payment slips and attachments open at once the second time. Kept below ~400 MB (oldest out first).
+    private static string CacheDir => System.IO.Path.Combine(AppInfo.DataDir, "cache");
+    private const long CacheMax = 400L * 1024 * 1024;
+    private static int _cacheWrites;
+
+    private static string CachePath(string bucket, string reference)
+    {
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(bucket + "|" + reference)));
+        return System.IO.Path.Combine(CacheDir, hash[..2], hash + System.IO.Path.GetExtension(reference.Split('?')[0]));
+    }
+
+    private static void ToCache(string file, byte[] data)
+    {
+        try
+        {
+            if (data.Length > 50 * 1024 * 1024) return;
+            WriteAtomic(file, data);
+            if (++_cacheWrites % 25 != 1) return;
+            var files = new DirectoryInfo(CacheDir).EnumerateFiles("*", SearchOption.AllDirectories).OrderByDescending(f => f.LastAccessTimeUtc).ToList();
+            long total = 0;
+            foreach (var f in files) { total += f.Length; if (total > CacheMax) try { f.Delete(); } catch { } }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Reads a file by its reference (company storage or online) - from this PC's cache when it was opened before.</summary>
     public static async Task<byte[]> LoadAsync(string bucket, string reference)
+    {
+        var cached = CachePath(bucket, reference);
+        try
+        {
+            if (File.Exists(cached))
+            {
+                File.SetLastAccessTimeUtc(cached, DateTime.UtcNow);
+                return await File.ReadAllBytesAsync(cached).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        var data = await LoadUncachedAsync(bucket, reference).ConfigureAwait(false);
+        ToCache(cached, data);
+        return data;
+    }
+
+    private static async Task<byte[]> LoadUncachedAsync(string bucket, string reference)
     {
         if (IsLan(reference))
         {
@@ -299,6 +343,7 @@ public static class FileStore
     /// <summary>Removes a stored file (Admin deleting an order). Missing files are fine.</summary>
     public static async Task DeleteAsync(string bucket, string reference)
     {
+        try { File.Delete(CachePath(bucket, reference)); } catch { }
         if (IsLan(reference))
         {
             var (b, rel) = SplitLan(reference, bucket);

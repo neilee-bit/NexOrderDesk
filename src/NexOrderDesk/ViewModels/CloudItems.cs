@@ -106,6 +106,31 @@ public sealed class CloudOrderItem : ObservableObject
     public bool HasPdf => !string.IsNullOrEmpty(Row.PdfPath);
     /// <summary>A new message from the Order Clerk (approved / declined) not opened yet.</summary>
     public bool HasUnread { get => _unread; set => Set(ref _unread, value); }
+
+    // ---- v0.4 Marketing history: the three checks of a submitted order
+    public string CustomerText => Row.Customer.Length > 0 ? Row.Customer : "-";
+    public string FinanceState => Row.FinanceStatus switch
+    {
+        "approved" => "FIN. OK", "rejected" => "FIN. REJECTED", "pending" when Row.Status == "submitted" => "AT FINANCE", _ => ""
+    };
+    public Brush FinanceStateBrush => Row.FinanceStatus switch { "approved" => StatusBrushes.Green, "rejected" => StatusBrushes.Red, _ => StatusBrushes.Amber };
+    public bool HasFinanceState => FinanceState.Length > 0;
+    public string ClerkState => Row.Status switch
+    {
+        "approved" => "APPROVED", "declined" when !Row.DeclineReason.StartsWith("Finance:") => "DECLINED",
+        "submitted" when Row.FinanceStatus != "pending" => "AT ORDER CLERK", _ => ""
+    };
+    public Brush ClerkStateBrush => Row.Status switch { "approved" => StatusBrushes.Green, "declined" => StatusBrushes.Red, _ => StatusBrushes.Amber };
+    public bool HasClerkState => ClerkState.Length > 0;
+    private OrderFinance? _pay;
+    /// <summary>Payment summary (loaded separately for Marketing's lists).</summary>
+    public OrderFinance? Pay { get => _pay; set { if (Set(ref _pay, value)) { OnPropertyChanged(nameof(PayState)); OnPropertyChanged(nameof(HasPayState)); OnPropertyChanged(nameof(PayStateBrush)); } } }
+    public string PayState => _pay == null || _pay.Total <= 0 ? "" : _pay.PayStatus == "full" ? "FULL PAID"
+        : "PAY. PENDING " + Money.Text(Math.Max(0, _pay.Total - _pay.Paid));
+    public Brush PayStateBrush => _pay?.PayStatus == "full" ? StatusBrushes.Green : StatusBrushes.Amber;
+    public bool HasPayState => PayState.Length > 0;
+    public bool IsDraft => Row.Status == "draft";
+    public string ResubmitText => Row.SubmitCount > 1 ? $"sent {Row.SubmitCount}x" : "";
 }
 
 /// <summary>One of the 8 small progress segments on a dashboard row.</summary>

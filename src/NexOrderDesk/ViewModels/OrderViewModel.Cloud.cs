@@ -34,6 +34,10 @@ public interface ICloudActions
     Task OpenAttachmentAsync(AttachmentItem a);
     /// <summary>Finance Checking: FIN. OK (to the Order Clerk) or reject (back to Marketing with the reason).</summary>
     Task FinanceReviewAsync(OrderViewModel o, bool ok);
+    /// <summary>v0.4 PAYS: the payments of the order (advance / full, slips, Finance verification).</summary>
+    Task OpenPaymentsAsync(OrderViewModel o);
+    /// <summary>v0.4 Marketing: save online as a draft (not sent).</summary>
+    Task SaveDraftAsync(OrderViewModel o, bool quiet);
 }
 
 /// <summary>A file on the advance payment sheet: already online (StoragePath) or waiting to be sent with Submit (LocalPath).</summary>
@@ -135,7 +139,7 @@ public partial class OrderViewModel
         }
     }
     public bool IsFrontSide => !_isBack && !_isAdvance;
-    public string AdvanceText => _isAdvance ? "←  Sheet" : "$  Advance";
+    public string AdvanceText => _isAdvance ? "←  Sheet" : "PAYS";
 
     // ---- what the sheet shows
     /// <summary>v0.2: Marketing fills the header too (delivery date, order name, customer, phone, coordinator) - only the
@@ -187,7 +191,8 @@ public partial class OrderViewModel
                      nameof(ModeBadge), nameof(HasModeBadge), nameof(SubmittedByText), nameof(ShowShareConfirmation), nameof(OrderNumberLocked),
                      nameof(IsFinanceReview), nameof(UsesMarketingHeader), nameof(NumberColumnWidth), nameof(CustomerNoColumnWidth),
                      nameof(ShowOrderNumberCard), nameof(ShowCustomerNoCard), nameof(ShowCustomerNoHint), nameof(ShowLastOrder),
-                     nameof(ShowFinanceTools), nameof(FinanceOk), nameof(FinanceStatus) })
+                     nameof(ShowFinanceTools), nameof(FinanceOk), nameof(FinanceStatus), nameof(CanUsePayments), nameof(ShowSaveDraft),
+                     nameof(ShowDeclineBanner), nameof(DeclinedByText) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();
     }
@@ -195,12 +200,30 @@ public partial class OrderViewModel
     partial void OnEditableChanged()
     {
         OnPropertyChanged(nameof(ShowPrintPdf)); OnPropertyChanged(nameof(FinanceEditable)); OnPropertyChanged(nameof(FinanceReadOnly));
-        OnPropertyChanged(nameof(ShowShareConfirmation));
+        OnPropertyChanged(nameof(ShowShareConfirmation)); OnPropertyChanged(nameof(ShowSaveDraft)); OnPropertyChanged(nameof(ShowDeclineBanner)); OnPropertyChanged(nameof(NumberSuggested));
+        RaiseImageLayout();
     }
 
     partial void OnOrderNumberChanged()
     {
         OnPropertyChanged(nameof(TabTitle)); OnPropertyChanged(nameof(ShowShareConfirmation));
+        if (_numberSuggested && OrderNumber.Trim() != _suggestedNumber) { _numberSuggested = false; OnPropertyChanged(nameof(NumberSuggested)); }
+    }
+
+    // ---- v0.4 order number suggestion (Order Clerk confirms it)
+    private bool _numberSuggested;
+    private string _suggestedNumber = "";
+    /// <summary>True while the order number is the suggested next one (the Order Clerk has not typed another).</summary>
+    public bool NumberSuggested => _numberSuggested && !UsesMarketingHeader && IsEditable;
+    /// <summary>Fills the suggestion unless the Order Clerk already typed a number of their own.</summary>
+    public void SetSuggestedNumber(string number)
+    {
+        if (string.IsNullOrWhiteSpace(number)) return;
+        if (OrderNumber.Trim().Length > 0 && !_numberSuggested && OrderNumber.Trim() != _suggestedNumber) return;
+        _suggestedNumber = number.Trim();
+        OrderNumber = _suggestedNumber;
+        _numberSuggested = true;
+        OnPropertyChanged(nameof(NumberSuggested));
     }
 
     // ---- commands

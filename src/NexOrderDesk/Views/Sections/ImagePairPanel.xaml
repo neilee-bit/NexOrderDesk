@@ -1,0 +1,12 @@
+<UserControl x:Class="NexOrderDesk.Views.Sections.ImagePairPanel" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:NexOrderDesk.Views.Sections">
+  <!-- v0.4: front + back picture areas. On a submitted / printed sheet with pictures in only one of them, that picture fills both. -->
+  <Grid>
+    <Grid Visibility="{Binding ShowImagePair, Converter={StaticResource BoolToVis}}">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <s:ImageUploadPanel Caption="UPLOAD FRONT IMAGE" Doc="{Binding FrontImages}"/>
+      <s:ImageUploadPanel Grid.Column="2" Caption="UPLOAD BACK IMAGE" Doc="{Binding BackImages}"/>
+    </Grid>
+    <s:ImageFitView Doc="{Binding SingleImageDoc}" Margin="2" Visibility="{Binding ShowSingleImage, Converter={StaticResource BoolToVis}}"/>
+  </Grid>
+</UserControl>

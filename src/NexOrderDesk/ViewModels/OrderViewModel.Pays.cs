@@ -1,0 +1,240 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows.Input;
+using NexOrderDesk.Cloud;
+using NexOrderDesk.Core;
+using NexOrderDesk.Models;
+namespace NexOrderDesk.ViewModels;
+
+/// <summary>One size group on PAYS: its quantity (from the size table), the unit price Marketing enters and the amount.</summary>
+public class PriceLine : ObservableObject
+{
+    private int _qty;
+    private string _unitText = "", _label;
+    private List<SizeQty> _sizes = new();
+    public PriceLine(string key, string label) { Key = key; _label = label; }
+    public string Key { get; }
+    public string Label { get => _label; set => Set(ref _label, value ?? ""); }
+    /// <summary>"manual": an order without a size table - the quantity is typed on PAYS.</summary>
+    public bool IsManual => Key == "manual";
+    public int Qty
+    {
+        get => _qty;
+        set { if (Set(ref _qty, Math.Max(0, value))) { OnPropertyChanged(nameof(QtyText)); Changed(); } }
+    }
+    public string QtyText
+    {
+        get => _qty.ToString();
+        set { if (IsManual) Qty = int.TryParse(new string((value ?? "").Where(char.IsDigit).ToArray()), out var n) ? n : 0; }
+    }
+    /// <summary>What the unit price box shows / edits ("1350", "1,350.00").</summary>
+    public string UnitText
+    {
+        get => _unitText;
+        set { if (Set(ref _unitText, value ?? "")) Changed(); }
+    }
+    public decimal Unit => Money.Parse(_unitText) ?? 0;
+    public decimal Amount => Math.Round(_qty * Unit, 2);
+    public string AmountText => Money.Text(Amount);
+    public string UnitDisplay => Unit > 0 ? Money.Text(Unit) : "-";
+    /// <summary>The sizes with a quantity (PAYS "Order items").</summary>
+    public List<SizeQty> Sizes { get => _sizes; set => Set(ref _sizes, value); }
+    public event Action? AmountChanged;
+    private void Changed() { OnPropertyChanged(nameof(Amount)); OnPropertyChanged(nameof(AmountText)); OnPropertyChanged(nameof(UnitDisplay)); AmountChanged?.Invoke(); }
+}
+
+public sealed record SizeQty(string Size, int Qty);
+
+public partial class OrderViewModel
+{
+    private readonly Dictionary<string, PriceLine> _priceLines = new();
+    private bool _paysWired, _isPaysBack;
+    private string _discountText = "", _extraText = "";
+    private decimal _paid, _pendingPaid;
+    private string _payStatus = "unpaid";
+    private DateTimeOffset? _orderCreatedAt;
+    private ICommand? _paysSideCmd, _paymentsCmd, _saveDraftCmd;
+
+    /// <summary>The size groups with a quantity (and their prices) - only these show on PAYS.</summary>
+    public ObservableCollection<PriceLine> PriceLines { get { EnsurePays(); return _visibleLines; } }
+    private readonly ObservableCollection<PriceLine> _visibleLines = new();
+    public bool HasPriceLines => PriceLines.Count > 0;
+
+    private void EnsurePays()
+    {
+        if (_paysWired) return;
+        _paysWired = true;
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(TotalQuantity) or nameof(FlagTotal) or nameof(SizeRowCount)) RefreshPriceLines();
+            else if (e.PropertyName is nameof(DeliveryDate)) OnPropertyChanged(nameof(DeliveryShort));
+        };
+        foreach (var c in new[] { AdultShortColumn, AdultLongColumn, BottomAdultColumn })
+            c.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(SizeColumn.Header)) RefreshPriceLines(); };
+        FlagSizes.CollectionChanged += (_, _) => RefreshPriceLines();
+        foreach (var f in FlagSizes) f.PropertyChanged += (_, _) => RefreshPriceLines();
+        RefreshPriceLines();
+    }
+
+    private PriceLine Line(string key, string label)
+    {
+        if (!_priceLines.TryGetValue(key, out var l))
+        {
+            l = new PriceLine(key, label);
+            l.AmountChanged += RaiseTotals;
+            _priceLines[key] = l;
+        }
+        else l.Label = label;
+        return l;
+    }
+
+    /// <summary>Quantities per size group, straight from the size table (the server computes the same).</summary>
+    public void RefreshPriceLines()
+    {
+        var wanted = new List<PriceLine>();
+        void Group(string key, string label, IEnumerable<SizeEntry> rows)
+        {
+            var list = rows.Where(r => r.IsActive && (r.Quantity ?? 0) > 0).Select(r => new SizeQty(r.Label, r.Quantity!.Value)).ToList();
+            var l = Line(key, label);
+            l.Qty = list.Sum(x => x.Qty);
+            l.Sizes = list;
+            if (l.Qty > 0) wanted.Add(l);
+        }
+        if (IsGarment)
+        {
+            if (IsBottoms)
+            {
+                Group("bottom", BottomAdultColumn.Category.Length > 0 ? BottomAdultColumn.Category : "Adults", BottomSizes);
+                Group("optional", "Other sizes", OptionalSizes);
+            }
+            else
+            {
+                Group("adultShort", AdultShortColumn.Header, AdultShort);
+                Group("adultLong", AdultLongColumn.Header, AdultLong);
+            }
+            Group("kids", "Kids", Kids);
+            Group("ps", "Pre-Schools", Preschool);
+        }
+        else if (IsFlags)
+        {
+            var l = Line("flags", "Flags");
+            l.Qty = FlagTotal;
+            l.Sizes = FlagSizes.Where(f => (f.Quantity ?? 0) > 0).Select(f => new SizeQty($"{f.WidthText} x {f.HeightText}".Trim(' ', 'x'), f.Quantity!.Value)).ToList();
+            if (l.Qty > 0) wanted.Add(l);
+        }
+        else wanted.Add(Line("manual", "Order"));                   // DTF and other free layouts: quantity typed on PAYS
+
+        if (!wanted.SequenceEqual(_visibleLines))
+        {
+            _visibleLines.Clear();
+            foreach (var l in wanted) _visibleLines.Add(l);
+            OnPropertyChanged(nameof(HasPriceLines));
+        }
+        RaiseTotals();
+    }
+
+    public string DiscountText { get => _discountText; set { if (Set(ref _discountText, value ?? "")) RaiseTotals(); } }
+    public string ExtraText { get => _extraText; set { if (Set(ref _extraText, value ?? "")) RaiseTotals(); } }
+    public decimal Subtotal => PriceLines.Sum(l => l.Amount);
+    public decimal Discount => Money.Parse(_discountText) ?? 0;
+    public decimal Extra => Money.Parse(_extraText) ?? 0;
+    public decimal OrderTotal => Math.Max(0, Subtotal - Discount + Extra);
+    public int PaysQuantity => PriceLines.Sum(l => l.Qty);
+    /// <summary>Payments verified by Finance / waiting for Finance (from the server).</summary>
+    public decimal Paid { get => _paid; set { if (Set(ref _paid, value)) RaiseTotals(); } }
+    public decimal PendingPaid { get => _pendingPaid; set { if (Set(ref _pendingPaid, value)) RaiseTotals(); } }
+    public decimal Balance => Math.Max(0, OrderTotal - _paid);
+    public string SubtotalText => Money.Text(Subtotal);
+    public string TotalText => Money.Text(OrderTotal);
+    public string PaidText => Money.Text(_paid);
+    public string PendingPaidText => Money.Text(_pendingPaid);
+    public string BalanceText => Money.Text(Balance);
+    public bool HasPendingPaid => _pendingPaid > 0;
+    /// <summary>unpaid, partial, full.</summary>
+    public string PayStatus { get => _payStatus; set { if (Set(ref _payStatus, value ?? "unpaid")) RaiseTotals(); } }
+    public bool IsFullyPaid => _payStatus == "full" || (OrderTotal > 0 && _paid >= OrderTotal);
+    public string PayStatusText => IsFullyPaid ? "FULL PAYMENT COMPLETED" : _pendingPaid > 0 ? "PAYMENT WAITING FOR FINANCE"
+                                   : _paid > 0 ? "PAY. PENDING - balance due" : OrderTotal > 0 ? "PAY. PENDING" : "No price yet";
+
+    private void RaiseTotals()
+    {
+        foreach (var n in new[] { nameof(Subtotal), nameof(SubtotalText), nameof(OrderTotal), nameof(TotalText), nameof(Balance), nameof(BalanceText),
+                     nameof(PaidText), nameof(PendingPaidText), nameof(HasPendingPaid), nameof(IsFullyPaid), nameof(PayStatusText),
+                     nameof(PaysQuantity), nameof(Discount), nameof(Extra) })
+            OnPropertyChanged(n);
+    }
+
+    // ---- dates on PAYS ("02-Dec-26"); the order placed date is set by the server when the order is first saved
+    public DateTimeOffset? OrderCreatedAt { get => _orderCreatedAt; set { if (Set(ref _orderCreatedAt, value)) OnPropertyChanged(nameof(PlacedShort)); } }
+    public string PlacedShort => _orderCreatedAt == null ? Money.ShortDate(DateTime.Today) : Money.ShortDate(_orderCreatedAt);
+    public string DeliveryShort => Money.ShortDate(DeliveryDate);
+
+    // ---- PAYS front (order + pricing) / back (payment sheet)
+    public bool IsPaysBack
+    {
+        get => _isPaysBack;
+        set { if (Set(ref _isPaysBack, value)) OnPropertyChanged(nameof(IsPaysFront)); }
+    }
+    public bool IsPaysFront => !_isPaysBack;
+    public ICommand PaysSideCommand => _paysSideCmd ??= new RelayCommand(p => IsPaysBack = p is string s ? s == "back" : !IsPaysBack);
+
+    // ---- payments (ADV purple / FULL green), loaded with the order
+    public ObservableCollection<PaymentRow> Payments { get; } = new();
+    public bool HasAdvPayment => Payments.Any(p => !p.IsFull && !p.IsRejected);
+    public bool HasFullPayment => Payments.Any(p => p.IsFull && !p.IsRejected);
+    /// <summary>Indicator state: "approved" once Finance verified one, else "pending" (a submission is not a verified payment).</summary>
+    public string AdvBadgeStatus => Payments.Any(p => !p.IsFull && p.IsApproved) ? "approved" : "pending";
+    public string FullBadgeStatus => Payments.Any(p => p.IsFull && p.IsApproved) ? "approved" : "pending";
+    public int PaymentsWaiting => Payments.Count(p => p.IsPending);
+    public string PaymentsButtonText => Payments.Count == 0 ? "Payments" : $"Payments ({Payments.Count})";
+    /// <summary>Payments can be added once the order is saved online (Marketing for own orders, the Order Clerk, the Admin).</summary>
+    public bool CanUsePayments => Cloud != null && (IsMarketingSheet || IsClerkReview || IsFinanceReview || AppSession.IsAdmin);
+    public ICommand PaymentsCommand => _paymentsCmd ??= new RelayCommand(_ => { if (Cloud != null) _ = Cloud.OpenPaymentsAsync(this); },
+        _ => CanUsePayments && !IsCloudBusy);
+
+    public void SetPayments(IEnumerable<PaymentRow> list)
+    {
+        Payments.Clear();
+        foreach (var p in list) Payments.Add(p);
+        foreach (var n in new[] { nameof(HasAdvPayment), nameof(HasFullPayment), nameof(PaymentsWaiting), nameof(PaymentsButtonText),
+                     nameof(AdvBadgeStatus), nameof(FullBadgeStatus) }) OnPropertyChanged(n);
+    }
+
+    /// <summary>Marketing: save the order online without sending it (Draft Orders).</summary>
+    public ICommand SaveDraftCommand => _saveDraftCmd ??= new RelayCommand(_ => { if (Cloud != null) _ = Cloud.SaveDraftAsync(this, quiet: false); },
+        _ => IsMarketingSheet && IsEditable && !IsCloudBusy && Cloud != null);
+    public bool ShowSaveDraft => IsMarketingSheet && IsEditable;
+
+    // ---- snapshot
+    public PricingDto CapturePricing()
+    {
+        EnsurePays();
+        return new PricingDto
+        {
+            Lines = _priceLines.Values.Where(l => l.Unit > 0 || _visibleLines.Contains(l))
+                .Select(l => new PriceLineDto { Key = l.Key, Label = l.Label, Unit = l.Unit, Qty = l.Qty }).ToList(),
+            Discount = Discount, Extra = Extra,
+        };
+    }
+
+    /// <summary>Fills PAYS from the server (prices, payments summary). Old orders without lines keep their price text.</summary>
+    public void ApplyPricing(PricingDto p, OrderFinance? f)
+    {
+        EnsurePays();
+        foreach (var d in p.Lines)
+        {
+            var l = Line(d.Key, d.Label);
+            l.UnitText = d.Unit > 0 ? Money.Text(d.Unit) : "";
+            if (l.IsManual) l.Qty = d.Qty;
+        }
+        DiscountText = p.Discount > 0 ? Money.Text(p.Discount) : "";
+        ExtraText = p.Extra > 0 ? Money.Text(p.Extra) : "";
+        if (f != null) { Paid = f.Paid; PendingPaid = f.Pending; PayStatus = f.PayStatus; }
+        RefreshPriceLines();
+        OnPropertyChanged(nameof(OldPriceText)); OnPropertyChanged(nameof(HasOldPrice));
+    }
+
+    /// <summary>The old price text (orders from v0.3) when no unit prices were entered.</summary>
+    public string OldPriceText => !_priceLines.Values.Any(l => l.Unit > 0) && Price.Trim().Length > 0 ? Price.Trim() : "";
+    public bool HasOldPrice => OldPriceText.Length > 0;
+}

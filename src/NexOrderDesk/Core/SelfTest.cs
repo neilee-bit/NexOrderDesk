@@ -60,6 +60,8 @@ public static partial class SelfTest
             Step("promosys: marketing layout"); PromoMarketing(s);
             Step("promosys: clerk review"); PromoReview(s);
             Step("promosys: finance checking"); PromoFinance(s);
+            Step("promosys v0.4: PAYS"); PromoPays(s);
+            Step("promosys v0.4: pictures + declined banner"); PromoSheetV04(s);
             Step("promosys: printing methods"); PromoPrintKinds();
             Step("promosys: workflow rules"); PromoWorkflow();
             Step("promosys: tabs"); PromoTabs();

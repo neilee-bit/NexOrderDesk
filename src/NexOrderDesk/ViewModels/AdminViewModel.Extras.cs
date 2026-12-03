@@ -41,13 +41,76 @@ public sealed partial class AdminViewModel
     private void SetTab(string t)
     {
         _tab = t;
-        foreach (var n in new[] { nameof(TabUsers), nameof(TabWorkflows), nameof(TabStorage), nameof(TabOptions) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(TabUsers), nameof(TabWorkflows), nameof(TabStorage), nameof(TabOptions), nameof(TabCustomers) }) OnPropertyChanged(n);
         if (t == "storage") OnPropertyChanged(nameof(ArchiveText));
+        if (t == "customers") _ = LoadCustomersAsync();
     }
     public bool TabUsers { get => _tab == "users"; set { if (value) SetTab("users"); } }
     public bool TabWorkflows { get => _tab == "workflows"; set { if (value) SetTab("workflows"); } }
     public bool TabStorage { get => _tab == "storage"; set { if (value) SetTab("storage"); } }
     public bool TabOptions { get => _tab == "options"; set { if (value) SetTab("options"); } }
+    public bool TabCustomers { get => _tab == "customers"; set { if (value) SetTab("customers"); } }
+
+    // ---- v0.4 registered customers (name + phone): the Admin corrects, merges by renaming, deletes
+    public ObservableCollection<CustomerRow> CustomerList { get; } = new();
+    private CustomerRow? _selCustomer;
+    private string _custName = "", _custPhone = "", _custFilter = "", _custStatus = "";
+    public CustomerRow? SelectedCustomer
+    {
+        get => _selCustomer;
+        set { if (Set(ref _selCustomer, value)) { CustName = value?.Name ?? ""; CustPhone = value?.Phone ?? ""; } }
+    }
+    public string CustName { get => _custName; set => Set(ref _custName, value ?? ""); }
+    public string CustPhone { get => _custPhone; set => Set(ref _custPhone, value ?? ""); }
+    public string CustStatus { get => _custStatus; set => Set(ref _custStatus, value ?? ""); }
+    public string CustFilter { get => _custFilter; set { if (Set(ref _custFilter, value ?? "")) FillCustomers(); } }
+    private System.Windows.Input.ICommand? _custSave, _custNew, _custDelete;
+    public System.Windows.Input.ICommand CustSaveCommand => _custSave ??= new RelayCommand(async _ => await SaveCustomerAsync());
+    public System.Windows.Input.ICommand CustNewCommand => _custNew ??= new RelayCommand(_ => { SelectedCustomer = null; CustName = ""; CustPhone = ""; CustStatus = "New customer: type the name and phone, then Save."; });
+    public System.Windows.Input.ICommand CustDeleteCommand => _custDelete ??= new RelayCommand(async _ => await DeleteCustomerAsync(), _ => _selCustomer != null);
+
+    private async Task LoadCustomersAsync()
+    {
+        await CustomerStore.LoadAsync(force: true);
+        FillCustomers();
+        CustStatus = $"{CustomerStore.All.Count} registered customers. Marketing, the Order Clerk and Finance get them suggested while typing.";
+    }
+
+    private void FillCustomers()
+    {
+        var f = _custFilter.Trim();
+        CustomerList.Clear();
+        foreach (var c in CustomerStore.All.Where(c => f.Length == 0 || c.Name.Contains(f, StringComparison.OrdinalIgnoreCase) || c.Phone.Contains(f)))
+            CustomerList.Add(c);
+    }
+
+    private async Task SaveCustomerAsync()
+    {
+        try
+        {
+            var c = await PromoApi.Instance.AdminSaveCustomerAsync(_selCustomer?.Id, CustName, CustPhone);
+            CustomerStore.Replace(CustomerStore.All.Where(x => x.Id != c.Id).Append(c).OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase));
+            FillCustomers();
+            SelectedCustomer = CustomerList.FirstOrDefault(x => x.Id == c.Id);
+            CustStatus = $"✔  {c.Name} saved.";
+        }
+        catch (CloudException ex) { CustStatus = "⚠  " + ex.Message; }
+    }
+
+    private async Task DeleteCustomerAsync()
+    {
+        if (_selCustomer is not { } c) return;
+        if (System.Windows.MessageBox.Show($"Delete the customer \"{c.Name}\"? Orders keep the name they have.", AppInfo.ProductName,
+                System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
+        try
+        {
+            await PromoApi.Instance.AdminDeleteCustomerAsync(c.Id);
+            CustomerStore.Replace(CustomerStore.All.Where(x => x.Id != c.Id));
+            FillCustomers(); SelectedCustomer = null;
+            CustStatus = $"✔  {c.Name} deleted.";
+        }
+        catch (CloudException ex) { CustStatus = "⚠  " + ex.Message; }
+    }
     public bool IsFullAdmin => !IsLeaderMode;
     public string WindowTitle => IsLeaderMode ? "My team - sections and access" : "Admin";
     public string WindowHint => IsLeaderMode

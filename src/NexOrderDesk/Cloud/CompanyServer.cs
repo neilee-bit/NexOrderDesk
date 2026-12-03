@@ -39,6 +39,8 @@ public sealed class ServerOrderInfo
     public string DeliveryDate { get; set; } = "";
     public string OrderDate { get; set; } = "";
     public string Status { get; set; } = "";
+    /// <summary>v0.4: payments and approvals (lines), kept in "Order details.txt" on the server.</summary>
+    public string History { get; set; } = "";
 }
 
 /// <summary>A file in an order's folder on the server.</summary>

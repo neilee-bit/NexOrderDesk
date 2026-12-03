@@ -1,0 +1,378 @@
+<UserControl x:Class="NexOrderDesk.Views.PaymentsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" xmlns:s="clr-namespace:NexOrderDesk.Views.Sections" xmlns:local="clr-namespace:NexOrderDesk.Views">
+  <!-- v0.4 Payment Management: light like the order sheets, compact. -->
+  <UserControl.Resources>
+    <Style x:Key="Tab" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="#4B5563"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Bd" Padding="12,7" Margin="0,0,4,0" CornerRadius="8" Background="Transparent">
+              <ContentPresenter VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#ECEEF1"/></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1E1E1E"/><Setter Property="Foreground" Value="White"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Seg" TargetType="RadioButton" BasedOn="{StaticResource Tab}">
+      <Setter Property="FontSize" Value="11"/>
+    </Style>
+    <Style x:Key="ColHead" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="10.5"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="#6B7280"/><Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="Cell" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="#1E1E1E"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style x:Key="RowBtn" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="White" BorderBrush="#EEF0F2" BorderThickness="0,0,0,1" Padding="12,8"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#F7F8FA"/></Trigger></ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- PAY. PENDING / FULL PAID label with its icon -->
+    <DataTemplate x:Key="PayState" DataType="{x:Type vm:PayOrderItem}">
+      <Border CornerRadius="4" Padding="5,1,6,1" HorizontalAlignment="Left">
+        <Border.Style>
+          <Style TargetType="Border">
+            <Setter Property="Background" Value="#FFF4E5"/>
+            <Style.Triggers><DataTrigger Binding="{Binding IsFull}" Value="True"><Setter Property="Background" Value="#E8F6EE"/></DataTrigger></Style.Triggers>
+          </Style>
+        </Border.Style>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#x25F7;" FontSize="10" Margin="0,0,4,0" VerticalAlignment="Center">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Foreground" Value="#B45309"/>
+                <Style.Triggers><DataTrigger Binding="{Binding IsFull}" Value="True"><Setter Property="Text" Value="&#x2714;"/><Setter Property="Foreground" Value="#15803D"/></DataTrigger></Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+          <TextBlock Text="{Binding PayText}" FontSize="9.5" FontWeight="ExtraBold" VerticalAlignment="Center">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Foreground" Value="#B45309"/>
+                <Style.Triggers><DataTrigger Binding="{Binding IsFull}" Value="True"><Setter Property="Foreground" Value="#15803D"/></DataTrigger></Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid Background="#F4F5F7">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+
+    <!-- tabs, search, list / grid -->
+    <Border Background="White" BorderBrush="#E3E5E8" BorderThickness="0,0,0,1" Padding="16,10">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Border CornerRadius="9" Background="#F1F2F4" Padding="3" Margin="0,0,10,0" Visibility="{Binding ShowLayoutSwitch, Converter={StaticResource BoolToVis}}">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Style="{StaticResource Seg}" GroupName="PayLayout" Content="&#x25A6;  Grid" IsChecked="{Binding IsGrid, Mode=TwoWay}"/>
+              <RadioButton Style="{StaticResource Seg}" GroupName="PayLayout" Content="&#x2630;  List" IsChecked="{Binding IsList, Mode=TwoWay}"/>
+            </StackPanel>
+          </Border>
+          <Border CornerRadius="8" BorderBrush="#D5D8DD" BorderThickness="1" Background="White" Width="250" Height="32">
+            <Grid>
+              <TextBlock Text="&#x1F50D;  Search order no., customer, payment no., date" FontSize="11" Foreground="#9AA0A6" VerticalAlignment="Center" Margin="10,0" IsHitTestVisible="False">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers><DataTrigger Binding="{Binding Search}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+              <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center"
+                       Padding="8,0" FontSize="12"/>
+            </Grid>
+          </Border>
+          <Button Style="{StaticResource ActionButton}" Content="&#x27F3;" Width="32" Height="32" Margin="8,0,0,0" Command="{Binding RefreshCommand}" ToolTip="Refresh"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Payment Management" FontSize="16" FontWeight="Bold" Foreground="#1E1E1E" VerticalAlignment="Center" Margin="0,0,18,0"/>
+          <RadioButton Style="{StaticResource Tab}" GroupName="PayTab" IsChecked="{Binding IsPendingTab, Mode=TwoWay}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="Payment Pending"/>
+              <Border Background="#E5484D" CornerRadius="7" Padding="5,0" Margin="6,0,0,0"><TextBlock Text="{Binding PendingCount}" FontSize="9.5" FontWeight="Bold" Foreground="White"/></Border>
+            </StackPanel>
+          </RadioButton>
+          <RadioButton Style="{StaticResource Tab}" GroupName="PayTab" IsChecked="{Binding IsVerifyTab, Mode=TwoWay}" Visibility="{Binding CanVerify, Converter={StaticResource BoolToVis}}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="To Verify"/>
+              <Border Background="#15803D" CornerRadius="7" Padding="5,0" Margin="6,0,0,0" Visibility="{Binding HasVerify, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding VerifyCount}" FontSize="9.5" FontWeight="Bold" Foreground="White"/>
+              </Border>
+            </StackPanel>
+          </RadioButton>
+          <RadioButton Style="{StaticResource Tab}" GroupName="PayTab" Content="Full Payment Completed" IsChecked="{Binding IsCompletedTab, Mode=TwoWay}"/>
+          <RadioButton Style="{StaticResource Tab}" GroupName="PayTab" Content="Payment History" IsChecked="{Binding IsHistoryTab, Mode=TwoWay}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <TextBlock Grid.Row="1" Text="{Binding StatusText}" FontSize="11.5" Foreground="#6B7280" Margin="18,8,18,4"/>
+
+    <!-- ============== Payment Pending: grid ============== -->
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="12,0,12,12">
+      <ScrollViewer.Style>
+        <Style TargetType="ScrollViewer">
+          <Setter Property="Visibility" Value="Collapsed"/>
+          <Style.Triggers>
+            <MultiDataTrigger>
+              <MultiDataTrigger.Conditions><Condition Binding="{Binding IsPendingTab}" Value="True"/><Condition Binding="{Binding IsGrid}" Value="True"/></MultiDataTrigger.Conditions>
+              <Setter Property="Visibility" Value="Visible"/>
+            </MultiDataTrigger>
+          </Style.Triggers>
+        </Style>
+      </ScrollViewer.Style>
+      <ItemsControl ItemsSource="{Binding Pending}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="{x:Type vm:PayOrderItem}">
+            <Button Width="232" Margin="6" Cursor="Hand" Focusable="False" CommandParameter="{Binding}" ToolTip="Open the payments of this order"
+                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Border x:Name="Bd" Background="White" CornerRadius="10" BorderBrush="#E3E5E8" BorderThickness="1"><ContentPresenter/></Border>
+                  <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#E5484D"/></Trigger></ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Button.Template>
+              <StackPanel>
+                <Grid Height="128">
+                  <Border CornerRadius="10,10,0,0" Background="#F1F2F4" ClipToBounds="True">
+                    <Grid>
+                      <TextBlock Text="no picture" FontSize="10" Foreground="#9AA0A6" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                 Visibility="{Binding HasPreview, Converter={StaticResource InvBoolToVis}}"/>
+                      <Image Source="{Binding Preview}" Stretch="Uniform" Margin="6"/>
+                    </Grid>
+                  </Border>
+                  <Border Background="#B42318" CornerRadius="6" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8">
+                    <TextBlock Text="{Binding NumberText}" FontSize="12" FontWeight="ExtraBold" Foreground="White"/>
+                  </Border>
+                  <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource PayState}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"/>
+                </Grid>
+                <StackPanel Margin="11,8,11,10">
+                  <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="Bold" Foreground="#1E1E1E" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock FontSize="11" Foreground="#4B5563" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
+                    <Run Text="{Binding CustomerText, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding CoordinatorText, Mode=OneWay}"/>
+                  </TextBlock>
+                  <DockPanel Margin="0,8,0,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+                      <s:PayBadge Kind="advance" Status="{Binding Row.AdvState}" Margin="0,0,3,0" Visibility="{Binding Row.HasAdv, Converter={StaticResource BoolToVis}}"/>
+                      <s:PayBadge Kind="full" Status="{Binding Row.FullState}" Visibility="{Binding Row.HasFull, Converter={StaticResource BoolToVis}}"/>
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock Text="BALANCE" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98"/>
+                      <TextBlock Text="{Binding BalanceText}" FontSize="16" FontWeight="ExtraBold" Foreground="#B42318"/>
+                    </StackPanel>
+                  </DockPanel>
+                  <TextBlock Text="{Binding PendingText}" FontSize="10" Foreground="#B45309" Margin="0,2,0,0"/>
+                  <DockPanel Margin="0,6,0,0">
+                    <TextBlock DockPanel.Dock="Right" FontSize="10" Foreground="#8A8F98"><Run Text="Delivery "/><Run Text="{Binding DeliveryText, Mode=OneWay}"/></TextBlock>
+                    <Ellipse Width="7" Height="7" Fill="{Binding ProductionBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                    <TextBlock Text="{Binding ProductionText}" FontSize="10" Foreground="#4B5563" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                </StackPanel>
+              </StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <!-- ============== Payment Pending: list ============== -->
+    <Border Grid.Row="2" Margin="16,0,16,14" Background="White" CornerRadius="10" BorderBrush="#E3E5E8" BorderThickness="1">
+      <Border.Style>
+        <Style TargetType="Border">
+          <Setter Property="Visibility" Value="Collapsed"/>
+          <Style.Triggers>
+            <MultiDataTrigger>
+              <MultiDataTrigger.Conditions><Condition Binding="{Binding IsPendingTab}" Value="True"/><Condition Binding="{Binding IsList}" Value="True"/></MultiDataTrigger.Conditions>
+              <Setter Property="Visibility" Value="Visible"/>
+            </MultiDataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Border.Style>
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" Height="34" Margin="12,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="80"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.5*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="80"/>
+            <ColumnDefinition Width="100"/><ColumnDefinition Width="100"/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/><ColumnDefinition Width="1.4*"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="Order No" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="1" Text="Order" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="2" Text="Customer" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="3" Text="Coordinator" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="4" Text="Delivery" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="5" Text="Total" Style="{StaticResource ColHead}" HorizontalAlignment="Right" Margin="0,0,10,0"/>
+          <TextBlock Grid.Column="6" Text="Paid" Style="{StaticResource ColHead}" HorizontalAlignment="Right" Margin="0,0,10,0"/>
+          <TextBlock Grid.Column="7" Text="Balance" Style="{StaticResource ColHead}" HorizontalAlignment="Right" Margin="0,0,10,0"/>
+          <TextBlock Grid.Column="8" Text="Payment" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="9" Text="Production" Style="{StaticResource ColHead}"/>
+        </Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding Pending}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type vm:PayOrderItem}">
+                <Button Style="{StaticResource RowBtn}" CommandParameter="{Binding}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="80"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.5*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="80"/>
+                      <ColumnDefinition Width="100"/><ColumnDefinition Width="100"/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/><ColumnDefinition Width="1.4*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding NumberText}" Style="{StaticResource Cell}" FontWeight="Bold" Foreground="#B42318"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" Style="{StaticResource Cell}" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="2" Text="{Binding CustomerText}" Style="{StaticResource Cell}"/>
+                    <TextBlock Grid.Column="3" Text="{Binding CoordinatorText}" Style="{StaticResource Cell}"/>
+                    <TextBlock Grid.Column="4" Text="{Binding DeliveryText}" Style="{StaticResource Cell}"/>
+                    <TextBlock Grid.Column="5" Text="{Binding TotalText}" Style="{StaticResource Cell}" HorizontalAlignment="Right" Margin="0,0,10,0"/>
+                    <TextBlock Grid.Column="6" Text="{Binding PaidText}" Style="{StaticResource Cell}" HorizontalAlignment="Right" Margin="0,0,10,0" Foreground="#15803D"/>
+                    <TextBlock Grid.Column="7" Text="{Binding BalanceText}" Style="{StaticResource Cell}" HorizontalAlignment="Right" Margin="0,0,10,0" FontWeight="Bold" Foreground="#B42318"/>
+                    <StackPanel Grid.Column="8" Orientation="Horizontal" VerticalAlignment="Center">
+                      <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource PayState}"/>
+                      <TextBlock Text=" •" Foreground="#B45309" FontWeight="Bold" Visibility="{Binding HasWaiting, Converter={StaticResource BoolToVis}}" ToolTip="{Binding WaitingText}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="9" Orientation="Horizontal" VerticalAlignment="Center">
+                      <Ellipse Width="7" Height="7" Fill="{Binding ProductionBrush}" Margin="0,0,6,0"/>
+                      <TextBlock Text="{Binding ProductionText}" Style="{StaticResource Cell}" FontSize="11"/>
+                    </StackPanel>
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+
+    <!-- ============== To Verify (Finance) ============== -->
+    <Border Grid.Row="2" Margin="16,0,16,14" Background="White" CornerRadius="10" BorderBrush="#E3E5E8" BorderThickness="1"
+            Visibility="{Binding IsVerifyTab, Converter={StaticResource BoolToVis}}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <ItemsControl ItemsSource="{Binding ToVerify}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:PayHistoryItem}">
+              <Button Style="{StaticResource RowBtn}" CommandParameter="{Binding}" ToolTip="Open to check the slip and verify or reject"
+                      Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="80"/><ColumnDefinition Width="80"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="80"/><ColumnDefinition Width="110"/>
+                    <ColumnDefinition Width="70"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="120"/>
+                  </Grid.ColumnDefinitions>
+                  <Border Background="#8E1B1B" CornerRadius="5" Padding="7,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Row.PaymentNo}" FontSize="11.5" FontWeight="Bold" Foreground="White"/>
+                  </Border>
+                  <TextBlock Grid.Column="1" Text="{Binding NumberText}" Style="{StaticResource Cell}" FontWeight="Bold" Foreground="#B42318"/>
+                  <TextBlock Grid.Column="2" Style="{StaticResource Cell}"><Run Text="{Binding OrderText, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding Row.Customer, Mode=OneWay}"/></TextBlock>
+                  <TextBlock Grid.Column="3" Text="{Binding DateText}" Style="{StaticResource Cell}"/>
+                  <TextBlock Grid.Column="4" Text="{Binding AmountText}" Style="{StaticResource Cell}" FontWeight="Bold" HorizontalAlignment="Right" Margin="0,0,12,0"/>
+                  <s:PayBadge Grid.Column="5" Kind="{Binding Row.Kind}" Status="{Binding Row.Status}" HorizontalAlignment="Left"/>
+                  <TextBlock Grid.Column="6" Style="{StaticResource Cell}" FontSize="11" Foreground="#6B7280"><Run Text="{Binding ByText, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding FilesText, Mode=OneWay}"/></TextBlock>
+                  <TextBlock Grid.Column="7" Text="{Binding BalanceText}" Style="{StaticResource Cell}" FontSize="11" Foreground="#B42318"/>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+
+    <!-- ============== Full Payment Completed ============== -->
+    <Border Grid.Row="2" Margin="16,0,16,14" Background="White" CornerRadius="10" BorderBrush="#E3E5E8" BorderThickness="1"
+            Visibility="{Binding IsCompletedTab, Converter={StaticResource BoolToVis}}">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" Height="34" Margin="12,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="80"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.5*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/><ColumnDefinition Width="1.6*"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="Order No" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="1" Text="Order" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="2" Text="Customer" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="3" Text="Coordinator" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="4" Text="Total" Style="{StaticResource ColHead}" HorizontalAlignment="Right" Margin="0,0,10,0"/>
+          <TextBlock Grid.Column="5" Text="Paid" Style="{StaticResource ColHead}" HorizontalAlignment="Right" Margin="0,0,10,0"/>
+          <TextBlock Grid.Column="6" Text="Completed" Style="{StaticResource ColHead}"/>
+        </Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding Completed}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type vm:PayOrderItem}">
+                <Button Style="{StaticResource RowBtn}" CommandParameter="{Binding}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="80"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.5*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/><ColumnDefinition Width="1.6*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding NumberText}" Style="{StaticResource Cell}" FontWeight="Bold" Foreground="#B42318"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" Style="{StaticResource Cell}" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="2" Text="{Binding CustomerText}" Style="{StaticResource Cell}"/>
+                    <TextBlock Grid.Column="3" Text="{Binding CoordinatorText}" Style="{StaticResource Cell}"/>
+                    <TextBlock Grid.Column="4" Text="{Binding TotalText}" Style="{StaticResource Cell}" HorizontalAlignment="Right" Margin="0,0,10,0"/>
+                    <TextBlock Grid.Column="5" Text="{Binding PaidText}" Style="{StaticResource Cell}" HorizontalAlignment="Right" Margin="0,0,10,0" Foreground="#15803D" FontWeight="Bold"/>
+                    <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center">
+                      <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource PayState}" Margin="0,0,8,0"/>
+                      <TextBlock Text="{Binding CompletedText}" Style="{StaticResource Cell}" FontSize="11" Foreground="#4B5563"/>
+                    </StackPanel>
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+
+    <!-- ============== Payment History ============== -->
+    <Border Grid.Row="2" Margin="16,0,16,14" Background="White" CornerRadius="10" BorderBrush="#E3E5E8" BorderThickness="1"
+            Visibility="{Binding IsHistoryTab, Converter={StaticResource BoolToVis}}">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" Height="34" Margin="12,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="90"/><ColumnDefinition Width="80"/><ColumnDefinition Width="80"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="70"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="1.4*"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="Payment No" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="1" Text="Date" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="2" Text="Order No" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="3" Text="Order / Customer" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="4" Text="Amount" Style="{StaticResource ColHead}" HorizontalAlignment="Right" Margin="0,0,12,0"/>
+          <TextBlock Grid.Column="5" Text="Type" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="6" Text="Finance" Style="{StaticResource ColHead}"/>
+          <TextBlock Grid.Column="7" Text="Added by" Style="{StaticResource ColHead}"/>
+        </Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding History}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type vm:PayHistoryItem}">
+                <Button Style="{StaticResource RowBtn}" CommandParameter="{Binding}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="90"/><ColumnDefinition Width="80"/><ColumnDefinition Width="80"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="70"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="1.4*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Background="#8E1B1B" CornerRadius="5" Padding="7,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Row.PaymentNo}" FontSize="11.5" FontWeight="Bold" Foreground="White"/>
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="{Binding DateText}" Style="{StaticResource Cell}"/>
+                    <TextBlock Grid.Column="2" Text="{Binding NumberText}" Style="{StaticResource Cell}" FontWeight="Bold" Foreground="#B42318"/>
+                    <TextBlock Grid.Column="3" Style="{StaticResource Cell}"><Run Text="{Binding OrderText, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding Row.Customer, Mode=OneWay}"/></TextBlock>
+                    <TextBlock Grid.Column="4" Text="{Binding AmountText}" Style="{StaticResource Cell}" FontWeight="Bold" HorizontalAlignment="Right" Margin="0,0,12,0"/>
+                    <s:PayBadge Grid.Column="5" Kind="{Binding Row.Kind}" Status="{Binding Row.Status}" HorizontalAlignment="Left"/>
+                    <TextBlock Grid.Column="6" Text="{Binding StatusText}" Style="{StaticResource Cell}" FontSize="11" Foreground="#4B5563"/>
+                    <TextBlock Grid.Column="7" Text="{Binding ByText}" Style="{StaticResource Cell}" FontSize="11" Foreground="#6B7280"/>
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

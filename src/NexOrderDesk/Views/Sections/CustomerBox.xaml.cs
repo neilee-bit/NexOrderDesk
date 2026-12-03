@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using NexOrderDesk.Core;
+using NexOrderDesk.Cloud;
 using NexOrderDesk.Services;
 namespace NexOrderDesk.Views.Sections;
 
@@ -16,11 +17,18 @@ public partial class CustomerBox : UserControl
 
     public CustomerBox() { InitializeComponent(); }
 
-    private static IEnumerable<string> Names => SettingsService.Instance.Customers;
+    /// <summary>One suggestion: a registered customer (with phone) or a name used on this PC before.</summary>
+    public sealed record Suggestion(string Name, string Phone, bool IsRegistered) { public override string ToString() => Name; }
+
+    /// <summary>v0.4: registered customers (online) first, then the names used on this PC.</summary>
+    private static IEnumerable<string> Names =>
+        CustomerStore.All.Select(c => c.Name).Concat(SettingsService.Instance.Customers).Distinct(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Current suggestions (also used by the self-test).</summary>
-    public IReadOnlyList<string> Suggestions => List.Items.Cast<string>().ToList();
+    public IReadOnlyList<string> Suggestions => List.Items.Cast<Suggestion>().Select(s => s.Name).ToList();
     public bool IsDropDownOpen => DropPopup.IsOpen;
+
+    private ViewModels.OrderViewModel? Order => DataContext as ViewModels.OrderViewModel;
 
     /// <summary>Shows the names matching the text in the box. Returns how many there are.</summary>
     public int ShowSuggestions(string? typed)
@@ -28,10 +36,28 @@ public partial class CustomerBox : UserControl
         var matches = NameSuggest.Match(Names, typed);
         // the exact name already in the box is not worth suggesting on its own
         if (matches.Count == 1 && string.Equals(matches[0], (typed ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) matches.Clear();
-        List.ItemsSource = matches;
+        List.ItemsSource = matches.Select(n => CustomerStore.Find(n) is { } c ? new Suggestion(c.Name, c.Phone, true) : new Suggestion(n, "", false)).ToList();
         List.SelectedIndex = -1;
-        DropPopup.IsOpen = matches.Count > 0 && Box.IsKeyboardFocusWithin && Box.IsEnabled && IsHitTestVisibleChain();
+        var t = (typed ?? "").Trim();
+        bool canRegister = AppSession.IsOnline && t.Length > 1 && CustomerStore.Find(t) == null && Order is { IsEditable: true };
+        RegisterRow.Visibility = canRegister ? Visibility.Visible : Visibility.Collapsed;
+        RegisterButton.Content = $"+ Register \"{t}\" as a customer" + (Order?.CustomerNumber.Trim() is { Length: > 0 } ph ? $" ({ph})" : "");
+        DropPopup.IsOpen = (matches.Count > 0 || canRegister) && Box.IsKeyboardFocusWithin && Box.IsEnabled && IsHitTestVisibleChain();
         return matches.Count;
+    }
+
+    private async void OnRegister(object sender, RoutedEventArgs e)
+    {
+        var name = Box.Text.Trim();
+        if (name.Length == 0) return;
+        DropPopup.IsOpen = false;
+        try
+        {
+            var c = await CustomerStore.RegisterAsync(name, Order?.CustomerNumber ?? "");
+            Accept(c.Name);
+            Order?.ShowStatus($"✔  {c.Name} registered - everyone gets it suggested now", 6);
+        }
+        catch (Cloud.CloudException ex) { Order?.ShowStatus("⚠  " + ex.Message, 8); }
     }
 
     private bool IsHitTestVisibleChain()
@@ -49,6 +75,10 @@ public partial class CustomerBox : UserControl
         Box.CaretIndex = Box.Text.Length;
         _filling = false;
         DropPopup.IsOpen = false;
+        // v0.4: a registered customer brings the phone number (Customer No.) along
+        if (CustomerStore.Find(name) is { Phone.Length: > 0 } c && Order is { } o && o.IsEditable
+            && (o.CustomerNumber.Trim().Length == 0 || CustomerStore.All.Any(x => x.Phone == o.CustomerNumber.Trim())))
+            o.CustomerNumber = c.Phone;
     }
 
     private void OnTextChanged(object sender, TextChangedEventArgs e)
@@ -89,7 +119,7 @@ public partial class CustomerBox : UserControl
                 break;
             case Key.Enter:
             case Key.Tab:
-                if (DropPopup.IsOpen && List.SelectedItem is string pick) { Accept(pick); e.Handled = e.Key == Key.Enter; }
+                if (DropPopup.IsOpen && List.SelectedItem is Suggestion pick) { Accept(pick.Name); e.Handled = e.Key == Key.Enter; }
                 else DropPopup.IsOpen = false;
                 break;
             case Key.Escape:
@@ -101,7 +131,7 @@ public partial class CustomerBox : UserControl
     private void OnPick(object sender, MouseButtonEventArgs e)
     {
         var item = ItemsControl.ContainerFromElement(List, e.OriginalSource as DependencyObject) as ListBoxItem;
-        if (item?.Content is string name) { Accept(name); Box.Focus(); }
+        if (item?.Content is Suggestion s) { Accept(s.Name); Box.Focus(); }
     }
 
     private void OnManage(object sender, RoutedEventArgs e)

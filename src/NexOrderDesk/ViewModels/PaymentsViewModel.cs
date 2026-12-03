@@ -1,0 +1,194 @@
+using System.Collections.ObjectModel;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using NexOrderDesk.Cloud;
+using NexOrderDesk.Core;
+using NexOrderDesk.Services;
+namespace NexOrderDesk.ViewModels;
+
+/// <summary>An order card / row in Payment Management.</summary>
+public sealed class PayOrderItem : ObservableObject
+{
+    private ImageSource? _preview;
+    public PayOrderItem(PayOrderRow row) { Row = row; }
+    public PayOrderRow Row { get; }
+    public string Id => Row.Id;
+    public string NumberText => Row.OrderNumber.Length > 0 ? "#" + Row.OrderNumber : "No number yet";
+    public bool HasNumber => Row.OrderNumber.Length > 0;
+    public string Title => Row.OrderName.Length > 0 ? Row.OrderName : Row.OrderTypeName;
+    public string CustomerText => Row.Customer.Length > 0 ? Row.Customer : "-";
+    public string CoordinatorText => Row.Coordinator.Length > 0 ? Row.Coordinator : "-";
+    public string DeliveryText => Money.ShortDate(Row.DeliveryDate);
+    public string TotalText => Money.Text(Row.Total);
+    public string PaidText => Money.Text(Row.Paid);
+    public string BalanceText => Money.Text(Row.Balance);
+    public string PendingText => Row.Pending > 0 ? "Waiting for Finance " + Money.Text(Row.Pending) : "";
+    public bool HasWaiting => Row.Waiting > 0;
+    public string WaitingText => Row.Waiting == 1 ? "1 payment to verify" : $"{Row.Waiting} payments to verify";
+    public bool IsFull => Row.PayStatus == "full";
+    public string PayText => IsFull ? "FULL PAID" : "PAY. PENDING";
+    public string CompletedText => Money.ShortDate(Row.FullPaidAt) + (Row.FullPaidByName.Length > 0 ? " · " + Row.FullPaidByName : "");
+    /// <summary>Production state from Order Progress.</summary>
+    public string ProductionText => Row.Status == "submitted" ? "Waiting for approval"
+        : Row.ProductionStatus switch
+        {
+            "completed" => "Production completed",
+            "awaiting_final" => "Final approval",
+            "in_production" => "In production · " + Workflow.ShortNameOf(Row.CurrentStage),
+            _ => "Approved"
+        };
+    public bool ProductionDone => Row.ProductionStatus == "completed";
+    public Brush ProductionBrush => ProductionDone ? StatusBrushes.Green : Row.Status == "submitted" ? StatusBrushes.Grey : StatusBrushes.Amber;
+    public ImageSource? Preview { get => _preview; set { if (Set(ref _preview, value)) OnPropertyChanged(nameof(HasPreview)); } }
+    public bool HasPreview => _preview != null;
+}
+
+/// <summary>A payment in Payment History / Finance's list to verify.</summary>
+public sealed class PayHistoryItem
+{
+    public PayHistoryItem(PaymentRow row) { Row = row; }
+    public PaymentRow Row { get; }
+    public string NumberText => Row.OrderNumber.Length > 0 ? "#" + Row.OrderNumber : "-";
+    public string OrderText => Row.OrderName.Length > 0 ? Row.OrderName : "-";
+    public string DateText => Money.ShortDate(Row.PaidOn);
+    public string AmountText => Money.Text(Row.Amount);
+    public string StatusText => Row.Status switch { "approved" => "Verified · " + Row.ReviewedByName, "rejected" => "Rejected · " + Row.ReviewNote, _ => "Waiting for Finance" };
+    public string ByText => Row.CreatedByName + " · " + Row.CreatedAt.ToLocalTime().ToString("dd-MMM-yy HH:mm");
+    public string FilesText => Row.Files.Count == 0 ? "no slip" : Row.Files.Count == 1 ? "1 slip" : $"{Row.Files.Count} slips";
+    public string BalanceText => Row.Total > 0 ? "Balance " + Money.Text(Math.Max(0, Row.Total - Row.Paid)) : "";
+}
+
+/// <summary>
+/// v0.4 Payment Management: Payment Pending (list / grid with the order picture), payments Finance has to verify,
+/// Full Payment Completed and the searchable Payment History.
+/// </summary>
+public sealed class PaymentsViewModel : ObservableObject
+{
+    private string _tab = "pending", _search = "", _status = "";
+    private bool _isGrid = true, _busy;
+    private readonly DispatcherTimer _searchTimer;
+    private readonly Dictionary<string, ImageSource> _previews = new();
+
+    public PaymentsViewModel()
+    {
+        _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _searchTimer.Tick += async (_, _) => { _searchTimer.Stop(); await LoadAsync(); };
+        RefreshCommand = new RelayCommand(async _ => await LoadAsync());
+        OpenCommand = new RelayCommand(p => Open(p));
+        TabCommand = new RelayCommand(p => { if (p is string t) Tab = t; });
+        Views.PaymentsWindow.PaymentsChanged += id => { if (IsVisible) _ = LoadAsync(); };
+    }
+
+    public bool IsVisible { get; set; }
+    public ObservableCollection<PayOrderItem> Pending { get; } = new();
+    public ObservableCollection<PayOrderItem> Completed { get; } = new();
+    public ObservableCollection<PayHistoryItem> History { get; } = new();
+    public ObservableCollection<PayHistoryItem> ToVerify { get; } = new();
+
+    public bool CanVerify => AppSession.User?.CanFinanceCheck == true || AppSession.IsAdmin;
+    public string Tab
+    {
+        get => _tab;
+        set
+        {
+            if (!Set(ref _tab, value)) return;
+            foreach (var n in new[] { nameof(IsPendingTab), nameof(IsVerifyTab), nameof(IsCompletedTab), nameof(IsHistoryTab), nameof(ShowLayoutSwitch) }) OnPropertyChanged(n);
+            _ = LoadAsync();
+        }
+    }
+    public bool IsPendingTab { get => _tab == "pending"; set { if (value) Tab = "pending"; } }
+    public bool IsVerifyTab { get => _tab == "verify"; set { if (value) Tab = "verify"; } }
+    public bool IsCompletedTab { get => _tab == "completed"; set { if (value) Tab = "completed"; } }
+    public bool IsHistoryTab { get => _tab == "history"; set { if (value) Tab = "history"; } }
+    public bool ShowLayoutSwitch => _tab == "pending";
+
+    public bool IsGrid { get => _isGrid; set { if (Set(ref _isGrid, value)) OnPropertyChanged(nameof(IsList)); } }
+    public bool IsList { get => !_isGrid; set => IsGrid = !value; }
+
+    public string Search { get => _search; set { if (Set(ref _search, value ?? "")) { _searchTimer.Stop(); _searchTimer.Start(); } } }
+    public string StatusText { get => _status; private set => Set(ref _status, value); }
+    public bool IsBusy { get => _busy; private set => Set(ref _busy, value); }
+
+    public int PendingCount => Pending.Count;
+    public int VerifyCount => ToVerify.Count;
+    public bool HasVerify => ToVerify.Count > 0;
+    public string PendingSum => Money.Text(Pending.Sum(p => p.Row.Balance));
+
+    public ICommand RefreshCommand { get; }
+    public ICommand OpenCommand { get; }
+    public ICommand TabCommand { get; }
+
+    public async Task LoadAsync()
+    {
+        if (!AppSession.IsOnline || _busy) return;
+        IsBusy = true;
+        try
+        {
+            var q = _search.Trim();
+            switch (_tab)
+            {
+                case "pending":
+                    Fill(Pending, (await PromoApi.Instance.PaymentOrdersAsync("pending", q)).Select(r => new PayOrderItem(r)));
+                    _ = LoadPreviewsAsync(Pending.ToList());
+                    StatusText = Pending.Count == 0 ? "No outstanding balances." : $"{Pending.Count} orders with a balance - Rs {PendingSum} to collect";
+                    break;
+                case "completed":
+                    Fill(Completed, (await PromoApi.Instance.PaymentOrdersAsync("completed", q)).Select(r => new PayOrderItem(r)));
+                    StatusText = Completed.Count == 0 ? "No fully paid orders yet." : $"{Completed.Count} orders fully paid";
+                    break;
+                case "history":
+                    Fill(History, (await PromoApi.Instance.PaymentHistoryAsync(q)).Select(r => new PayHistoryItem(r)));
+                    StatusText = History.Count == 0 ? "No payments found." : $"{History.Count} payments";
+                    break;
+                case "verify":
+                    break;
+            }
+            if (CanVerify)
+            {
+                Fill(ToVerify, (await PromoApi.Instance.PaymentsToVerifyAsync()).Select(r => new PayHistoryItem(r))
+                    .Where(p => q.Length == 0 || $"{p.Row.OrderNumber} {p.Row.OrderName} {p.Row.Customer} {p.Row.PaymentNo}".Contains(q, StringComparison.OrdinalIgnoreCase)));
+                if (_tab == "verify") StatusText = ToVerify.Count == 0 ? "Nothing to verify." : $"{ToVerify.Count} payments to verify";
+            }
+            OnPropertyChanged(nameof(PendingCount)); OnPropertyChanged(nameof(VerifyCount)); OnPropertyChanged(nameof(HasVerify)); OnPropertyChanged(nameof(PendingSum));
+        }
+        catch (CloudException ex) { StatusText = "⚠  " + ex.Message; }
+        finally { IsBusy = false; }
+    }
+
+    private static void Fill<T>(ObservableCollection<T> target, IEnumerable<T> items)
+    {
+        target.Clear();
+        foreach (var i in items) target.Add(i);
+    }
+
+    /// <summary>The order's first picture (cached on this PC by AssetStore).</summary>
+    private async Task LoadPreviewsAsync(List<PayOrderItem> items)
+    {
+        foreach (var i in items.Where(i => i.Row.Preview.Length > 0 && _previews.ContainsKey(i.Row.Preview))) i.Preview = _previews[i.Row.Preview];
+        var missing = items.Where(i => i.Preview == null && i.Row.Preview.Length > 0).Select(i => i.Row.Preview).Distinct().ToList();
+        foreach (var chunk in missing.Chunk(12))
+        {
+            try
+            {
+                var imgs = await AssetStore.LoadAsync(chunk);
+                foreach (var (k, v) in imgs) _previews[k] = v;
+                foreach (var i in items.Where(i => i.Preview == null && imgs.ContainsKey(i.Row.Preview))) i.Preview = imgs[i.Row.Preview];
+            }
+            catch { }
+        }
+    }
+
+    private void Open(object? p)
+    {
+        var (id, title) = p switch
+        {
+            PayOrderItem o => (o.Id, $"{o.NumberText}  ·  {o.Title}  ·  {o.CustomerText}"),
+            PayHistoryItem h => (h.Row.OrderId, $"{h.NumberText}  ·  {h.OrderText}  ·  {h.Row.Customer}"),
+            _ => ("", "")
+        };
+        if (id.Length == 0) return;
+        Views.PaymentsWindow.ShowFor(System.Windows.Application.Current.MainWindow, id, title);
+        _ = LoadAsync();
+    }
+}

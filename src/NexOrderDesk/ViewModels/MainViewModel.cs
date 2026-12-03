@@ -12,7 +12,7 @@ using NexOrderDesk.Services;
 using NexOrderDesk.Views;
 namespace NexOrderDesk.ViewModels;
 
-public enum AppSection { Progress, Sheets, Finance }
+public enum AppSection { Progress, Sheets, Finance, Payments }
 
 /// <summary>A short message at the bottom right (approval / rejection / sync problems).</summary>
 public sealed record ToastItem(string Title, string Text, System.Windows.Media.Brush Accent);
@@ -44,7 +44,7 @@ public class MainViewModel : ObservableObject
     public MainViewModel()
     {
         Settings = SettingsService.Instance;
-        _cloud = new CloudActions(RefreshAsync, o => RemoveTab(o));
+        _cloud = new CloudActions(RefreshAsync, o => RemoveTab(o), SuggestNumberAsync);
         // v0.2 fix (duplicate tabs): the view follows the collection by itself. Calling Refresh() inside CollectionChanged
         // rebuilt the view before the view handled the same Add, so every new / opened order appeared as two tabs.
         TabsView = new ListCollectionView(Tabs) { Filter = o => o is OrderViewModel t && t.IsMarketingSheet == _marketingLayout };
@@ -117,8 +117,11 @@ public class MainViewModel : ObservableObject
     public bool CanSeeSheets => AppSession.CanSeeSheets;
     public bool CanSwitchLayout => AppSession.CanSwitchLayout;
     public bool CanSeeFinance => AppSession.User?.SeesFinance ?? false;
-    public bool ShowNav => (CanSeeProgress ? 1 : 0) + (CanSeeSheets ? 1 : 0) + (CanSeeFinance ? 1 : 0) >= 2;
-    public bool HasNoAccess => !CanSeeProgress && !CanSeeSheets && !CanSeeFinance;
+    public bool ShowNav => (CanSeeProgress ? 1 : 0) + (CanSeeSheets ? 1 : 0) + (CanSeeFinance ? 1 : 0) + (CanSeePayments ? 1 : 0) >= 2;
+    public bool HasNoAccess => !CanSeeProgress && !CanSeeSheets && !CanSeeFinance && !CanSeePayments;
+    /// <summary>v0.4 Payment Management: Marketing, the Order Clerk, Finance and the Admin.</summary>
+    public bool CanSeePayments => AppSession.User is { Active: true } u && (u.IsAdmin || u.CanFinanceCheck || u.CanUseMarketing || u.CanUseClerk);
+    public PaymentsViewModel Payments { get; } = new();
     public string SyncText { get => _syncText; private set => Set(ref _syncText, value); }
 
     // ---------------------------------------------------------------- sections
@@ -127,13 +130,17 @@ public class MainViewModel : ObservableObject
         get => _section;
         set
         {
+            if (value == AppSection.Payments && !CanSeePayments) value = AppSection.Progress;
             if (value == AppSection.Finance && !CanSeeFinance) value = AppSection.Progress;
             if (value == AppSection.Progress && !CanSeeProgress) value = CanSeeSheets ? AppSection.Sheets : AppSection.Finance;
             if (value == AppSection.Sheets && !CanSeeSheets) value = CanSeeProgress ? AppSection.Progress : AppSection.Finance;
             if (Set(ref _section, value))
             {
                 OnPropertyChanged(nameof(IsProgressSection)); OnPropertyChanged(nameof(IsSheetsSection)); OnPropertyChanged(nameof(IsFinanceSection));
+                OnPropertyChanged(nameof(IsPaymentsSection));
+                Payments.IsVisible = value == AppSection.Payments;
                 if (value == AppSection.Finance) _ = RefreshAsync(quiet: true);
+                if (value == AppSection.Payments) _ = Payments.LoadAsync();
             }
         }
     }
@@ -147,6 +154,12 @@ public class MainViewModel : ObservableObject
     {
         get => _section == AppSection.Sheets && CanSeeSheets;
         set { if (value) { Section = AppSection.Sheets; } else OnPropertyChanged(); }
+    }
+
+    public bool IsPaymentsSection
+    {
+        get => _section == AppSection.Payments && CanSeePayments;
+        set { if (value) Section = AppSection.Payments; else OnPropertyChanged(); }
     }
 
     public bool IsFinanceSection
@@ -268,6 +281,15 @@ public class MainViewModel : ObservableObject
     // ---------------------------------------------------------------- order lists
     public ObservableCollection<CloudOrderItem> Incoming { get; } = new();
     public ObservableCollection<CloudOrderItem> Mine { get; } = new();
+    /// <summary>v0.4 Marketing: Draft Orders (saved, not sent) and Submitted Orders (everything sent, with its checks).</summary>
+    public ObservableCollection<CloudOrderItem> MineDrafts { get; } = new();
+    public ObservableCollection<CloudOrderItem> MineSubmitted { get; } = new();
+    private readonly Dictionary<string, OrderFinance> _paySums = new();
+    public int DraftCount => MineDrafts.Count;
+    public int SubmittedCount => MineSubmitted.Count;
+    private bool _showDrafts;
+    public bool ShowDrafts { get => _showDrafts; set { if (Set(ref _showDrafts, value)) OnPropertyChanged(nameof(ShowSubmitted)); } }
+    public bool ShowSubmitted { get => !_showDrafts; set => ShowDrafts = !value; }
     public ObservableCollection<CloudOrderItem> Approved { get; } = new();
     public ObservableCollection<CloudOrderItem> ApprovedView { get; } = new();
     public ObservableCollection<ToastItem> Toasts { get; } = new();
@@ -409,7 +431,9 @@ public class MainViewModel : ObservableObject
         foreach (var tab in Tabs) if (int.TryParse(tab.OrderNumber.Trim(), out var n) && n > max) max = n;
         foreach (var a in Approved) if (int.TryParse(a.Row.OrderNumber.Trim(), out var n) && n > max) max = n;
         var order = MakeOrder(t, max + 1);
+        order.SetSuggestedNumber((max + 1).ToString());
         Tabs.Add(order); SelectedTab = order;
+        if (AppSession.IsOnline && AppSession.CanUseClerk) _ = SuggestNumberAsync(order);       // the server knows every order number
     }
 
     /// <summary>The coordinator from the list (added to the list when it is a new name).</summary>
@@ -485,6 +509,9 @@ public class MainViewModel : ObservableObject
         o.CloudId = row.Id;
         o.ApplySheet(dto, images, includeHeader: false);
         o.ApplyAdvance(adv, fin?.Price ?? "", images);
+        o.ApplyPricing(PricingDto.FromJson(fin?.Pricing), fin);
+        o.OrderCreatedAt = row.CreatedAt;
+        if (fin != null) o.SetPayments(await SafePaymentsAsync(id));
 
         // header fields come from the order record (Marketing fills them in, the Order Clerk adds the order number)
         o.OrderNumber = row.OrderNumber; o.OrderName = row.OrderName; o.Customer = row.Customer; o.CustomerNumber = row.CustomerNumber;
@@ -492,11 +519,7 @@ public class MainViewModel : ObservableObject
         if (coord.Length > 0) o.Coordinator = PickCoordinator(coord);
         if (row.DeliveryDate is { } dd) o.DeliveryDate = dd;
         if (mode == SheetMode.ClerkReview && row.Status == "submitted" && o.OrderNumber.Trim().Length == 0)
-        {
-            int max = Settings.LastOrderNumber;
-            try { max = Math.Max(max, await api.SuggestNumberAsync() - 1); } catch (CloudException) { }
-            o.OrderNumber = (max + 1).ToString();
-        }
+            await SuggestNumberAsync(o);
         o.CloudStatus = row.Status; o.DeclineReason = row.DeclineReason;
         o.FinanceStatus = row.FinanceStatus; o.FinanceOk = row.FinanceOk;
         o.CloudUpdatedAt = row.UpdatedAt; o.OrderDate = row.ApprovedAt;
@@ -509,6 +532,40 @@ public class MainViewModel : ObservableObject
         o.SetEditable(editable);
         if (row.Status == "declined" && mode == SheetMode.Marketing) o.ShowStatus("Declined: " + row.DeclineReason, 15);
         return o;
+    }
+
+    private static async Task<List<PaymentRow>> SafePaymentsAsync(string id)
+    {
+        try { return await PromoApi.Instance.PaymentsAsync(id); } catch (CloudException) { return new(); }
+    }
+
+    /// <summary>v0.4: the next order number in the format of the last one (server), never one already used; the Order Clerk confirms it.</summary>
+    internal async Task SuggestNumberAsync(OrderViewModel o)
+    {
+        string next = "";
+        var api = PromoApi.Instance;
+        try { next = await api.NextOrderNumberAsync(); } catch (CloudException) { }
+        if (next.Length == 0)
+        {
+            int max = Settings.LastOrderNumber;
+            foreach (var a in Approved) if (int.TryParse(a.Row.OrderNumber.Trim(), out var n) && n > max) max = n;
+            try { max = Math.Max(max, await api.SuggestNumberAsync() - 1); } catch (CloudException) { }
+            next = (max + 1).ToString();
+        }
+        // another tab of this PC already took it (not approved yet): count on
+        while (Tabs.Any(t => t != o && t.OrderNumber.Trim().Equals(next, StringComparison.OrdinalIgnoreCase)))
+            next = Increment(next);
+        o.SetSuggestedNumber(next);
+    }
+
+    /// <summary>"PT-1090" → "PT-1091", "0099" → "0100".</summary>
+    internal static string Increment(string number)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(number, @"^(.*?)(\d+)(\D*)$");
+        if (!m.Success) return number + "-2";
+        var digits = m.Groups[2].Value;
+        var n = (long.Parse(digits) + 1).ToString().PadLeft(digits.Length, '0');
+        return m.Groups[1].Value + n + m.Groups[3].Value;
     }
 
     private static async Task<OrderFinance?> SafeFinanceAsync(string id)
@@ -585,6 +642,9 @@ public class MainViewModel : ObservableObject
                 catch (CloudException) { /* central settings not available: keep this PC's settings */ }
             }
             if (_tick % 30 == 0) await LoadCatalogAsync();
+            // v0.4: registered customers (every 10 minutes) and Payment Management (open section / Finance's count)
+            await CustomerStore.LoadAsync();
+            if (CanSeePayments && (_tick % 3 == 1) && (Payments.IsVisible || Payments.CanVerify)) await Payments.LoadAsync();
             if (CanSeeProgress || AppSession.CanUseClerk || CanSeeApproved)
             {
                 // full list at the start and every 5 minutes, otherwise only the orders changed since the last refresh
@@ -627,6 +687,16 @@ public class MainViewModel : ObservableObject
                 var unread = await api.UnreadAsync(me.Id);
                 var unreadOrders = unread.Select(e => e.OrderId).ToHashSet();
                 Replace(Mine, (await api.MineAsync(me.Id)).Select(r => new CloudOrderItem(r) { HasUnread = unreadOrders.Contains(r.Id) }));
+                // v0.4: Draft Orders / Submitted Orders with their Finance, Order Clerk and payment state
+                if (_tick % 3 == 1 && Mine.Any(m => m.Row.Status != "draft"))
+                {
+                    try { foreach (var f in await api.PaySummariesAsync(Mine.Where(m => m.Row.Status != "draft").Take(150).Select(m => m.Id))) _paySums[f.OrderId] = f; }
+                    catch (CloudException) { }
+                }
+                foreach (var m in Mine) if (_paySums.TryGetValue(m.Id, out var ps)) m.Pay = ps;
+                Replace(MineDrafts, Mine.Where(m => m.Row.Status == "draft").Select(m => m));
+                Replace(MineSubmitted, Mine.Where(m => m.Row.Status != "draft").Select(m => m));
+                OnPropertyChanged(nameof(DraftCount)); OnPropertyChanged(nameof(SubmittedCount));
                 foreach (var e in unread.Where(e => _toasted.Add(e.Id)))
                 {
                     var row = Mine.FirstOrDefault(m => m.Id == e.OrderId);
@@ -636,10 +706,13 @@ public class MainViewModel : ObservableObject
                         "declined" when e.Message.StartsWith("Finance:") => "Payment rejected by Finance - please correct",
                         "declined" => "Order declined - please correct",
                         "completed" => "Order completed",
+                        "payment_ok" => "Payment verified by Finance",
+                        "payment_rejected" => "Payment rejected by Finance - please check",
+                        "full_paid" => "FULL PAYMENT COMPLETED",
                         _ => e.KindText
                     };
                     var name = row != null ? $"{row.TypeName} order" + (row.OrderNumberText.Length > 0 ? " " + row.OrderNumberText : "") : "Your order";
-                    Toast(title, $"{name}: {e.Message}", e.Kind == "declined" ? StatusBrushes.Red : StatusBrushes.Green);
+                    Toast(title, $"{name}: {e.Message}", e.Kind is "declined" or "payment_rejected" ? StatusBrushes.Red : StatusBrushes.Green);
                 }
                 // refresh the open Marketing tabs (status / reason) without touching what is being edited
                 foreach (var t in Tabs.Where(t => t.IsMarketingSheet && t.CloudId != null))

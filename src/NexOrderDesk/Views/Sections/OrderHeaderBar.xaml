@@ -8,8 +8,13 @@
     </Grid.ColumnDefinitions>
     <HeaderedContentControl Style="{StaticResource FieldCard}" Header="Order Number" Margin="0,0,8,0"
                             Background="{DynamicResource AccentBrush}" Visibility="{Binding ShowOrderNumberCard, Converter={StaticResource BoolToVis}}">
-      <TextBox Style="{StaticResource ValueBox}" FontSize="17" FontWeight="ExtraBold" h:FitText.Enabled="True" Foreground="{DynamicResource OnAccentBrush}" CaretBrush="{DynamicResource OnAccentBrush}" Text="{Binding OrderNumber, UpdateSourceTrigger=PropertyChanged}"
-               IsReadOnly="{Binding OrderNumberLocked}" ToolTip="Auto-suggested (last order + 1). Click to override."/>
+      <Grid>
+        <TextBox Style="{StaticResource ValueBox}" FontSize="17" FontWeight="ExtraBold" h:FitText.Enabled="True" Foreground="{DynamicResource OnAccentBrush}" CaretBrush="{DynamicResource OnAccentBrush}" Text="{Binding OrderNumber, UpdateSourceTrigger=PropertyChanged}"
+                 IsReadOnly="{Binding OrderNumberLocked}" ToolTip="Suggested: the next free number in the format of the last order. Check it, or type another one."/>
+        <!-- v0.4: the suggested next number (never one already used); confirmed with Approve / Submit -->
+        <TextBlock Text="SUGGESTED" FontSize="6.5" FontWeight="Bold" Foreground="{DynamicResource OnAccentBrush}" Opacity="0.7" HorizontalAlignment="Right"
+                   VerticalAlignment="Top" Margin="0,-2,2,0" IsHitTestVisible="False" Visibility="{Binding NumberSuggested, Converter={StaticResource BoolToVis}}"/>
+      </Grid>
     </HeaderedContentControl>
     <HeaderedContentControl Grid.Column="1" Style="{StaticResource FieldCard}" Header="Delivery Date" Margin="0,0,8,0">
       <Grid>

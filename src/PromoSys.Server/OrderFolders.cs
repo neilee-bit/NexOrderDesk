@@ -15,6 +15,8 @@ public sealed class OrderInfo
     public string DeliveryDate { get; set; } = "";
     public string OrderDate { get; set; } = "";
     public string Status { get; set; } = "";
+    /// <summary>v0.4: payments and approvals of the order (written into "Order details.txt").</summary>
+    public string History { get; set; } = "";
 
     /// <summary>Copies the non-empty values of <paramref name="o"/>; true when something changed.</summary>
     public bool Merge(OrderInfo o)
@@ -353,12 +355,16 @@ public sealed class OrderFolders
 
     private static string NewName(Folder folder, string bucket, string cleanPath)
     {
-        var last = cleanPath.Split('/')[^1];
+        var parts = cleanPath.Split('/');
+        var last = parts[^1];
         if (bucket == "attachments")
         {
             var name = HexPrefix.Replace(last, "");
             name = Part(name, 100);
             if (name.Length == 0) name = "attachment";
+            // v0.4 payment slips: attachments/<id>/payments/P1001/<file> -> Payments\Payment 1001\<file>
+            if (parts.Length >= 4 && parts[1] == "payments")
+                return Unique(folder, Path.Combine("Payments", "Payment " + Part(parts[2].TrimStart('P', 'p'), 20), name));
             return Unique(folder, Path.Combine("Attachments", name));
         }
         var ext = Path.GetExtension(last);
@@ -399,6 +405,7 @@ public sealed class OrderFolders
             sb.Append(Row("Order name:", i.OrderName)).Append(Row("Customer:", i.Customer)).Append(Row("Customer no.:", i.CustomerNo));
             sb.Append(Row("Coordinator:", i.Coordinator)).Append(Row("Order type:", i.TypeName)).Append(Row("Delivery date:", DateText(i.DeliveryDate)));
             sb.Append(Row("Order date:", DateText(i.OrderDate))).Append(Row("Status:", i.Status)).Append(Row("Order id:", f.Id));
+            if (i.History.Length > 0) sb.Append("\r\nPayments and approvals:\r\n").Append(i.History.Replace("\r\n", "\n").Replace("\n", "\r\n")).Append("\r\n");
             sb.Append("\r\nFiles in this folder:\r\n");
             foreach (var name in f.Files.Values.OrderBy(x => x.Contains('\\') || x.Contains('/') ? 1 : 0).ThenBy(x => x)) sb.Append("  ").Append(name).Append("\r\n");
             if (f.Files.Count == 0) sb.Append("  (none yet)\r\n");

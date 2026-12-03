@@ -19,6 +19,7 @@
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Workflows" Padding="14,0" IsChecked="{Binding TabWorkflows, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Company server &amp; backups" Padding="14,0" IsChecked="{Binding TabStorage, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Default options" Padding="14,0" IsChecked="{Binding TabOptions, Mode=TwoWay}"/>
+          <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Customers" Padding="14,0" IsChecked="{Binding TabCustomers, Mode=TwoWay}"/>
         </StackPanel>
       </Border>
     </StackPanel>
@@ -224,6 +225,42 @@
         </ScrollViewer>
       </Border>
     </Grid>
+
+    <!-- ============================== v0.4 Customers ============================== -->
+    <Border Grid.Row="1" Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="22,14,22,18" Visibility="{Binding TabCustomers, Converter={StaticResource BoolToVis}}">
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="Registered customers" FontSize="15" FontWeight="Bold" Foreground="White"/>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding CustStatus}" FontSize="11.5" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+          <TextBox DockPanel.Dock="Top" Style="{StaticResource ShellTextBox}" Text="{Binding CustFilter, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" ToolTip="Search by name or phone"/>
+          <ListBox ItemsSource="{Binding CustomerList}" SelectedItem="{Binding SelectedCustomer}" Background="#1C1C1C" BorderThickness="0" Foreground="White">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <DockPanel Margin="2,3">
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Phone}" Foreground="#9A9A9A" Margin="12,0,0,0"/>
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+        <StackPanel Grid.Column="2">
+          <TextBlock Text="Customer" FontSize="13" FontWeight="Bold" Foreground="White"/>
+          <TextBlock Text="Name" FontSize="11" Foreground="{StaticResource ShellMuted}" Margin="0,10,0,3"/>
+          <TextBox Style="{StaticResource ShellTextBox}" Text="{Binding CustName, UpdateSourceTrigger=PropertyChanged}" MaxLength="120"/>
+          <TextBlock Text="Phone (filled in as Customer No.)" FontSize="11" Foreground="{StaticResource ShellMuted}" Margin="0,10,0,3"/>
+          <TextBox Style="{StaticResource ShellTextBox}" Text="{Binding CustPhone, UpdateSourceTrigger=PropertyChanged}" MaxLength="40"/>
+          <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+            <Button Style="{StaticResource BrandButton}" Content="Save" MinWidth="80" Command="{Binding CustSaveCommand}" Margin="0,0,8,0"/>
+            <Button Style="{StaticResource ShellButton}" Content="+ New" Command="{Binding CustNewCommand}" Margin="0,0,8,0"/>
+            <Button Style="{StaticResource ShellButton}" Content="Delete" Command="{Binding CustDeleteCommand}"/>
+          </StackPanel>
+          <TextBlock FontSize="11" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" Margin="0,14,0,0"
+                     Text="Two spellings of the same customer: correct one of them here and delete the other. A name can be registered only once."/>
+        </StackPanel>
+      </Grid>
+    </Border>
 
     <!-- ============================== Company server & backups ============================== -->
     <Border Grid.Row="1" Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="22,14,22,18" Visibility="{Binding TabStorage, Converter={StaticResource BoolToVis}}">

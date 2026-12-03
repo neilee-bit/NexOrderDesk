@@ -214,6 +214,67 @@ public sealed class PromoApi
     public Task<OrderRow> DeclineAsync(string id, string reason, CancellationToken ct = default) =>
         Client.RpcAsync<OrderRow>("decline_order", new Dictionary<string, object?> { ["p_id"] = id, ["p_reason"] = reason }, ct);
 
+    // ------------------------------------------------------------------ v0.4 PAYS, payments, customers, order numbers
+    /// <summary>The next order number in the format of the last one (never one that is used already); "" when not allowed.</summary>
+    public async Task<string> NextOrderNumberAsync(CancellationToken ct = default) =>
+        (await Client.RpcAsync<string?>("next_order_number", new Dictionary<string, object?>(), ct).ConfigureAwait(false)) ?? "";
+
+    public Task<OrderFinance> SavePricingAsync(string orderId, PricingDto pricing, CancellationToken ct = default) =>
+        Client.RpcAsync<OrderFinance>("save_pricing", new Dictionary<string, object?> { ["p_order"] = orderId, ["p_pricing"] = pricing.ToJson() }, ct);
+
+    public Task<List<PaymentRow>> PaymentsAsync(string orderId, CancellationToken ct = default) =>
+        Client.GetAsync<List<PaymentRow>>($"payments?select=*&order_id=eq.{Q(orderId)}&order=created_at.asc", ct);
+
+    /// <summary>The same <paramref name="clientKey"/> twice returns the first payment (a retry never adds it twice).</summary>
+    public Task<PaymentRow> AddPaymentAsync(string orderId, Guid clientKey, decimal amount, DateTime paidOn, string reference, string note,
+        string? kind = null, CancellationToken ct = default) =>
+        Client.RpcAsync<PaymentRow>("add_payment", new Dictionary<string, object?>
+        {
+            ["p_order"] = orderId, ["p_client_key"] = clientKey, ["p_amount"] = amount, ["p_paid_on"] = paidOn.ToString("yyyy-MM-dd"),
+            ["p_reference"] = reference, ["p_note"] = note, ["p_kind"] = kind,
+        }, ct);
+
+    public Task<PaymentRow> SetPaymentFilesAsync(string paymentId, List<AttachmentInfo> files, CancellationToken ct = default) =>
+        Client.RpcAsync<PaymentRow>("set_payment_files", new Dictionary<string, object?>
+        { ["p_id"] = paymentId, ["p_files"] = JsonSerializer.SerializeToElement(files, CloudClient.Json) }, ct);
+
+    public Task<PaymentRow> ReviewPaymentAsync(string paymentId, bool ok, string note, CancellationToken ct = default) =>
+        Client.RpcAsync<PaymentRow>("review_payment", new Dictionary<string, object?> { ["p_id"] = paymentId, ["p_ok"] = ok, ["p_note"] = note }, ct);
+
+    /// <summary>Deletes a payment; returns its files (to remove them from the storage).</summary>
+    public async Task<List<AttachmentInfo>> DeletePaymentAsync(string paymentId, CancellationToken ct = default)
+    {
+        var r = await Client.RpcAsync<JsonElement>("delete_payment", new Dictionary<string, object?> { ["p_id"] = paymentId }, ct).ConfigureAwait(false);
+        return r.TryGetProperty("files", out var f) && f.ValueKind == JsonValueKind.Array
+            ? f.Deserialize<List<AttachmentInfo>>(CloudClient.Json) ?? new() : new();
+    }
+
+    /// <summary>"pending" (balance left) or "completed" (FULL PAYMENT COMPLETED).</summary>
+    public Task<List<PayOrderRow>> PaymentOrdersAsync(string view, string search = "", int limit = 300, CancellationToken ct = default) =>
+        Client.RpcAsync<List<PayOrderRow>>("payment_orders", new Dictionary<string, object?> { ["p_view"] = view, ["p_search"] = search, ["p_limit"] = limit }, ct);
+
+    public Task<List<PaymentRow>> PaymentHistoryAsync(string search = "", int limit = 300, CancellationToken ct = default) =>
+        Client.RpcAsync<List<PaymentRow>>("payment_history", new Dictionary<string, object?> { ["p_search"] = search, ["p_limit"] = limit }, ct);
+
+    public Task<List<PaymentRow>> PaymentsToVerifyAsync(CancellationToken ct = default) =>
+        Client.RpcAsync<List<PaymentRow>>("payments_to_verify", new Dictionary<string, object?>(), ct);
+
+    /// <summary>Payment summary of my orders (Marketing lists).</summary>
+    public Task<List<OrderFinance>> PaySummariesAsync(IEnumerable<string> orderIds, CancellationToken ct = default) =>
+        Client.GetAsync<List<OrderFinance>>($"order_finance?select=order_id,total,paid,pending,pay_status,full_paid_at&order_id=in.({string.Join(",", orderIds.Select(Q))})", ct);
+
+    public Task<List<CustomerRow>> CustomersAsync(CancellationToken ct = default) =>
+        Client.GetAsync<List<CustomerRow>>("customers?select=id,name,phone,created_by_name&order=name.asc&limit=5000", ct);
+
+    public Task<CustomerRow> RegisterCustomerAsync(string name, string phone, CancellationToken ct = default) =>
+        Client.RpcAsync<CustomerRow>("register_customer", new Dictionary<string, object?> { ["p_name"] = name, ["p_phone"] = phone }, ct);
+
+    public Task<CustomerRow> AdminSaveCustomerAsync(string? id, string name, string phone, CancellationToken ct = default) =>
+        Client.RpcAsync<CustomerRow>("admin_save_customer", new Dictionary<string, object?> { ["p_id"] = id, ["p_name"] = name, ["p_phone"] = phone }, ct);
+
+    public Task AdminDeleteCustomerAsync(string id, CancellationToken ct = default) =>
+        Client.RpcAsync("admin_delete_customer", new Dictionary<string, object?> { ["p_id"] = id }, ct);
+
     public Task<int> SuggestNumberAsync(CancellationToken ct = default) =>
         Client.RpcAsync<int>("suggest_order_number", new Dictionary<string, object?>(), ct);
 

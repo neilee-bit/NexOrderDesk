@@ -62,7 +62,7 @@ public static partial class SelfTest
     }
 
     /// <summary>Marketing sheet (v0.3): Delivery · Order Name · Customer · Customer No. · Coordinator - no order number (Order Clerk
-    /// only), no phone line, Price + Advance before Flip, no Print / PDF, Submit needs the server.</summary>
+    /// only), no phone line, PAYS before Flip (no price box any more), no Print / PDF, Submit needs the server.</summary>
     private static void PromoMarketing(SettingsService s)
     {
         var o = NewOrder(s, SheetLayout.Tops);
@@ -76,14 +76,17 @@ public static partial class SelfTest
         Check("marketing: no phone line any more", Find<FrameworkElement>(live, "PhoneBox") == null, "");
         Check("marketing: no last order / customer no hint in the marketing header", !o.ShowLastOrder && !o.ShowCustomerNoHint, "");
         Check("marketing: status shown", texts.Any(t => t.Contains("not sent yet")), "");
-        Check("marketing: price and advance shown", texts.Contains("Price") && texts.Any(t => t.Contains("Advance")), "");
+        Check("marketing: PAYS button shown, no price box on the sheet", texts.Contains("PAYS") && !texts.Contains("Price"), string.Join(" | ", texts.Take(30)));
         o.SubmitCommand.Execute(null); Pump();
         Check("marketing: submit offline keeps the sheet open (nothing lost)", o.IsEditable, "");
         o.SetEditable(false); Pump();
         Check("marketing: never Print / PDF", !IsShown(Find<FrameworkElement>(live, "PrintButton")) && !IsShown(Find<FrameworkElement>(live, "PdfButton")), "");
         o.SetEditable(true);
         o.AdvanceCommand.Execute(null); Pump();
-        Check("marketing: advance sheet replaces the front", o.IsAdvanceSide && !o.IsFrontSide && Texts(live).Contains("ADVANCE PAYMENT"), "");
+        Check("marketing: PAYS replaces the front (order & pricing first)", o.IsAdvanceSide && !o.IsFrontSide && o.IsPaysFront && Texts(live).Contains("Pricing & Summary (LKR)"), "");
+        o.PaysSideCommand.Execute("back"); Pump();
+        Check("marketing: PAYS back = payment sheet", o.IsPaysBack && Texts(live).Contains("Advance Payment Sheet"), "");
+        o.PaysSideCommand.Execute("front"); Pump();
         o.Advance.Items.Add(CanvasItem.NewText("PAID 50%", 10, 10));
         var adv = o.CaptureAdvance(AssetStore.Register);
         Check("marketing: advance sheet saved", adv.Items.Count == 1 && adv.Items[0].Text == "PAID 50%", "");
@@ -92,6 +95,72 @@ public static partial class SelfTest
         o.FlipCommand.Execute(null); Pump();
         Check("marketing: flip from advance goes to the front", o.IsFrontSide, "");
         Close(live, o);
+    }
+
+    /// <summary>v0.4 PAYS: groups only with quantities, quantity x unit price, totals follow the size table, payments indicators.</summary>
+    private static void PromoPays(SettingsService s)
+    {
+        var o = NewOrder(s, SheetLayout.Tops);
+        o.Mode = SheetMode.Marketing;
+        foreach (var e in o.AdultShort) e.Quantity = null;
+        o.AdultShort.First(e => e.Label == "S").Quantity = 30; o.AdultShort.First(e => e.Label == "M").Quantity = 12;
+        o.AdultLong.First(e => e.Label == "L").Quantity = 24;
+        o.RefreshPriceLines();
+        var keys = o.PriceLines.Select(l => l.Key).ToList();
+        Check("pays: only groups with quantities (S/S, L/S)", keys.SequenceEqual(new[] { "adultShort", "adultLong" }), string.Join(",", keys));
+        Check("pays: group totals from the sizes", o.PriceLines[0].Qty == 42 && o.PriceLines[1].Qty == 24 && o.PriceLines[0].Label.Contains("S/S"), $"{o.PriceLines[0].Qty} {o.PriceLines[0].Label}");
+        o.PriceLines[0].UnitText = "1,350"; o.PriceLines[1].UnitText = "1550";
+        Check("pays: amount = quantity x unit price (42 x 1,350 = 56,700)", o.PriceLines[0].Amount == 56700m && o.PriceLines[0].AmountText == "56,700.00", o.PriceLines[0].AmountText);
+        Check("pays: subtotal", o.Subtotal == 56700m + 37200m, o.SubtotalText);
+        o.DiscountText = "900"; o.ExtraText = "500";
+        Check("pays: total = subtotal - discount + extra", o.OrderTotal == 93500m, o.TotalText);
+        o.AdultShort.First(e => e.Label == "M").Quantity = 20;          // quantity changes on the front
+        Check("pays: a quantity change updates the amount at once", o.PriceLines[0].Qty == 50 && o.PriceLines[0].Amount == 67500m, o.PriceLines[0].AmountText);
+        o.Preschool.First().IsActive = true; o.Preschool.First().Quantity = 5;
+        Check("pays: pre-school group appears when it has a quantity", o.PriceLines.Any(l => l.Key == "ps" && l.Label == "Pre-Schools" && l.Qty == 5), "");
+        var p = o.CapturePricing();
+        Check("pays: prices saved per group", p.Lines.Any(l => l.Key == "adultShort" && l.Unit == 1350m) && p.Discount == 900m && p.Extra == 500m, "");
+        var back = NewOrder(s, SheetLayout.Tops);
+        back.ApplyPricing(p, new OrderFinance { Paid = 50000m, Pending = 10000m, PayStatus = "partial" });
+        back.AdultShort.First(e => e.Label == "S").Quantity = 10; back.RefreshPriceLines();
+        Check("pays: unit price kept for the group", back.PriceLines.First(l => l.Key == "adultShort").Unit == 1350m && back.Paid == 50000m && back.HasPendingPaid, "");
+        Check("pays: balance = total - verified payments", back.Balance == Math.Max(0, back.OrderTotal - 50000m), back.BalanceText);
+        Check("pays: dates short (02-Dec-26)", Money.ShortDate(new DateTime(2026, 12, 2)) == "02-Dec-26", Money.ShortDate(new DateTime(2026, 12, 2)));
+        var dtf = NewOrder(s, SheetLayout.Dtf);
+        dtf.RefreshPriceLines();
+        Check("pays: DTF (no size table) has a quantity typed on PAYS", dtf.PriceLines.Count == 1 && dtf.PriceLines[0].IsManual, "");
+        dtf.PriceLines[0].QtyText = "40"; dtf.PriceLines[0].UnitText = "250";
+        Check("pays: DTF amount", dtf.OrderTotal == 10000m, dtf.TotalText);
+        o.SetPayments(new[] { new PaymentRow { Kind = "advance", Status = "approved", Amount = 1 }, new PaymentRow { Kind = "full", Status = "pending", Amount = 2 } });
+        Check("pays: ADV verified, FULL waiting for Finance", o.HasAdvPayment && o.AdvBadgeStatus == "approved" && o.HasFullPayment && o.FullBadgeStatus == "pending", "");
+        Check("money: parse", Money.Parse("Rs 1,350.50") == 1350.50m && Money.Parse("") == null, "");
+        Check("order number: next in the same format", MainViewModel.Increment("PT-1090") == "PT-1091" && MainViewModel.Increment("0099") == "0100" && MainViewModel.Increment("4455") == "4456", MainViewModel.Increment("PT-1090"));
+    }
+
+    /// <summary>v0.4: one picture spreads over both picture areas on the submitted sheet; a declined order shows its reason big.</summary>
+    private static void PromoSheetV04(SettingsService s)
+    {
+        var o = NewOrder(s, SheetLayout.Tops);
+        o.FrontImages.Items.Add(CanvasItem.NewImage(TestPicture(Colors.SeaGreen), 5, 5, 80, 60));
+        Check("pictures: both areas while editing", o.ShowImagePair && !o.ShowSingleImage, "");
+        o.SetEditable(false);
+        Check("pictures: one picture fills both areas after submit", o.ShowSingleImage && o.SingleImageDoc == o.FrontImages, "");
+        var live = Host(o); Pump();
+        Check("pictures: shown scaled in the combined area", FindAll<NexOrderDesk.Views.Sections.ImageFitView>(live).FirstOrDefault(f => f.IsVisible) is { } fit && fit.ActualWidth > 200, "");
+        o.BackImages.Items.Add(CanvasItem.NewImage(TestPicture(Colors.Gold), 5, 5, 80, 60));
+        Check("pictures: second picture = normal two areas again", o.ShowImagePair && !o.ShowSingleImage, "");
+        Close(live, o);
+
+        var m = NewOrder(s, SheetLayout.Tops);
+        m.Mode = SheetMode.Marketing; m.CloudId = Guid.NewGuid().ToString(); m.DeclineReason = "Finance: advance slip missing"; m.CloudStatus = "declined";
+        m.SetEditable(true);
+        var l2 = Host(m); Pump();
+        var texts = Texts(l2);
+        Check("declined: banner with who declined and the reason", m.ShowDeclineBanner && texts.Contains("DECLINED BY FINANCE CHECKING") && texts.Contains("advance slip missing"),
+              string.Join(" | ", texts.Take(12)));
+        m.CloudStatus = "submitted"; Pump();
+        Check("declined: banner gone when sent again", !m.ShowDeclineBanner, "");
+        Close(l2, m);
     }
 
     /// <summary>v0.3 Finance Checking: read-only, same header as Marketing, FIN. OK / Reject only while waiting.</summary>

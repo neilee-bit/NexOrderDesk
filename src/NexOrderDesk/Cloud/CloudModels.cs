@@ -72,7 +72,7 @@ public sealed class OrderRow
         "id,order_number,order_name,customer,customer_number,coordinator,delivery_date,order_type_id,order_type_name,layout," +
         "status,origin,submit_count,created_by,created_by_name,submitted_at,approved_at,approved_by_name,declined_at,decline_reason," +
         "current_stage,production_status,completed_at,pdf_path,activity_at,created_at,updated_at,workflow_key,workflow_stages," +
-        "finance_status,finance_by_name,finance_at,finance_note";
+        "finance_status,finance_by_name,finance_at,finance_note,preview";
 
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("order_number")] public string OrderNumber { get; set; } = "";
@@ -112,6 +112,8 @@ public sealed class OrderRow
     [JsonPropertyName("finance_by_name")] public string FinanceByName { get; set; } = "";
     [JsonPropertyName("finance_at")] public DateTimeOffset? FinanceAt { get; set; }
     [JsonPropertyName("finance_note")] public string FinanceNote { get; set; } = "";
+    /// <summary>v0.4: hash of the first picture on the sheet (payment cards).</summary>
+    [JsonPropertyName("preview")] public string Preview { get; set; } = "";
     /// <summary>Only filled when the full order is loaded (select=*).</summary>
     [JsonPropertyName("sheet")] public System.Text.Json.JsonElement? Sheet { get; set; }
 
@@ -132,6 +134,13 @@ public sealed class OrderFinance
     [JsonPropertyName("order_id")] public string OrderId { get; set; } = "";
     [JsonPropertyName("price")] public string Price { get; set; } = "";
     [JsonPropertyName("advance")] public System.Text.Json.JsonElement? Advance { get; set; }
+    // v0.4 PAYS
+    [JsonPropertyName("pricing")] public System.Text.Json.JsonElement? Pricing { get; set; }
+    [JsonPropertyName("total")] public decimal Total { get; set; }
+    [JsonPropertyName("paid")] public decimal Paid { get; set; }
+    [JsonPropertyName("pending")] public decimal Pending { get; set; }
+    [JsonPropertyName("pay_status")] public string PayStatus { get; set; } = "unpaid";
+    [JsonPropertyName("full_paid_at")] public DateTimeOffset? FullPaidAt { get; set; }
 }
 
 public sealed class StageEvent

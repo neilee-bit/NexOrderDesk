@@ -1,0 +1,322 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using NexOrderDesk.Cloud;
+using NexOrderDesk.Core;
+using NexOrderDesk.Services;
+using NexOrderDesk.ViewModels;
+namespace NexOrderDesk.Views;
+
+/// <summary>One payment row in the Payments window.</summary>
+public sealed class PaymentLine : ObservableObject
+{
+    private ImageSource? _thumb;
+    public PaymentLine(PaymentRow row, int index) { Row = row; Index = index; }
+    public PaymentRow Row { get; }
+    public int Index { get; }
+    public string DateText => Money.ShortDate(Row.PaidOn);
+    public string AmountText => Money.Text(Row.Amount);
+    public string NoteText => string.Join("  ·  ", new[] { Row.Reference.Length > 0 ? "Ref " + Row.Reference : "", Row.Note }.Where(x => x.Length > 0));
+    public string StatusText => Row.Status switch { "approved" => "Verified", "rejected" => "Rejected", _ => "Waiting for Finance" };
+    public string ReviewText => Row.Status switch
+    {
+        "approved" => $"Verified by {Row.ReviewedByName} · {Row.ReviewedAt?.ToLocalTime():dd-MMM-yy HH:mm}",
+        "rejected" => $"Rejected by {Row.ReviewedByName}: {Row.ReviewNote}",
+        _ => $"Added by {Row.CreatedByName} · {Row.CreatedAt.ToLocalTime():dd-MMM-yy HH:mm}"
+    };
+    public Brush ReviewBrush => Row.IsRejected ? Brushes.Firebrick : Row.IsApproved ? new SolidColorBrush(Color.FromRgb(0x15, 0x80, 0x3D)) : Brushes.Gray;
+    public bool HasFiles => Row.Files.Count > 0;
+    public string SlipLabel => Thumb != null ? "" : !HasFiles ? "no slip" : Row.Files.Count > 1 ? $"{Row.Files.Count} files" : PaymentsWindow.IsPdf(Row.Files[0].Name) ? "PDF" : "FILE";
+    public ImageSource? Thumb { get => _thumb; set { if (Set(ref _thumb, value)) OnPropertyChanged(nameof(SlipLabel)); } }
+    public bool CanReview => Row.IsPending && (AppSession.User?.CanFinanceCheck == true || AppSession.IsAdmin);
+    public bool CanDelete => AppSession.IsAdmin || (Row.CreatedBy == AppSession.User?.Id && !Row.IsApproved);
+}
+
+/// <summary>A slip chosen for the new payment (file or pasted picture).</summary>
+public sealed class SlipItem
+{
+    public string Name { get; init; } = "";
+    public byte[] Data { get; init; } = Array.Empty<byte>();
+    public string ContentType { get; init; } = "application/octet-stream";
+    public ImageSource? Thumb { get; init; }
+    public bool IsPdf => PaymentsWindow.IsPdf(Name);
+}
+
+/// <summary>
+/// v0.4 Payments: every payment of an order (date, amount, slip / reference no., note, slips), ADV / FULL, and Finance's
+/// verification. Marketing (own orders), the Order Clerk and the Admin add payments; only Finance verifies them.
+/// </summary>
+public partial class PaymentsWindow : Window
+{
+    private const long MaxFile = 25L * 1024 * 1024;
+    private readonly string _orderId;
+    private readonly OrderViewModel? _order;
+    private readonly ObservableCollection<SlipItem> _slips = new();
+    private Guid _clientKey = Guid.NewGuid();          // the same payment is never added twice, also when Send is pressed again
+    private decimal _total, _paid, _pending;
+    private bool _busy;
+
+    /// <summary>Raised after a payment was added, deleted or verified (lists refresh).</summary>
+    public static event Action<string>? PaymentsChanged;
+
+    private PaymentsWindow(string orderId, string title, OrderViewModel? order)
+    {
+        InitializeComponent();
+        _orderId = orderId; _order = order;
+        OrderTitle.Text = title;
+        DateBox.SelectedDate = DateTime.Today;
+        SlipList.ItemsSource = _slips;
+        bool canAdd = AppSession.IsAdmin || AppSession.CanUseClerk || AppSession.CanUseMarketing;
+        EntryCard.Visibility = canAdd ? Visibility.Visible : Visibility.Collapsed;
+        Loaded += async (_, _) => { await ReloadAsync(); AmountBox.Focus(); };
+    }
+
+    public static void Show(Window? owner, OrderViewModel o)
+    {
+        if (o.CloudId == null) return;
+        var title = (o.OrderNumber.Trim().Length > 0 ? "#" + o.OrderNumber.Trim() + "  ·  " : "") + (o.OrderName.Trim().Length > 0 ? o.OrderName.Trim() : o.Type.Name)
+                    + (o.Customer.Trim().Length > 0 ? "  ·  " + o.Customer.Trim() : "");
+        new PaymentsWindow(o.CloudId, title, o) { Owner = owner }.ShowDialog();
+    }
+
+    public static void ShowFor(Window? owner, string orderId, string title) => new PaymentsWindow(orderId, title, null) { Owner = owner }.ShowDialog();
+
+    public static bool IsPdf(string name) => name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+    private static bool IsImage(string name) => ImageLoader.IsImageFile(name);
+
+    // ------------------------------------------------------------------ list
+    private async Task ReloadAsync()
+    {
+        BusyText.Visibility = Visibility.Visible;
+        try
+        {
+            var rows = await PromoApi.Instance.PaymentsAsync(_orderId);
+            var fin = await PromoApi.Instance.FinanceAsync(_orderId);
+            _total = fin?.Total ?? _order?.OrderTotal ?? 0; _paid = fin?.Paid ?? 0; _pending = fin?.Pending ?? 0;
+            if (_order != null && _order.OrderTotal > 0 && _order.IsEditable) _total = _order.OrderTotal;
+            var lines = rows.Select((r, i) => new PaymentLine(r, i + 1)).ToList();
+            Rows.ItemsSource = lines;
+            EmptyText.Visibility = lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            TotalText.Text = "Total  " + Money.Text(_total);
+            PaidText.Text = "Paid (verified)  " + Money.Text(_paid);
+            WaitText.Text = _pending > 0 ? "Waiting for Finance  " + Money.Text(_pending) : "";
+            BalanceText.Text = _total > 0 && _paid >= _total ? "FULL PAYMENT COMPLETED" : "Balance  " + Money.Text(Math.Max(0, _total - _paid));
+            BalanceText.Foreground = _total > 0 && _paid >= _total ? new SolidColorBrush(Color.FromRgb(0x15, 0x80, 0x3D)) : new SolidColorBrush(Color.FromRgb(0xB4, 0x23, 0x18));
+            UpdateKindHint();
+            if (_order != null)
+            {
+                _order.SetPayments(rows);
+                if (fin != null) { _order.Paid = fin.Paid; _order.PendingPaid = fin.Pending; _order.PayStatus = fin.PayStatus; }
+            }
+            foreach (var l in lines) _ = LoadThumbAsync(l);
+        }
+        catch (CloudException ex) { MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+        finally { BusyText.Visibility = Visibility.Collapsed; }
+    }
+
+    private static async Task LoadThumbAsync(PaymentLine l)
+    {
+        var f = l.Row.Files.FirstOrDefault(x => IsImage(x.Name));
+        if (f == null) return;
+        try { l.Thumb = Thumb(await FileStore.LoadAsync("attachments", f.Path)); } catch { }
+    }
+
+    private static ImageSource? Thumb(byte[] data)
+    {
+        try
+        {
+            var b = new BitmapImage();
+            b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.DecodePixelWidth = 180; b.StreamSource = new MemoryStream(data); b.EndInit();
+            b.Freeze();
+            return b;
+        }
+        catch { return null; }
+    }
+
+    // ------------------------------------------------------------------ new payment
+    private decimal? Amount => Money.Parse(AmountBox.Text);
+
+    private void OnAmountChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) => UpdateKindHint();
+
+    private void UpdateKindHint()
+    {
+        if (KindHint == null) return;
+        var a = Amount ?? 0;
+        bool full = KindFull.IsChecked == true || (KindAuto.IsChecked == true && _total > 0 && _paid + _pending + a >= _total);
+        KindHint.Text = a <= 0 ? "Enter the amount and add the slip. Finance checks it before it counts as paid."
+            : (full ? "This will be a FULL payment" : "This will be an ADVANCE (ADV)") +
+              (_total > 0 ? $" - balance after it: {Money.Text(Math.Max(0, _total - _paid - _pending - a))}" : "");
+    }
+
+    private void OnAddSlip(object sender, RoutedEventArgs e)
+    {
+        var d = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Add payment slips",
+            Filter = "Slips (pictures, PDF)|*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.pdf|All files|*.*" };
+        if (d.ShowDialog(this) == true) AddFiles(d.FileNames);
+    }
+
+    private void AddFiles(IEnumerable<string> files)
+    {
+        foreach (var f in files)
+        {
+            try
+            {
+                var info = new FileInfo(f);
+                if (!info.Exists) continue;
+                if (info.Length > MaxFile) { MessageBox.Show(this, $"{info.Name} is larger than 25 MB.", AppInfo.ProductName); continue; }
+                if (_slips.Count >= 20) break;
+                var data = File.ReadAllBytes(f);
+                _slips.Add(new SlipItem { Name = info.Name, Data = data, ContentType = ContentType(info.Name), Thumb = IsImage(info.Name) ? Thumb(data) : null });
+            }
+            catch (IOException ex) { MessageBox.Show(this, "The file could not be read: " + ex.Message, AppInfo.ProductName); }
+        }
+        ShowSlips();
+    }
+
+    private void ShowSlips()
+    {
+        bool any = _slips.Count > 0;
+        SlipScroll.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        MoreSlipButton.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        SlipPrompt.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+        AddSlipButton.IsHitTestVisible = !any;
+    }
+
+    private void OnRemoveSlip(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is SlipItem s) _slips.Remove(s);
+        ShowSlips();
+    }
+
+    private static string ContentType(string name) => Path.GetExtension(name).ToLowerInvariant() switch
+    {
+        ".pdf" => "application/pdf", ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".webp" => "image/webp",
+        ".gif" => "image/gif", ".bmp" => "image/bmp", _ => "application/octet-stream"
+    };
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop) || EntryCard.Visibility != Visibility.Visible) return;
+        e.Effects = DragDropEffects.Copy; e.Handled = true;
+    }
+
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        if (EntryCard.Visibility == Visibility.Visible && e.Data.GetData(DataFormats.FileDrop) is string[] files) AddFiles(files);
+    }
+
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && Clipboard.ContainsImage() && !(Keyboard.FocusedElement is System.Windows.Controls.TextBox))
+        {
+            try
+            {
+                var img = Clipboard.GetImage();
+                var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(img));
+                using var ms = new MemoryStream(); enc.Save(ms);
+                var data = ms.ToArray();
+                _slips.Add(new SlipItem { Name = $"slip-{DateTime.Now:yyyyMMdd-HHmmss}.png", Data = data, ContentType = "image/png", Thumb = Thumb(data) });
+                ShowSlips();
+                e.Handled = true;
+            }
+            catch { }
+        }
+    }
+
+    private async void OnSubmit(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        var amount = Amount;
+        if (amount is not > 0) { MessageBox.Show(this, "Enter the payment amount.", AppInfo.ProductName); AmountBox.Focus(); return; }
+        var date = DateBox.SelectedDate ?? DateTime.Today;
+        if (date > DateTime.Today.AddDays(1)) { MessageBox.Show(this, "The payment date is in the future.", AppInfo.ProductName); return; }
+        if (_slips.Count == 0 && MessageBox.Show(this, "No slip is attached. Finance needs the slip or receipt to verify the payment.\n\nSend it without a slip?",
+                AppInfo.ProductName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        string? kind = KindAdv.IsChecked == true ? "advance" : KindFull.IsChecked == true ? "full" : null;
+        _busy = true; SubmitButton.IsEnabled = false; SubmitButton.Content = "Sending…";
+        try
+        {
+            var p = await PromoApi.Instance.AddPaymentAsync(_orderId, _clientKey, amount.Value, date, RefBox.Text.Trim(), NoteBox.Text.Trim(), kind);
+            if (_slips.Count > 0)
+            {
+                var files = new List<AttachmentInfo>();
+                foreach (var s in _slips)
+                {
+                    var rel = $"{_orderId}/payments/P{p.PaymentNo}/{Guid.NewGuid():N}_{CloudActions.StorageSafe(s.Name)}";
+                    var stored = await FileStore.SaveAsync("attachments", rel, s.Data, s.ContentType);       // company server when set up
+                    files.Add(new AttachmentInfo { Name = s.Name, Path = stored, Size = s.Data.LongLength, ContentType = s.ContentType, AddedAt = DateTimeOffset.UtcNow });
+                }
+                await PromoApi.Instance.SetPaymentFilesAsync(p.Id, files);
+            }
+            _clientKey = Guid.NewGuid();
+            _slips.Clear(); ShowSlips();
+            AmountBox.Text = ""; RefBox.Text = ""; NoteBox.Text = ""; KindAuto.IsChecked = true;
+            await ReloadAsync();
+            AfterChange();
+            _order?.ShowStatus($"✔  Payment #{p.PaymentNo} ({(p.IsFull ? "FULL" : "ADV")}) sent to Finance for verification", 8);
+        }
+        catch (CloudException ex) { MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+        finally { _busy = false; SubmitButton.IsEnabled = true; SubmitButton.Content = "✔  Send to Finance for verification"; }
+    }
+
+    // ------------------------------------------------------------------ row actions
+    private async void OnOpenSlip(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not PaymentLine l || l.Row.Files.Count == 0) return;
+        try { foreach (var f in l.Row.Files) await CloudActions.OpenStoredFileAsync("attachments", f.Path, f.Name); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private async void OnVerify(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not PaymentLine l) return;
+        if (MessageBox.Show(this, $"Payment #{l.Row.PaymentNo}: Rs {Money.Text(l.Row.Amount)} on {l.DateText}.\n\nThe amount and the slip are correct?",
+                AppInfo.ProductName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        await Review(l, true, "");
+    }
+
+    private async void OnReject(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not PaymentLine l) return;
+        var reason = PromptWindow.Ask(this, "Reject payment", $"Why is payment #{l.Row.PaymentNo} (Rs {Money.Text(l.Row.Amount)}) rejected? Marketing sees this.", "", true, "Reject");
+        if (string.IsNullOrWhiteSpace(reason)) return;
+        await Review(l, false, reason.Trim());
+    }
+
+    private async Task Review(PaymentLine l, bool ok, string note)
+    {
+        try
+        {
+            await PromoApi.Instance.ReviewPaymentAsync(l.Row.Id, ok, note);
+            await ReloadAsync();
+            AfterChange();
+        }
+        catch (CloudException ex) { MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private async void OnDelete(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not PaymentLine l) return;
+        if (MessageBox.Show(this, $"Delete payment #{l.Row.PaymentNo} (Rs {Money.Text(l.Row.Amount)}) and its slips?", AppInfo.ProductName,
+                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try
+        {
+            var files = await PromoApi.Instance.DeletePaymentAsync(l.Row.Id);
+            foreach (var f in files) { try { await FileStore.DeleteAsync("attachments", f.Path); } catch { } }
+            await ReloadAsync();
+            AfterChange();
+        }
+        catch (CloudException ex) { MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private void AfterChange()
+    {
+        PaymentsChanged?.Invoke(_orderId);
+        _ = ServerHistory.SendPaymentsAsync(_orderId);
+    }
+
+    private void OnClose(object sender, RoutedEventArgs e) => Close();
+}

@@ -1,4 +1,4 @@
-# PromoSys v0.3.1 — setup guide
+# PromoSys v0.4 — setup guide
 
 PromoSys is NEX ORDER DESK 2.9 upgraded into an online order management and production tracking system.
 It is still the same WPF desktop app (same order sheets, Print, PDF, Flip …); what is new is a shared online
@@ -148,3 +148,16 @@ PDFs and attachments online and on the server.
 When the Order Clerk approves, the sections are chosen from the ticked printing methods: Sublimation = all sections;
 DTF = Design, no Paper Printing / Pressing; anything else = no Design / Paper Printing / Pressing. The approve window shows
 the sections that will be used (no printing method ticked = the workflow is kept as it is).
+
+## 8. New in v0.4
+
+- Database upgrade `cloud/supabase/migrations/0005_v04.sql` (only adds: PAYS prices, payments, customers, order-number guard).
+- **PAYS**: Marketing enters a unit price per size group; quantities always come from the size table (the server recalculates
+  the total when quantities change). The old price box is gone; older orders keep their price text.
+- **Payments**: added from PAYS → Payments (or Payment Management). Each payment gets its own number; ADV / FULL is chosen
+  automatically (FULL when it covers the balance). Only Finance verifies payments; FIN. OK on an order also verifies the advance
+  payments that came with it. When verified payments reach the total the order becomes FULL PAYMENT COMPLETED.
+- **Customers**: Admin → Customers to correct or delete; anyone at Marketing, the Order Clerk or Finance can register a new one
+  from the customer box.
+- **Order numbers**: the Order Clerk gets the next free number in the last used format (SUGGESTED); the database refuses a
+  number that another approved order already has.

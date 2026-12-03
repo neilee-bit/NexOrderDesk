@@ -15,9 +15,11 @@ public sealed class CloudActions : ICloudActions
 {
     private readonly Func<Task> _refresh;
     private readonly Action<OrderViewModel> _closeTab;
+    private readonly Func<OrderViewModel, Task>? _suggestNumber;
     private static PromoApi Api => PromoApi.Instance;
 
-    public CloudActions(Func<Task> refresh, Action<OrderViewModel> closeTab) { _refresh = refresh; _closeTab = closeTab; }
+    public CloudActions(Func<Task> refresh, Action<OrderViewModel> closeTab, Func<OrderViewModel, Task>? suggestNumber = null)
+    { _refresh = refresh; _closeTab = closeTab; _suggestNumber = suggestNumber; }
 
     private static void Fail(OrderViewModel o, string what, Exception ex)
     {
@@ -42,8 +44,12 @@ public sealed class CloudActions : ICloudActions
             var sheet = o.CaptureSheet(AssetStore.Register);
             var adv = o.CaptureAdvance(AssetStore.Register);
             await AssetStore.UploadAsync(sheet.ImageHashes().Concat(adv.Items.Where(i => i.Image != null).Select(i => i.Image!)));
+            if (o.OrderTotal > 0) o.Price = Money.Rs(o.OrderTotal);
             var row = await Api.SaveMarketingAsync(o.CloudId, o.Header(), sheet.ToJson(), o.Price.Trim(), adv.ToJson(), submit: true);
             o.CloudId = row.Id; o.CloudStatus = row.Status; o.DeclineReason = row.DeclineReason; o.CloudUpdatedAt = row.UpdatedAt;
+            o.OrderCreatedAt = row.CreatedAt;
+            await SavePricingAsync(o);
+            if (o.Customer.Trim().Length > 0) _ = CustomerStore.RegisterQuietlyAsync(o.Customer, o.CustomerNumber);
             if (row.Coordinator.Length > 0) o.Coordinator = row.Coordinator;
             o.SetEditable(false);
             o.ShowStatus(row.SubmitCount > 1 ? "✔  Corrected order sent to the Order Clerk" : "✔  Order sent to the Order Clerk", 8);
@@ -51,6 +57,56 @@ public sealed class CloudActions : ICloudActions
         }
         catch (Exception ex) { Fail(o, "The order could not be sent", ex); }
         finally { o.IsCloudBusy = false; }
+    }
+
+    /// <summary>v0.4: the PAYS unit prices (the server takes the quantities from the sheet and computes the totals).</summary>
+    private static async Task SavePricingAsync(OrderViewModel o)
+    {
+        if (o.CloudId == null) return;
+        var f = await Api.SavePricingAsync(o.CloudId, o.CapturePricing());
+        o.Paid = f.Paid; o.PendingPaid = f.Pending; o.PayStatus = f.PayStatus;
+    }
+
+    /// <summary>v0.4 Marketing: keep the order online without sending it (Draft Orders); also before the first payment.</summary>
+    public async Task SaveDraftAsync(OrderViewModel o, bool quiet)
+    {
+        if (o.IsCloudBusy) return;
+        if (!AppSession.IsOnline) { o.ShowStatus("Sign in to save the order online", 8); return; }
+        o.IsCloudBusy = true;
+        try
+        {
+            if (!quiet) o.ShowStatus("Saving the draft…", 30);
+            o.CloudId ??= Guid.NewGuid().ToString();
+            await UploadAttachmentsAsync(o);
+            var sheet = o.CaptureSheet(AssetStore.Register);
+            var adv = o.CaptureAdvance(AssetStore.Register);
+            await AssetStore.UploadAsync(sheet.ImageHashes().Concat(adv.Items.Where(i => i.Image != null).Select(i => i.Image!)));
+            if (o.OrderTotal > 0) o.Price = Money.Rs(o.OrderTotal);
+            var row = await Api.SaveMarketingAsync(o.CloudId, o.Header(), sheet.ToJson(), o.Price.Trim(), adv.ToJson(), submit: false);
+            o.CloudId = row.Id; o.CloudStatus = row.Status; o.CloudUpdatedAt = row.UpdatedAt; o.OrderCreatedAt = row.CreatedAt;
+            await SavePricingAsync(o);
+            if (!quiet) o.ShowStatus(row.Status == "draft" ? "✔  Draft saved - it is in Draft Orders (not sent yet)" : "✔  Saved", 6);
+            await RefreshQuietly(_refresh);
+        }
+        catch (Exception ex) { if (quiet) throw; Fail(o, "The draft could not be saved", ex); }
+        finally { o.IsCloudBusy = false; }
+    }
+
+    /// <summary>v0.4 PAYS Payments window. A Marketing order that is not online yet is saved as a draft first.</summary>
+    public async Task OpenPaymentsAsync(OrderViewModel o)
+    {
+        if (!AppSession.IsOnline) { o.ShowStatus("Sign in to add payments", 8); return; }
+        try
+        {
+            if (o.CloudId == null || (o.IsMarketingSheet && o.IsEditable))
+            {
+                if (!o.IsMarketingSheet) { o.ShowStatus("Submit the order first - payments belong to an order online", 8); return; }
+                await SaveDraftAsync(o, quiet: true);
+            }
+            if (o.CloudId == null) return;
+            PaymentsWindow.Show(Application.Current.MainWindow, o);
+        }
+        catch (Exception ex) { Fail(o, "The order could not be saved for the payment", ex); }
     }
 
     /// <summary>Order details for the company server's readable order folder ("4455 - Customer - Order name - Coordinator").</summary>
@@ -131,9 +187,21 @@ public sealed class CloudActions : ICloudActions
             o.ShowStatus($"✔  Order #{row.OrderNumber} approved - in production, Marketing notified. Share the confirmation with the customer below.", 10);
             await RefreshQuietly(_refresh);
         }
+        catch (CloudException ex) when (IsNumberTaken(ex) && _suggestNumber != null)
+        {
+            var taken = o.OrderNumber;
+            o.OrderNumber = "";
+            await _suggestNumber(o);
+            o.ShowStatus($"⚠  Order number {taken} was just given to another order - {o.OrderNumber} is suggested now. Check it and press Approve again.", 15);
+            MessageBox.Show(Application.Current.MainWindow, $"Order number {taken} was just given to another order (another Order Clerk was faster).\n\n" +
+                $"The next free number {o.OrderNumber} is filled in. Check it and press Approve again.", AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Information);
+        }
         catch (Exception ex) { Fail(o, "The order could not be approved", ex); }
         finally { o.IsCloudBusy = false; }
     }
+
+    private static bool IsNumberTaken(CloudException ex) =>
+        ex.Message.Contains("already used", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("orders_number_unique", StringComparison.OrdinalIgnoreCase);
 
     public async Task DeclineAsync(OrderViewModel o)
     {

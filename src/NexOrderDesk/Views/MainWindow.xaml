@@ -87,6 +87,17 @@
               </Border>
             </StackPanel>
           </RadioButton>
+          <!-- v0.4 Payment Management -->
+          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsPaymentsSection, Mode=TwoWay}"
+                       Visibility="{Binding CanSeePayments, Converter={StaticResource BoolToVis}}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="Payments"/>
+              <Border Background="#1E8E3E" CornerRadius="7" Padding="5,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                      Visibility="{Binding Payments.HasVerify, Converter={StaticResource BoolToVis}}" ToolTip="Payments waiting for Finance to verify">
+                <TextBlock Text="{Binding Payments.VerifyCount}" FontSize="9.5" FontWeight="Bold" Foreground="White"/>
+              </Border>
+            </StackPanel>
+          </RadioButton>
           <!-- v0.3 Finance Checking -->
           <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsFinanceSection, Mode=TwoWay}"
                        Visibility="{Binding CanSeeFinance, Converter={StaticResource BoolToVis}}">
@@ -106,6 +117,7 @@
     <v:ProgressView Grid.Row="1" Visibility="{Binding IsProgressSection, Converter={StaticResource BoolToVis}}"/>
     <v:SheetsView x:Name="SheetsPane" Grid.Row="1" Visibility="{Binding IsSheetsSection, Converter={StaticResource BoolToVis}}"/>
     <v:FinanceView Grid.Row="1" Visibility="{Binding IsFinanceSection, Converter={StaticResource BoolToVis}}"/>
+    <v:PaymentsView Grid.Row="1" DataContext="{Binding Payments}" Visibility="{Binding DataContext.IsPaymentsSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
     <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasNoAccess, Converter={StaticResource BoolToVis}}">
       <TextBlock Text="Your account has no sections yet" FontSize="16" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center"/>
       <TextBlock Text="Ask the Admin to give you access to Order Progress, Order Sheets or Finance Checking." FontSize="12" Foreground="{StaticResource ShellMuted}" Margin="0,6,0,0"/>

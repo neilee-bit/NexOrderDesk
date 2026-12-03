@@ -13,18 +13,10 @@
       </StackPanel>
     </Border>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-      <!-- PromoSys Marketing: price + advance payment sheet, before the Flip button (the Order Clerk sees them read-only) -->
-      <Border Height="24" CornerRadius="9" Background="#F6F6F6" BorderBrush="#E0E0E0" BorderThickness="1" Margin="0,0,6,0" Padding="9,0,4,0"
-              Visibility="{Binding ShowFinance, Converter={StaticResource BoolToVis}}" ToolTip="Order price (only Marketing, the Order Clerk and Admin see it)">
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Text="Price" FontSize="10" FontWeight="Bold" Foreground="#6B7280" VerticalAlignment="Center" Margin="0,0,6,0"/>
-          <TextBox Width="96" FontSize="11" FontWeight="Bold" BorderThickness="0" Background="Transparent" VerticalAlignment="Center"
-                   Text="{Binding Price, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding FinanceReadOnly}"/>
-        </StackPanel>
-      </Border>
+      <!-- v0.4: PAYS (prices per size group, payment sheet, payments) - the price box is no longer on the sheet -->
       <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="86" Margin="0,0,6,0" Content="{Binding AdvanceText}"
               Command="{Binding AdvanceCommand}" Visibility="{Binding ShowFinance, Converter={StaticResource BoolToVis}}"
-              ToolTip="Advance payment sheet: type, paste, attach files and PDFs"/>
+              ToolTip="PAYS: unit prices per size group, totals, the payment sheet and the payments (advance / full)"/>
 
       <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="104" Margin="0,0,6,0" Content="{Binding FlipText}"
               Command="{Binding FlipCommand}" ToolTip="Flip the sheet to its other side"/>
@@ -35,6 +27,10 @@
       <Button x:Name="PdfButton" FontSize="10.5" Style="{StaticResource ActionButton}" Width="70" Margin="0,0,6,0" Content="&#x1F4C4;  PDF" Command="{Binding PdfCommand}"
               Visibility="{Binding ShowPrintPdf, Converter={StaticResource BoolToVis}}"
               ToolTip="Save as PDF with the same layouts and an A4 preview"/>
+      <!-- v0.4 Marketing: keep the order online without sending it (Draft Orders) -->
+      <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="92" Margin="0,0,6,0" Content="&#x1F4BE;  Save draft"
+              Command="{Binding SaveDraftCommand}" Visibility="{Binding ShowSaveDraft, Converter={StaticResource BoolToVis}}"
+              ToolTip="Save the order online without sending it - it stays in Draft Orders"/>
       <StackPanel Orientation="Horizontal" Visibility="{Binding ShowSubmitEdit, Converter={StaticResource BoolToVis}}">
         <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Width="82" Margin="0,0,6,0" Content="&#x2714;  Submit"
                 Command="{Binding SubmitCommand}" ToolTip="Lock the sheet and submit it (Marketing: sends it to the Order Clerk)"/>
@@ -56,9 +52,9 @@
       <StackPanel Orientation="Horizontal" Visibility="{Binding ShowFinanceTools, Converter={StaticResource BoolToVis}}">
         <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Width="140" Margin="0,0,6,0" Background="#1E8E3E" Foreground="White"
                 Content="&#x2714;  FIN. OK - Approve" Command="{Binding FinanceOkCommand}"
-                ToolTip="Price, advance and payment documents are correct: the order goes to the Order Clerk (marked FIN. OK)"/>
+                ToolTip="PAYS prices, advance and payment slips are correct: the order goes to the Order Clerk (marked FIN. OK); its advance payments are verified with it"/>
         <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="82" Foreground="#C62828" Content="&#x2715;  Reject"
-                Command="{Binding FinanceRejectCommand}" ToolTip="Send it back to Marketing with the reason (wrong price / advance / payment)"/>
+                Command="{Binding FinanceRejectCommand}" ToolTip="Send it back to Marketing with the reason (wrong prices / advance / payment)"/>
       </StackPanel>
     </StackPanel>
   </Grid>

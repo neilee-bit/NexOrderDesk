@@ -64,6 +64,27 @@
             <TextBlock FontSize="10.5" Foreground="{StaticResource ShellMuted}" Margin="15,3,0,0">
               <Run Text="{Binding OrderNumberText, Mode=OneWay}" Foreground="{StaticResource Brand}" FontWeight="Bold"/><Run Text=" "/><Run Text="{Binding WhenText, Mode=OneWay}"/>
             </TextBlock>
+            <!-- v0.4: name, customer, coordinator, delivery + Finance / Order Clerk / payment state -->
+            <TextBlock FontSize="10.5" Foreground="#D6D6D6" Margin="15,2,0,0" TextTrimming="CharacterEllipsis">
+              <Run Text="{Binding Row.OrderName, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding CustomerText, Mode=OneWay}"/>
+            </TextBlock>
+            <TextBlock FontSize="10" Foreground="{StaticResource ShellMuted}" Margin="15,1,0,0" TextTrimming="CharacterEllipsis">
+              <Run Text="{Binding Coordinator, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding DeliveryText, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding ResubmitText, Mode=OneWay}" Foreground="{StaticResource Brand}"/>
+            </TextBlock>
+            <WrapPanel Margin="15,4,0,0">
+              <Border CornerRadius="3" Padding="4,0" Margin="0,0,4,2" BorderBrush="{Binding FinanceStateBrush}" BorderThickness="1" Visibility="{Binding HasFinanceState, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding FinanceState}" FontSize="8.5" FontWeight="Bold" Foreground="{Binding FinanceStateBrush}"/>
+              </Border>
+              <Border CornerRadius="3" Padding="4,0" Margin="0,0,4,2" BorderBrush="{Binding ClerkStateBrush}" BorderThickness="1" Visibility="{Binding HasClerkState, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding ClerkState}" FontSize="8.5" FontWeight="Bold" Foreground="{Binding ClerkStateBrush}"/>
+              </Border>
+              <Border CornerRadius="3" Padding="4,0" Margin="0,0,4,2" BorderBrush="{Binding PayStateBrush}" BorderThickness="1" Visibility="{Binding HasPayState, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding PayState}" FontSize="8.5" FontWeight="Bold" Foreground="{Binding PayStateBrush}"/>
+              </Border>
+            </WrapPanel>
+            <Button Style="{StaticResource LinkButton}" Content="&#x1F5D1;  Delete draft" FontSize="10" HorizontalAlignment="Left" Margin="15,3,0,0"
+                    Command="{Binding DataContext.DeleteMyOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
+                    Visibility="{Binding IsDraft, Converter={StaticResource BoolToVis}}"/>
             <Border Background="#2A1A1B" CornerRadius="5" Padding="7,4" Margin="15,5,0,0" Visibility="{Binding IsDeclined, Converter={StaticResource BoolToVis}}">
               <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="&#x1F5D1;" FontSize="10" VerticalAlignment="Top" ToolTip="Delete this order"
@@ -111,10 +132,21 @@
               <TextBlock Text="No orders waiting. New Marketing orders appear here automatically." FontSize="11" Foreground="{StaticResource ShellFaint}"
                          TextWrapping="Wrap" Margin="4,6,4,0" Visibility="{Binding HasIncoming, Converter={StaticResource InvBoolToVis}}"/>
             </StackPanel>
-            <!-- Marketing -->
+            <!-- Marketing (v0.4): Submitted Orders / Draft Orders -->
             <StackPanel Visibility="{Binding IsMarketingLayout, Converter={StaticResource BoolToVis}}">
-              <ItemsControl ItemsSource="{Binding Mine}" ItemTemplate="{StaticResource MineItem}"/>
-              <TextBlock Text="Orders you submit appear here with their status and the Order Clerk's messages." FontSize="11" Foreground="{StaticResource ShellFaint}"
+              <Border Style="{StaticResource SegGroup}" Margin="0,0,0,8">
+                <UniformGrid Rows="1">
+                  <RadioButton Style="{StaticResource SegButton}" GroupName="MineView" IsChecked="{Binding ShowSubmitted, Mode=TwoWay}">
+                    <TextBlock><Run Text="Submitted "/><Run Text="{Binding SubmittedCount, Mode=OneWay}"/></TextBlock>
+                  </RadioButton>
+                  <RadioButton Style="{StaticResource SegButton}" GroupName="MineView" IsChecked="{Binding ShowDrafts, Mode=TwoWay}">
+                    <TextBlock><Run Text="Drafts "/><Run Text="{Binding DraftCount, Mode=OneWay}"/></TextBlock>
+                  </RadioButton>
+                </UniformGrid>
+              </Border>
+              <ItemsControl ItemsSource="{Binding MineSubmitted}" ItemTemplate="{StaticResource MineItem}" Visibility="{Binding ShowSubmitted, Converter={StaticResource BoolToVis}}"/>
+              <ItemsControl ItemsSource="{Binding MineDrafts}" ItemTemplate="{StaticResource MineItem}" Visibility="{Binding ShowDrafts, Converter={StaticResource BoolToVis}}"/>
+              <TextBlock Text="Orders you submit appear here with their Finance, Order Clerk and payment state. Save draft keeps an order here without sending it." FontSize="11" Foreground="{StaticResource ShellFaint}"
                          TextWrapping="Wrap" Margin="4,6,4,0" Visibility="{Binding HasMine, Converter={StaticResource InvBoolToVis}}"/>
             </StackPanel>
           </Grid>

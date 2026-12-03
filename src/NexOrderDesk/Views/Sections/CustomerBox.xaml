@@ -15,6 +15,16 @@
           <ListBox x:Name="List" BorderThickness="0" MaxHeight="232" Focusable="False" Padding="2,2,0,2" Background="Transparent"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
                    VirtualizingPanel.ScrollUnit="Pixel" PreviewMouseLeftButtonUp="OnPick">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Phone}" FontSize="10.5" Foreground="#8A8F98" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                  <TextBlock DockPanel.Dock="Right" Text="&#x2714;" FontSize="9" Foreground="#2E9E5B" Margin="6,0,0,0" VerticalAlignment="Center"
+                             ToolTip="Registered customer" Visibility="{Binding IsRegistered, Converter={StaticResource BoolToVis}}"/>
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
             <ListBox.ItemContainerStyle>
               <Style TargetType="ListBoxItem">
                 <Setter Property="Focusable" Value="False"/>
@@ -24,6 +34,11 @@
               </Style>
             </ListBox.ItemContainerStyle>
           </ListBox>
+          <!-- v0.4: register the typed customer (name + the phone in Customer No.) for everyone -->
+          <Border x:Name="RegisterRow" BorderBrush="#E5E5E5" BorderThickness="0,1,0,0" Visibility="Collapsed">
+            <Button x:Name="RegisterButton" Click="OnRegister" Padding="9,5" FontSize="10" FontWeight="SemiBold" Cursor="Hand"
+                    Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Left" Focusable="False" Foreground="#2E9E5B"/>
+          </Border>
           <Border BorderBrush="#E5E5E5" BorderThickness="0,1,0,0">
             <Button Content="+ Add / edit customer list…" Click="OnManage" Padding="9,5" FontSize="10" FontWeight="SemiBold" Cursor="Hand"
                     Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Left" Focusable="False"

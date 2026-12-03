@@ -21,11 +21,7 @@
             <RowDefinition Height="180*"/><RowDefinition Height="6"/><RowDefinition Height="Auto" MinHeight="28"/><RowDefinition Height="6"/>
             <RowDefinition Height="112*"/><RowDefinition Height="6"/><RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
-          <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <s:ImageUploadPanel Caption="UPLOAD FRONT IMAGE" Doc="{Binding FrontImages}"/>
-            <s:ImageUploadPanel Grid.Column="2" Caption="UPLOAD BACK IMAGE" Doc="{Binding BackImages}"/>
-          </Grid>
+          <s:ImagePairPanel/>
           <s:MaterialColorBar Grid.Row="2"/>
           <s:GarmentSpecsPanel Grid.Row="4"/>
           <!-- 2.9.1: print row is Auto - the editing card keeps its own minimum height, the submitted row is compact -->
@@ -46,11 +42,7 @@
             <RowDefinition Height="160*"/><RowDefinition Height="6"/><RowDefinition Height="Auto" MinHeight="28"/><RowDefinition Height="6"/>
             <RowDefinition Height="200*"/><RowDefinition Height="6"/><RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
-          <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <s:ImageUploadPanel Caption="UPLOAD FRONT IMAGE" Doc="{Binding FrontImages}"/>
-            <s:ImageUploadPanel Grid.Column="2" Caption="UPLOAD BACK IMAGE" Doc="{Binding BackImages}"/>
-          </Grid>
+          <s:ImagePairPanel/>
           <s:MaterialColorBar Grid.Row="2"/>
           <s:JacketSpecsPanel Grid.Row="4"/>
           <s:PrintMethodPanel Grid.Row="6" Compact="True"/>
@@ -71,11 +63,7 @@
             <RowDefinition Height="175*"/><RowDefinition Height="6"/><RowDefinition Height="Auto" MinHeight="34"/><RowDefinition Height="6"/>
             <RowDefinition Height="150*"/><RowDefinition Height="6"/><RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
-          <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <s:ImageUploadPanel Caption="UPLOAD FRONT IMAGE" Doc="{Binding FrontImages}"/>
-            <s:ImageUploadPanel Grid.Column="2" Caption="UPLOAD BACK IMAGE" Doc="{Binding BackImages}"/>
-          </Grid>
+          <s:ImagePairPanel/>
           <s:MaterialColorBar Grid.Row="2"/>
           <s:BottomSpecsPanel Grid.Row="4"/>
           <s:PrintMethodPanel Grid.Row="6" Compact="True"/>
@@ -112,7 +100,33 @@
     <s:BackSheetView Visibility="{Binding IsBackSide, Converter={StaticResource BoolToVis}}"/>
 
     <!-- PromoSys: advance payment sheet (Marketing; the Order Clerk can view it) - never printed -->
-    <s:AdvanceSheetView Visibility="{Binding IsAdvanceSide, Converter={StaticResource BoolToVis}}"/>
+    <s:PaysSheetView Visibility="{Binding IsAdvanceSide, Converter={StaticResource BoolToVis}}"/>
+
+    <!-- v0.4: declined order - large, readable banner with the reason (Marketing; never printed) -->
+    <Border VerticalAlignment="Top" Margin="40,52,40,0" CornerRadius="8" Background="#FFF1F1" BorderBrush="#E5484D" BorderThickness="1.5" Padding="14,9,10,10"
+            Panel.ZIndex="25" Effect="{StaticResource SoftShadow}">
+      <Border.Style>
+        <Style TargetType="Border">
+          <Setter Property="Visibility" Value="{Binding ShowDeclineBanner, Converter={StaticResource BoolToVis}}"/>
+          <Style.Triggers><Trigger Property="h:OutputMode.IsPrint" Value="True"><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+        </Style>
+      </Border.Style>
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource CloseTabButton}" Command="{Binding HideBannerCommand}" VerticalAlignment="Top" ToolTip="Hide this message"/>
+        <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="15" Background="#E5484D" VerticalAlignment="Top" Margin="0,0,12,0">
+          <TextBlock Text="!" Foreground="White" FontSize="18" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <StackPanel>
+          <TextBlock Text="{Binding DeclinedByText}" FontSize="12" FontWeight="ExtraBold" Foreground="#B42318"/>
+          <TextBlock Text="{Binding DeclineReasonText}" FontSize="14" FontWeight="SemiBold" Foreground="#1E1E1E" TextWrapping="Wrap" Margin="0,3,0,4" MaxHeight="96"/>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" FontSize="10.5" Height="24" Padding="12,0" Content="&#x270E;  Edit and resubmit"
+                    Command="{Binding EditCommand}" Visibility="{Binding IsEditable, Converter={StaticResource InvBoolToVis}}"/>
+            <TextBlock Text="{Binding DeclineHelpText}" FontSize="10.5" Foreground="#6B7280" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </DockPanel>
+        </StackPanel>
+      </DockPanel>
+    </Border>
 
     <!-- submit result (never printed) -->
     <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,4" CornerRadius="13" Padding="12,4" Background="#E61E1E1E" Panel.ZIndex="20">
