@@ -146,7 +146,8 @@ public static partial class SelfTest
         o.SetEditable(false);
         Check("pictures: one picture fills both areas after submit", o.ShowSingleImage && o.SingleImageDoc == o.FrontImages, "");
         var live = Host(o); Pump();
-        Check("pictures: shown scaled in the combined area", FindAll<NexOrderDesk.Views.Sections.ImageFitView>(live).FirstOrDefault(f => f.IsVisible) is { } fit && fit.ActualWidth > 200, "");
+        Check("pictures: shown scaled in the combined area", FindAll<NexOrderDesk.Views.Sections.ImageFitView>(live).FirstOrDefault(f => IsShown(f)) is { } fit && fit.Doc == o.FrontImages
+              && FindAll<System.Windows.Controls.Viewbox>(fit).Any(v => v.Child is System.Windows.Controls.Canvas { Children.Count: 1 }), "");
         o.BackImages.Items.Add(CanvasItem.NewImage(TestPicture(Colors.Gold), 5, 5, 80, 60));
         Check("pictures: second picture = normal two areas again", o.ShowImagePair && !o.ShowSingleImage, "");
         Close(live, o);
