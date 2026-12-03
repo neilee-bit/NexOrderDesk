@@ -23,7 +23,7 @@ public static class ServerHistory
             foreach (var p in payments)
                 sb.AppendLine($"  Payment {p.PaymentNo}  {(p.IsFull ? "FULL" : "ADV ")}  {Money.ShortDate(p.PaidOn)}  Rs {Money.Text(p.Amount)}  " +
                               $"{p.Status.ToUpperInvariant()}{(p.ReviewedByName.Length > 0 ? " by " + p.ReviewedByName : "")}" +
-                              $"{(p.ReviewNote.Length > 0 ? " - " + p.ReviewNote : "")}{(p.Reference.Length > 0 ? "  ref " + p.Reference : "")}");
+                              $"{(p.ReviewNote.Length > 0 ? " - " + p.ReviewNote : "")}{(p.Reference.Length > 0 ? "  invoice " + p.Reference : "")}");
             foreach (var e in events.Where(e => e.Kind is "submitted" or "resubmitted" or "approved" or "declined" or "finance_ok" or "full_paid"))
                 sb.AppendLine($"  {e.CreatedAt.ToLocalTime():dd-MMM-yy HH:mm}  {e.Message}{(e.ActorName.Length > 0 ? " (" + e.ActorName + ")" : "")}");
             if (sb.Length > 0) await FileStore.SendOrderInfoAsync(orderId, new ServerOrderInfo { History = sb.ToString().TrimEnd() });

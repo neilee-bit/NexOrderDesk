@@ -19,7 +19,7 @@
               <DataTemplate>
                 <DockPanel>
                   <TextBlock DockPanel.Dock="Right" Text="{Binding Phone}" FontSize="10.5" Foreground="#8A8F98" Margin="10,0,0,0" VerticalAlignment="Center"/>
-                  <TextBlock DockPanel.Dock="Right" Text="&#x2714;" FontSize="9" Foreground="#2E9E5B" Margin="6,0,0,0" VerticalAlignment="Center"
+                  <TextBlock DockPanel.Dock="Right" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Foreground="#2E9E5B" Margin="6,0,0,0" VerticalAlignment="Center"
                              ToolTip="Registered customer" Visibility="{Binding IsRegistered, Converter={StaticResource BoolToVis}}"/>
                   <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
@@ -40,7 +40,7 @@
                     Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Left" Focusable="False" Foreground="#2E9E5B"/>
           </Border>
           <Border BorderBrush="#E5E5E5" BorderThickness="0,1,0,0">
-            <Button Content="+ Add / edit customer list…" Click="OnManage" Padding="9,5" FontSize="10" FontWeight="SemiBold" Cursor="Hand"
+            <Button Content="+ Register / edit customers (phone, address)…" Click="OnManage" Padding="9,5" FontSize="10" FontWeight="SemiBold" Cursor="Hand"
                     Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Left" Focusable="False"
                     Foreground="{DynamicResource AccentDarkBrush}"/>
           </Border>

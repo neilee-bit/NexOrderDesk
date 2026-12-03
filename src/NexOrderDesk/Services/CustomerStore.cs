@@ -43,11 +43,37 @@ public static class CustomerStore
         return c;
     }
 
-    /// <summary>After an order is sent: a new customer name is registered with the phone that was used.</summary>
+    /// <summary>v0.5: register or edit a customer with phone and address (see save_customer).</summary>
+    public static async Task<CustomerRow> SaveAsync(string? id, string name, string phone, string address)
+    {
+        var c = await PromoApi.Instance.SaveCustomerAsync(id, name.Trim(), phone.Trim(), NormAddress(address));
+        _all = _all.Where(x => x.Id != c.Id).Append(c).OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        Changed?.Invoke();
+        return c;
+    }
+
+    /// <summary>Address lines: trimmed, empty lines dropped, at most 4 lines.</summary>
+    public static string NormAddress(string? address) =>
+        string.Join("\n", (address ?? "").Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(4));
+
+    /// <summary>True when the signed-in user may change this customer (the Admin, or the person who registered it).</summary>
+    public static bool CanEdit(CustomerRow c) => AppSession.IsAdmin || (c.CreatedBy != null && c.CreatedBy == AppSession.User?.Id);
+
+    /// <summary>
+    /// v0.5: every order that is sent (Marketing submit, Order Clerk approve / submit) registers its customer with the phone
+    /// (Customer No.) automatically. A known customer only gets a missing phone filled in - nothing is overwritten.
+    /// </summary>
     public static async Task RegisterQuietlyAsync(string name, string phone)
     {
-        if (!AppSession.IsOnline || name.Trim().Length == 0 || Find(name) is { } known && (known.Phone.Length > 0 || phone.Trim().Length == 0)) return;
-        try { await RegisterAsync(name, phone); } catch (CloudException) { }
+        name = name.Trim(); phone = phone.Trim();
+        if (!AppSession.IsOnline || name.Length < 2) return;
+        if (Find(name) is { } known && (known.Phone.Length > 0 || phone.Length == 0)) return;
+        if (phone.Length > 40) phone = "";
+        try { await SaveAsync(null, name, phone, ""); }
+        catch (CloudException)
+        {
+            try { await RegisterAsync(name, phone); } catch (CloudException) { }   // before the v0.5 database update
+        }
     }
 
     public static void Replace(IEnumerable<CustomerRow> rows) { _all = rows.ToList(); Changed?.Invoke(); }

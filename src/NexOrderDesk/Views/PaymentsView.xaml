@@ -1,4 +1,4 @@
-<UserControl x:Class="NexOrderDesk.Views.PaymentsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<UserControl x:Class="NexOrderDesk.Views.PaymentsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:h="clr-namespace:NexOrderDesk.Core"
              xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" xmlns:s="clr-namespace:NexOrderDesk.Views.Sections" xmlns:local="clr-namespace:NexOrderDesk.Views">
   <!-- v0.4 Payment Management: light like the order sheets, compact. -->
   <UserControl.Resources>
@@ -52,7 +52,7 @@
             <TextBlock.Style>
               <Style TargetType="TextBlock">
                 <Setter Property="Foreground" Value="#B45309"/>
-                <Style.Triggers><DataTrigger Binding="{Binding IsFull}" Value="True"><Setter Property="Text" Value="&#x2714;"/><Setter Property="Foreground" Value="#15803D"/></DataTrigger></Style.Triggers>
+                <Style.Triggers><DataTrigger Binding="{Binding IsFull}" Value="True"><Setter Property="Text" Value="&#xE73E;"/><Setter Property="Foreground" Value="#15803D"/></DataTrigger></Style.Triggers>
               </Style>
             </TextBlock.Style>
           </TextBlock>
@@ -79,12 +79,12 @@
           <Border CornerRadius="9" Background="#F1F2F4" Padding="3" Margin="0,0,10,0" Visibility="{Binding ShowLayoutSwitch, Converter={StaticResource BoolToVis}}">
             <StackPanel Orientation="Horizontal">
               <RadioButton Style="{StaticResource Seg}" GroupName="PayLayout" Content="&#x25A6;  Grid" IsChecked="{Binding IsGrid, Mode=TwoWay}"/>
-              <RadioButton Style="{StaticResource Seg}" GroupName="PayLayout" Content="&#x2630;  List" IsChecked="{Binding IsList, Mode=TwoWay}"/>
+              <RadioButton Style="{StaticResource Seg}" GroupName="PayLayout" h:Ui.Icon="&#xE8FD;" Content="List" IsChecked="{Binding IsList, Mode=TwoWay}"/>
             </StackPanel>
           </Border>
           <Border CornerRadius="8" BorderBrush="#D5D8DD" BorderThickness="1" Background="White" Width="250" Height="32">
             <Grid>
-              <TextBlock Text="&#x1F50D;  Search order no., customer, payment no., date" FontSize="11" Foreground="#9AA0A6" VerticalAlignment="Center" Margin="10,0" IsHitTestVisible="False">
+              <TextBlock Text="Search order no., customer, payment no., date" FontSize="11" Foreground="#9AA0A6" VerticalAlignment="Center" Margin="10,0" IsHitTestVisible="False">
                 <TextBlock.Style>
                   <Style TargetType="TextBlock">
                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -96,7 +96,7 @@
                        Padding="8,0" FontSize="12"/>
             </Grid>
           </Border>
-          <Button Style="{StaticResource ActionButton}" Content="&#x27F3;" Width="32" Height="32" Margin="8,0,0,0" Command="{Binding RefreshCommand}" ToolTip="Refresh"/>
+          <Button Style="{StaticResource ActionButton}" h:Ui.Icon="&#xE72C;" Content="" Width="32" Height="32" Margin="8,0,0,0" Command="{Binding RefreshCommand}" ToolTip="Refresh"/>
         </StackPanel>
         <StackPanel Orientation="Horizontal">
           <TextBlock Text="Payment Management" FontSize="16" FontWeight="Bold" Foreground="#1E1E1E" VerticalAlignment="Center" Margin="0,0,18,0"/>

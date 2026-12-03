@@ -47,6 +47,10 @@ public sealed class PromoApi
     public Task<List<OrderRow>> IncomingAsync(CancellationToken ct = default) =>
         Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=eq.submitted&finance_status=neq.pending&order=activity_at.asc", ct);
 
+    /// <summary>v0.5: Marketing orders the Order Clerk sees as "Pending (Finance)" - not checked by Finance yet.</summary>
+    public Task<List<OrderRow>> AtFinanceAsync(CancellationToken ct = default) =>
+        Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=eq.submitted&finance_status=eq.pending&order=activity_at.asc", ct);
+
     // ------------------------------------------------------------------ v0.3 Finance Checking
     /// <summary>Marketing orders waiting for the payment check, oldest first.</summary>
     public Task<List<OrderRow>> FinanceQueueAsync(CancellationToken ct = default) =>
@@ -174,13 +178,88 @@ public sealed class PromoApi
             ["key"] = key, ["value"] = value, ["version"] = version, ["updated_at"] = DateTimeOffset.UtcNow, ["updated_by_name"] = byName,
         }, ct);
 
+    // ------------------------------------------------------------------ v0.5 quotations, letterheads, AI agent, quick links
+    /// <summary>A company setting as T (null when not set yet).</summary>
+    public async Task<T?> SettingAsync<T>(string key, CancellationToken ct = default) where T : class
+    {
+        var rows = await Client.GetAsync<List<AppSetting>>($"app_settings?select=*&key=eq.{Q(key)}", ct).ConfigureAwait(false);
+        var v = rows.FirstOrDefault()?.Value;
+        if (v is not { ValueKind: JsonValueKind.Object or JsonValueKind.Array }) return null;
+        try { return v.Value.Deserialize<T>(CloudClient.Json); } catch { return null; }
+    }
+
+    /// <summary>Admin: saves a company setting (version + 1).</summary>
+    public async Task SaveSettingAsync<T>(string key, T value, CancellationToken ct = default)
+    {
+        var rows = await Client.GetAsync<List<AppSetting>>($"app_settings?select=key,version&key=eq.{Q(key)}", ct).ConfigureAwait(false);
+        var json = JsonSerializer.SerializeToElement(value);
+        await SaveSettingAsync(key, json, (rows.FirstOrDefault()?.Version ?? 0) + 1, AppSession.UserName, ct).ConfigureAwait(false);
+    }
+
+    public Task<List<QuotationRow>> QuotationsAsync(string search = "", int limit = 300, CancellationToken ct = default)
+    {
+        var q = "quotations?select=id,quote_no,letterhead,quote_date,valid_days,customer,customer_phone,title,total,created_by,created_by_name,created_at,updated_at"
+                + $"&order=updated_at.desc&limit={limit}";
+        var t = search.Trim().Replace(",", " ").Replace("(", " ").Replace(")", " ").Replace("*", " ");
+        if (t.Length > 0) q += $"&or=(quote_no.ilike.*{Uri.EscapeDataString(t)}*,customer.ilike.*{Uri.EscapeDataString(t)}*,title.ilike.*{Uri.EscapeDataString(t)}*)";
+        return Client.GetAsync<List<QuotationRow>>(q, ct);
+    }
+
+    public async Task<QuotationRow?> QuotationAsync(string id, CancellationToken ct = default) =>
+        (await Client.GetAsync<List<QuotationRow>>($"quotations?select=*&id=eq.{Q(id)}", ct).ConfigureAwait(false)).FirstOrDefault();
+
+    public Task<QuotationRow> SaveQuotationAsync(string? id, QuotationRow q, CancellationToken ct = default) =>
+        Client.RpcAsync<QuotationRow>("save_quotation", new Dictionary<string, object?>
+        {
+            ["p_id"] = id,
+            ["p"] = new Dictionary<string, object?>
+            {
+                ["quote_no"] = q.QuoteNo, ["letterhead"] = q.Letterhead, ["quote_date"] = q.QuoteDate.ToString("yyyy-MM-dd"), ["valid_days"] = q.ValidDays,
+                ["customer"] = q.Customer, ["customer_phone"] = q.CustomerPhone, ["customer_address"] = q.CustomerAddress, ["title"] = q.Title,
+                ["items"] = q.Items, ["discount"] = q.Discount, ["notes"] = q.Notes, ["show_payment"] = q.ShowPayment, ["chat"] = q.Chat,
+            },
+        }, ct);
+
+    public Task DeleteQuotationAsync(string id, CancellationToken ct = default) =>
+        Client.RpcAsync("delete_quotation", new Dictionary<string, object?> { ["p_id"] = id }, ct);
+
+    public async Task<string> NextQuoteNoAsync(CancellationToken ct = default) =>
+        (await Client.RpcAsync<string?>("next_quote_no", new Dictionary<string, object?>(), ct).ConfigureAwait(false)) ?? "";
+
+    /// <summary>Admin: stores the AI provider's API key on the server (never on the PCs). Empty removes it.</summary>
+    public Task<bool> SetAgentKeyAsync(string key, CancellationToken ct = default) =>
+        Client.RpcAsync<bool>("admin_set_agent_key", new Dictionary<string, object?> { ["p_key"] = key }, ct);
+
+    public async Task<bool> AgentKeySetAsync(CancellationToken ct = default)
+    {
+        try { return await Client.RpcAsync<bool>("agent_key_set", new Dictionary<string, object?>(), ct).ConfigureAwait(false); }
+        catch (CloudException) { return false; }
+    }
+
+    /// <summary>The quotation assistant (edge function "quote-agent").</summary>
+    public Task<JsonElement> QuoteAgentAsync(object body, CancellationToken ct = default) => Client.FunctionAsync("quote-agent", body, ct);
+
     /// <summary>Section leader: change a member's sections (only those the leader holds) and Active.</summary>
     public Task<Profile> LeaderUpdateAsync(string userId, IEnumerable<string> stages, bool active, CancellationToken ct = default) =>
         Client.RpcAsync<Profile>("leader_update_member", new Dictionary<string, object?>
         { ["p_user"] = userId, ["p_stages"] = stages.ToArray(), ["p_active"] = active }, ct);
 
-    public Task<List<DocumentRow>> DocumentsAsync(string? orderId = null, CancellationToken ct = default) =>
-        Client.GetAsync<List<DocumentRow>>("documents?select=*&order=created_at.desc" + (orderId != null ? $"&order_id=eq.{Q(orderId)}" : "&limit=1000"), ct);
+    public async Task<List<DocumentRow>> DocumentsAsync(string? orderId = null, CancellationToken ct = default) =>
+        DistinctDocuments(await Client.GetAsync<List<DocumentRow>>("documents?select=*&order=created_at.desc" + (orderId != null ? $"&order_id=eq.{Q(orderId)}" : "&limit=1000"), ct));
+
+    /// <summary>v0.5: the same PDF is listed once - same file, or the same PDF stored twice within two minutes (double save).</summary>
+    public static List<DocumentRow> DistinctDocuments(IEnumerable<DocumentRow> docs)
+    {
+        var kept = new List<DocumentRow>();
+        foreach (var d in docs.OrderByDescending(d => d.CreatedAt))
+        {
+            if (kept.Any(k => k.OrderId == d.OrderId && (k.StoragePath == d.StoragePath ||
+                    (string.Equals(k.FileName, d.FileName, StringComparison.OrdinalIgnoreCase) && (k.CreatedAt - d.CreatedAt).Duration() < TimeSpan.FromMinutes(2)))))
+                continue;
+            kept.Add(d);
+        }
+        return kept;
+    }
 
     // ------------------------------------------------------------------ workflow
     /// <summary>Marketing: saves / submits the order with its header (the server ignores any order number from Marketing).</summary>
@@ -218,6 +297,13 @@ public sealed class PromoApi
     /// <summary>The next order number in the format of the last one (never one that is used already); "" when not allowed.</summary>
     public async Task<string> NextOrderNumberAsync(CancellationToken ct = default) =>
         (await Client.RpcAsync<string?>("next_order_number", new Dictionary<string, object?>(), ct).ConfigureAwait(false)) ?? "";
+
+    /// <summary>v0.5: the next invoice number after the last one used on a payment ("" when none was used yet).</summary>
+    public async Task<string> NextInvoiceNoAsync(CancellationToken ct = default)
+    {
+        try { return (await Client.RpcAsync<string?>("next_invoice_no", new Dictionary<string, object?>(), ct).ConfigureAwait(false)) ?? ""; }
+        catch (CloudException) { return ""; }   // before the v0.5 database update
+    }
 
     public Task<OrderFinance> SavePricingAsync(string orderId, PricingDto pricing, CancellationToken ct = default) =>
         Client.RpcAsync<OrderFinance>("save_pricing", new Dictionary<string, object?> { ["p_order"] = orderId, ["p_pricing"] = pricing.ToJson() }, ct);
@@ -264,7 +350,11 @@ public sealed class PromoApi
         Client.GetAsync<List<OrderFinance>>($"order_finance?select=order_id,total,paid,pending,pay_status,full_paid_at&order_id=in.({string.Join(",", orderIds.Select(Q))})", ct);
 
     public Task<List<CustomerRow>> CustomersAsync(CancellationToken ct = default) =>
-        Client.GetAsync<List<CustomerRow>>("customers?select=id,name,phone,created_by_name&order=name.asc&limit=5000", ct);
+        Client.GetAsync<List<CustomerRow>>("customers?select=id,name,phone,address,created_by,created_by_name&order=name.asc&limit=5000", ct);
+
+    /// <summary>v0.5: register (id null; an existing name only gets its empty phone / address filled) or edit (Admin or who added it).</summary>
+    public Task<CustomerRow> SaveCustomerAsync(string? id, string name, string phone, string address, CancellationToken ct = default) =>
+        Client.RpcAsync<CustomerRow>("save_customer", new Dictionary<string, object?> { ["p_id"] = id, ["p_name"] = name, ["p_phone"] = phone, ["p_address"] = address }, ct);
 
     public Task<CustomerRow> RegisterCustomerAsync(string name, string phone, CancellationToken ct = default) =>
         Client.RpcAsync<CustomerRow>("register_customer", new Dictionary<string, object?> { ["p_name"] = name, ["p_phone"] = phone }, ct);

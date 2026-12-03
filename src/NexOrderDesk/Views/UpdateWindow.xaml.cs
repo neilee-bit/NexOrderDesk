@@ -51,7 +51,7 @@ public partial class UpdateWindow : Window
     private void Message(string icon, Brush iconBrush, string title, string text)
     {
         Panels(PanelMessage);
-        MessageIcon.Text = icon; MessageIcon.Foreground = iconBrush;
+        MessageIcon.Text = icon switch { "⚠" => "\uE7BA", "✔" => "\uE73E", _ => icon }; MessageIcon.Foreground = iconBrush;
         MessageTitle.Text = title; MessageText.Text = text;
     }
 

@@ -41,7 +41,7 @@ public sealed partial class AdminViewModel
     private void SetTab(string t)
     {
         _tab = t;
-        foreach (var n in new[] { nameof(TabUsers), nameof(TabWorkflows), nameof(TabStorage), nameof(TabOptions), nameof(TabCustomers) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(TabUsers), nameof(TabWorkflows), nameof(TabStorage), nameof(TabOptions), nameof(TabCustomers), nameof(TabQuotes) }) OnPropertyChanged(n);
         if (t == "storage") OnPropertyChanged(nameof(ArchiveText));
         if (t == "customers") _ = LoadCustomersAsync();
     }
@@ -50,6 +50,8 @@ public sealed partial class AdminViewModel
     public bool TabStorage { get => _tab == "storage"; set { if (value) SetTab("storage"); } }
     public bool TabOptions { get => _tab == "options"; set { if (value) SetTab("options"); } }
     public bool TabCustomers { get => _tab == "customers"; set { if (value) SetTab("customers"); } }
+    /// <summary>v0.5: letterheads (Pro / Iro) and the AI quotation assistant.</summary>
+    public bool TabQuotes { get => _tab == "quotes"; set { if (value) SetTab("quotes"); } }
 
     // ---- v0.4 registered customers (name + phone): the Admin corrects, merges by renaming, deletes
     public ObservableCollection<CustomerRow> CustomerList { get; } = new();
@@ -58,15 +60,17 @@ public sealed partial class AdminViewModel
     public CustomerRow? SelectedCustomer
     {
         get => _selCustomer;
-        set { if (Set(ref _selCustomer, value)) { CustName = value?.Name ?? ""; CustPhone = value?.Phone ?? ""; } }
+        set { if (Set(ref _selCustomer, value)) { CustName = value?.Name ?? ""; CustPhone = value?.Phone ?? ""; CustAddress = (value?.Address ?? "").Replace("\n", Environment.NewLine); } }
     }
     public string CustName { get => _custName; set => Set(ref _custName, value ?? ""); }
     public string CustPhone { get => _custPhone; set => Set(ref _custPhone, value ?? ""); }
+    private string _custAddress = "";
+    public string CustAddress { get => _custAddress; set => Set(ref _custAddress, value ?? ""); }
     public string CustStatus { get => _custStatus; set => Set(ref _custStatus, value ?? ""); }
     public string CustFilter { get => _custFilter; set { if (Set(ref _custFilter, value ?? "")) FillCustomers(); } }
     private System.Windows.Input.ICommand? _custSave, _custNew, _custDelete;
     public System.Windows.Input.ICommand CustSaveCommand => _custSave ??= new RelayCommand(async _ => await SaveCustomerAsync());
-    public System.Windows.Input.ICommand CustNewCommand => _custNew ??= new RelayCommand(_ => { SelectedCustomer = null; CustName = ""; CustPhone = ""; CustStatus = "New customer: type the name and phone, then Save."; });
+    public System.Windows.Input.ICommand CustNewCommand => _custNew ??= new RelayCommand(_ => { SelectedCustomer = null; CustName = ""; CustPhone = ""; CustAddress = ""; CustStatus = "New customer: type the name and phone, then Save."; });
     public System.Windows.Input.ICommand CustDeleteCommand => _custDelete ??= new RelayCommand(async _ => await DeleteCustomerAsync(), _ => _selCustomer != null);
 
     private async Task LoadCustomersAsync()
@@ -80,7 +84,8 @@ public sealed partial class AdminViewModel
     {
         var f = _custFilter.Trim();
         CustomerList.Clear();
-        foreach (var c in CustomerStore.All.Where(c => f.Length == 0 || c.Name.Contains(f, StringComparison.OrdinalIgnoreCase) || c.Phone.Contains(f)))
+        foreach (var c in CustomerStore.All.Where(c => f.Length == 0 || c.Name.Contains(f, StringComparison.OrdinalIgnoreCase) || c.Phone.Contains(f)
+                                                     || c.Address.Contains(f, StringComparison.OrdinalIgnoreCase)))
             CustomerList.Add(c);
     }
 
@@ -88,8 +93,15 @@ public sealed partial class AdminViewModel
     {
         try
         {
-            var c = await PromoApi.Instance.AdminSaveCustomerAsync(_selCustomer?.Id, CustName, CustPhone);
-            CustomerStore.Replace(CustomerStore.All.Where(x => x.Id != c.Id).Append(c).OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase));
+            // v0.5: with the address (save_customer; the Admin can change every customer)
+            CustomerRow c;
+            if (_selCustomer == null && CustomerStore.Find(CustName) != null) { CustStatus = $"⚠  \"{CustName.Trim()}\" is registered already - pick it in the list to change it."; return; }
+            try { c = await CustomerStore.SaveAsync(_selCustomer?.Id, CustName, CustPhone, CustAddress); }
+            catch (CloudException ex) when (ex.Message.Contains("save_customer"))
+            {
+                c = await PromoApi.Instance.AdminSaveCustomerAsync(_selCustomer?.Id, CustName, CustPhone);   // before the v0.5 database update
+                CustomerStore.Replace(CustomerStore.All.Where(x => x.Id != c.Id).Append(c).OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase));
+            }
             FillCustomers();
             SelectedCustomer = CustomerList.FirstOrDefault(x => x.Id == c.Id);
             CustStatus = $"✔  {c.Name} saved.";

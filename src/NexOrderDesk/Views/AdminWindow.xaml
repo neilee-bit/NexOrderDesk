@@ -1,6 +1,6 @@
-<Window x:Class="NexOrderDesk.Views.AdminWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" xmlns:c="clr-namespace:NexOrderDesk.Cloud"
-        Title="{Binding WindowTitle}" Width="1060" Height="740" MinWidth="900" MinHeight="580" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+<Window x:Class="NexOrderDesk.Views.AdminWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:h="clr-namespace:NexOrderDesk.Core"
+        xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" xmlns:c="clr-namespace:NexOrderDesk.Cloud" xmlns:local="clr-namespace:NexOrderDesk.Views"
+        Title="{Binding WindowTitle}" Width="1180" Height="780" MinWidth="900" MinHeight="580" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{StaticResource ShellBg}" FontFamily="Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" Loaded="OnLoaded">
   <Grid Margin="20,16,20,16">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -20,6 +20,7 @@
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Company server &amp; backups" Padding="14,0" IsChecked="{Binding TabStorage, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Default options" Padding="14,0" IsChecked="{Binding TabOptions, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Customers" Padding="14,0" IsChecked="{Binding TabCustomers, Mode=TwoWay}"/>
+          <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Quotations" Padding="14,0" IsChecked="{Binding TabQuotes, Mode=TwoWay}"/>
         </StackPanel>
       </Border>
     </StackPanel>
@@ -239,7 +240,11 @@
               <DataTemplate>
                 <DockPanel Margin="2,3">
                   <TextBlock DockPanel.Dock="Right" Text="{Binding Phone}" Foreground="#9A9A9A" Margin="12,0,0,0"/>
-                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding AddressOneLine}" FontSize="10.5" Foreground="#8A8A8A" TextTrimming="CharacterEllipsis"
+                               Visibility="{Binding HasAddress, Converter={StaticResource BoolToVis}}"/>
+                  </StackPanel>
                 </DockPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -251,6 +256,8 @@
           <TextBox Style="{StaticResource ShellTextBox}" Text="{Binding CustName, UpdateSourceTrigger=PropertyChanged}" MaxLength="120"/>
           <TextBlock Text="Phone (filled in as Customer No.)" FontSize="11" Foreground="{StaticResource ShellMuted}" Margin="0,10,0,3"/>
           <TextBox Style="{StaticResource ShellTextBox}" Text="{Binding CustPhone, UpdateSourceTrigger=PropertyChanged}" MaxLength="40"/>
+          <TextBlock Text="Address (one line each - printed on quotations)" FontSize="11" Foreground="{StaticResource ShellMuted}" Margin="0,10,0,3"/>
+          <TextBox Style="{StaticResource ShellMultiBox}" Height="80" Text="{Binding CustAddress, UpdateSourceTrigger=PropertyChanged}" MaxLength="400"/>
           <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
             <Button Style="{StaticResource BrandButton}" Content="Save" MinWidth="80" Command="{Binding CustSaveCommand}" Margin="0,0,8,0"/>
             <Button Style="{StaticResource ShellButton}" Content="+ New" Command="{Binding CustNewCommand}" Margin="0,0,8,0"/>
@@ -261,6 +268,9 @@
         </StackPanel>
       </Grid>
     </Border>
+
+    <!-- ============================== v0.5 Quotations: letterheads + AI assistant ============================== -->
+    <local:QuoteSettingsPanel Grid.Row="1" Visibility="{Binding TabQuotes, Converter={StaticResource BoolToVis}}"/>
 
     <!-- ============================== Company server & backups ============================== -->
     <Border Grid.Row="1" Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="22,14,22,18" Visibility="{Binding TabStorage, Converter={StaticResource BoolToVis}}">
@@ -296,7 +306,7 @@
 
           <Border Height="1" Background="{StaticResource ShellLine}" Margin="0,18,0,14"/>
           <DockPanel>
-            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="&#x27F3; Refresh" Command="{Binding UsageCommand}"/>
+            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE72C;" Content="Refresh" Command="{Binding UsageCommand}"/>
             <TextBlock Text="Online free plan (Supabase &quot;PromoSys Demo&quot;)" FontSize="15" FontWeight="Bold" Foreground="White"/>
           </DockPanel>
           <TextBlock Text="{Binding UsageText}" FontSize="12" Foreground="#D6D6D6" TextWrapping="Wrap" Margin="0,6,0,8"/>
@@ -344,7 +354,7 @@
 
     <DockPanel Grid.Row="2" Margin="0,12,0,0">
       <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Close" MinWidth="80" IsCancel="True" Click="OnClose"/>
-      <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="&#x27F3;  Refresh" Margin="0,0,8,0" Command="{Binding RefreshCommand}"/>
+      <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="Refresh" Margin="0,0,8,0" Command="{Binding RefreshCommand}"/>
       <TextBlock Text="{Binding Message}" Foreground="#D6D6D6" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap"/>
     </DockPanel>
   </Grid>

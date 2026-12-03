@@ -48,12 +48,12 @@ public sealed record SizeQty(string Size, int Qty);
 public partial class OrderViewModel
 {
     private readonly Dictionary<string, PriceLine> _priceLines = new();
-    private bool _paysWired, _isPaysBack;
+    private bool _paysWired;
     private string _discountText = "", _extraText = "";
     private decimal _paid, _pendingPaid;
     private string _payStatus = "unpaid";
     private DateTimeOffset? _orderCreatedAt;
-    private ICommand? _paysSideCmd, _paymentsCmd, _saveDraftCmd;
+    private ICommand? _paymentsCmd, _saveDraftCmd;
 
     /// <summary>The size groups with a quantity (and their prices) - only these show on PAYS.</summary>
     public ObservableCollection<PriceLine> PriceLines { get { EnsurePays(); return _visibleLines; } }
@@ -72,6 +72,7 @@ public partial class OrderViewModel
         foreach (var c in new[] { AdultShortColumn, AdultLongColumn, BottomAdultColumn })
             c.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(SizeColumn.Header)) RefreshPriceLines(); };
         FlagSizes.CollectionChanged += (_, _) => RefreshPriceLines();
+        Attachments.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasAttachments));
         foreach (var f in FlagSizes) f.PropertyChanged += (_, _) => RefreshPriceLines();
         RefreshPriceLines();
     }
@@ -169,14 +170,10 @@ public partial class OrderViewModel
     public string PlacedShort => _orderCreatedAt == null ? Money.ShortDate(DateTime.Today) : Money.ShortDate(_orderCreatedAt);
     public string DeliveryShort => Money.ShortDate(DeliveryDate);
 
-    // ---- PAYS front (order + pricing) / back (payment sheet)
-    public bool IsPaysBack
-    {
-        get => _isPaysBack;
-        set { if (Set(ref _isPaysBack, value)) OnPropertyChanged(nameof(IsPaysFront)); }
-    }
-    public bool IsPaysFront => !_isPaysBack;
-    public ICommand PaysSideCommand => _paysSideCmd ??= new RelayCommand(p => IsPaysBack = p is string s ? s == "back" : !IsPaysBack);
+    // ---- v0.5: PAYS is one page (the "Payment Sheet" back side was removed; slips live in Payments)
+    public bool IsPaysBack => false;
+    public bool IsPaysFront => true;
+    public bool HasAttachments { get { EnsurePays(); return Attachments.Count > 0; } }
 
     // ---- payments (ADV purple / FULL green), loaded with the order
     public ObservableCollection<PaymentRow> Payments { get; } = new();

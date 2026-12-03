@@ -1,0 +1,131 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Win32;
+using NexOrderDesk.Core;
+using NexOrderDesk.Services;
+using NexOrderDesk.ViewModels;
+namespace NexOrderDesk.Views;
+
+/// <summary>v0.5 Quotations section: live A4 preview on the letterhead, PDF / picture export, assistant chat.</summary>
+public partial class QuotationsView : UserControl
+{
+    private QuotationsViewModel? _vm;
+    private List<FrameworkElement> _pages = new();
+    private int _version;
+
+    public QuotationsView()
+    {
+        InitializeComponent();
+        DataContextChanged += (_, _) => Wire();
+        LetterheadStore.Changed += () => Dispatcher.BeginInvoke(new Action(() => _ = RebuildAsync()));
+        Loaded += (_, _) => _ = RebuildAsync();
+    }
+
+    private void Wire()
+    {
+        if (_vm != null) { _vm.PreviewChanged -= OnPreviewChanged; _vm.Chat.CollectionChanged -= OnChat; }
+        _vm = DataContext as QuotationsViewModel;
+        if (_vm == null) return;
+        _vm.PreviewChanged += OnPreviewChanged;
+        _vm.Chat.CollectionChanged += OnChat;
+        _ = RebuildAsync();
+    }
+
+    private void OnChat(object? s, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) =>
+        Dispatcher.BeginInvoke(new Action(() => ChatScroll.ScrollToEnd()), System.Windows.Threading.DispatcherPriority.Background);
+
+    private void OnPreviewChanged() => _ = RebuildAsync();
+
+    /// <summary>Draws the pages again (letterhead picture loaded first).</summary>
+    private async Task RebuildAsync()
+    {
+        if (_vm == null || !IsLoaded) return;
+        var v = ++_version;
+        var lh = _vm.CurrentLetterhead;
+        var img = await LetterheadStore.ImageAsync(lh);
+        if (v != _version) return;
+        _pages = QuoteRenderer.BuildPages(_vm.Snapshot(), lh, img);
+        Pages.Children.Clear();
+        foreach (var p in _pages)
+        {
+            // the page element itself is kept for export: the preview shows a picture of it
+            var bmp = QuoteRenderer.Render(p, 110);
+            Pages.Children.Add(new Border
+            {
+                Background = Brushes.White, Margin = new Thickness(0, 0, 0, 12), Effect = (System.Windows.Media.Effects.Effect)FindResource("SoftShadow"),
+                Child = new Image { Source = bmp, Stretch = Stretch.Uniform },
+            });
+        }
+    }
+
+    private async Task<List<FrameworkElement>?> PagesForExportAsync()
+    {
+        if (_vm == null) return null;
+        if (_vm.IsDirty && _vm.CanEdit)
+        {
+            var r = MessageBox.Show(Window.GetWindow(this), "Save the quotation first? (Yes = save and export, No = export without saving)", AppInfo.ProductName,
+                                    MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (r == MessageBoxResult.Cancel) return null;
+            if (r == MessageBoxResult.Yes && !await _vm.SaveAsync()) return null;
+        }
+        var lh = _vm.CurrentLetterhead;
+        return QuoteRenderer.BuildPages(_vm.Snapshot(), lh, await LetterheadStore.ImageAsync(lh));
+    }
+
+    private async void OnPdf(object sender, RoutedEventArgs e)
+    {
+        var pages = await PagesForExportAsync();
+        if (pages == null || _vm == null) return;
+        var dlg = new SaveFileDialog { Filter = "PDF document|*.pdf", FileName = _vm.FileBaseName + ".pdf",
+                                       InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
+        if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+        try
+        {
+            Mouse.OverrideCursor = Cursors.Wait;
+            QuoteRenderer.WritePdf(dlg.FileName, pages);
+            Mouse.OverrideCursor = null;
+            _vm.Status = $"✔  PDF saved: {Path.GetFileName(dlg.FileName)}";
+            FileViewerWindow.Open(dlg.FileName);
+        }
+        catch (Exception ex) { Mouse.OverrideCursor = null; MessageBox.Show(Window.GetWindow(this), "The PDF could not be saved: " + ex.Message, AppInfo.ProductName); }
+    }
+
+    private async void OnPng(object sender, RoutedEventArgs e)
+    {
+        var pages = await PagesForExportAsync();
+        if (pages == null || _vm == null) return;
+        var dlg = new SaveFileDialog { Filter = "PNG picture|*.png", FileName = _vm.FileBaseName + ".png",
+                                       InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures) };
+        if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+        try
+        {
+            Mouse.OverrideCursor = Cursors.Wait;
+            var files = QuoteRenderer.WritePng(dlg.FileName, pages);
+            Mouse.OverrideCursor = null;
+            _vm.Status = files.Count == 1 ? $"✔  Picture saved: {Path.GetFileName(files[0])}" : $"✔  {files.Count} pictures saved ({Path.GetFileName(files[0])} …)";
+            FileViewerWindow.OpenMany(files.Select(f => ViewerFile.Local(f)).ToList());
+        }
+        catch (Exception ex) { Mouse.OverrideCursor = null; MessageBox.Show(Window.GetWindow(this), "The picture could not be saved: " + ex.Message, AppInfo.ProductName); }
+    }
+
+    private void OnCopyPicture(object sender, RoutedEventArgs e)
+    {
+        if (_vm == null || _pages.Count == 0) return;
+        try
+        {
+            Clipboard.SetImage(QuoteRenderer.Render(_pages[0], 150));
+            _vm.Status = "✔  Page 1 copied as a picture - paste it in WhatsApp or e-mail.";
+        }
+        catch (Exception ex) { _vm.Status = "The clipboard is busy - try again. " + ex.Message; }
+    }
+
+    private void OnChatKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) return;
+        e.Handled = true;
+        if (_vm?.SendCommand.CanExecute(null) == true) _vm.SendCommand.Execute(null);
+    }
+}

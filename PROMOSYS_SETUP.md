@@ -161,3 +161,16 @@ the sections that will be used (no printing method ticked = the workflow is kept
   from the customer box.
 - **Order numbers**: the Order Clerk gets the next free number in the last used format (SUGGESTED); the database refuses a
   number that another approved order already has.
+
+## 9. New in v0.5
+
+- Database upgrade `cloud/supabase/migrations/0006_v05.sql` (only adds: quotations, invoice numbers, customer addresses,
+  the AI agent key store; Marketing orders always go to Finance first; duplicate document rows removed).
+- Server function `cloud/supabase/functions/quote-agent` (the AI quotation assistant). Deploy it once:
+  `supabase functions deploy quote-agent --no-verify-jwt` (it checks the signed-in user itself).
+- **Letterheads** (Admin → Quotations): pick Pro or Iro, upload the letterhead as a PDF (page 1 is used) or a picture,
+  drag on the page where the quotation is written, enter the payment details and where they go, then Save letterheads.
+- **AI assistant** (Admin → Quotations): provider URL (default `https://api.experientiallabs.ai/v1`), model (Load models),
+  API key (Save key - kept on the server only), and the price list / terms text the assistant uses. Test, then Save.
+- **Home links**: Home → Edit links (Admin), one per line `Name | https://address`.
+- **Invoice No.** on payments follows the last used number; the first one is typed once (e.g. `INV-1001`).

@@ -105,7 +105,12 @@ public sealed class CustomerRow
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("name")] public string Name { get; set; } = "";
     [JsonPropertyName("phone")] public string Phone { get; set; } = "";
+    /// <summary>v0.5: address lines (one per line).</summary>
+    [JsonPropertyName("address")] public string Address { get; set; } = "";
+    [JsonPropertyName("created_by")] public string? CreatedBy { get; set; }
     [JsonPropertyName("created_by_name")] public string CreatedByName { get; set; } = "";
+    [JsonIgnore] public string AddressOneLine => string.Join(", ", Address.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    [JsonIgnore] public bool HasAddress => Address.Trim().Length > 0;
     public override string ToString() => Name;
 }
 

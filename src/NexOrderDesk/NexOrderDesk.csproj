@@ -25,6 +25,8 @@
   <!-- v0.3: PDFs shown inside the app ("View" in Order Progress) with the Windows built-in Edge engine -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <!-- v0.5: PDF letterheads for quotations are drawn with pdfium (first page -> 300 dpi picture) -->
+    <PackageReference Include="Docnet.Core" Version="2.6.0" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\app.ico" />

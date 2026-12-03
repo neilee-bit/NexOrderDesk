@@ -84,9 +84,7 @@ public static partial class SelfTest
         o.SetEditable(true);
         o.AdvanceCommand.Execute(null); Pump();
         Check("marketing: PAYS replaces the front (order & pricing first)", o.IsAdvanceSide && !o.IsFrontSide && o.IsPaysFront && Texts(live).Contains("Pricing & Summary (LKR)"), "");
-        o.PaysSideCommand.Execute("back"); Pump();
-        Check("marketing: PAYS back = payment sheet", o.IsPaysBack && Texts(live).Contains("Advance Payment Sheet"), "");
-        o.PaysSideCommand.Execute("front"); Pump();
+        Check("marketing: PAYS is one page (no Payment Sheet tab)", !o.IsPaysBack && !Texts(live).Contains("Payment Sheet") && !Texts(live).Contains("Advance Payment Sheet"), "");
         o.Advance.Items.Add(CanvasItem.NewText("PAID 50%", 10, 10));
         var adv = o.CaptureAdvance(AssetStore.Register);
         Check("marketing: advance sheet saved", adv.Items.Count == 1 && adv.Items[0].Text == "PAID 50%", "");
@@ -138,6 +136,75 @@ public static partial class SelfTest
     }
 
     /// <summary>v0.4: one picture spreads over both picture areas on the submitted sheet; a declined order shows its reason big.</summary>
+    /// <summary>v0.5: quotation pages and totals, the assistant's changes, one history entry per order, button icons, invoice text.</summary>
+    private static void PromoV05(SettingsService s)
+    {
+        // quotation: totals, pages inside the letterhead's work area, more pages for long quotations
+        var q = new Cloud.QuotationRow { QuoteNo = "QT-26001", Customer = "Hasini Tours", CustomerAddress = "12 Main Street\nNittambuwa", Title = "Team T-shirts",
+                                         QuoteDateText = "2026-12-03", ValidDays = 14, Discount = 500, Notes = "Delivery 10 days" };
+        q.Items.Add(new Cloud.QuoteItemDto { Description = "Round neck T-shirt", Qty = 100, UnitPrice = 1250 });
+        q.Items.Add(new Cloud.QuoteItemDto { Description = "Screen print 2 colours", Qty = 100, UnitPrice = 240 });
+        Check("quotation: total = items - discount", Services.QuoteRenderer.Total(q) == 148500m, Services.QuoteRenderer.Total(q).ToString());
+        var lh = new Cloud.LetterheadDef { Payment = "Bank: BOC 123456", PaymentPlace = Cloud.PaymentPlacement.Bottom };
+        var pages = Services.QuoteRenderer.BuildPages(q, lh, null);
+        Check("quotation: one A4 page", pages.Count == 1 && Math.Abs(pages[0].Width - Services.QuoteRenderer.A4W) < 1, pages.Count.ToString());
+        var words = Texts(pages[0]);
+        Check("quotation: customer, number, total and payment details on the page", words.Contains("Hasini Tours") && words.Contains("QT-26001")
+              && words.Contains("148,500.00") && words.Any(t => t.Contains("BOC 123456")) && words.Contains("Nittambuwa"), string.Join(" | ", words.Take(40)));
+        q.ShowPayment = false;
+        Check("quotation: payment details can be hidden", !Texts(Services.QuoteRenderer.BuildPages(q, lh, null)[0]).Any(t => t.Contains("BOC 123456")), "");
+        for (int i = 0; i < 60; i++) q.Items.Add(new Cloud.QuoteItemDto { Description = "Extra line " + i, Qty = 1, UnitPrice = 10 });
+        var many = Services.QuoteRenderer.BuildPages(q, lh, null);
+        Check("quotation: long quotation continues on more pages", many.Count >= 2 && Texts(many[^1]).Any(t => t.Contains("page " + many.Count + " of")), many.Count.ToString());
+        var bmp = Services.QuoteRenderer.Render(pages[0], 48);
+        Check("quotation: page renders to a picture", bmp.PixelWidth > 400 && bmp.PixelHeight > bmp.PixelWidth, $"{bmp.PixelWidth}x{bmp.PixelHeight}");
+
+        // the assistant's quotation goes into the editor
+        var vm = new ViewModels.QuotationsViewModel();
+        using (var doc = System.Text.Json.JsonDocument.Parse("""{"customer":"Kasun Stores","items":[{"description":"Polo shirt","qty":50,"unit_price":"1,950"}],"discount":0,"notes":"50% advance"}"""))
+            Check("assistant: quotation applied", vm.ApplyAgentQuote(doc.RootElement) && vm.Customer == "Kasun Stores" && vm.Lines.Count == 1
+                  && vm.Lines[0].Qty == 50 && vm.Lines[0].Unit == 1950 && vm.TotalText == "Rs 97,500.00" && vm.Notes == "50% advance", vm.TotalText);
+        using (var doc = System.Text.Json.JsonDocument.Parse("""{"customer":"Kasun Stores","items":[{"description":"Polo shirt","qty":50,"unit_price":1950}],"notes":"50% advance"}"""))
+            Check("assistant: same quotation = no change", !vm.ApplyAgentQuote(doc.RootElement), "");
+
+        // history: one entry per order (online wins over the archive copy and the imported old PDF of the same order)
+        var online = new ViewModels.CloudOrderItem(new Cloud.OrderRow { Id = Guid.NewGuid().ToString(), OrderNumber = "4512", OrderName = "Hasini Tours Tees", Status = "approved" });
+        var oldPdf = ViewModels.CloudOrderItem.FromArchive(new Services.ArchiveEntry { Id = "legacy-1", OrderNumber = "4512", OrderName = "Hasini Tours Tees", Source = "imported" });
+        var oldPdf2 = ViewModels.CloudOrderItem.FromArchive(new Services.ArchiveEntry { Id = "legacy-2", OrderNumber = "4512", OrderName = "Hasini Tours Tees", Source = "imported" });
+        var other = ViewModels.CloudOrderItem.FromArchive(new Services.ArchiveEntry { Id = "legacy-3", OrderNumber = "4512", OrderName = "Lanka Cricket Club", Source = "imported" });
+        var merged = ViewModels.CloudOrderItem.Distinct(new[] { oldPdf, online, oldPdf2, other });
+        Check("history: the same order is listed once (online kept)", merged.Count == 2 && merged.Contains(online) && merged.Contains(other), merged.Count.ToString());
+        var docs = Cloud.PromoApi.DistinctDocuments(new[]
+        {
+            new Cloud.DocumentRow { OrderId = "a", FileName = "Order_4512.pdf", StoragePath = "x/1.pdf", CreatedAt = DateTimeOffset.Now },
+            new Cloud.DocumentRow { OrderId = "a", FileName = "Order_4512.pdf", StoragePath = "x/2.pdf", CreatedAt = DateTimeOffset.Now.AddSeconds(-20) },
+            new Cloud.DocumentRow { OrderId = "a", FileName = "Order_4512.pdf", StoragePath = "x/3.pdf", CreatedAt = DateTimeOffset.Now.AddDays(-2) },
+        });
+        Check("history: a PDF saved twice is shown once (real versions kept)", docs.Count == 2, docs.Count.ToString());
+
+        // icons: Windows icons instead of emoji, the label stays the button's text
+        var b = new System.Windows.Controls.Button { Content = "Print" };
+        Ui.SetIcon(b, Ui.Glyph.Print);
+        var host = new System.Windows.Controls.Border { Child = b, Width = 200, Height = 40 };
+        host.Measure(new Size(200, 40)); host.Arrange(new Rect(0, 0, 200, 40)); host.UpdateLayout();
+        var t = Texts(b);
+        Check("icons: icon + label in the button", t.Contains("Print") && t.Contains(Ui.Glyph.Print) && b.Content as string == "Print", string.Join("|", t));
+        var only = new System.Windows.Controls.Button { Content = "" };
+        Ui.SetIcon(only, Ui.Glyph.Refresh);
+        Check("icons: icon-only button", only.ContentTemplate != null, "");
+
+        // customer message on Marketing's approved orders
+        var mine = new ViewModels.CloudOrderItem(new Cloud.OrderRow { Id = "m1", OrderNumber = "4600", OrderName = "Club Jerseys", Customer = "Ruwan", Status = "approved", DeliveryDateText = "2026-12-20" })
+        { Pay = new Cloud.OrderFinance { Total = 50000, Paid = 20000 } };
+        var text = OrderConfirmation.Text(mine.MessageInfo);
+        Check("customer message: for approved orders, with balance", mine.CanCopyMessage && text.Contains("#4600") && text.Contains("Dear *Ruwan*")
+              && text.Contains("*Balance:* Rs 30,000.00") && text.Contains("20-Dec-2026"), text);
+        var waiting = new ViewModels.CloudOrderItem(new Cloud.OrderRow { Id = "m2", OrderNumber = "", Status = "submitted" });
+        Check("customer message: not before approval", !waiting.CanCopyMessage, "");
+        Check("file viewer: PDFs and pictures inside PromoSys", Views.FileViewerWindow.CanShow("slip.PDF") && Views.FileViewerWindow.CanShow("a.jpeg")
+              && !Views.FileViewerWindow.CanShow("book.xlsx"), "");
+    }
+
     private static void PromoSheetV04(SettingsService s)
     {
         var o = NewOrder(s, SheetLayout.Tops);
@@ -210,7 +277,18 @@ public static partial class SelfTest
             + "\u3000 *Order Number:* #256\n\u3000 *Order Name:* T-Shirt Order\n\u3000 *Delivery Date:* 29-Nov-2026\n"
             + "\U0001F514 We'll notify you once your order is ready.\n\u26A0\uFE0F *PLEASE NOTE:*\n"
             + "\u2022 Changes to the order may delay production or affect the delivery date.\n\u2022 For any questions, contact us.\n```Thank you.```";
-        Check("confirmation: message exactly as agreed (no order date)", msg == expected && !msg.Contains("20-Nov-2026") && !msg.Contains("Order Date"), msg);
+        var basic = OrderConfirmation.Text("256", "T-Shirt Order", new DateTime(2026, 11, 29));
+        Check("confirmation: basic message exactly as agreed (no order date)", basic == expected && !msg.Contains("20-Nov-2026") && !msg.Contains("Order Date"), basic);
+        // v0.5: the upgraded message keeps the agreed lines and adds customer / type / quantity / payment only when known
+        Check("confirmation v0.5: agreed lines kept", msg.StartsWith("\u2705 *ORDER CONFIRMED!*\n") && msg.Contains("\u3000 *Order Number:* #256\n")
+              && msg.Contains("\u3000 *Delivery Date:* 29-Nov-2026\n") && msg.EndsWith("```Thank you.```"), msg);
+        var rich = OrderConfirmation.Text(new ConfirmationInfo { OrderNumber = "#300", OrderName = "Team Tees", Customer = "Hasini Tours", OrderType = "T-Shirt",
+            Quantity = 120, DeliveryDate = new DateTime(2026, 12, 20), Total = 94400, Paid = 40000, Coordinator = "Kasun" });
+        Check("confirmation v0.5: greeting, quantity and payment summary", rich.Contains("Dear *Hasini Tours*,") && rich.Contains("*Quantity:* 120 pcs")
+              && rich.Contains("*Total:* Rs 94,400.00") && rich.Contains("*Paid:* Rs 40,000.00") && rich.Contains("*Balance:* Rs 54,400.00")
+              && rich.Contains("settle the balance") && rich.Contains("*Coordinator:* Kasun") && rich.Contains("#300\n"), rich);
+        var paid = OrderConfirmation.Text(new ConfirmationInfo { OrderNumber = "301", Total = 1000, Paid = 1000, DeliveryDate = DateTime.Today });
+        Check("confirmation v0.5: fully paid", paid.Contains("Fully paid") && !paid.Contains("settle the balance"), paid);
         Close(live, o);
     }
 

@@ -1,4 +1,4 @@
-<UserControl x:Class="NexOrderDesk.Views.Sections.ActionBar" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:NexOrderDesk.Views.Sections" xmlns:m="clr-namespace:NexOrderDesk.Models">
+<UserControl x:Class="NexOrderDesk.Views.Sections.ActionBar" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:h="clr-namespace:NexOrderDesk.Core" xmlns:s="clr-namespace:NexOrderDesk.Views.Sections" xmlns:m="clr-namespace:NexOrderDesk.Models">
   <!-- 2.9: smaller buttons (24 high, 10.5 pt) so the sheet keeps more space -->
   <Grid Height="24">
     <!-- v0.2 Marketing: the order's status (and the Order Clerk's reason when declined) at the left of the buttons -->
@@ -14,46 +14,46 @@
     </Border>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
       <!-- v0.4: PAYS (prices per size group, payment sheet, payments) - the price box is no longer on the sheet -->
-      <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="86" Margin="0,0,6,0" Content="{Binding AdvanceText}"
+      <Button FontSize="10.5" Style="{StaticResource ActionButton}" MinWidth="86" Margin="0,0,6,0" Content="{Binding AdvanceText}"
               Command="{Binding AdvanceCommand}" Visibility="{Binding ShowFinance, Converter={StaticResource BoolToVis}}"
               ToolTip="PAYS: unit prices per size group, totals, the payment sheet and the payments (advance / full)"/>
 
-      <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="104" Margin="0,0,6,0" Content="{Binding FlipText}"
+      <Button FontSize="10.5" Style="{StaticResource ActionButton}" MinWidth="104" Margin="0,0,6,0" Content="{Binding FlipText}"
               Command="{Binding FlipCommand}" ToolTip="Flip the sheet to its other side"/>
       <!-- Print / PDF appear only once the order is submitted (hidden while creating or editing, and in the Marketing layout) -->
-      <Button x:Name="PrintButton" FontSize="10.5" Style="{StaticResource ActionButton}" Width="70" Margin="0,0,6,0" Content="&#x1F5A8;  Print" Command="{Binding PrintCommand}"
+      <Button x:Name="PrintButton" FontSize="10.5" Style="{StaticResource ActionButton}" MinWidth="70" Margin="0,0,6,0" h:Ui.Icon="&#xE749;" Content="Print" Command="{Binding PrintCommand}"
               Visibility="{Binding ShowPrintPdf, Converter={StaticResource BoolToVis}}"
               ToolTip="Print with preview: single A4, two copies, double-sided, A5 or half A4 (Ctrl+P)"/>
-      <Button x:Name="PdfButton" FontSize="10.5" Style="{StaticResource ActionButton}" Width="70" Margin="0,0,6,0" Content="&#x1F4C4;  PDF" Command="{Binding PdfCommand}"
+      <Button x:Name="PdfButton" FontSize="10.5" Style="{StaticResource ActionButton}" MinWidth="70" Margin="0,0,6,0" h:Ui.Icon="&#xE8A5;" Content="PDF" Command="{Binding PdfCommand}"
               Visibility="{Binding ShowPrintPdf, Converter={StaticResource BoolToVis}}"
               ToolTip="Save as PDF with the same layouts and an A4 preview"/>
       <!-- v0.4 Marketing: keep the order online without sending it (Draft Orders) -->
-      <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="92" Margin="0,0,6,0" Content="&#x1F4BE;  Save draft"
+      <Button FontSize="10.5" Style="{StaticResource ActionButton}" MinWidth="92" Margin="0,0,6,0" h:Ui.Icon="&#xE74E;" Content="Save draft"
               Command="{Binding SaveDraftCommand}" Visibility="{Binding ShowSaveDraft, Converter={StaticResource BoolToVis}}"
               ToolTip="Save the order online without sending it - it stays in Draft Orders"/>
       <StackPanel Orientation="Horizontal" Visibility="{Binding ShowSubmitEdit, Converter={StaticResource BoolToVis}}">
-        <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Width="82" Margin="0,0,6,0" Content="&#x2714;  Submit"
-                Command="{Binding SubmitCommand}" ToolTip="Lock the sheet and submit it (Marketing: sends it to the Order Clerk)"/>
-        <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="66" Content="&#x270E;  Edit"
+        <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" MinWidth="82" Margin="0,0,6,0" h:Ui.Icon="&#xE73E;" Content="Submit"
+                Command="{Binding SubmitCommand}" ToolTip="Lock the sheet and submit it (Marketing: Finance checks it first, then the Order Clerk)"/>
+        <Button FontSize="10.5" Style="{StaticResource ActionButton}" MinWidth="66" h:Ui.Icon="&#xE70F;" Content="Edit"
                 Command="{Binding EditCommand}" ToolTip="Unlock the sheet for editing"/>
       </StackPanel>
       <!-- v0.2 Order Clerk: after Submit / Approve, share the order confirmation with the customer -->
-      <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Width="178" Margin="0,0,6,0" Content="&#x2934;  Share Order Confirmation"
+      <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" MinWidth="178" Margin="0,0,6,0" h:Ui.Icon="&#xE72D;" Content="{Binding ShareConfirmationText}"
               Command="{Binding ShareConfirmationCommand}" Visibility="{Binding ShowShareConfirmation, Converter={StaticResource BoolToVis}}"
               ToolTip="Copies the order confirmation message for the customer (WhatsApp, SMS, e-mail) and shows it as a picture too"/>
       <!-- PromoSys Order Clerk: review of a Marketing order -->
       <StackPanel Orientation="Horizontal" Visibility="{Binding ShowReviewTools, Converter={StaticResource BoolToVis}}">
-        <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Width="92" Margin="0,0,6,0" Content="&#x2714;  Approve"
+        <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" MinWidth="92" Margin="0,0,6,0" h:Ui.Icon="&#xE73E;" Content="Approve"
                 Command="{Binding ApproveCommand}" ToolTip="Approve: the order goes into production, its PDF is saved to Documents and Marketing is notified"/>
-        <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="82" Foreground="#C62828" Content="&#x2715;  Decline"
+        <Button FontSize="10.5" Style="{StaticResource ActionButton}" MinWidth="82" Foreground="#C62828" h:Ui.Icon="&#xE711;" Content="Decline"
                 Command="{Binding DeclineCommand}" ToolTip="Decline with a written reason - Marketing corrects and submits again"/>
       </StackPanel>
       <!-- v0.3 Finance Checking: payment check only (nothing can be changed) -->
       <StackPanel Orientation="Horizontal" Visibility="{Binding ShowFinanceTools, Converter={StaticResource BoolToVis}}">
-        <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Width="140" Margin="0,0,6,0" Background="#1E8E3E" Foreground="White"
-                Content="&#x2714;  FIN. OK - Approve" Command="{Binding FinanceOkCommand}"
+        <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" MinWidth="140" Margin="0,0,6,0" Background="#1E8E3E" Foreground="White"
+                h:Ui.Icon="&#xE73E;" Content="FIN. OK - Approve" Command="{Binding FinanceOkCommand}"
                 ToolTip="PAYS prices, advance and payment slips are correct: the order goes to the Order Clerk (marked FIN. OK); its advance payments are verified with it"/>
-        <Button FontSize="10.5" Style="{StaticResource ActionButton}" Width="82" Foreground="#C62828" Content="&#x2715;  Reject"
+        <Button FontSize="10.5" Style="{StaticResource ActionButton}" MinWidth="82" Foreground="#C62828" h:Ui.Icon="&#xE711;" Content="Reject"
                 Command="{Binding FinanceRejectCommand}" ToolTip="Send it back to Marketing with the reason (wrong prices / advance / payment)"/>
       </StackPanel>
     </StackPanel>

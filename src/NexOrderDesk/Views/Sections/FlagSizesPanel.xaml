@@ -116,7 +116,7 @@
                     <TextBlock x:Name="SidesOut" Style="{StaticResource OutputOnly}" Text="{Binding SidesText}" FontSize="11" FontWeight="Bold"/>
                   </Viewbox>
                   <TextBox Grid.Column="5" Style="{StaticResource NumBox}" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged}" Validation.ErrorTemplate="{x:Null}" ToolTip="Quantity"/>
-                  <Button Grid.Column="6" Content="&#x2715;" Width="16" Height="16" FontSize="8" Padding="0" ToolTip="Remove this size"
+                  <Button Grid.Column="6" h:Ui.Icon="&#xE711;" Content="" Width="16" Height="16" FontSize="8" Padding="0" ToolTip="Remove this size"
                           CommandParameter="{Binding}" Command="{Binding DataContext.RemoveFlagSizeCommand, RelativeSource={RelativeSource AncestorType=s:FlagSizesPanel}}">
                     <Button.Style>
                       <Style TargetType="Button" BasedOn="{StaticResource ActionButton}">

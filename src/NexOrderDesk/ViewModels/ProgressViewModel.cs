@@ -48,7 +48,10 @@ public sealed class ProgressViewModel : ObservableObject
         if (q != _search.Trim()) return;                                   // typed on: a newer search follows
         var shown = _all.Select(r => r.Id).ToHashSet();
         ArchiveResults.Clear();
-        foreach (var e in found.Where(e => !shown.Contains(e.Id))) ArchiveResults.Add(CloudOrderItem.FromArchive(e));
+        // v0.5: no second entry for an order that is listed above, or that was imported again as an old PDF
+        var online = _all.Select(r => new CloudOrderItem(r)).ToList();
+        var merged = CloudOrderItem.Distinct(online.Concat(found.Where(e => !shown.Contains(e.Id)).Select(CloudOrderItem.FromArchive)));
+        foreach (var a in merged.Where(i => i.IsArchiveOnly)) ArchiveResults.Add(a);
         RaiseArchive();
     }
 

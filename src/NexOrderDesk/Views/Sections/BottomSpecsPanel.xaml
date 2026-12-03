@@ -108,7 +108,7 @@
       <!-- Additional custom: tick boxes -->
       <StackPanel Grid.Row="4" Grid.ColumnSpan="2" Margin="0,3,0,0">
         <DockPanel Margin="0,0,0,2">
-          <Button DockPanel.Dock="Right" Style="{StaticResource MiniGear}" Content="&#x2699;" Click="OnManageExtras" ToolTip="Add / rename / remove additional custom options"/>
+          <Button DockPanel.Dock="Right" Style="{StaticResource MiniGear}" h:Ui.Icon="&#xE713;" Content="" Click="OnManageExtras" ToolTip="Add / rename / remove additional custom options"/>
           <Label Content="Additional Custom:" Style="{StaticResource SpecLabel}" Height="16" FontSize="10" HorizontalAlignment="Left" Margin="0"/>
           <TextBlock Text="None" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0"
                      Visibility="{Binding ShowNoExtras, Converter={StaticResource BoolToVis}}"/>

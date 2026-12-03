@@ -125,7 +125,7 @@ public partial class OrderViewWindow : Window
                 _pdfFile = file; ExternalButton.IsEnabled = true;
                 await ShowPdfAsync(file);
             }
-            else SheetOutput.OpenFile(file);
+            else FileViewerWindow.Open(file, f.FileName);   // v0.5: pictures and other files in the viewer
         }
         catch (Exception ex) when (ex is CloudException or IOException or UnauthorizedAccessException)
         {

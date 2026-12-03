@@ -19,7 +19,9 @@ public sealed class PaymentLine : ObservableObject
     public int Index { get; }
     public string DateText => Money.ShortDate(Row.PaidOn);
     public string AmountText => Money.Text(Row.Amount);
-    public string NoteText => string.Join("  ·  ", new[] { Row.Reference.Length > 0 ? "Ref " + Row.Reference : "", Row.Note }.Where(x => x.Length > 0));
+    public string NoteText => Row.Note;
+    /// <summary>v0.5: the reference field is the invoice number.</summary>
+    public string InvoiceText => Row.Reference.Length > 0 ? "INV " + Row.Reference : "";
     public string StatusText => Row.Status switch { "approved" => "Verified", "rejected" => "Rejected", _ => "Waiting for Finance" };
     public string ReviewText => Row.Status switch
     {
@@ -46,7 +48,7 @@ public sealed class SlipItem
 }
 
 /// <summary>
-/// v0.4 Payments: every payment of an order (date, amount, slip / reference no., note, slips), ADV / FULL, and Finance's
+/// v0.4 Payments: every payment of an order (date, amount, invoice no. (v0.5), note, slips), ADV / FULL, and Finance's
 /// verification. Marketing (own orders), the Order Clerk and the Admin add payments; only Finance verifies them.
 /// </summary>
 public partial class PaymentsWindow : Window
@@ -71,7 +73,7 @@ public partial class PaymentsWindow : Window
         SlipList.ItemsSource = _slips;
         bool canAdd = AppSession.IsAdmin || AppSession.CanUseClerk || AppSession.CanUseMarketing;
         EntryCard.Visibility = canAdd ? Visibility.Visible : Visibility.Collapsed;
-        Loaded += async (_, _) => { await ReloadAsync(); AmountBox.Focus(); };
+        Loaded += async (_, _) => { await ReloadAsync(); await SuggestInvoiceAsync(); AmountBox.Focus(); };
     }
 
     public static void Show(Window? owner, OrderViewModel o)
@@ -83,6 +85,20 @@ public partial class PaymentsWindow : Window
     }
 
     public static void ShowFor(Window? owner, string orderId, string title) => new PaymentsWindow(orderId, title, null) { Owner = owner }.ShowDialog();
+
+    private string _suggestedInvoice = "";
+
+    /// <summary>v0.5: fills the next invoice number (after the last one used), unless something else was typed.</summary>
+    private async Task SuggestInvoiceAsync()
+    {
+        if (EntryCard.Visibility != Visibility.Visible) return;
+        var next = await PromoApi.Instance.NextInvoiceNoAsync();
+        if (RefBox.Text.Trim().Length > 0 && RefBox.Text.Trim() != _suggestedInvoice) return;
+        _suggestedInvoice = next;
+        RefBox.Text = next;
+        InvoiceHint.Text = next.Length > 0 ? "next number" : "";
+        if (next.Length == 0) RefBox.ToolTip = "Type the first invoice number - the next payments continue from it.";
+    }
 
     public static bool IsPdf(string name) => name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
     private static bool IsImage(string name) => ImageLoader.IsImageFile(name);
@@ -255,19 +271,24 @@ public partial class PaymentsWindow : Window
             _slips.Clear(); ShowSlips();
             AmountBox.Text = ""; RefBox.Text = ""; NoteBox.Text = ""; KindAuto.IsChecked = true;
             await ReloadAsync();
+            await SuggestInvoiceAsync();
             AfterChange();
             _order?.ShowStatus($"✔  Payment #{p.PaymentNo} ({(p.IsFull ? "FULL" : "ADV")}) sent to Finance for verification", 8);
         }
-        catch (CloudException ex) { MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
-        finally { _busy = false; SubmitButton.IsEnabled = true; SubmitButton.Content = "✔  Send to Finance for verification"; }
+        catch (CloudException ex)
+        {
+            MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (ex.Message.Contains("Invoice No.", StringComparison.OrdinalIgnoreCase)) { _suggestedInvoice = RefBox.Text.Trim(); await SuggestInvoiceAsync(); RefBox.Focus(); RefBox.SelectAll(); }
+        }
+        finally { _busy = false; SubmitButton.IsEnabled = true; SubmitButton.Content = "Send to Finance for verification"; }
     }
 
     // ------------------------------------------------------------------ row actions
-    private async void OnOpenSlip(object sender, RoutedEventArgs e)
+    private void OnOpenSlip(object sender, RoutedEventArgs e)
     {
+        // v0.5: all slips of the payment in the in-app viewer (arrows to page)
         if ((sender as FrameworkElement)?.Tag is not PaymentLine l || l.Row.Files.Count == 0) return;
-        try { foreach (var f in l.Row.Files) await CloudActions.OpenStoredFileAsync("attachments", f.Path, f.Name); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+        FileViewerWindow.OpenMany(l.Row.Files.Select(f => CloudActions.StoredFile("attachments", f.Path, f.Name)).ToList());
     }
 
     private async void OnVerify(object sender, RoutedEventArgs e)

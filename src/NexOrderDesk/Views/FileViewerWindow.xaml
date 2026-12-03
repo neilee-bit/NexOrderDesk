@@ -1,0 +1,55 @@
+<Window x:Class="NexOrderDesk.Views.FileViewerWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:h="clr-namespace:NexOrderDesk.Core"
+        Title="View file" Width="1100" Height="800" MinWidth="560" MinHeight="420" WindowStartupLocation="CenterOwner"
+        Background="{StaticResource ShellBg}" FontFamily="Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal"
+        PreviewKeyDown="OnKey" Closed="OnClosed">
+  <!-- v0.5: PDFs and pictures are shown inside PromoSys (payment slips, attachments, order PDFs, server files). -->
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <!-- toolbar -->
+    <Border Background="{StaticResource ShellBar}" BorderBrush="{StaticResource ShellLine}" BorderThickness="0,0,0,1" Padding="12,8">
+      <DockPanel LastChildFill="True">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <StackPanel x:Name="ImageTools" Orientation="Horizontal" Margin="0,0,10,0">
+            <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE71F;" Content="" Padding="9,5" Click="OnZoomOut" ToolTip="Zoom out (-)"/>
+            <TextBlock x:Name="ZoomText" Text="100%" Width="46" TextAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource ShellMuted}" FontSize="11.5"/>
+            <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8A3;" Content="" Padding="9,5" Click="OnZoomIn" ToolTip="Zoom in (+)"/>
+            <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE9A6;" Content="Fit" Padding="10,5" Margin="6,0,0,0" Click="OnFit" ToolTip="Fit to the window (0)"/>
+            <Button Style="{StaticResource ShellButton}" Content="100%" Padding="10,5" Margin="6,0,0,0" Click="OnActual" ToolTip="Actual size (1)"/>
+            <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE7AD;" Content="" Padding="9,5" Margin="6,0,0,0" Click="OnRotate" ToolTip="Rotate 90° (R)"/>
+          </StackPanel>
+          <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE74E;" Content="Save a copy…" Padding="11,5" Margin="0,0,6,0" Click="OnSaveCopy"/>
+          <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8A7;" Content="Open in its program" Padding="11,5" Margin="0,0,6,0" Click="OnExternal"/>
+          <Button Style="{StaticResource BrandButton}" Content="Close" Padding="16,5" IsCancel="True" Click="OnClose"/>
+        </StackPanel>
+        <StackPanel x:Name="Pager" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+          <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72B;" Content="" Padding="9,5" Click="OnPrev" ToolTip="Previous file (Left arrow)"/>
+          <TextBlock x:Name="PageText" Text="1 / 1" Width="48" TextAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource ShellMuted}" FontSize="11.5"/>
+          <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72A;" Content="" Padding="9,5" Click="OnNext" ToolTip="Next file (Right arrow)"/>
+        </StackPanel>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock x:Name="NameText" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource ShellText}" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="InfoLine" FontSize="10.5" Foreground="{StaticResource ShellFaint}" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid Grid.Row="1" Background="#0F0F0F">
+      <!-- pictures: wheel = scroll, Ctrl + wheel = zoom, drag = move -->
+      <ScrollViewer x:Name="ImageScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"
+                    PreviewMouseWheel="OnWheel" PreviewMouseLeftButtonDown="OnPanStart" PreviewMouseMove="OnPanMove" PreviewMouseLeftButtonUp="OnPanEnd"
+                    SizeChanged="OnViewportChanged">
+        <Grid x:Name="ImageHost" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12">
+          <Image x:Name="Picture" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Fill"/>
+        </Grid>
+      </ScrollViewer>
+      <ContentControl x:Name="PdfHost"/>
+      <StackPanel x:Name="MessagePanel" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480">
+        <TextBlock x:Name="MessageIcon" Text="&#xE8A5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="44" Foreground="#5A5F66" HorizontalAlignment="Center"/>
+        <TextBlock x:Name="MessageText" Text="Loading…" FontSize="14" Foreground="#CFCFCF" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0"/>
+        <Button x:Name="MessageButton" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE8A7;" Content="Open in its program" Padding="16,7" Margin="0,16,0,0"
+                HorizontalAlignment="Center" Click="OnExternal" Visibility="Collapsed"/>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>

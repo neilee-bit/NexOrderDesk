@@ -1,0 +1,155 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using NexOrderDesk.Cloud;
+using NexOrderDesk.Core;
+using NexOrderDesk.Services;
+namespace NexOrderDesk.ViewModels;
+
+/// <summary>
+/// v0.5 Home dashboard (what needs attention, quick actions, the company's web links) and the Quotations section.
+/// </summary>
+public partial class MainViewModel
+{
+    public const string LinksKey = "links";
+    private ICommand? _goCmd, _linkCmd, _editLinksCmd, _customersCmd, _newQuoteCmd;
+
+    public bool CanSeeHome => AppSession.User is { Active: true };
+    /// <summary>Quotations: the Admin, Marketing / the Order Clerk (order sheets) and Finance.</summary>
+    public bool CanSeeQuotes => AppSession.User is { Active: true } u && (u.IsAdmin || u.CanUseMarketing || u.CanUseClerk || u.CanFinanceCheck || AppSession.CanSeeSheets);
+    public bool CanUseCustomers => AppSession.User is { Active: true } u && (u.IsAdmin || u.CanUseMarketing || u.CanUseClerk || u.CanFinanceCheck);
+
+    public bool IsHomeSection
+    {
+        get => _section == AppSection.Home && CanSeeHome;
+        set { if (value) Section = AppSection.Home; else OnPropertyChanged(); }
+    }
+    public bool IsQuotesSection
+    {
+        get => _section == AppSection.Quotes && CanSeeQuotes;
+        set { if (value) Section = AppSection.Quotes; else OnPropertyChanged(); }
+    }
+
+    public QuotationsViewModel Quotes { get; } = new();
+    public ObservableCollection<QuickLink> QuickLinks { get; } = new();
+    public bool HasQuickLinks => QuickLinks.Count > 0;
+
+    public string Greeting => (DateTime.Now.Hour switch { < 12 => "Good morning", < 17 => "Good afternoon", _ => "Good evening" })
+                              + (AppSession.User?.DisplayName is { Length: > 0 } n ? ", " + n.Split(' ')[0] : "");
+    public string TodayText => DateTime.Now.ToString("dddd, d MMMM yyyy");
+    public int MyDeclinedCount => Mine.Count(m => m.Row.Status == "declined");
+    public bool IsClerk => AppSession.CanUseClerk;
+    public bool IsMarketing => AppSession.CanUseMarketing;
+    public bool IsFinance => AppSession.User?.CanFinanceCheck == true || AppSession.IsAdmin;
+
+    private static readonly QuickLink[] DefaultLinks =
+    {
+        new() { Name = "Promotees website", Url = "https://promotees.lk" },
+        new() { Name = "Gmail", Url = "https://mail.google.com" },
+        new() { Name = "WhatsApp Web", Url = "https://web.whatsapp.com" },
+        new() { Name = "Google Drive", Url = "https://drive.google.com" },
+    };
+
+    private async Task LoadHomeAsync()
+    {
+        foreach (var n in new[] { nameof(Greeting), nameof(TodayText), nameof(MyDeclinedCount) }) OnPropertyChanged(n);
+        if (!AppSession.IsOnline) { if (QuickLinks.Count == 0) SetLinks(DefaultLinks); return; }
+        try
+        {
+            var links = await PromoApi.Instance.SettingAsync<List<QuickLink>>(LinksKey);
+            SetLinks(links ?? DefaultLinks.ToList());
+        }
+        catch (CloudException) { if (QuickLinks.Count == 0) SetLinks(DefaultLinks); }
+        if (CanSeePayments && !Payments.IsVisible) _ = Payments.LoadAsync();
+    }
+
+    private void SetLinks(IEnumerable<QuickLink> links)
+    {
+        QuickLinks.Clear();
+        foreach (var l in links.Where(l => l.Url.Trim().Length > 0)) QuickLinks.Add(l);
+        OnPropertyChanged(nameof(HasQuickLinks));
+    }
+
+    /// <summary>"home", "sheets", "progress", "payments", "finance", "quotes", "approved".</summary>
+    public ICommand GoCommand => _goCmd ??= new RelayCommand(p =>
+    {
+        switch (p as string)
+        {
+            case "sheets": Section = AppSection.Sheets; ShowApproved = false; break;
+            case "approved": Section = AppSection.Sheets; ShowApproved = true; break;
+            case "progress": Section = AppSection.Progress; break;
+            case "payments": Section = AppSection.Payments; break;
+            case "finance": Section = AppSection.Finance; break;
+            case "quotes": Section = AppSection.Quotes; break;
+            default: Section = AppSection.Home; break;
+        }
+    });
+
+    public ICommand OpenLinkCommand => _linkCmd ??= new RelayCommand(p =>
+    {
+        if (p is not QuickLink l) return;
+        var url = l.Url.Trim();
+        if (!url.Contains("://")) url = "https://" + url;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https")) { Toast("Link", "Only web links (https://…) open here.", StatusBrushes.Amber); return; }
+        try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
+        catch (Exception ex) { Toast("Link", ex.Message, StatusBrushes.Amber); }
+    });
+
+    public ICommand CustomersCommand => _customersCmd ??= new RelayCommand(_ => Views.CustomersWindow.Show(Application.Current.MainWindow), _ => CanUseCustomers && AppSession.IsOnline);
+
+    public ICommand NewQuoteCommand => _newQuoteCmd ??= new RelayCommand(async _ =>
+    {
+        Section = AppSection.Quotes;
+        await Quotes.NewAsync();
+    }, _ => CanSeeQuotes && AppSession.IsOnline);
+
+    /// <summary>Admin: the web links on Home, one per line "Name | https://…".</summary>
+    public ICommand EditLinksCommand => _editLinksCmd ??= new RelayCommand(async _ =>
+    {
+        var text = string.Join(Environment.NewLine, QuickLinks.Select(l => $"{l.Name} | {l.Url}"));
+        var edited = AskText("Home links", "One link per line:  Name | https://address\nThey open in the web browser.", text);
+        if (edited == null) return;
+        var links = edited.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line =>
+            {
+                var parts = line.Split('|', 2, StringSplitOptions.TrimEntries);
+                var url = parts.Length == 2 ? parts[1] : parts[0];
+                var name = parts.Length == 2 && parts[0].Length > 0 ? parts[0] : url.Replace("https://", "").Replace("http://", "").TrimEnd('/');
+                return new QuickLink { Name = name.Length > 40 ? name[..40] : name, Url = url };
+            })
+            .Where(l => l.Url.Contains('.')).Take(24).ToList();
+        try
+        {
+            await PromoApi.Instance.SaveSettingAsync(LinksKey, links);
+            SetLinks(links);
+            Toast("Home links", $"{links.Count} link(s) saved for everyone.", StatusBrushes.Green);
+        }
+        catch (CloudException ex) { Toast("Home links", ex.Message, StatusBrushes.Red); }
+    }, _ => AppSession.IsAdmin && AppSession.IsOnline);
+
+    /// <summary>Small multi-line text dialog in the app's dark style. Null = cancelled.</summary>
+    public static string? AskText(string title, string hint, string text)
+    {
+        var box = new TextBox { Text = text, Height = 220, Margin = new Thickness(0, 10, 0, 14) };
+        box.Style = (Style)Application.Current.FindResource("ShellMultiBox");
+        var ok = new Button { Content = "Save", Padding = new Thickness(18, 6, 18, 6), IsDefault = false, Margin = new Thickness(8, 0, 0, 0),
+                              Style = (Style)Application.Current.FindResource("BrandButton") };
+        var cancel = new Button { Content = "Cancel", Padding = new Thickness(14, 6, 14, 6), IsCancel = true, Style = (Style)Application.Current.FindResource("ShellButton") };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(cancel); buttons.Children.Add(ok);
+        var panel = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
+        panel.Children.Add(new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeights.Bold, Foreground = System.Windows.Media.Brushes.White });
+        panel.Children.Add(new TextBlock { Text = hint, FontSize = 11.5, Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("ShellMuted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+        panel.Children.Add(box); panel.Children.Add(buttons);
+        var w = new Window
+        {
+            Title = title, Width = 520, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = Application.Current.MainWindow, Content = panel,
+            Background = (System.Windows.Media.Brush)Application.Current.FindResource("ShellPanel"), FontFamily = new System.Windows.Media.FontFamily("Segoe UI"),
+        };
+        ok.Click += (_, _) => { w.DialogResult = true; };
+        return w.ShowDialog() == true ? box.Text : null;
+    }
+}

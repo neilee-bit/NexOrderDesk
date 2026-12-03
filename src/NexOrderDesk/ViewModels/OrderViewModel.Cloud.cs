@@ -146,8 +146,10 @@ public partial class OrderViewModel
     /// order number is left to the Order Clerk.</summary>
     public bool ShowHeaderBar => true;
     public bool ShowMarketingBar => IsMarketingSheet;
-    public bool ShowReviewTools => IsClerkReview && _cloudStatus == "submitted";
-    public bool ShowSubmitEdit => !ShowReviewTools && !IsFinanceReview;
+    public bool ShowReviewTools => IsClerkReview && _cloudStatus == "submitted" && !AwaitingFinance;
+    public bool ShowSubmitEdit => !ShowReviewTools && !IsFinanceReview && !AwaitingFinance;
+    /// <summary>v0.5: a Marketing order the Order Clerk can already see, but Finance has not checked yet (no Approve).</summary>
+    public bool AwaitingFinance => IsClerkReview && _cloudStatus == "submitted" && _financeStatus == "pending";
     public bool ShowPrintPdf => !IsEditable && !UsesMarketingHeader;
     public bool ShowFinance => IsMarketingSheet || IsFinanceReview || (IsClerkReview && _hasFinance);
     public bool FinanceEditable => IsMarketingSheet && IsEditable;
@@ -171,11 +173,21 @@ public partial class OrderViewModel
     public string SubmittedByText => _mode == SheetMode.Marketing ? $"Coordinator: {(Coordinator.Length > 0 ? Coordinator : AppSession.UserName)}" : "";
 
     /// <summary>After the Order Clerk submitted / approved: the customer confirmation can be shared.</summary>
-    public bool ShowShareConfirmation => !UsesMarketingHeader && !IsEditable && OrderNumber.Trim().Length > 0
-                                         && (_cloudStatus == "approved" || Cloud == null || _cloudStatus == "");
+    public bool ShowShareConfirmation => !IsEditable && OrderNumber.Trim().Length > 0
+                                         && (!UsesMarketingHeader ? _cloudStatus == "approved" || Cloud == null || _cloudStatus == ""
+                                                                  : IsMarketingSheet && _cloudStatus == "approved");   // v0.5: Marketing too
 
     /// <summary>The message the Order Clerk sends to the customer (WhatsApp / SMS / e-mail).</summary>
-    public string ConfirmationText => OrderConfirmation.Text(OrderNumber.Trim(), OrderName.Trim(), DeliveryDate);
+    public string ConfirmationText => OrderConfirmation.Text(ConfirmationInfo());
+    public string ShareConfirmationText => IsMarketingSheet ? "Customer message" : "Share Order Confirmation";
+
+    /// <summary>v0.5: the details for the customer message (customer, type, quantity, payment summary, coordinator).</summary>
+    public ConfirmationInfo ConfirmationInfo() => new()
+    {
+        OrderNumber = OrderNumber.Trim(), OrderName = OrderName.Trim(), DeliveryDate = DeliveryDate, Customer = Customer.Trim(),
+        OrderType = ShortTypeName, Quantity = IsFlags ? FlagTotal : TotalQuantity,
+        Total = OrderTotal, Paid = Paid, Coordinator = Coordinator.Trim(),
+    };
     public string TabTitle => IsMarketingSheet || OrderNumber.Trim().Length == 0 ? (OrderNumber.Trim().Length > 0 ? "#" + OrderNumber : ShortTypeName) : "#" + OrderNumber;
     private string ShortTypeName => Type.Name.Replace(" Order", "", StringComparison.OrdinalIgnoreCase);
     public string ModeBadge => _mode switch { SheetMode.Marketing => "MKT", SheetMode.ClerkReview => "REVIEW", SheetMode.FinanceReview => "FIN", _ => "" };
@@ -192,7 +204,7 @@ public partial class OrderViewModel
                      nameof(IsFinanceReview), nameof(UsesMarketingHeader), nameof(NumberColumnWidth), nameof(CustomerNoColumnWidth),
                      nameof(ShowOrderNumberCard), nameof(ShowCustomerNoCard), nameof(ShowCustomerNoHint), nameof(ShowLastOrder),
                      nameof(ShowFinanceTools), nameof(FinanceOk), nameof(FinanceStatus), nameof(CanUsePayments), nameof(ShowSaveDraft),
-                     nameof(ShowDeclineBanner), nameof(DeclinedByText) })
+                     nameof(ShowDeclineBanner), nameof(DeclinedByText), nameof(AwaitingFinance) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();
     }
@@ -256,7 +268,7 @@ public partial class OrderViewModel
     public ICommand OpenAttachmentCommand => _openAttCmd ??= new RelayCommand(p =>
     {
         if (p is not AttachmentItem a) return;
-        if (a.LocalPath != null) Services.SheetOutput.OpenFile(a.LocalPath);
+        if (a.LocalPath != null && System.IO.File.Exists(a.LocalPath)) Views.FileViewerWindow.Open(a.LocalPath, a.Name);
         else if (Cloud != null) _ = Cloud.OpenAttachmentAsync(a);
     });
     public ICommand RemoveAttachmentCommand => _removeAttCmd ??= new RelayCommand(p => { if (p is AttachmentItem a) Attachments.Remove(a); }, _ => FinanceEditable);

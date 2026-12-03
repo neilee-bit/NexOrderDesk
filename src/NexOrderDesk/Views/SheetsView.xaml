@@ -82,12 +82,17 @@
                 <TextBlock Text="{Binding PayState}" FontSize="8.5" FontWeight="Bold" Foreground="{Binding PayStateBrush}"/>
               </Border>
             </WrapPanel>
-            <Button Style="{StaticResource LinkButton}" Content="&#x1F5D1;  Delete draft" FontSize="10" HorizontalAlignment="Left" Margin="15,3,0,0"
+            <!-- v0.5: approved by Finance and the Order Clerk: the message for the customer -->
+            <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8BD;" Content="Customer message" FontSize="10.5" Padding="9,3" HorizontalAlignment="Left" Margin="15,6,0,0"
+                    Command="{Binding DataContext.CustomerMessageCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
+                    Visibility="{Binding CanCopyMessage, Converter={StaticResource BoolToVis}}"
+                    ToolTip="Copy the confirmation message for the customer (order details, delivery date and payment summary)"/>
+            <Button Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE74D;" Content="Delete draft" FontSize="10" HorizontalAlignment="Left" Margin="15,3,0,0"
                     Command="{Binding DataContext.DeleteMyOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
                     Visibility="{Binding IsDraft, Converter={StaticResource BoolToVis}}"/>
             <Border Background="#2A1A1B" CornerRadius="5" Padding="7,4" Margin="15,5,0,0" Visibility="{Binding IsDeclined, Converter={StaticResource BoolToVis}}">
               <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="&#x1F5D1;" FontSize="10" VerticalAlignment="Top" ToolTip="Delete this order"
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE74D;" Content="" FontSize="10" VerticalAlignment="Top" ToolTip="Delete this order"
                         Command="{Binding DataContext.DeleteMyOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"/>
                 <TextBlock Text="{Binding DeclineReason}" FontSize="10.5" Foreground="#FF9FA2" TextWrapping="Wrap" MaxHeight="44" TextTrimming="CharacterEllipsis"/>
               </DockPanel>
@@ -116,7 +121,7 @@
           </UniformGrid>
         </Border>
         <DockPanel Grid.Row="1" Margin="14,12,12,8">
-          <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="&#x27F3;" Command="{Binding RefreshCommand}" ToolTip="Refresh now"/>
+          <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE72C;" Content="" Command="{Binding RefreshCommand}" ToolTip="Refresh now"/>
           <TextBlock Text="{Binding SideTitle}" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource ShellMuted}" VerticalAlignment="Center"/>
           <Border Background="#2E2E2E" CornerRadius="7" Padding="6,0" Margin="7,0,0,0" VerticalAlignment="Center"
                   Visibility="{Binding IsClerkLayout, Converter={StaticResource BoolToVis}}">
@@ -129,8 +134,19 @@
             <!-- Order Clerk: oldest at the top, new and corrected orders at the bottom -->
             <StackPanel Visibility="{Binding IsClerkLayout, Converter={StaticResource BoolToVis}}">
               <ItemsControl ItemsSource="{Binding Incoming}" ItemTemplate="{StaticResource IncomingItem}"/>
-              <TextBlock Text="No orders waiting. New Marketing orders appear here automatically." FontSize="11" Foreground="{StaticResource ShellFaint}"
+              <TextBlock Text="No orders waiting. New Marketing orders appear here after Finance gives FIN. OK." FontSize="11" Foreground="{StaticResource ShellFaint}"
                          TextWrapping="Wrap" Margin="4,6,4,0" Visibility="{Binding HasIncoming, Converter={StaticResource InvBoolToVis}}"/>
+              <!-- v0.5: sent by Marketing, still at Finance -->
+              <StackPanel Visibility="{Binding HasIncomingAtFinance, Converter={StaticResource BoolToVis}}" Margin="0,12,0,0">
+                <DockPanel Margin="4,0,4,6">
+                  <Border Background="#3A2F0A" CornerRadius="7" Padding="6,0" Margin="7,0,0,0" DockPanel.Dock="Right">
+                    <TextBlock Text="{Binding AtFinanceCount}" FontSize="10" FontWeight="Bold" Foreground="#F5B841"/>
+                  </Border>
+                  <TextBlock Text="PENDING (FINANCE)" FontSize="10.5" FontWeight="Bold" Foreground="#F5B841" VerticalAlignment="Center"
+                             ToolTip="Sent by Marketing - Finance checks the prices and payments first. You can open them to look; Approve comes after FIN. OK."/>
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding IncomingAtFinance}" ItemTemplate="{StaticResource IncomingItem}" Opacity="0.72"/>
+              </StackPanel>
             </StackPanel>
             <!-- Marketing (v0.4): Submitted Orders / Draft Orders -->
             <StackPanel Visibility="{Binding IsMarketingLayout, Converter={StaticResource BoolToVis}}">
@@ -162,7 +178,7 @@
                     <Border DockPanel.Dock="Right" Background="#1E1E1E" CornerRadius="7" Padding="6,0" VerticalAlignment="Center">
                       <TextBlock Text="{Binding ApprovedCount}" FontSize="10" FontWeight="Bold" Foreground="White"/>
                     </Border>
-                    <TextBlock Text="&#x2714;" Foreground="{StaticResource StatusGreen}" FontWeight="Bold" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{StaticResource StatusGreen}" FontWeight="Bold" Margin="0,0,8,0" VerticalAlignment="Center"/>
                     <TextBlock Text="Approved / Declined" FontSize="12" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
                   </DockPanel>
                 </Border>
@@ -262,11 +278,11 @@
         <!-- v0.2: switch between approved and declined orders (and the search of all old orders) -->
         <Border DockPanel.Dock="Left" Style="{StaticResource SegGroup}" Margin="0,0,12,0" Width="360">
           <UniformGrid Rows="1">
-            <RadioButton Style="{StaticResource SegButton}" GroupName="Records" Content="&#x2714;  Approved" IsChecked="{Binding IsApprovedMode, Mode=TwoWay}"
+            <RadioButton Style="{StaticResource SegButton}" GroupName="Records" h:Ui.Icon="&#xE73E;" Content="Approved" IsChecked="{Binding IsApprovedMode, Mode=TwoWay}"
                          Visibility="{Binding CanSeeApproved, Converter={StaticResource BoolToVis}}"/>
-            <RadioButton Style="{StaticResource SegButton}" GroupName="Records" Content="&#x2715;  Declined" IsChecked="{Binding IsDeclinedMode, Mode=TwoWay}"
+            <RadioButton Style="{StaticResource SegButton}" GroupName="Records" h:Ui.Icon="&#xE711;" Content="Declined" IsChecked="{Binding IsDeclinedMode, Mode=TwoWay}"
                          Visibility="{Binding CanSeeDeclined, Converter={StaticResource BoolToVis}}"/>
-            <RadioButton Style="{StaticResource SegButton}" GroupName="Records" Content="&#x1F50D;  History" IsChecked="{Binding IsHistoryMode, Mode=TwoWay}"
+            <RadioButton Style="{StaticResource SegButton}" GroupName="Records" h:Ui.Icon="&#xE721;" Content="History" IsChecked="{Binding IsHistoryMode, Mode=TwoWay}"
                          Visibility="{Binding CanSeeHistory, Converter={StaticResource BoolToVis}}"/>
           </UniformGrid>
         </Border>
@@ -303,7 +319,7 @@
                   <TextBlock Text="{Binding StageText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#E0E0E0" TextTrimming="CharacterEllipsis"/>
                 </Border>
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                  <Button Style="{StaticResource ShellButton}" Content="&#x1F4C4;  PDF" Margin="0,0,6,0" Command="{Binding DataContext.OpenDocumentCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
+                  <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8A5;" Content="PDF" Margin="0,0,6,0" Command="{Binding DataContext.OpenDocumentCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
                           CommandParameter="{Binding}" ToolTip="Open the approved order PDF"/>
                   <Button Style="{StaticResource ShellButton}" Content="View" Margin="0,0,6,0" Command="{Binding DataContext.ViewOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
                           CommandParameter="{Binding}" ToolTip="View the order and its PDF inside PromoSys"/>

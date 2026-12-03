@@ -157,12 +157,18 @@
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
     <Setter Property="Cursor" Value="Hand"/>
+    <!-- v0.5: labels keep their padding and alignment (were always centred and could touch the edges) -->
+    <Setter Property="Padding" Value="8,0"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="SnapsToDevicePixels" Value="True"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Border x:Name="Bd" CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="#E0E0E0"
-                  BorderThickness="1" Effect="{StaticResource SoftShadow}">
-            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  BorderThickness="1" Effect="{StaticResource SoftShadow}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                              RecognizesAccessKey="True" TextElement.FontFamily="Segoe UI"/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.88"/></Trigger>

@@ -42,7 +42,7 @@
           <Viewbox Margin="26,0" StretchDirection="DownOnly">
             <TextBlock Text="{Binding PrintSummary}" FontSize="17" FontWeight="ExtraBold" Foreground="{DynamicResource OnAccentBrush}"/>
           </Viewbox>
-          <Button Content="&#x2699;" Width="16" Height="15" HorizontalAlignment="Right" Margin="0,0,4,0" FontSize="10"
+          <Button h:Ui.Icon="&#xE713;" Content="" Width="16" Height="15" HorizontalAlignment="Right" Margin="0,0,4,0" FontSize="10"
                   Click="OnManage" ToolTip="Add / rename / remove print types">
             <Button.Style><Style TargetType="Button" BasedOn="{StaticResource ActionButton}"/></Button.Style>
           </Button>

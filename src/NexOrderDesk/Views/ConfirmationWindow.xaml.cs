@@ -12,20 +12,23 @@ public partial class ConfirmationWindow : Window
     private readonly string _text;
     private readonly string _number;
 
-    private ConfirmationWindow(OrderViewModel o)
+    private ConfirmationWindow(ConfirmationInfo info, string fallbackName)
     {
         InitializeComponent();
-        _text = o.ConfirmationText;
-        _number = o.OrderNumber.Trim();
+        _text = OrderConfirmation.Text(info);
+        _number = info.OrderNumber.Trim().TrimStart('#');
         MessageTextBox.Text = _text.Replace("\n", Environment.NewLine);
         CardNumber.Text = "#" + _number;
-        CardName.Text = o.OrderName.Trim().Length > 0 ? o.OrderName.Trim() : o.Type.Name;
-        CardDelivery.Text = OrderConfirmation.Date(o.DeliveryDate);
+        CardName.Text = info.OrderName.Trim().Length > 0 ? info.OrderName.Trim() : fallbackName;
+        CardDelivery.Text = OrderConfirmation.Date(info.DeliveryDate);
     }
 
-    public static void Show(OrderViewModel o)
+    public static void Show(OrderViewModel o) => Show(o.ConfirmationInfo(), o.Type.Name);
+
+    /// <summary>v0.5: also for Marketing's approved orders (from the list, without opening the sheet).</summary>
+    public static void Show(ConfirmationInfo info, string fallbackName = "Order")
     {
-        var w = new ConfirmationWindow(o);
+        var w = new ConfirmationWindow(info, fallbackName);
         var owner = Application.Current?.MainWindow;
         if (owner != null && owner.IsVisible) w.Owner = owner; else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         w.ShowDialog();

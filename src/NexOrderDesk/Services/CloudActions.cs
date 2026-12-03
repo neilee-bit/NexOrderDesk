@@ -38,7 +38,7 @@ public sealed class CloudActions : ICloudActions
         o.IsCloudBusy = true;
         try
         {
-            o.ShowStatus("Sending the order to the Order Clerk…", 60);
+            o.ShowStatus("Sending the order to Finance…", 60);
             o.CloudId ??= Guid.NewGuid().ToString();
             await UploadAttachmentsAsync(o);
             var sheet = o.CaptureSheet(AssetStore.Register);
@@ -52,7 +52,8 @@ public sealed class CloudActions : ICloudActions
             if (o.Customer.Trim().Length > 0) _ = CustomerStore.RegisterQuietlyAsync(o.Customer, o.CustomerNumber);
             if (row.Coordinator.Length > 0) o.Coordinator = row.Coordinator;
             o.SetEditable(false);
-            o.ShowStatus(row.SubmitCount > 1 ? "✔  Corrected order sent to the Order Clerk" : "✔  Order sent to the Order Clerk", 8);
+            // v0.5: every Marketing order goes to Finance first, then to the Order Clerk
+            o.ShowStatus(row.SubmitCount > 1 ? "✔  Corrected order sent - Finance checks it, then the Order Clerk" : "✔  Order sent - Finance checks it first, then the Order Clerk", 9);
             await RefreshQuietly(_refresh);
         }
         catch (Exception ex) { Fail(o, "The order could not be sent", ex); }
@@ -137,23 +138,38 @@ public sealed class CloudActions : ICloudActions
 
     public async Task OpenAttachmentAsync(AttachmentItem a)
     {
-        if (a.StoragePath == null) return;
+        // v0.5: shown inside PromoSys - also a file that is not uploaded yet
+        if (a.StoragePath == null)
+        {
+            if (a.LocalPath != null && File.Exists(a.LocalPath)) Views.FileViewerWindow.Open(a.LocalPath, a.Name);
+            return;
+        }
         try { await OpenStoredFileAsync("attachments", a.StoragePath, a.Name); }
         catch (Exception ex) { MessageBox.Show(ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
-    /// <summary>Opens a stored file (company server or online) with its Windows program. Files on the company server are
-    /// opened straight from there; online files are downloaded to %TEMP%\PromoSys first.</summary>
-    public static async Task OpenStoredFileAsync(string bucket, string path, string fileName)
+    /// <summary>v0.5: shows a stored file (company server or online) inside PromoSys (PDF / pictures; other types offer their program).</summary>
+    public static Task OpenStoredFileAsync(string bucket, string path, string fileName)
+    {
+        Views.FileViewerWindow.OpenMany(new[] { StoredFile(bucket, path, fileName) });
+        return Task.CompletedTask;
+    }
+
+    /// <summary>A stored file for the viewer: it is fetched (local cache, company server or online) only when shown.</summary>
+    public static Views.ViewerFile StoredFile(string bucket, string path, string fileName) => new(fileName, () => DownloadStoredFileAsync(bucket, path, fileName));
+
+    /// <summary>Copies a stored file to %TEMP%\PromoSys\&lt;bucket&gt; and returns its path.</summary>
+    public static async Task<string> DownloadStoredFileAsync(string bucket, string path, string fileName)
     {
         var bytes = await FileStore.LoadAsync(bucket, path);
         var dir = Path.Combine(Path.GetTempPath(), "PromoSys", bucket);
         Directory.CreateDirectory(dir);
         var safe = string.Concat(fileName.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        if (Path.GetExtension(safe).Length == 0) safe += Path.GetExtension(path);
         var target = Path.Combine(dir, safe.Length > 0 ? safe : Path.GetFileName(path));
         try { await File.WriteAllBytesAsync(target, bytes); }
         catch (IOException) { target = Path.Combine(dir, Guid.NewGuid().ToString("N")[..6] + "_" + safe); await File.WriteAllBytesAsync(target, bytes); }
-        SheetOutput.OpenFile(target);
+        return target;
     }
 
     // ------------------------------------------------------------------ Order Clerk
@@ -183,6 +199,7 @@ public sealed class CloudActions : ICloudActions
             o.CloudStatus = row.Status; o.CloudUpdatedAt = row.UpdatedAt; o.OrderDate = row.ApprovedAt ?? DateTimeOffset.Now;
             o.SetEditable(false);
             Remember(o);
+            if (o.Customer.Trim().Length > 0) _ = CustomerStore.RegisterQuietlyAsync(o.Customer, o.CustomerNumber);
             _ = OrderArchive.SaveAsync(header, row.Id, json, pdfPath, fileName, o.OrderDate.Value);
             o.ShowStatus($"✔  Order #{row.OrderNumber} approved - in production, Marketing notified. Share the confirmation with the customer below.", 10);
             await RefreshQuietly(_refresh);
@@ -287,6 +304,7 @@ public sealed class CloudActions : ICloudActions
             }
             o.CloudUpdatedAt = row.UpdatedAt;
             o.OrderDate ??= row.ApprovedAt ?? DateTimeOffset.Now;
+            if (o.Customer.Trim().Length > 0) _ = CustomerStore.RegisterQuietlyAsync(o.Customer, o.CustomerNumber);
             _ = OrderArchive.SaveAsync(header, row.Id, json, pdfPath, fileName, o.OrderDate.Value);
             await RefreshQuietly(_refresh);
         }

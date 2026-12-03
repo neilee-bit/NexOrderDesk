@@ -137,6 +137,16 @@ public partial class CustomerBox : UserControl
     private void OnManage(object sender, RoutedEventArgs e)
     {
         DropPopup.IsOpen = false;
-        Dispatcher.BeginInvoke(new Action(() => OptionsManager.Show("customers")), DispatcherPriority.Background);
+        // v0.5: the shared customer register (name, phone, address lines); "Use for this order" fills the order
+        var typed = Box.Text.Trim();
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!AppSession.IsOnline) { OptionsManager.Show("customers"); return; }   // offline: the names on this PC
+            CustomersWindow.Show(Window.GetWindow(this), Order is { IsEditable: true } ? c =>
+            {
+                Accept(c.Name);
+                if (c.Phone.Length > 0 && Order is { } o) o.CustomerNumber = c.Phone;
+            } : null, typed);
+        }), DispatcherPriority.Background);
     }
 }

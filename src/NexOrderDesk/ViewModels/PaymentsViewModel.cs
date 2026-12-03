@@ -54,7 +54,7 @@ public sealed class PayHistoryItem
     public string DateText => Money.ShortDate(Row.PaidOn);
     public string AmountText => Money.Text(Row.Amount);
     public string StatusText => Row.Status switch { "approved" => "Verified · " + Row.ReviewedByName, "rejected" => "Rejected · " + Row.ReviewNote, _ => "Waiting for Finance" };
-    public string ByText => Row.CreatedByName + " · " + Row.CreatedAt.ToLocalTime().ToString("dd-MMM-yy HH:mm");
+    public string ByText => (Row.Reference.Length > 0 ? "INV " + Row.Reference + " · " : "") + Row.CreatedByName + " · " + Row.CreatedAt.ToLocalTime().ToString("dd-MMM-yy HH:mm");
     public string FilesText => Row.Files.Count == 0 ? "no slip" : Row.Files.Count == 1 ? "1 slip" : $"{Row.Files.Count} slips";
     public string BalanceText => Row.Total > 0 ? "Balance " + Money.Text(Math.Max(0, Row.Total - Row.Paid)) : "";
 }

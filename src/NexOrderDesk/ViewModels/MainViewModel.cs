@@ -12,7 +12,7 @@ using NexOrderDesk.Services;
 using NexOrderDesk.Views;
 namespace NexOrderDesk.ViewModels;
 
-public enum AppSection { Progress, Sheets, Finance, Payments }
+public enum AppSection { Progress, Sheets, Finance, Payments, Home, Quotes }
 
 /// <summary>A short message at the bottom right (approval / rejection / sync problems).</summary>
 public sealed record ToastItem(string Title, string Text, System.Windows.Media.Brush Accent);
@@ -21,7 +21,7 @@ public sealed record ToastItem(string Title, string Text, System.Windows.Media.B
 /// The main window: Home (Order Progress first, Order Sheets), Order Clerk / Marketing layouts, the open order tabs, and the
 /// background sync that keeps every department on the same data (every 10 seconds while signed in).
 /// </summary>
-public class MainViewModel : ObservableObject
+public partial class MainViewModel : ObservableObject
 {
     private OrderViewModel? _selected;
     private AppSection _section;
@@ -81,6 +81,8 @@ public class MainViewModel : ObservableObject
         // Finance Checking accounts start in Finance Check; everyone else in Order Progress (or Order Sheets)
         _section = AppSession.User is { CanFinanceCheck: true, IsAdmin: false } ? AppSection.Finance
                  : CanSeeProgress ? AppSection.Progress : CanSeeSheets ? AppSection.Sheets : CanSeeFinance ? AppSection.Finance : AppSection.Progress;
+        // v0.5: everyone signed in starts on the Home dashboard
+        if (CanSeeHome) _section = AppSection.Home;
 
         // first sheet (offline / Order Clerk), like NexOrderDesk 2.9
         if (CanSeeSheets && !_marketingLayout && Settings.OrderTypes.Count > 0) NewOrder(Settings.OrderTypes[0], showSheets: false);
@@ -117,7 +119,7 @@ public class MainViewModel : ObservableObject
     public bool CanSeeSheets => AppSession.CanSeeSheets;
     public bool CanSwitchLayout => AppSession.CanSwitchLayout;
     public bool CanSeeFinance => AppSession.User?.SeesFinance ?? false;
-    public bool ShowNav => (CanSeeProgress ? 1 : 0) + (CanSeeSheets ? 1 : 0) + (CanSeeFinance ? 1 : 0) + (CanSeePayments ? 1 : 0) >= 2;
+    public bool ShowNav => (CanSeeProgress ? 1 : 0) + (CanSeeSheets ? 1 : 0) + (CanSeeFinance ? 1 : 0) + (CanSeePayments ? 1 : 0) + (CanSeeHome ? 1 : 0) + (CanSeeQuotes ? 1 : 0) >= 2;
     public bool HasNoAccess => !CanSeeProgress && !CanSeeSheets && !CanSeeFinance && !CanSeePayments;
     /// <summary>v0.4 Payment Management: Marketing, the Order Clerk, Finance and the Admin.</summary>
     public bool CanSeePayments => AppSession.User is { Active: true } u && (u.IsAdmin || u.CanFinanceCheck || u.CanUseMarketing || u.CanUseClerk);
@@ -130,6 +132,8 @@ public class MainViewModel : ObservableObject
         get => _section;
         set
         {
+            if (value == AppSection.Home && !CanSeeHome) value = AppSection.Progress;
+            if (value == AppSection.Quotes && !CanSeeQuotes) value = CanSeeHome ? AppSection.Home : AppSection.Progress;
             if (value == AppSection.Payments && !CanSeePayments) value = AppSection.Progress;
             if (value == AppSection.Finance && !CanSeeFinance) value = AppSection.Progress;
             if (value == AppSection.Progress && !CanSeeProgress) value = CanSeeSheets ? AppSection.Sheets : AppSection.Finance;
@@ -137,8 +141,10 @@ public class MainViewModel : ObservableObject
             if (Set(ref _section, value))
             {
                 OnPropertyChanged(nameof(IsProgressSection)); OnPropertyChanged(nameof(IsSheetsSection)); OnPropertyChanged(nameof(IsFinanceSection));
-                OnPropertyChanged(nameof(IsPaymentsSection));
+                OnPropertyChanged(nameof(IsPaymentsSection)); OnPropertyChanged(nameof(IsHomeSection)); OnPropertyChanged(nameof(IsQuotesSection));
                 Payments.IsVisible = value == AppSection.Payments;
+                if (value == AppSection.Quotes) _ = Quotes.LoadAsync();
+                if (value == AppSection.Home) _ = LoadHomeAsync();
                 if (value == AppSection.Finance) _ = RefreshAsync(quiet: true);
                 if (value == AppSection.Payments) _ = Payments.LoadAsync();
             }
@@ -253,7 +259,7 @@ public class MainViewModel : ObservableObject
     private void GoHome()
     {
         ShowApproved = false;
-        Section = CanSeeProgress ? AppSection.Progress : AppSection.Sheets;
+        Section = CanSeeHome ? AppSection.Home : CanSeeProgress ? AppSection.Progress : AppSection.Sheets;   // v0.5: the dashboard
     }
 
     // ---------------------------------------------------------------- layouts
@@ -280,10 +286,25 @@ public class MainViewModel : ObservableObject
 
     // ---------------------------------------------------------------- order lists
     public ObservableCollection<CloudOrderItem> Incoming { get; } = new();
+    /// <summary>v0.5 Order Clerk: Marketing orders still at Finance ("Pending (Finance)") - visible, not to approve yet.</summary>
+    public ObservableCollection<CloudOrderItem> IncomingAtFinance { get; } = new();
+    public bool HasIncomingAtFinance => IncomingAtFinance.Count > 0;
+    public int AtFinanceCount => IncomingAtFinance.Count;
     public ObservableCollection<CloudOrderItem> Mine { get; } = new();
     /// <summary>v0.4 Marketing: Draft Orders (saved, not sent) and Submitted Orders (everything sent, with its checks).</summary>
     public ObservableCollection<CloudOrderItem> MineDrafts { get; } = new();
     public ObservableCollection<CloudOrderItem> MineSubmitted { get; } = new();
+
+    /// <summary>v0.5 Marketing: copies the customer message of an approved order and shows it (text + picture).</summary>
+    public ICommand CustomerMessageCommand => _customerMsgCmd ??= new RelayCommand(p =>
+    {
+        if (p is not CloudOrderItem i || !i.CanCopyMessage) return;
+        var info = i.MessageInfo;
+        if (OrderConfirmation.CopyText(OrderConfirmation.Text(info)))
+            Toast("Customer message copied", $"#{i.Row.OrderNumber} - paste it in WhatsApp, SMS or e-mail", StatusBrushes.Green);
+        Views.ConfirmationWindow.Show(info, i.TypeName);
+    });
+    private ICommand? _customerMsgCmd;
     private readonly Dictionary<string, OrderFinance> _paySums = new();
     public int DraftCount => MineDrafts.Count;
     public int SubmittedCount => MineSubmitted.Count;
@@ -480,6 +501,11 @@ public class MainViewModel : ObservableObject
             var o = await LoadOrderAsync(item.Id, mode);
             if (o == null || SelectExisting(item.Id)) { o?.Detach(); return; }      // opened meanwhile (another way): keep that one
             Tabs.Add(o); SelectedTab = o;
+            if (o.AwaitingFinance)
+            {
+                o.SetEditable(false);
+                o.ShowStatus("Pending (Finance): Finance has not checked the prices and payments yet - Approve comes after FIN. OK", 12);
+            }
             _ = MarkReadAsync(item.Id);
         }
         catch (CloudException ex) { MessageBox.Show(Application.Current.MainWindow, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -659,7 +685,12 @@ public class MainViewModel : ObservableObject
                 Replace(Approved, approved.Select(r => new CloudOrderItem(r)));
                 if (_recordsMode == "approved") FilterApproved();
             }
-            if (AppSession.CanUseClerk) Replace(Incoming, (await api.IncomingAsync()).Select(r => new CloudOrderItem(r)));
+            if (AppSession.CanUseClerk)
+            {
+                Replace(Incoming, (await api.IncomingAsync()).Select(r => new CloudOrderItem(r)));
+                Replace(IncomingAtFinance, (await api.AtFinanceAsync()).Select(r => new CloudOrderItem(r)));
+                OnPropertyChanged(nameof(HasIncomingAtFinance)); OnPropertyChanged(nameof(AtFinanceCount));
+            }
             if (CanSeeFinance && (_section == AppSection.Finance || _tick % 3 == 0 || FinanceQueue.Count == 0))
             {
                 Replace(FinanceQueue, (await api.FinanceQueueAsync()).Select(r => new CloudOrderItem(r)));
@@ -696,7 +727,7 @@ public class MainViewModel : ObservableObject
                 foreach (var m in Mine) if (_paySums.TryGetValue(m.Id, out var ps)) m.Pay = ps;
                 Replace(MineDrafts, Mine.Where(m => m.Row.Status == "draft").Select(m => m));
                 Replace(MineSubmitted, Mine.Where(m => m.Row.Status != "draft").Select(m => m));
-                OnPropertyChanged(nameof(DraftCount)); OnPropertyChanged(nameof(SubmittedCount));
+                OnPropertyChanged(nameof(DraftCount)); OnPropertyChanged(nameof(SubmittedCount)); OnPropertyChanged(nameof(MyDeclinedCount));
                 foreach (var e in unread.Where(e => _toasted.Add(e.Id)))
                 {
                     var row = Mine.FirstOrDefault(m => m.Id == e.OrderId);
@@ -809,8 +840,9 @@ public class MainViewModel : ObservableObject
         var archived = await local;
         if (_recordsMode != "history" || q != _approvedSearch.Trim()) return;     // the user typed on: a newer search follows
         var ids = online.Select(r => r.Id).ToHashSet();
-        var items = online.Select(r => new CloudOrderItem(r))
-            .Concat(archived.Where(a => !ids.Contains(a.Id)).Select(CloudOrderItem.FromArchive))
+        // v0.5: an order is listed once (online copy first; its archive record / imported PDF is not shown again)
+        var items = CloudOrderItem.Distinct(online.Select(r => new CloudOrderItem(r))
+                .Concat(archived.Where(a => !ids.Contains(a.Id)).Select(CloudOrderItem.FromArchive)))
             .OrderByDescending(i => i.SortDate).Take(400).ToList();
         Replace(ApprovedView, items);
         OnPropertyChanged(nameof(HasNoRecords));

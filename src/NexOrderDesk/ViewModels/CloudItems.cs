@@ -48,7 +48,42 @@ public sealed class CloudOrderItem : ObservableObject
         Coordinator = a.Coordinator, OrderTypeName = a.TypeName, Status = a.Status, PdfPath = a.PdfRef, DeliveryDateText = a.DeliveryDate,
         ApprovedAt = a.OrderDate, CreatedAt = a.OrderDate ?? DateTimeOffset.MinValue,
     })
-    { IsArchiveOnly = true, PdfName = a.PdfName, SourceText = a.Source == "imported" ? "OLD PDF" : "ARCHIVE" };
+    { IsArchiveOnly = true, PdfName = a.PdfName, SourceText = a.Source == "imported" ? "OLD PDF" : "ARCHIVE", IsImported = a.Source == "imported" };
+    /// <summary>An old PDF imported into the archive (NEX ORDER DESK / auto-saved PDFs).</summary>
+    public bool IsImported { get; private init; }
+
+    /// <summary>
+    /// v0.5: one entry per order in the history lists. The same order could show twice: online + its archive copy, or the
+    /// order's auto-saved PDF imported again as an "old PDF" (same number and name). Online orders win, then archive
+    /// records, then imported PDFs (newest first). Different orders that only share an old number stay separate.
+    /// </summary>
+    public static List<CloudOrderItem> Distinct(IEnumerable<CloudOrderItem> items)
+    {
+        static int Rank(CloudOrderItem i) => !i.IsArchiveOnly ? 0 : i.IsImported ? 2 : 1;
+        var kept = new List<CloudOrderItem>();
+        var ids = new HashSet<string>();
+        foreach (var i in items.OrderBy(Rank).ThenByDescending(i => i.SortDate))
+        {
+            if (!ids.Add(i.Id)) continue;
+            if (kept.Any(k => SameOrder(k, i))) continue;
+            kept.Add(i);
+        }
+        return kept;
+    }
+
+    private static string Norm(string s) => new(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+
+    private static bool SameOrder(CloudOrderItem a, CloudOrderItem b)
+    {
+        if (!a.IsArchiveOnly && !b.IsArchiveOnly) return false;                      // two online orders are never merged
+        var na = a.Row.OrderNumber.Trim().TrimStart('#'); var nb = b.Row.OrderNumber.Trim().TrimStart('#');
+        if (na.Length == 0 || !string.Equals(na, nb, StringComparison.OrdinalIgnoreCase)) return false;
+        string ta = Norm(a.Row.OrderName), tb = Norm(b.Row.OrderName);
+        if (ta.Length == 0 || tb.Length == 0 || ta == tb || ta.Contains(tb) || tb.Contains(ta)) return true;
+        // imported file names often hold "number_customer_order": compare with the customer too
+        string ca = Norm(a.Row.Customer + a.Row.OrderName), cb = Norm(b.Row.Customer + b.Row.OrderName);
+        return ca.Contains(tb) || cb.Contains(ta);
+    }
     public string Id => Row.Id;
 
     private Models.OrderTypeDef? LocalType =>
@@ -129,6 +164,14 @@ public sealed class CloudOrderItem : ObservableObject
         : "PAY. PENDING " + Money.Text(Math.Max(0, _pay.Total - _pay.Paid));
     public Brush PayStateBrush => _pay?.PayStatus == "full" ? StatusBrushes.Green : StatusBrushes.Amber;
     public bool HasPayState => PayState.Length > 0;
+
+    /// <summary>v0.5 Marketing: after Finance and the Order Clerk approved, the message for the customer can be copied.</summary>
+    public bool CanCopyMessage => Row.Status == "approved" && Row.OrderNumber.Trim().Length > 0;
+    public ConfirmationInfo MessageInfo => new()
+    {
+        OrderNumber = Row.OrderNumber, OrderName = Row.OrderName, Customer = Row.Customer, OrderType = TypeName,
+        DeliveryDate = Row.DeliveryDate ?? DateTime.Today, Total = _pay?.Total ?? 0, Paid = _pay?.Paid ?? 0, Coordinator = Coordinator,
+    };
     public bool IsDraft => Row.Status == "draft";
     public string ResubmitText => Row.SubmitCount > 1 ? $"sent {Row.SubmitCount}x" : "";
 }

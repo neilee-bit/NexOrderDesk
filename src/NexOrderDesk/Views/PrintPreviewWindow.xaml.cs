@@ -119,7 +119,7 @@ public partial class PrintPreviewWindow : Window
             SheetOutput.WritePdf(dlg.FileName, SheetOutput.Compose(Layout, front, back, WithBack));
             Mouse.OverrideCursor = null;
             _o.ShowStatus($"PDF saved: {System.IO.Path.GetFileName(dlg.FileName)}");
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dlg.FileName) { UseShellExecute = true }); } catch { }
+            FileViewerWindow.Open(dlg.FileName);   // v0.5: the saved PDF is shown inside PromoSys
         }
         catch (Exception ex)
         {

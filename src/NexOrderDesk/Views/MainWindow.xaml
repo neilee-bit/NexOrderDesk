@@ -9,7 +9,7 @@
     <!-- ======================= top bar: Home · brand · Order Progress | Order Sheets · user ======================= -->
     <Border Background="{StaticResource ShellBar}" BorderBrush="#222222" BorderThickness="0,0,0,1">
       <DockPanel Margin="8,0,10,0">
-        <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Command="{Binding HomeCommand}" ToolTip="Home (Order Progress)" VerticalAlignment="Center">
+        <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Command="{Binding HomeCommand}" ToolTip="Home dashboard" VerticalAlignment="Center">
           <Viewbox Width="16" Height="16">
             <Path Data="M3,11 L12,3 L21,11 M5.5,9 V21 H10 V15 H14 V21 H18.5 V9" Stroke="{StaticResource Brand}" StrokeThickness="2.2"
                   StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
@@ -47,7 +47,7 @@
           </StackPanel>
           <Button Style="{StaticResource ShellButton}" Padding="9,4" Margin="0,0,6,0" Content="{Binding AdminButtonText}" Click="OnAdmin"
                   Visibility="{Binding CanManageUsers, Converter={StaticResource BoolToVis}}" ToolTip="Users, permissions, workflows, company server and default options"/>
-          <Button Style="{StaticResource ShellButton}" Padding="9,4" Margin="0,0,10,0" Content="&#x27F3;" Click="OnCheckUpdates" ToolTip="Check for updates"/>
+          <Button Style="{StaticResource ShellButton}" Padding="9,4" Margin="0,0,10,0" h:Ui.Icon="&#xE72C;" Content="" Click="OnCheckUpdates" ToolTip="Check for updates"/>
           <!-- v0.3: profile picture (round) - click for the profile and account settings -->
           <Button Click="OnProfile" Cursor="Hand" ToolTip="My profile: picture, access, keep me signed in, sign out" VerticalAlignment="Center">
             <Button.Template>
@@ -75,6 +75,9 @@
 
         <!-- sections -->
         <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Visibility="{Binding ShowNav, Converter={StaticResource BoolToVis}}">
+          <!-- v0.5 Home dashboard -->
+          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsHomeSection, Mode=TwoWay}"
+                       Visibility="{Binding CanSeeHome, Converter={StaticResource BoolToVis}}" h:Ui.Icon="&#xE80F;" Content="Home"/>
           <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" Content="Order Progress" IsChecked="{Binding IsProgressSection, Mode=TwoWay}"
                        Visibility="{Binding CanSeeProgress, Converter={StaticResource BoolToVis}}"/>
           <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsSheetsSection, Mode=TwoWay}"
@@ -98,6 +101,9 @@
               </Border>
             </StackPanel>
           </RadioButton>
+          <!-- v0.5 Quotations -->
+          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsQuotesSection, Mode=TwoWay}" Content="Quotations"
+                       Visibility="{Binding CanSeeQuotes, Converter={StaticResource BoolToVis}}"/>
           <!-- v0.3 Finance Checking -->
           <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsFinanceSection, Mode=TwoWay}"
                        Visibility="{Binding CanSeeFinance, Converter={StaticResource BoolToVis}}">
@@ -114,6 +120,8 @@
     </Border>
 
     <!-- ======================= content ======================= -->
+    <v:HomeView Grid.Row="1" Visibility="{Binding IsHomeSection, Converter={StaticResource BoolToVis}}"/>
+    <v:QuotationsView Grid.Row="1" DataContext="{Binding Quotes}" Visibility="{Binding DataContext.IsQuotesSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
     <v:ProgressView Grid.Row="1" Visibility="{Binding IsProgressSection, Converter={StaticResource BoolToVis}}"/>
     <v:SheetsView x:Name="SheetsPane" Grid.Row="1" Visibility="{Binding IsSheetsSection, Converter={StaticResource BoolToVis}}"/>
     <v:FinanceView Grid.Row="1" Visibility="{Binding IsFinanceSection, Converter={StaticResource BoolToVis}}"/>
@@ -135,7 +143,7 @@
                 <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="Bold" Foreground="White"/>
                 <TextBlock Text="{Binding Text}" FontSize="11" Foreground="#C8C8C8" TextWrapping="Wrap" Margin="0,3,0,0" MaxHeight="64" TextTrimming="CharacterEllipsis"/>
               </StackPanel>
-              <Button Grid.Column="2" Style="{StaticResource LinkButton}" Content="&#x2715;" VerticalAlignment="Top" Margin="0,6,6,0" CommandParameter="{Binding}"
+              <Button Grid.Column="2" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE711;" Content="" VerticalAlignment="Top" Margin="0,6,6,0" CommandParameter="{Binding}"
                       Command="{Binding DataContext.DismissToastCommand, ElementName=RootWindow}"/>
             </Grid>
           </Border>

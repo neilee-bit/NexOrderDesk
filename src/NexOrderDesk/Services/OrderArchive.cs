@@ -255,6 +255,8 @@ public static class OrderArchive
                 var id = "legacy-" + Hash(name + "|" + info.Length);
                 if (await LoadRecordAsync(id).ConfigureAwait(false) != null) continue;          // imported before
                 var (number, title) = ParseName(name);
+                // v0.5: the order is already in the history (its PromoSys copy or the same PDF under another name): skip it
+                if (await AlreadyListedAsync(number, title).ConfigureAwait(false)) continue;
                 var rel = $"legacy/{info.LastWriteTime:yyyy-MM}/{CloudActions.StorageSafe(info.Name)}";
                 var reference = await FileStore.SaveAsync("documents", rel, await File.ReadAllBytesAsync(f).ConfigureAwait(false), "application/pdf").ConfigureAwait(false);
                 if (!FileStore.IsLan(reference)) throw new CloudException("The company server is not reachable - import stopped.", offline: true);
@@ -273,6 +275,17 @@ public static class OrderArchive
             catch { /* unreadable file: skip */ }
         }
         return n;
+    }
+
+    private static async Task<bool> AlreadyListedAsync(string number, string title)
+    {
+        if (number.Length == 0) return false;
+        static string Norm(string s) => new(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+        var t = Norm(title);
+        var found = await SearchAsync(number, 50).ConfigureAwait(false);
+        return found.Any(e => e.OrderNumber.Trim() == number &&
+                              (t.Length == 0 || Norm(e.OrderName).Length == 0 || Norm(e.OrderName).Contains(t) || t.Contains(Norm(e.OrderName))
+                               || Norm(e.Customer + e.OrderName).Contains(t)));
     }
 
     /// <summary>"Order_1234_Hasini_Tours" → ("1234", "Hasini Tours").</summary>

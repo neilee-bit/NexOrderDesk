@@ -51,7 +51,7 @@
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="200"/></Grid.RowDefinitions>
         <DockPanel Margin="14,12,12,8">
-          <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="&#x27F3;" Command="{Binding RefreshCommand}" ToolTip="Refresh now"/>
+          <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE72C;" Content="" Command="{Binding RefreshCommand}" ToolTip="Refresh now"/>
           <TextBlock Text="WAITING FOR FINANCE CHECK" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource ShellMuted}" VerticalAlignment="Center"/>
           <Border Background="#2E2E2E" CornerRadius="7" Padding="6,0" Margin="7,0,0,0" VerticalAlignment="Center">
             <TextBlock Text="{Binding FinanceCount}" FontSize="10" FontWeight="Bold" Foreground="White"/>

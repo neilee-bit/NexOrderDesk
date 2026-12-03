@@ -120,7 +120,7 @@
           <TextBlock Text="{Binding DeclinedByText}" FontSize="12" FontWeight="ExtraBold" Foreground="#B42318"/>
           <TextBlock Text="{Binding DeclineReasonText}" FontSize="14" FontWeight="SemiBold" Foreground="#1E1E1E" TextWrapping="Wrap" Margin="0,3,0,4" MaxHeight="96"/>
           <DockPanel>
-            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" FontSize="10.5" Height="24" Padding="12,0" Content="&#x270E;  Edit and resubmit"
+            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" FontSize="10.5" Height="24" Padding="12,0" h:Ui.Icon="&#xE70F;" Content="Edit and resubmit"
                     Command="{Binding EditCommand}" Visibility="{Binding IsEditable, Converter={StaticResource InvBoolToVis}}"/>
             <TextBlock Text="{Binding DeclineHelpText}" FontSize="10.5" Foreground="#6B7280" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
