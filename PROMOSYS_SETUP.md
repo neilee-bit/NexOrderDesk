@@ -167,7 +167,7 @@ the sections that will be used (no printing method ticked = the workflow is kept
 - Database upgrade `cloud/supabase/migrations/0006_v05.sql` (only adds: quotations, invoice numbers, customer addresses,
   the AI agent key store; Marketing orders always go to Finance first; duplicate document rows removed).
 - Server function `cloud/supabase/functions/quote-agent` (the AI quotation assistant). Deploy it once:
-  `supabase functions deploy quote-agent --no-verify-jwt` (it checks the signed-in user itself).
+  `supabase functions deploy quote-agent` (only signed-in staff can use it; it checks their account too).
 - **Letterheads** (Admin → Quotations): pick Pro or Iro, upload the letterhead as a PDF (page 1 is used) or a picture,
   drag on the page where the quotation is written, enter the payment details and where they go, then Save letterheads.
 - **AI assistant** (Admin → Quotations): provider URL (default `https://api.experientiallabs.ai/v1`), model (Load models),
