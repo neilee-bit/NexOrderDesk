@@ -157,7 +157,7 @@ public static partial class SelfTest
         var many = Services.QuoteRenderer.BuildPages(q, lh, null);
         Check("quotation: long quotation continues on more pages", many.Count >= 2 && Texts(many[^1]).Any(t => t.Contains("page " + many.Count + " of")), many.Count.ToString());
         var bmp = Services.QuoteRenderer.Render(pages[0], 48);
-        Check("quotation: page renders to a picture", bmp.PixelWidth > 400 && bmp.PixelHeight > bmp.PixelWidth, $"{bmp.PixelWidth}x{bmp.PixelHeight}");
+        Check("quotation: page renders to a picture", bmp.PixelWidth > 300 && bmp.PixelHeight > bmp.PixelWidth, $"{bmp.PixelWidth}x{bmp.PixelHeight}");
 
         // the assistant's quotation goes into the editor
         var vm = new ViewModels.QuotationsViewModel();

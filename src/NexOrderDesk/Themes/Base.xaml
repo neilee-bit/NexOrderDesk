@@ -157,8 +157,8 @@
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
     <Setter Property="Cursor" Value="Hand"/>
-    <!-- v0.5: labels keep their padding and alignment (were always centred and could touch the edges) -->
-    <Setter Property="Padding" Value="8,0"/>
+    <!-- v0.5: a Padding given on a button is honoured now (it was ignored); none by default so small buttons keep their room -->
+    <Setter Property="Padding" Value="0"/>
     <Setter Property="HorizontalContentAlignment" Value="Center"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="SnapsToDevicePixels" Value="True"/>
