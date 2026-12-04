@@ -472,9 +472,21 @@ public static partial class SelfTest
         {
             Mark("main window: create");
             var main = new Views.MainWindow { Left = -4000, Top = -4000, ShowActivated = false, ShowInTaskbar = false };
-            Mark("main window: layout");
             var root = (FrameworkElement)main.Content;
-            root.Measure(new Size(1400, 900)); root.Arrange(new Rect(0, 0, 1400, 900)); root.UpdateLayout();
+            void Lay() { root.Measure(new Size(1400, 900)); root.Arrange(new Rect(0, 0, 1400, 900)); root.UpdateLayout(); }
+            // the shell first (every section hidden), then one section at a time
+            var sections = (System.Windows.Controls.Panel)main.FindName("Sections");
+            var parts = sections.Children.OfType<UIElement>().ToList();
+            foreach (var part in parts) part.Visibility = Visibility.Collapsed;
+            Mark("main window: shell layout");
+            Lay();
+            foreach (var part in parts)
+            {
+                Mark("main window: section " + part.GetType().Name);
+                part.Visibility = Visibility.Visible; Lay();
+                part.Visibility = Visibility.Collapsed;
+            }
+            parts[0].Visibility = Visibility.Visible; Lay();
             Mark("main window: texts");
             Check("main window: new shell (side bar, search, shortcut cards)", Texts(root).Any(t => t.Contains("Dashboard", StringComparison.OrdinalIgnoreCase)) && FindAll<System.Windows.Controls.RadioButton>(root).Count() >= 8,
                   string.Join(" | ", Texts(root).Take(30)));
