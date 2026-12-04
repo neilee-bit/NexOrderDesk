@@ -478,6 +478,19 @@ public static partial class SelfTest
             var sections = (System.Windows.Controls.Panel)main.FindName("Sections");
             var parts = sections.Children.OfType<UIElement>().ToList();
             foreach (var part in parts) part.Visibility = Visibility.Collapsed;
+            // the parts of the shell one by one (a stack overflow names the last part reached)
+            static IEnumerable<FrameworkElement> Logical(DependencyObject d)
+            {
+                foreach (var c in LogicalTreeHelper.GetChildren(d).OfType<FrameworkElement>()) { yield return c; foreach (var x in Logical(c)) yield return x; }
+            }
+            var rootGrid = (System.Windows.Controls.Grid)main.Content;
+            foreach (var el in Logical(rootGrid).Where(e => e is System.Windows.Controls.Control or System.Windows.Controls.ItemsControl or System.Windows.Controls.TextBlock).ToList())
+            {
+                if (sections.IsAncestorOf(el)) continue;
+                Mark($"main window: part {el.GetType().Name} {(el as System.Windows.Controls.ContentControl)?.Content as string ?? (el as System.Windows.Controls.TextBlock)?.Text ?? el.Name}");
+                el.Measure(new Size(400, 200));
+            }
+            foreach (UIElement el in rootGrid.Children) { Mark("main window: column " + el.GetType().Name); el.Measure(new Size(1200, 900)); }
             Mark("main window: shell layout");
             Lay();
             foreach (var part in parts)
