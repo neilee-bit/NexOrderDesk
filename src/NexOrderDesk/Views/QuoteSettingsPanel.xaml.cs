@@ -9,7 +9,7 @@ using NexOrderDesk.Core;
 using NexOrderDesk.Services;
 namespace NexOrderDesk.Views;
 
-/// <summary>v0.5 Admin → Quotations: letterheads (Pro / Iro) and the AI quotation assistant.</summary>
+/// <summary>v0.5 Admin → Quotations: letterheads (Pro / Iro) and the AI quotation assistant (v0.6: providers, models, free filter).</summary>
 public partial class QuoteSettingsPanel : UserControl
 {
     private const double PW = QuoteRenderer.A4W, PH = QuoteRenderer.A4H;
@@ -32,6 +32,7 @@ public partial class QuoteSettingsPanel : UserControl
     public QuoteSettingsPanel()
     {
         InitializeComponent();
+        foreach (var p in AgentSettings.Providers) ProviderBox.Items.Add(p.Name);
         foreach (var (key, name) in PaymentPlacement.All) PlaceBox.Items.Add(new ComboBoxItem { Content = name, Tag = key });
         IsVisibleChanged += async (_, _) => { if (IsVisible && !_loaded) { _loaded = true; await LoadAsync(); } };
     }
@@ -52,7 +53,13 @@ public partial class QuoteSettingsPanel : UserControl
             var agent = await PromoApi.Instance.SettingAsync<AgentSettings>("quote_agent") ?? new AgentSettings();
             AgentEnabled.IsChecked = agent.Enabled;
             BaseUrlBox.Text = agent.BaseUrl;
+            _enabled = agent.Models.Where(m => m.Trim().Length > 0).Distinct().ToList();
+            _filling = true;
+            ProviderBox.SelectedIndex = Math.Max(0, Array.FindIndex(AgentSettings.Providers, p => p.Key == agent.Provider));
+            _filling = false;
+            ShowProvider();
             ModelBox.Text = agent.Model;
+            FillModelBox();
             KnowledgeBox.Text = agent.Knowledge.Length > 0 ? agent.Knowledge : KnowledgeTemplate;
             await ShowKeyStateAsync();
         }
@@ -61,8 +68,67 @@ public partial class QuoteSettingsPanel : UserControl
 
     private async Task ShowKeyStateAsync()
     {
-        bool set = await PromoApi.Instance.AgentKeySetAsync();
-        KeyState.Text = set ? "✔  A key is saved on the server (type a new one to replace it, or Save an empty box to remove it)." : "No key saved yet.";
+        var keys = await PromoApi.Instance.ProviderKeysSetAsync();
+        bool old = Provider == "custom" && await PromoApi.Instance.AgentKeySetAsync();
+        var names = AgentSettings.Providers.Where(p => keys.Contains(p.Key)).Select(p => p.Name).ToList();
+        KeyState.Text = (keys.Contains(Provider) || old ? $"✔  A {ProviderName} key is saved on the server (type a new one to replace it, or Save an empty box to remove it)."
+                                                       : $"No {ProviderName} key saved yet.")
+                        + (names.Count > 0 ? $"  Keys saved: {string.Join(", ", names)}." : "");
+    }
+
+    // ------------------------------------------------------------------ v0.6 providers + models
+    public sealed class ModelItem : ObservableObject
+    {
+        private bool _on;
+        public string Provider { get; init; } = "";
+        public string Id { get; init; } = "";
+        public string Name { get; init; } = "";
+        public bool Free { get; init; }
+        public string Spec => Provider + "|" + Id;
+        public bool IsOn { get => _on; set { if (Set(ref _on, value)) Toggled?.Invoke(this); } }
+        public event Action<ModelItem>? Toggled;
+    }
+
+    private List<ModelItem> _models = new();
+    private List<string> _enabled = new();
+
+    private string Provider => ProviderBox.SelectedIndex >= 0 ? AgentSettings.Providers[ProviderBox.SelectedIndex].Key : "custom";
+    private string ProviderName => ProviderBox.SelectedIndex >= 0 ? AgentSettings.Providers[ProviderBox.SelectedIndex].Name : "provider";
+
+    private void ShowProvider()
+    {
+        BaseUrlBox.IsEnabled = Provider == "custom";
+        KeyLabel.Text = $"API KEY ({ProviderName})";
+        _models.Clear(); ModelsList.ItemsSource = null;
+        FreeOnly.IsChecked = Provider != "custom";
+    }
+
+    private async void OnProviderChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_filling || !_loaded) return;
+        ShowProvider();
+        try { await ShowKeyStateAsync(); } catch (CloudException) { }
+    }
+
+    private void OnModelFilter(object sender, RoutedEventArgs e) => FilterModels();
+
+    private void FilterModels()
+    {
+        if (ModelsList == null) return;
+        var q = ModelSearch.Text.Trim();
+        ModelsList.ItemsSource = _models.Where(m => (FreeOnly.IsChecked != true || m.Free || m.IsOn)
+                                                    && (q.Length == 0 || m.Id.Contains(q, StringComparison.OrdinalIgnoreCase))).ToList();
+    }
+
+    /// <summary>The default model box offers the ticked models.</summary>
+    private void FillModelBox()
+    {
+        var text = ModelBox.Text;
+        ModelBox.Items.Clear();
+        foreach (var m in _enabled) ModelBox.Items.Add(m);
+        ModelBox.Text = text.Length > 0 ? text : _enabled.FirstOrDefault() ?? "";
+        EnabledText.Text = _enabled.Count == 0 ? "No models ticked yet - everyone uses the default model."
+                                               : $"Everyone can pick: {string.Join(", ", _enabled)}";
     }
 
     // ------------------------------------------------------------------ letterheads
@@ -180,15 +246,16 @@ public partial class QuoteSettingsPanel : UserControl
     // ------------------------------------------------------------------ AI assistant
     private AgentSettings ReadAgent() => new()
     {
-        Enabled = AgentEnabled.IsChecked == true, BaseUrl = BaseUrlBox.Text.Trim().TrimEnd('/'), Model = ModelBox.Text.Trim(),
-        Knowledge = KnowledgeBox.Text.Replace("\r", ""), Temperature = 0.2,
+        Enabled = AgentEnabled.IsChecked == true, BaseUrl = AgentSettings.UrlOf(Provider, BaseUrlBox.Text.Trim().TrimEnd('/')),
+        Model = ModelBox.Text.Trim().Length > 0 ? ModelBox.Text.Trim() : _enabled.FirstOrDefault() ?? "",
+        Knowledge = KnowledgeBox.Text.Replace("\r", ""), Temperature = 0.2, Provider = Provider, Models = _enabled.ToList(),
     };
 
     private async void OnSaveAgent(object sender, RoutedEventArgs e)
     {
         var a = ReadAgent();
         if (!Uri.TryCreate(a.BaseUrl, UriKind.Absolute, out var u) || u.Scheme != "https") { AgentStatus.Text = "⚠  The provider URL must start with https://"; return; }
-        try { await PromoApi.Instance.SaveSettingAsync("quote_agent", a); AgentStatus.Text = "✔  Assistant settings saved."; }
+        try { await PromoApi.Instance.SaveSettingAsync("quote_agent", a); AgentStatus.Text = $"✔  Assistant settings saved ({a.Models.Count} models available to everyone)."; }
         catch (CloudException ex) { AgentStatus.Text = "⚠  " + ex.Message; }
     }
 
@@ -196,9 +263,9 @@ public partial class QuoteSettingsPanel : UserControl
     {
         try
         {
-            var set = await PromoApi.Instance.SetAgentKeyAsync(KeyBox.Password.Trim());
+            var set = await PromoApi.Instance.SetProviderKeyAsync(Provider, KeyBox.Password.Trim());
             KeyBox.Clear();
-            AgentStatus.Text = set ? "✔  API key saved on the server." : "API key removed.";
+            AgentStatus.Text = set ? $"✔  {ProviderName} key saved on the server - now Load models." : $"{ProviderName} key removed.";
             await ShowKeyStateAsync();
         }
         catch (CloudException ex) { AgentStatus.Text = "⚠  " + ex.Message; }
@@ -206,20 +273,40 @@ public partial class QuoteSettingsPanel : UserControl
 
     private async void OnLoadModels(object sender, RoutedEventArgs e)
     {
-        AgentStatus.Text = "Asking the provider for its models…";
+        AgentStatus.Text = $"Asking {ProviderName} for its models…";
         try
         {
             await PromoApi.Instance.SaveSettingAsync("quote_agent", ReadAgent());   // the server uses the URL saved here
-            var r = await PromoApi.Instance.QuoteAgentAsync(new { action = "models" });
+            var r = await PromoApi.Instance.QuoteAgentAsync(new { action = "models", provider = Provider });
             if (r.TryGetProperty("error", out var err)) { AgentStatus.Text = "⚠  " + err.GetString(); return; }
-            var current = ModelBox.Text;
-            ModelBox.Items.Clear();
+            var list = new List<ModelItem>();
             if (r.TryGetProperty("models", out var m) && m.ValueKind == JsonValueKind.Array)
-                foreach (var id in m.EnumerateArray().Select(x => x.GetString()).Where(x => !string.IsNullOrEmpty(x)).OrderBy(x => x)) ModelBox.Items.Add(id);
-            ModelBox.Text = current;
-            AgentStatus.Text = $"{ModelBox.Items.Count} models found - pick one and Save.";
+                foreach (var x in m.EnumerateArray())
+                {
+                    string id = x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : x.TryGetProperty("id", out var i) ? i.GetString() ?? "" : "";
+                    if (id.Length == 0) continue;
+                    var item = new ModelItem
+                    {
+                        Provider = Provider, Id = id, Name = x.ValueKind == JsonValueKind.Object && x.TryGetProperty("name", out var n) ? n.GetString() ?? id : id,
+                        Free = x.ValueKind == JsonValueKind.Object && x.TryGetProperty("free", out var f) && f.ValueKind == JsonValueKind.True,
+                    };
+                    item.IsOn = _enabled.Contains(item.Spec);
+                    item.Toggled += OnModelToggled;
+                    list.Add(item);
+                }
+            _models = list;
+            FilterModels();
+            AgentStatus.Text = $"{list.Count} models ({list.Count(x => x.Free)} free) - tick the ones everyone may use, then Save assistant settings.";
         }
         catch (CloudException ex) { AgentStatus.Text = "⚠  " + ex.Message; }
+    }
+
+    private void OnModelToggled(ModelItem m)
+    {
+        if (m.IsOn) { if (!_enabled.Contains(m.Spec)) _enabled.Add(m.Spec); }
+        else _enabled.Remove(m.Spec);
+        if (ModelBox.Text.Trim().Length == 0 || (!m.IsOn && ModelBox.Text.Trim() == m.Spec)) ModelBox.Text = _enabled.FirstOrDefault() ?? "";
+        FillModelBox();
     }
 
     private async void OnTest(object sender, RoutedEventArgs e)
@@ -228,7 +315,7 @@ public partial class QuoteSettingsPanel : UserControl
         try
         {
             await PromoApi.Instance.SaveSettingAsync("quote_agent", ReadAgent());
-            var r = await PromoApi.Instance.QuoteAgentAsync(new { action = "test" });
+            var r = await PromoApi.Instance.QuoteAgentAsync(new { action = "test", model = ModelBox.Text.Trim() });
             if (r.TryGetProperty("error", out var err)) { AgentStatus.Text = "⚠  " + err.GetString(); return; }
             AgentStatus.Text = $"✔  {r.GetProperty("model").GetString()} answered: {(r.TryGetProperty("reply", out var rp) ? rp.GetString() : "")}";
         }

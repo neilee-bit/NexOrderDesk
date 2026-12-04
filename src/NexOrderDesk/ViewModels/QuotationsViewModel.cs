@@ -8,22 +8,51 @@ using NexOrderDesk.Core;
 using NexOrderDesk.Services;
 namespace NexOrderDesk.ViewModels;
 
-/// <summary>One line of the quotation editor.</summary>
+/// <summary>One item of the quotation editor (v0.6: title, specification lines, qty, a unit price or price lines).</summary>
 public sealed class QuoteLine : ObservableObject
 {
-    private string _description = "", _qty = "", _unit = "";
+    private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+    private string _description = "", _qty = "", _unit = "", _specs = "", _prices = "";
     public event Action? Changed;
     public string Description { get => _description; set { if (Set(ref _description, value ?? "")) Changed?.Invoke(); } }
+    /// <summary>One specification per line (shown as ■ bullets).</summary>
+    public string SpecsText { get => _specs; set { if (Set(ref _specs, value ?? "")) Changed?.Invoke(); } }
+    /// <summary>Optional price lines, one per line: "KS to 2XS = 1000" (or just "1000").</summary>
+    public string PricesText { get => _prices; set { if (Set(ref _prices, value ?? "")) { OnPropertyChanged(nameof(HasPriceLines)); OnPropertyChanged(nameof(AmountText)); Changed?.Invoke(); } } }
     public string QtyText { get => _qty; set { if (Set(ref _qty, value ?? "")) { OnPropertyChanged(nameof(AmountText)); Changed?.Invoke(); } } }
     public string UnitText { get => _unit; set { if (Set(ref _unit, value ?? "")) { OnPropertyChanged(nameof(AmountText)); Changed?.Invoke(); } } }
     public decimal Qty => Money.Parse(_qty) ?? 0;
     public decimal Unit => Money.Parse(_unit) ?? 0;
-    public string AmountText => QuoteRenderer.Money(Math.Round(Qty * Unit, 2));
-    public QuoteItemDto ToDto() => new() { Description = _description.Trim(), Qty = Qty, UnitPrice = Unit };
+    public bool HasPriceLines => ParsePrices(_prices).Count > 0;
+    public string AmountText => HasPriceLines ? "price lines" : QuoteRenderer.Money(Math.Round(Qty * Unit, 2));
+
+    public static List<string> SplitLines(string text) =>
+        text.Replace("\r", "").Split('\n').Select(l => l.Trim().TrimStart('-', '•', '*', '■', '▪').Trim()).Where(l => l.Length > 0).ToList();
+
+    /// <summary>"label = 1,000" / "label: 1000" / "1000" → price lines.</summary>
+    public static List<QuotePriceDto> ParsePrices(string text)
+    {
+        var list = new List<QuotePriceDto>();
+        foreach (var line in SplitLines(text))
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(line, @"^(?<label>.*?)[\s=:\-–]*(?:rs\.?\s*)?(?<price>\d[\d,]*(?:\.\d+)?)\s*(?:/-)?$",
+                                                               System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!m.Success || Money.Parse(m.Groups["price"].Value) is not { } price) continue;
+            list.Add(new QuotePriceDto { Label = m.Groups["label"].Value.Trim().TrimEnd('=', ':', '-', '–').Trim(), Price = price });
+        }
+        return list;
+    }
+
+    public QuoteItemDto ToDto() => new()
+    {
+        Description = _description.Trim(), Specs = SplitLines(_specs), Prices = ParsePrices(_prices), Qty = Qty, UnitPrice = HasPriceLines ? 0 : Unit,
+    };
     public static QuoteLine From(QuoteItemDto d) => new()
     {
-        _description = d.Description, _qty = d.Qty == 0 ? "" : d.Qty.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+        _description = d.Description, _qty = d.Qty == 0 ? "" : d.Qty.ToString("0.##", Inv),
         _unit = d.UnitPrice == 0 ? "" : QuoteRenderer.Money(d.UnitPrice),
+        _specs = string.Join(Environment.NewLine, d.Specs),
+        _prices = string.Join(Environment.NewLine, d.Prices.Select(p => (p.Label.Length > 0 ? p.Label + " = " : "") + p.Price.ToString("0.##", Inv))),
     };
 }
 
@@ -45,7 +74,11 @@ public sealed class ChatBubble
 public sealed class QuotationsViewModel : ObservableObject
 {
     private string _search = "", _status = "", _chatInput = "", _quoteNo = "", _letterhead = "pro", _customer = "", _phone = "", _address = "",
-                   _title = "", _notes = "", _discount = "", _validDays = "14";
+                   _title = "", _notes = "", _discount = "", _validDays = "14",
+                   _salutation = "Dear Sir,", _intro = "", _closing = "", _signName = "", _signTitle = "", _signPhone = "", _copiedFrom = "";
+    private bool _showTotal, _locked;
+    /// <summary>Quotations saved in this session can still be changed under the same number; an older one opened later gets a new number.</summary>
+    private readonly HashSet<string> _savedHere = new();
     private DateTime _date = DateTime.Today;
     private bool _showPayment = true, _busy, _chatBusy, _dirty, _loading, _isPreview = true;
     private string? _id;
@@ -66,15 +99,16 @@ public sealed class QuotationsViewModel : ObservableObject
             Touch();
         };
         NewCommand = new RelayCommand(async _ => await NewAsync(), _ => !_busy);
-        SaveCommand = new RelayCommand(async _ => await SaveAsync(), _ => !_busy && CanEdit);
+        SaveCommand = new RelayCommand(async _ => await SaveAsync(), _ => !_busy && CanEdit && (_dirty || _id == null));
         CopyCommand = new RelayCommand(async _ => await CopyAsync(), _ => !_busy && _id != null);
-        DeleteCommand = new RelayCommand(async _ => await DeleteAsync(), _ => !_busy && _id != null && CanEdit);
+        DeleteCommand = new RelayCommand(async _ => await DeleteAsync(), _ => !_busy && _id != null && IsMine);
         AddLineCommand = new RelayCommand(_ => Lines.Add(new QuoteLine()), _ => CanEdit);
         RemoveLineCommand = new RelayCommand(p => { if (p is QuoteLine l) Lines.Remove(l); }, _ => CanEdit);
         MoveUpCommand = new RelayCommand(p => { if (p is QuoteLine l && Lines.IndexOf(l) is > 0 and var i) Lines.Move(i, i - 1); }, _ => CanEdit);
         SendCommand = new RelayCommand(async _ => await SendChatAsync(), _ => !_chatBusy && _chatInput.Trim().Length > 0 && CanEdit);
         ClearChatCommand = new RelayCommand(_ => { Chat.Clear(); Touch(); }, _ => Chat.Count > 0 && CanEdit);
         OpenCommand = new RelayCommand(async p => { if (p is QuotationRow r) await OpenAsync(r.Id); });
+        EditCommand = new RelayCommand(async _ => await EditAsync(), _ => !_busy && _id != null && _locked);
         PickCustomerCommand = new RelayCommand(_ => Views.CustomersWindow.Show(Application.Current.MainWindow, c =>
         {
             Customer = c.Name; Phone = c.Phone; Address = c.Address.Replace("\n", Environment.NewLine);
@@ -96,6 +130,7 @@ public sealed class QuotationsViewModel : ObservableObject
         await LetterheadStore.LoadAsync();
         await CustomerStore.LoadAsync();
         await LoadListAsync();
+        _ = LoadModelsAsync();
         if (!_loadedOnce) { _loadedOnce = true; if (_id == null && !_dirty) await NewAsync(); }
         OnPropertyChanged(nameof(LetterheadReady));
         PreviewChanged?.Invoke();
@@ -125,20 +160,67 @@ public sealed class QuotationsViewModel : ObservableObject
     public string IroName => LetterheadStore.Settings.Iro.Name.Length > 0 ? LetterheadStore.Settings.Iro.Name : "Iro";
     public DateTime QuoteDate { get => _date; set { if (Set(ref _date, value.Date)) Touch(); } }
     public string ValidDays { get => _validDays; set { if (Set(ref _validDays, value ?? "")) Touch(); } }
-    public string Customer { get => _customer; set { if (Set(ref _customer, value ?? "")) { FillFromRegister(); Touch(); } } }
+    public string Customer
+    {
+        get => _customer;
+        set
+        {
+            if (!Set(ref _customer, value ?? "")) return;
+            FillFromRegister(); Touch();
+            if (!_loading && CustomerStore.Find(_customer) != null) _ = ContinueCustomerChatAsync();
+        }
+    }
     public string Phone { get => _phone; set { if (Set(ref _phone, value ?? "")) Touch(); } }
     public string Address { get => _address; set { if (Set(ref _address, value ?? "")) Touch(); } }
     public string Title { get => _title; set { if (Set(ref _title, value ?? "")) Touch(); } }
     public string Notes { get => _notes; set { if (Set(ref _notes, value ?? "")) Touch(); } }
     public string Discount { get => _discount; set { if (Set(ref _discount, value ?? "")) Touch(); } }
     public bool ShowPayment { get => _showPayment; set { if (Set(ref _showPayment, value)) Touch(); } }
+    // v0.6 letter layout
+    public string Salutation { get => _salutation; set { if (Set(ref _salutation, value ?? "")) Touch(); } }
+    public string Intro { get => _intro; set { if (Set(ref _intro, value ?? "")) Touch(); } }
+    public string Closing { get => _closing; set { if (Set(ref _closing, value ?? "")) Touch(); } }
+    public string SignName { get => _signName; set { if (Set(ref _signName, value ?? "")) Touch(); } }
+    public string SignTitle { get => _signTitle; set { if (Set(ref _signTitle, value ?? "")) Touch(); } }
+    public string SignPhone { get => _signPhone; set { if (Set(ref _signPhone, value ?? "")) Touch(); } }
+    public bool ShowTotal { get => _showTotal; set { if (Set(ref _showTotal, value)) Touch(); } }
+    /// <summary>Saved: only Download PDF / Save picture (and Edit, which makes a new number for older quotations).</summary>
+    public bool IsLocked => _locked;
+    public bool IsEditing => !_locked;
+    public string EditText => _id != null && _savedHere.Contains(_id) ? "Edit" : "Edit (new number)";
+    public string CopiedFromText => _copiedFrom.Length > 0 ? "Made from " + _copiedFrom : "";
     public ObservableCollection<QuoteLine> Lines { get; } = new();
     public ObservableCollection<ChatBubble> Chat { get; } = new();
     public bool HasChat => Chat.Count > 0;
     public string ChatInput { get => _chatInput; set { Set(ref _chatInput, value ?? ""); CommandManager.InvalidateRequerySuggested(); } }
     public bool ChatBusy { get => _chatBusy; private set { Set(ref _chatBusy, value); CommandManager.InvalidateRequerySuggested(); } }
-    public bool IsPreview { get => _isPreview; set { if (Set(ref _isPreview, value)) OnPropertyChanged(nameof(IsAssistant)); } }
+    public bool IsPreview { get => _isPreview; set { if (Set(ref _isPreview, value)) { OnPropertyChanged(nameof(IsAssistant)); OnPropertyChanged(nameof(ShowModelPicker)); } } }
     public bool IsAssistant { get => !_isPreview; set => IsPreview = !value; }
+
+    // v0.6: the model the assistant uses (the Admin chooses which are available)
+    public ObservableCollection<string> AgentModels { get; } = new();
+    public bool ShowModelPicker => !_isPreview && AgentModels.Count > 1;
+    public string? SelectedModel
+    {
+        get => AgentModels.Contains(UiPrefs.Instance.AgentModel) ? UiPrefs.Instance.AgentModel : AgentModels.FirstOrDefault();
+        set { if (value == null || value == UiPrefs.Instance.AgentModel) return; UiPrefs.Instance.AgentModel = value; UiPrefs.Instance.Save(); OnPropertyChanged(); }
+    }
+
+    private async Task LoadModelsAsync()
+    {
+        try
+        {
+            var a = await PromoApi.Instance.SettingAsync<AgentSettings>("quote_agent");
+            AgentModels.Clear();
+            if (a != null)
+            {
+                foreach (var m in a.Models.Where(m => m.Trim().Length > 0).Distinct()) AgentModels.Add(m.Trim());
+                if (AgentModels.Count == 0 && a.Model.Trim().Length > 0) AgentModels.Add(a.Model.Trim());
+            }
+        }
+        catch (CloudException) { }
+        OnPropertyChanged(nameof(SelectedModel)); OnPropertyChanged(nameof(ShowModelPicker));
+    }
 
     public string SubtotalText => QuoteRenderer.Money(Lines.Sum(l => Math.Round(l.Qty * l.Unit, 2)));
     public string TotalText => "Rs " + QuoteRenderer.Money(Math.Max(0, Lines.Sum(l => Math.Round(l.Qty * l.Unit, 2)) - (Money.Parse(_discount) ?? 0)));
@@ -148,7 +230,8 @@ public sealed class QuotationsViewModel : ObservableObject
     public string HeaderText => _id == null ? "New quotation" : $"Quotation {_quoteNo}";
     public string OwnerText => _row == null ? "" : $"Made by {_row.CreatedByName} · saved {_row.UpdatedAt.ToLocalTime():dd MMM yyyy HH:mm}";
     /// <summary>Only the person who made it (or the Admin) changes a quotation; others use Copy.</summary>
-    public bool CanEdit => _row == null || AppSession.IsAdmin || _row.CreatedBy == AppSession.User?.Id;
+    public bool IsMine => _row == null || AppSession.IsAdmin || _row.CreatedBy == AppSession.User?.Id;
+    public bool CanEdit => !_locked && (_row == null || AppSession.IsAdmin || _row.CreatedBy == AppSession.User?.Id);
     public bool IsReadOnly => !CanEdit;
     public bool LetterheadReady => LetterheadStore.Settings.Get(_letterhead).HasImage;
     public LetterheadDef CurrentLetterhead => LetterheadStore.Settings.Get(_letterhead);
@@ -167,6 +250,7 @@ public sealed class QuotationsViewModel : ObservableObject
     public ICommand ClearChatCommand { get; }
     public ICommand OpenCommand { get; }
     public ICommand PickCustomerCommand { get; }
+    public ICommand EditCommand { get; }
 
     private void Touch()
     {
@@ -195,9 +279,11 @@ public sealed class QuotationsViewModel : ObservableObject
         Id = _id ?? "", QuoteNo = _quoteNo.Trim(), Letterhead = _letterhead, QuoteDateText = _date.ToString("yyyy-MM-dd"),
         ValidDays = int.TryParse(_validDays.Trim(), out var v) ? Math.Clamp(v, 0, 365) : 14,
         Customer = _customer.Trim(), CustomerPhone = _phone.Trim(), CustomerAddress = CustomerStore.NormAddress(_address), Title = _title.Trim(),
-        Items = Lines.Where(l => l.Description.Trim().Length > 0 || l.Qty > 0 || l.Unit > 0).Select(l => l.ToDto()).ToList(),
+        Items = Lines.Where(l => l.Description.Trim().Length > 0 || l.SpecsText.Trim().Length > 0 || l.Qty > 0 || l.Unit > 0 || l.HasPriceLines).Select(l => l.ToDto()).ToList(),
         Discount = Money.Parse(_discount) ?? 0, Notes = _notes.Trim(), ShowPayment = _showPayment,
         Chat = Chat.Select(c => c.Msg).ToList(),
+        Salutation = _salutation.Trim(), Intro = _intro.Trim(), Closing = _closing.Trim(), SignName = _signName.Trim(), SignTitle = _signTitle.Trim(),
+        SignPhone = _signPhone.Trim(), ShowTotal = _showTotal, CopiedFrom = _copiedFrom,
         CreatedBy = _row?.CreatedBy, CreatedByName = _row?.CreatedByName ?? AppSession.UserName,
         CreatedAt = _row?.CreatedAt ?? DateTimeOffset.Now, UpdatedAt = _row?.UpdatedAt ?? DateTimeOffset.Now,
     };
@@ -213,6 +299,13 @@ public sealed class QuotationsViewModel : ObservableObject
             Customer = r?.Customer ?? ""; Phone = r?.CustomerPhone ?? ""; Address = (r?.CustomerAddress ?? "").Replace("\n", Environment.NewLine);
             Title = r?.Title ?? ""; Notes = r?.Notes ?? ""; Discount = r is { Discount: > 0 } ? QuoteRenderer.Money(r.Discount) : "";
             ShowPayment = r?.ShowPayment ?? CurrentLetterhead.PaymentDefault;
+            var sig = MySignature();
+            Salutation = r?.Salutation ?? "Dear Sir,"; Intro = r != null ? r.Intro : QuotationRow.DefaultIntro;
+            Closing = r != null ? r.Closing : QuotationRow.DefaultClosing;
+            if (r == null) Notes = QuotationRow.DefaultTerms;
+            SignName = r != null ? r.SignName : sig.Name; SignTitle = r != null ? r.SignTitle : sig.Title; SignPhone = r != null ? r.SignPhone : sig.Phone;
+            ShowTotal = r?.ShowTotal ?? false; _copiedFrom = r?.CopiedFrom ?? "";
+            _locked = r != null;
             Lines.Clear();
             foreach (var i in r?.Items ?? new()) Lines.Add(QuoteLine.From(i));
             if (Lines.Count == 0) Lines.Add(new QuoteLine());
@@ -221,11 +314,51 @@ public sealed class QuotationsViewModel : ObservableObject
         }
         finally { _loading = false; }
         _dirty = false;
+        RaiseLock();
         foreach (var n in new[] { nameof(HeaderText), nameof(OwnerText), nameof(CanEdit), nameof(IsReadOnly), nameof(QuoteNoEditable), nameof(HasChat),
                      nameof(SubtotalText), nameof(TotalText), nameof(LetterheadReady), nameof(ProName), nameof(IroName) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();
         PreviewChanged?.Invoke();
+    }
+
+    private void RaiseLock()
+    {
+        foreach (var n in new[] { nameof(IsLocked), nameof(IsEditing), nameof(EditText), nameof(CanEdit), nameof(IsReadOnly), nameof(QuoteNoEditable), nameof(CopiedFromText) })
+            OnPropertyChanged(n);
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    /// <summary>The signature this user last used (or their name).</summary>
+    private static UiPrefs.Signature MySignature()
+    {
+        var key = AppSession.User?.Id ?? "";
+        return UiPrefs.Instance.Signatures.TryGetValue(key, out var s) ? s : new UiPrefs.Signature { Name = AppSession.UserName };
+    }
+
+    private void RememberSignature()
+    {
+        var key = AppSession.User?.Id ?? "";
+        if (key.Length == 0 || _signName.Trim().Length == 0) return;
+        UiPrefs.Instance.Signatures[key] = new UiPrefs.Signature { Name = _signName.Trim(), Title = _signTitle.Trim(), Phone = _signPhone.Trim() };
+        UiPrefs.Instance.Save();
+    }
+
+    /// <summary>
+    /// Edit a saved quotation: the one just saved here keeps its number; an older one (opened again later) becomes a new
+    /// quotation with a new number ("made from Q-…"), so the one the customer already has never changes.
+    /// </summary>
+    private async Task EditAsync()
+    {
+        if (_id == null) return;
+        bool mine = _row == null || AppSession.IsAdmin || _row.CreatedBy == AppSession.User?.Id;
+        if (_savedHere.Contains(_id) && mine)
+        {
+            _locked = false; RaiseLock();
+            Status = "Editing - Save when you are done.";
+            return;
+        }
+        await CopyAsync(asEdit: true);
     }
 
     private bool ConfirmDiscard()
@@ -273,25 +406,33 @@ public sealed class QuotationsViewModel : ObservableObject
         {
             var saved = await PromoApi.Instance.SaveQuotationAsync(_id, q);
             if (q.Customer.Length > 1) _ = CustomerStore.RegisterQuietlyAsync(q.Customer, q.CustomerPhone);
+            _savedHere.Add(saved.Id);
+            RememberSignature();
             Fill(saved);
             await LoadListAsync();
-            Status = $"✔  Quotation {saved.QuoteNo} saved.";
+            Status = $"✔  Quotation {saved.QuoteNo} saved - download the PDF or save the picture.";
             return true;
         }
         catch (CloudException ex) { Status = "⚠  " + ex.Message; return false; }
         finally { IsBusy = false; }
     }
 
-    private async Task CopyAsync()
+    private Task CopyAsync() => CopyAsync(false);
+
+    private async Task CopyAsync(bool asEdit)
     {
         if (!ConfirmDiscard()) return;
         var q = Snapshot();
+        var chat = Chat.Select(c => c.Msg).ToList();
         Fill(null);
         _loading = true;
         try
         {
             Letterhead = q.Letterhead; Customer = q.Customer; Phone = q.CustomerPhone; Address = q.CustomerAddress.Replace("\n", Environment.NewLine);
             Title = q.Title; Notes = q.Notes; Discount = q.Discount > 0 ? QuoteRenderer.Money(q.Discount) : ""; ShowPayment = q.ShowPayment; ValidDays = q.ValidDays.ToString();
+            Salutation = q.Salutation; Intro = q.Intro; Closing = q.Closing; ShowTotal = q.ShowTotal;
+            if (asEdit) { SignName = q.SignName; SignTitle = q.SignTitle; SignPhone = q.SignPhone; foreach (var m in chat) Chat.Add(new ChatBubble(m)); }
+            _copiedFrom = q.QuoteNo;
             Lines.Clear(); foreach (var i in q.Items) Lines.Add(QuoteLine.From(i));
             try { QuoteNo = await PromoApi.Instance.NextQuoteNoAsync(); } catch (CloudException) { }
         }
@@ -299,7 +440,9 @@ public sealed class QuotationsViewModel : ObservableObject
         _dirty = true;
         _selected = null; OnPropertyChanged(nameof(Selected));
         PreviewChanged?.Invoke();
-        Status = "Copy made - change it and Save (it gets its own number).";
+        RaiseLock();
+        Status = asEdit ? $"Editing as a new quotation {_quoteNo} (made from {q.QuoteNo}) - the old one stays as it was. Save when done."
+                        : "Copy made - change it and Save (it gets its own number).";
     }
 
     private async Task DeleteAsync()
@@ -332,16 +475,21 @@ public sealed class QuotationsViewModel : ObservableObject
             var quote = new
             {
                 letterhead = q.Letterhead, title = q.Title, customer = q.Customer, customer_phone = q.CustomerPhone, customer_address = q.CustomerAddress,
-                items = q.Items, discount = q.Discount, notes = q.Notes, valid_days = q.ValidDays,
+                items = q.Items, discount = q.Discount, notes = q.Notes, valid_days = q.ValidDays, salutation = q.Salutation, intro = q.Intro,
+                show_total = q.ShowTotal,
             };
             var messages = Chat.TakeLast(20).Select(c => new { role = c.Msg.Role, content = c.Msg.Content }).ToList();
-            var res = await PromoApi.Instance.QuoteAgentAsync(new { action = "chat", messages, quotation = quote });
+            var customer = await CustomerContextAsync(q.Customer);
+            var model = SelectedModel ?? "";
+            var res = await PromoApi.Instance.QuoteAgentAsync(new { action = "chat", messages, quotation = quote, customer, model = model.Length > 0 ? model : null });
             if (res.TryGetProperty("error", out var err) && err.ValueKind == JsonValueKind.String)
             {
                 Chat.Add(new ChatBubble(new ChatMsg { Role = "assistant", Content = "⚠ " + err.GetString() }));
                 return;
             }
             var reply = res.TryGetProperty("reply", out var rp) ? rp.GetString() ?? "" : "";
+            if (res.TryGetProperty("remembered", out var rem) && rem.ValueKind == JsonValueKind.Array && rem.GetArrayLength() > 0)
+                reply += "\n🧠 Remembered: " + string.Join("; ", rem.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()));
             bool changed = false;
             if (res.TryGetProperty("quotation", out var qj) && qj.ValueKind == JsonValueKind.Object) changed = ApplyAgentQuote(qj);
             Chat.Add(new ChatBubble(new ChatMsg { Role = "assistant", Content = (reply.Length > 0 ? reply : "(done)") + (changed ? "\n✔ Quotation updated" : "") }));
@@ -369,20 +517,32 @@ public sealed class QuotationsViewModel : ObservableObject
         Str("customer_phone", v => Phone = v, _phone);
         if (S("customer_address") is { } addr && CustomerStore.NormAddress(addr) != CustomerStore.NormAddress(_address)) { Address = addr.Replace("\n", Environment.NewLine); changed = true; }
         Str("notes", v => Notes = v, _notes);
+        Str("salutation", v => Salutation = v, _salutation);
+        Str("intro", v => Intro = v, _intro);
+        if (q.TryGetProperty("show_total", out var st) && st.ValueKind is JsonValueKind.True or JsonValueKind.False && st.GetBoolean() != _showTotal) { ShowTotal = st.GetBoolean(); changed = true; }
         if (S("letterhead") is "pro" or "iro" && S("letterhead") != _letterhead) { Letterhead = S("letterhead")!; changed = true; }
         if (D(q, "discount") is { } disc && disc != (Money.Parse(_discount) ?? 0)) { Discount = disc > 0 ? QuoteRenderer.Money(disc) : ""; changed = true; }
         if (q.TryGetProperty("valid_days", out var vd) && vd.ValueKind == JsonValueKind.Number && vd.TryGetInt32(out var days) && days.ToString() != _validDays.Trim())
         { ValidDays = Math.Clamp(days, 0, 365).ToString(); changed = true; }
         if (q.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
         {
+            List<string> Strs(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
+                ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!.Trim()).Where(x => x.Length > 0).Take(30).ToList() : new();
+            List<QuotePriceDto> Prices(JsonElement e) => e.TryGetProperty("prices", out var v) && v.ValueKind == JsonValueKind.Array
+                ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object).Select(x => new QuotePriceDto
+                  {
+                      Label = x.TryGetProperty("label", out var l) && l.ValueKind == JsonValueKind.String ? l.GetString()!.Trim() : "",
+                      Price = Math.Max(0, D(x, "price") ?? 0),
+                  }).Where(x => x.Price > 0).Take(12).ToList() : new();
             var list = items.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.Object).Select(i => new QuoteItemDto
             {
                 Description = i.TryGetProperty("description", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() ?? "" : "",
+                Specs = Strs(i, "specs"), Prices = Prices(i),
                 Qty = Math.Max(0, D(i, "qty") ?? 0), UnitPrice = Math.Max(0, D(i, "unit_price") ?? 0),
             }).Where(i => i.Description.Trim().Length > 0 || i.Qty > 0).Take(100).ToList();
+            static string Key(QuoteItemDto x) => JsonSerializer.Serialize(new { d = x.Description.Trim(), x.Specs, p = x.Prices.Select(p => p.Label + "=" + p.Price), x.Qty, u = x.HasPriceLines ? 0 : x.UnitPrice });
             var now = Lines.Select(l => l.ToDto()).Where(i => i.Description.Length > 0 || i.Qty > 0).ToList();
-            bool same = list.Count == now.Count && list.Zip(now).All(p => p.First.Description.Trim() == p.Second.Description && p.First.Qty == p.Second.Qty
-                                                                          && p.First.UnitPrice == p.Second.UnitPrice);
+            bool same = list.Count == now.Count && list.Zip(now).All(p => Key(p.First) == Key(p.Second));
             if (!same)
             {
                 Lines.Clear();
@@ -392,6 +552,57 @@ public sealed class QuotationsViewModel : ObservableObject
             }
         }
         return changed;
+    }
+
+    // ------------------------------------------------------------------ v0.6: the assistant knows the customer
+    private string _ctxFor = "";
+    private object? _ctx;
+
+    /// <summary>The registered customer (phone, address), their recent quotations and orders - so the assistant can continue with them.</summary>
+    private async Task<object?> CustomerContextAsync(string name)
+    {
+        name = name.Trim();
+        if (name.Length < 2 || !AppSession.IsOnline) return null;
+        if (_ctxFor.Equals(name, StringComparison.OrdinalIgnoreCase)) return _ctx;
+        object? ctx = null;
+        try
+        {
+            var reg = CustomerStore.Find(name);
+            var quotes = (await PromoApi.Instance.QuotationsAsync(name, 8)).Where(r => r.Id != _id)
+                .Select(r => new { r.QuoteNo, date = r.QuoteDateText, r.Title, r.Total }).Take(6).ToList();
+            List<object> orders = new();
+            try
+            {
+                orders = (await PromoApi.Instance.OrdersOfCustomerAsync(name)).Take(8)
+                    .Select(o => (object)new { number = o.OrderNumber, name = o.OrderName, type = o.OrderTypeName, status = o.Status, date = o.CreatedAt.ToString("yyyy-MM-dd") }).ToList();
+            }
+            catch (CloudException) { }
+            ctx = new { name = reg?.Name ?? name, phone = reg?.Phone ?? "", address = reg?.Address ?? "", registered = reg != null, quotations = quotes, orders };
+        }
+        catch (CloudException) { }
+        _ctxFor = name; _ctx = ctx;
+        return ctx;
+    }
+
+    /// <summary>
+    /// v0.6: a new quotation for a customer who already has quotations continues the assistant chat of the latest one
+    /// (only while this quotation's chat is still empty).
+    /// </summary>
+    public async Task ContinueCustomerChatAsync()
+    {
+        var name = _customer.Trim();
+        if (_id != null || Chat.Count > 0 || name.Length < 3 || !AppSession.IsOnline) return;
+        try
+        {
+            var last = (await PromoApi.Instance.QuotationsAsync(name, 5)).FirstOrDefault(r => r.Customer.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (last == null || Chat.Count > 0 || _id != null) return;
+            var full = await PromoApi.Instance.QuotationAsync(last.Id);
+            if (full == null || full.Chat.Count == 0 || Chat.Count > 0) return;
+            foreach (var m in full.Chat.TakeLast(12)) Chat.Add(new ChatBubble(m));
+            Chat.Add(new ChatBubble(new ChatMsg { Role = "assistant", Content = $"Continuing with {full.Customer} from quotation {full.QuoteNo}. What should this new quotation have?" }));
+            OnPropertyChanged(nameof(HasChat));
+        }
+        catch (CloudException) { }
     }
 
     // ------------------------------------------------------------------ export

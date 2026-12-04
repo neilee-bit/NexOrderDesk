@@ -17,6 +17,7 @@ public partial class UpdateWindow : Window
     private UpdateWindow(UpdateCheckResult? preloaded)
     {
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         _result = preloaded;
         HeaderText.Text = $"Installed: version {AppInfo.Version}" + (AppInfo.UpdatesConfigured ? $"   ·   updates from github.com/{AppInfo.UpdateRepository}" : "");
         VersionFoot.Text = $"{AppInfo.Title} ({AppInfo.Version}, {AppInfo.Distribution})";

@@ -144,6 +144,9 @@ public sealed class ProgressViewModel : ObservableObject
         : _completedView ? "No completed orders match." : "No ongoing orders match this filter.";
 
     private string _signature = "";
+    /// <summary>v0.6: every approved order known (Home active orders, calendar).</summary>
+    public IReadOnlyList<OrderRow> AllRows => _all;
+    public event Action? Updated;
 
     /// <summary>New data from the server. The list is only rebuilt when something changed (keeps the scroll position).</summary>
     public void Update(List<OrderRow> approved)
@@ -153,6 +156,7 @@ public sealed class ProgressViewModel : ObservableObject
         if (sig == _signature) return;
         _signature = sig;
         Rebuild();
+        Updated?.Invoke();
     }
 
     public void Rebuild()
@@ -255,8 +259,58 @@ public sealed class OrderDetailViewModel : ObservableObject
         CompleteCommand = new RelayCommand(async p => { if (p is StageRow s) await CompleteAsync(s); }, _ => !_busy);
         UndoCommand = new RelayCommand(async _ => await UndoAsync(), _ => !_busy && IsAdmin);
         OpenPdfCommand = new RelayCommand(async p => await OpenPdfAsync(p as DocumentRow), _ => _docs.Count > 0 || !string.IsNullOrEmpty(_row.PdfPath));
-        ViewCommand = new RelayCommand(_ => Views.OrderViewWindow.Show(_row));
+        ViewCommand = new RelayCommand(_ =>
+        {
+            // v0.6: the software sheet (the PDF is only the backup copy)
+            if (Application.Current.MainWindow?.DataContext is MainViewModel m) _ = m.ViewOrderAsync(_row);
+            else Views.OrderViewWindow.Show(_row);
+        });
         RefreshCommand = new RelayCommand(async _ => await LoadAsync());
+        AddNoteCommand = new RelayCommand(async _ => await AddNoteAsync(), _ => !_busy && _noteText.Trim().Length > 0 && _row.Status == "approved");
+        DeleteNoteCommand = new RelayCommand(async p => { if (p is OrderNoteRow n) await DeleteNoteAsync(n); }, p => p is OrderNoteRow n && CanDeleteNote(n));
+    }
+
+    // ---------------------------------------------------------------- v0.6: section notes (why an order is delayed)
+    private List<OrderNoteRow> _notes = new();
+    private string _noteText = "";
+    public IReadOnlyList<OrderNoteRow> Notes => _notes;
+    public bool HasNotes => _notes.Count > 0;
+    public string NoteText { get => _noteText; set { Set(ref _noteText, value ?? ""); CommandManager.InvalidateRequerySuggested(); } }
+    public ICommand AddNoteCommand { get; }
+    public ICommand DeleteNoteCommand { get; }
+    private static bool CanDeleteNote(OrderNoteRow n) => AppSession.IsAdmin || (AppSession.User?.Id is { } id && n.CreatedBy == id);
+
+    /// <summary>The section a note is for: the user's own section that is current (or next) on this order, else the current one.</summary>
+    private string NoteStage()
+    {
+        var mine = AppSession.User?.StagePermissions ?? new();
+        if (_row.CurrentStage is { } cur && mine.Contains(cur)) return cur;
+        return _row.Stages.FirstOrDefault(mine.Contains) ?? _row.CurrentStage ?? "";
+    }
+
+    private async Task AddNoteAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            await PromoApi.Instance.AddOrderNoteAsync(_row.Id, NoteStage(), _noteText.Trim());
+            NoteText = "";
+            await LoadNotesAsync();
+        }
+        catch (CloudException ex) { Message = ex.Message; }
+        finally { IsBusy = false; }
+    }
+
+    private async Task DeleteNoteAsync(OrderNoteRow n)
+    {
+        try { await PromoApi.Instance.DeleteOrderNoteAsync(n.Id); await LoadNotesAsync(); }
+        catch (CloudException ex) { Message = ex.Message; }
+    }
+
+    private async Task LoadNotesAsync()
+    {
+        try { _notes = await PromoApi.Instance.OrderNotesAsync(_row.Id); } catch (CloudException) { _notes = new(); }
+        OnPropertyChanged(nameof(Notes)); OnPropertyChanged(nameof(HasNotes));
     }
 
     public event EventHandler? Changed;
@@ -305,6 +359,7 @@ public sealed class OrderDetailViewModel : ObservableObject
             try { docs = await api.DocumentsAsync(_row.Id); } catch (CloudException) { docs = new(); }
             _row = row; _history = history; _docs = docs;
             BuildStages(events);
+            await LoadNotesAsync();
             Message = "";
         }
         catch (CloudException ex) { Message = ex.Message; }

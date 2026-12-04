@@ -8,11 +8,11 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" Background="{StaticResource ShellCard}" CornerRadius="9" BorderBrush="#2E2E2E" BorderThickness="1" Padding="14,9">
+            <Border x:Name="Bd" Background="{DynamicResource ShellCard}" CornerRadius="9" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" Padding="14,9">
               <ContentPresenter/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#4A4A4A"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ShellFaint}"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -21,21 +21,21 @@
     <Style x:Key="KpiNumber" TargetType="TextBlock">
       <Setter Property="FontSize" Value="24"/>
       <Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
     </Style>
     <Style x:Key="KpiLabel" TargetType="TextBlock">
       <Setter Property="FontSize" Value="10.5"/>
-      <Setter Property="Foreground" Value="{StaticResource ShellMuted}"/>
+      <Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/>
       <Setter Property="Margin" Value="0,1,0,0"/>
     </Style>
     <Style x:Key="ColHead" TargetType="TextBlock">
       <Setter Property="FontSize" Value="9.5"/>
       <Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="Foreground" Value="{StaticResource ShellFaint}"/>
+      <Setter Property="Foreground" Value="{DynamicResource ShellFaint}"/>
     </Style>
   </UserControl.Resources>
 
-  <Grid DataContext="{Binding Progress}" Background="{StaticResource ShellBg}">
+  <Grid DataContext="{Binding Progress}" Background="{DynamicResource ShellBg}">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
@@ -46,7 +46,7 @@
         <Grid Width="300">
           <TextBox x:Name="Search" Style="{StaticResource ShellTextBox}" Height="32" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                    KeyDown="OnSearchKey" ToolTip="Type an order number and press Enter to open its full progress history"/>
-          <TextBlock Text="Order no. / name / customer  -  Enter opens" FontSize="11.5" Foreground="{StaticResource ShellFaint}" Margin="10,0,0,0"
+          <TextBlock Text="Order no. / name / customer  -  Enter opens" FontSize="11.5" Foreground="{DynamicResource ShellFaint}" Margin="10,0,0,0"
                      VerticalAlignment="Center" IsHitTestVisible="False">
             <TextBlock.Style>
               <Style TargetType="TextBlock">
@@ -59,8 +59,8 @@
         <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="" Margin="8,0,0,0" Height="32" Click="OnRefresh" ToolTip="Refresh now (it also refreshes by itself)"/>
       </StackPanel>
       <StackPanel VerticalAlignment="Center">
-        <TextBlock Text="Order Progress" FontSize="20" FontWeight="Bold" Foreground="White"/>
-        <TextBlock Text="Every approved order through production - live for all departments" FontSize="11.5" Foreground="{StaticResource ShellMuted}" Margin="0,2,0,0"/>
+        <TextBlock Text="Order Progress" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+        <TextBlock Text="Every approved order through production - live for all departments" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,0"/>
       </StackPanel>
     </DockPanel>
 
@@ -122,15 +122,14 @@
     <!-- column headers -->
     <Grid Grid.Row="3" Margin="38,0,40,6">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="112"/><ColumnDefinition Width="*"/><ColumnDefinition Width="168"/><ColumnDefinition Width="210"/>
-        <ColumnDefinition Width="128"/><ColumnDefinition Width="78"/><ColumnDefinition Width="132"/><ColumnDefinition Width="78"/>
+        <ColumnDefinition Width="104"/><ColumnDefinition Width="*"/><ColumnDefinition Width="96"/><ColumnDefinition Width="2.2*" MinWidth="300"/>
+        <ColumnDefinition Width="128"/><ColumnDefinition Width="132"/><ColumnDefinition Width="78"/>
       </Grid.ColumnDefinitions>
       <TextBlock Text="ORDER NO" Style="{StaticResource ColHead}"/>
-      <TextBlock Grid.Column="1" Text="ORDER NAME · CUSTOMER · CUSTOMER NO" Style="{StaticResource ColHead}"/>
-      <TextBlock Grid.Column="2" Text="CURRENT SECTION" Style="{StaticResource ColHead}"/>
+      <TextBlock Grid.Column="1" Text="ORDER NAME · CUSTOMER" Style="{StaticResource ColHead}"/>
+      <TextBlock Grid.Column="2" Text="DELIVERY" Style="{StaticResource ColHead}"/>
       <TextBlock Grid.Column="3" Text="PROGRESS" Style="{StaticResource ColHead}"/>
       <TextBlock Grid.Column="4" Text="STATUS" Style="{StaticResource ColHead}"/>
-      <TextBlock Grid.Column="5" Text="DELIVERY" Style="{StaticResource ColHead}"/>
     </Grid>
 
     <!-- orders -->
@@ -145,81 +144,55 @@
               <!-- left bar: red when delayed -->
               <Border Width="3" HorizontalAlignment="Left" CornerRadius="8,0,0,8" Background="{Binding HealthBrush}"/>
               <Grid Margin="14,9,10,9">
+                <!-- v0.6 order: Order # > order name > delivery > progress pills (few colours) > status > action > View -->
                 <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="112"/><ColumnDefinition Width="*"/><ColumnDefinition Width="168"/><ColumnDefinition Width="210"/>
-                  <ColumnDefinition Width="128"/><ColumnDefinition Width="78"/><ColumnDefinition Width="132"/><ColumnDefinition Width="78"/>
+                  <ColumnDefinition Width="104"/><ColumnDefinition Width="*"/><ColumnDefinition Width="96"/><ColumnDefinition Width="2.2*" MinWidth="300"/>
+                  <ColumnDefinition Width="128"/><ColumnDefinition Width="132"/><ColumnDefinition Width="78"/>
                 </Grid.ColumnDefinitions>
                 <!-- order number: the strongest element (10 % yellow) -->
                 <StackPanel VerticalAlignment="Center">
-                  <TextBlock Text="{Binding OrderNumber}" FontSize="18" FontWeight="ExtraBold" Foreground="{StaticResource Brand}"/>
-                  <TextBlock Text="{Binding TypeName}" FontSize="10" Foreground="{StaticResource ShellFaint}"/>
+                  <TextBlock Text="{Binding OrderNumber}" FontSize="18" FontWeight="ExtraBold" Foreground="{DynamicResource BrandText}"/>
+                  <TextBlock Text="{Binding TypeName}" FontSize="10" Foreground="{DynamicResource ShellFaint}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                  <TextBlock Text="{Binding OrderName}" FontSize="13" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock FontSize="10.5" Foreground="{StaticResource ShellMuted}" TextTrimming="CharacterEllipsis">
-                    <Run Text="{Binding Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding CustomerNumber, Mode=OneWay}" Foreground="{StaticResource ShellFaint}"/>
+                  <TextBlock Text="{Binding OrderName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis">
+                    <Run Text="{Binding Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding CustomerNumber, Mode=OneWay}" Foreground="{DynamicResource ShellFaint}"/>
                   </TextBlock>
                 </StackPanel>
-                <!-- current section: highlighted chip -->
                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                  <Border CornerRadius="5" Padding="8,3" HorizontalAlignment="Left" ToolTip="{Binding CurrentStageFull}">
-                    <Border.Style>
-                      <Style TargetType="Border">
-                        <Setter Property="Background" Value="{StaticResource Brand}"/>
-                        <Style.Triggers><DataTrigger Binding="{Binding Row.IsCompleted}" Value="True"><Setter Property="Background" Value="{StaticResource StatusGreen}"/></DataTrigger></Style.Triggers>
-                      </Style>
-                    </Border.Style>
-                    <TextBlock Text="{Binding CurrentStageName}" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource OnBrand}"/>
-                  </Border>
-                  <TextBlock FontSize="9.5" Foreground="{StaticResource ShellFaint}" Margin="1,3,0,0"><Run Text="Section "/><Run Text="{Binding StepText, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding WorkflowName, Mode=OneWay}"/></TextBlock>
-                </StackPanel>
-                <!-- 8 stages -->
-                <ItemsControl Grid.Column="3" ItemsSource="{Binding Segments}" VerticalAlignment="Center" Margin="0,0,16,0">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:StageSegment}">
-                      <Border Height="7" CornerRadius="3.5" Margin="1.5,0" ToolTip="{Binding Name}">
-                        <Border.Style>
-                          <Style TargetType="Border">
-                            <Setter Property="Background" Value="{StaticResource SegPending}"/>
-                            <Style.Triggers>
-                              <DataTrigger Binding="{Binding Done}" Value="True"><Setter Property="Background" Value="{StaticResource BrandDone}"/></DataTrigger>
-                              <DataTrigger Binding="{Binding Current}" Value="True"><Setter Property="Background" Value="{StaticResource Brand}"/><Setter Property="Height" Value="11"/></DataTrigger>
-                            </Style.Triggers>
-                          </Style>
-                        </Border.Style>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <!-- status -->
-                <Border Grid.Column="4" Style="{StaticResource Pill}" Background="#1A1A1A">
-                  <StackPanel Orientation="Horizontal">
-                    <Ellipse Width="7" Height="7" Fill="{Binding HealthBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <TextBlock Text="{Binding HealthText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#E0E0E0"/>
-                  </StackPanel>
-                </Border>
-                <StackPanel Grid.Column="5" VerticalAlignment="Center">
                   <TextBlock Text="{Binding DeliveryText}" FontSize="12" FontWeight="SemiBold">
                     <TextBlock.Style>
                       <Style TargetType="TextBlock">
-                        <Setter Property="Foreground" Value="White"/>
+                        <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
                         <Style.Triggers><DataTrigger Binding="{Binding IsDelayed}" Value="True"><Setter Property="Foreground" Value="{StaticResource StatusRed}"/></DataTrigger></Style.Triggers>
                       </Style>
                     </TextBlock.Style>
                   </TextBlock>
-                  <TextBlock Text="{Binding DeliveryDay}" FontSize="10" Foreground="{StaticResource ShellFaint}"/>
+                  <TextBlock Text="{Binding DeliveryDay}" FontSize="10" Foreground="{DynamicResource ShellFaint}"/>
                 </StackPanel>
+                <!-- the sections as pills: done (dark gold), current (yellow with its name), to do (grey) -->
+                <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,16,0" ToolTip="{Binding CurrentStageFull}">
+                  <local:StagePills Segments="{Binding Segments}" Completed="{Binding Row.IsCompleted}" PillHeight="22"/>
+                  <TextBlock FontSize="9.5" Foreground="{DynamicResource ShellFaint}" Margin="2,4,0,0"><Run Text="Section "/><Run Text="{Binding StepText, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding WorkflowName, Mode=OneWay}"/></TextBlock>
+                </StackPanel>
+                <!-- status -->
+                <Border Grid.Column="4" Style="{StaticResource Pill}" Background="{DynamicResource ShellRaised}">
+                  <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="7" Height="7" Fill="{Binding HealthBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBlock Text="{Binding HealthText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+                  </StackPanel>
+                </Border>
                 <!-- the user's section: one click -->
-                <Button Grid.Column="6" Style="{StaticResource BrandButton}" Content="{Binding ActionText}" HorizontalAlignment="Right" Padding="10,5"
+                <Button Grid.Column="5" Style="{StaticResource BrandButton}" Content="{Binding ActionText}" HorizontalAlignment="Right" Padding="10,5"
                         Command="{Binding DataContext.DoneCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}" CommandParameter="{Binding}"
                         Visibility="{Binding CanAct, Converter={StaticResource BoolToVis}}" ToolTip="Mark your section as done - the order moves to the next section"/>
                 <!-- v0.3: Open PDF and View (inside the app) -->
-                <StackPanel Grid.Column="7" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <StackPanel Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                   <Button Style="{StaticResource ShellButton}" Padding="7,4" Margin="0,0,4,0" Content="PDF" FontSize="10.5"
                           Command="{Binding DataContext.OpenPdfCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}" CommandParameter="{Binding}" ToolTip="Open PDF"/>
                   <Button Style="{StaticResource ShellButton}" Padding="7,4" Content="View" FontSize="10.5"
-                          Command="{Binding DataContext.ViewCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}" CommandParameter="{Binding}" ToolTip="View the order and its PDF inside PromoSys"/>
+                          Command="{Binding DataContext.ViewCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}" CommandParameter="{Binding}" ToolTip="View the order as the software sheet (the PDF is the backup copy)"/>
                 </StackPanel>
               </Grid>
             </Grid>
@@ -227,18 +200,18 @@
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>
-    <TextBlock Grid.Row="4" Text="{Binding EmptyText}" FontSize="13" Foreground="{StaticResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Top"
+    <TextBlock Grid.Row="4" Text="{Binding EmptyText}" FontSize="13" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Top"
                Margin="0,40,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
     <!-- v0.3: searching also finds old orders kept on the company server (PromoSys Server archive, imported PDFs) -->
-    <Border Grid.Row="5" Background="{StaticResource ShellPanel}" CornerRadius="9" Margin="24,0,24,14" Padding="12,8" MaxHeight="260"
+    <Border Grid.Row="5" Background="{DynamicResource ShellPanel}" CornerRadius="9" Margin="24,0,24,14" Padding="12,8" MaxHeight="260"
             Visibility="{Binding HasArchiveResults, Converter={StaticResource BoolToVis}}">
       <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Text="{Binding ArchiveTitle}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource ShellMuted}" Margin="2,0,0,6"/>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding ArchiveTitle}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" Margin="2,0,0,6"/>
         <ListBox ItemsSource="{Binding ArchiveResults}" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource PlainListItem}"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True">
           <ListBox.ItemTemplate>
             <DataTemplate DataType="{x:Type vm:CloudOrderItem}">
-              <Border Background="#202020" CornerRadius="6" Padding="10,6" Margin="0,0,8,4" h:AdminMenu.DeleteOrder="True">
+              <Border Background="{DynamicResource ShellInput}" CornerRadius="6" Padding="10,6" Margin="0,0,8,4" h:AdminMenu.DeleteOrder="True">
                 <DockPanel>
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource ShellButton}" Padding="8,4" Margin="0,0,4,0" Content="Open PDF" FontSize="10.5"
@@ -248,10 +221,10 @@
                   </StackPanel>
                   <TextBlock Text="{Binding OrderNumberText}" FontSize="14" FontWeight="ExtraBold" Foreground="{StaticResource Brand}" Width="90" VerticalAlignment="Center"/>
                   <StackPanel VerticalAlignment="Center">
-                    <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis">
+                    <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis">
                       <Run Text="{Binding Row.OrderName, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding SourceText, Mode=OneWay}" FontSize="9" Foreground="#9E9E9E"/>
                     </TextBlock>
-                    <TextBlock FontSize="10.5" Foreground="{StaticResource ShellMuted}" TextTrimming="CharacterEllipsis">
+                    <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis">
                       <Run Text="{Binding Row.Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Row.CustomerNumber, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding ApprovedText, Mode=OneWay}"/>
                     </TextBlock>
                   </StackPanel>

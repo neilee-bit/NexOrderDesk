@@ -38,7 +38,7 @@
                      Visibility="{Binding IsCustom, Converter={StaticResource BoolToVis}}"/>
           </Grid>
           <Grid Grid.Column="1" Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}">
-            <TextBox Style="{StaticResource CellBox}" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged}" Validation.ErrorTemplate="{x:Null}"/>
+            <TextBox Style="{StaticResource CellBox}" Tag="qty" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged}" Validation.ErrorTemplate="{x:Null}"/>
             <!-- 2.9.1: no extra small sleeve tag after Submit - the column header already says S/S or L/S -->
           </Grid>
         </Grid>

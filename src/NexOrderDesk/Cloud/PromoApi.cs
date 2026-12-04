@@ -178,6 +178,54 @@ public sealed class PromoApi
             ["key"] = key, ["value"] = value, ["version"] = version, ["updated_at"] = DateTimeOffset.UtcNow, ["updated_by_name"] = byName,
         }, ct);
 
+    // ------------------------------------------------------------------ v0.6 tasks, section notes, reports, customers, agent memory
+    private static Dictionary<string, object?> A(params (string K, object? V)[] kv) => kv.ToDictionary(x => x.K, x => x.V);
+
+    public Task<List<TaskRow>> TasksAsync(bool includeDone, int limit = 300, CancellationToken ct = default) =>
+        Client.GetAsync<List<TaskRow>>("tasks?select=*" + (includeDone ? "" : "&done=eq.false") + $"&order=done.asc,important.desc,created_at.desc&limit={limit}", ct);
+    public Task<TaskRow> SaveTaskAsync(object task, CancellationToken ct = default) => Client.RpcAsync<TaskRow>("save_task", A(("p", task)), ct);
+    public Task<TaskRow> SetTaskDoneAsync(string id, bool done, CancellationToken ct = default) =>
+        Client.RpcAsync<TaskRow>("set_task_done", A(("p_id", id), ("p_done", done)), ct);
+    public Task DeleteTaskAsync(string id, CancellationToken ct = default) => Client.RpcAsync("delete_task", A(("p_id", id)), ct);
+
+    public Task<List<OrderNoteRow>> OrderNotesAsync(string orderId, CancellationToken ct = default) =>
+        Client.GetAsync<List<OrderNoteRow>>($"order_notes?select=*&order_id=eq.{Q(orderId)}&order=created_at.desc", ct);
+    public Task<List<OrderNoteRow>> RecentOrderNotesAsync(int limit = 300, CancellationToken ct = default) =>
+        Client.GetAsync<List<OrderNoteRow>>($"order_notes?select=*&order=created_at.desc&limit={limit}", ct);
+    public Task<OrderNoteRow> AddOrderNoteAsync(string orderId, string stage, string note, CancellationToken ct = default) =>
+        Client.RpcAsync<OrderNoteRow>("add_order_note", A(("p_order", orderId), ("p_stage", stage), ("p_note", note)), ct);
+    public Task DeleteOrderNoteAsync(string id, CancellationToken ct = default) => Client.RpcAsync("delete_order_note", A(("p_id", id)), ct);
+
+    public Task<List<IncomeRow>> IncomeAsync(DateTime from, DateTime to, string group, CancellationToken ct = default) =>
+        Client.RpcAsync<List<IncomeRow>>("report_income", A(("p_from", from.ToString("yyyy-MM-dd")), ("p_to", to.ToString("yyyy-MM-dd")), ("p_group", group)), ct);
+    public Task<JsonElement> ReportSummaryAsync(CancellationToken ct = default) => Client.RpcAsync<JsonElement>("report_summary", A(), ct);
+    public Task<List<CustomerOrderRow>> CustomerOrdersAsync(string customer, CancellationToken ct = default) =>
+        Client.RpcAsync<List<CustomerOrderRow>>("customer_orders", A(("p_customer", customer)), ct);
+    public Task<List<OutstandingRow>> OutstandingAsync(CancellationToken ct = default) =>
+        Client.RpcAsync<List<OutstandingRow>>("outstanding_customers", A(), ct);
+    /// <summary>Orders of a customer without money (everyone who may see the orders).</summary>
+    public Task<List<OrderRow>> OrdersOfCustomerAsync(string customer, CancellationToken ct = default) =>
+        Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=neq.draft&customer=ilike.{Q(customer.Trim().Replace("*", ""))}&order=created_at.desc&limit=300", ct);
+    /// <summary>Approved / submitted orders in a period (orders shortcut, products, calendar).</summary>
+    public Task<List<OrderRow>> OrdersSinceAsync(DateTimeOffset since, int limit = 2000, CancellationToken ct = default) =>
+        Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=neq.draft&created_at=gte.{Q(since.UtcDateTime.ToString("O"))}&order=created_at.desc&limit={limit}", ct);
+    /// <summary>All recent payments (Reports, Owners / Finance / Admin).</summary>
+    public Task<List<PaymentRow>> PaymentsSinceAsync(DateTime from, int limit = 3000, CancellationToken ct = default) =>
+        Client.GetAsync<List<PaymentRow>>($"payments?select=*&paid_on=gte.{from:yyyy-MM-dd}&order=paid_on.desc,created_at.desc&limit={limit}", ct);
+
+    public Task<List<AgentMemoryRow>> AgentMemoryAsync(CancellationToken ct = default) =>
+        Client.GetAsync<List<AgentMemoryRow>>("agent_memory?select=*&order=created_at.desc&limit=400", ct);
+    public Task<AgentMemoryRow> AddAgentMemoryAsync(string kind, string text, CancellationToken ct = default) =>
+        Client.RpcAsync<AgentMemoryRow>("add_agent_memory", A(("p_kind", kind), ("p_text", text)), ct);
+    public Task DeleteAgentMemoryAsync(string id, CancellationToken ct = default) => Client.RpcAsync("delete_agent_memory", A(("p_id", id)), ct);
+    public Task<bool> SetProviderKeyAsync(string provider, string key, CancellationToken ct = default) =>
+        Client.RpcAsync<bool>("admin_set_provider_key", A(("p_provider", provider), ("p_key", key)), ct);
+    public async Task<List<string>> ProviderKeysSetAsync(CancellationToken ct = default)
+    {
+        try { return await Client.RpcAsync<List<string>>("agent_keys_set", A(), ct).ConfigureAwait(false) ?? new(); }
+        catch (CloudException) { return new(); }
+    }
+
     // ------------------------------------------------------------------ v0.5 quotations, letterheads, AI agent, quick links
     /// <summary>A company setting as T (null when not set yet).</summary>
     public async Task<T?> SettingAsync<T>(string key, CancellationToken ct = default) where T : class

@@ -1,0 +1,46 @@
+<UserControl x:Class="NexOrderDesk.Views.CalendarView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" xmlns:local="clr-namespace:NexOrderDesk.Views">
+  <!-- v0.6 Calendar section: the delivery month (Monday first, Sunday red) and the orders of the chosen day -->
+  <Grid Margin="30,4,26,22">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="24"/><ColumnDefinition Width="400"/></Grid.ColumnDefinitions>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+        <TextBlock Text="Delivery calendar" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+        <TextBlock Text="Each day shows the orders to deliver. Green: all finished · Amber: up to 3 still in production · Red: more than 3 open, or late. Double-click a day for the orders and the section holding each one."
+                   FontSize="12.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,6,0,20"/>
+        <local:MonthCalendar Compact="False"/>
+      </StackPanel>
+    </ScrollViewer>
+    <Border Grid.Column="2" Background="{DynamicResource ShellCard}" CornerRadius="16" Padding="18">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+          <TextBlock Text="{Binding SelectedTitle}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+          <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" Margin="0,3,0,0"><Run Text="{Binding Selected.Due, Mode=OneWay}"/><Run Text=" order(s) · "/><Run Text="{Binding Selected.Pending, Mode=OneWay}"/><Run Text=" still in production"/></TextBlock>
+        </StackPanel>
+        <Grid>
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding DayOrders}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:ProgressItem}">
+                  <Border Background="{DynamicResource ShellPanel}" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
+                    <StackPanel>
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="View" FontWeight="SemiBold" Foreground="#2DD4BF"
+                                Command="{Binding DataContext.Progress.ViewCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                        <TextBlock FontSize="13" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"><Run Text="{Binding OrderNumber, Mode=OneWay, StringFormat=#{0}}" FontWeight="Bold"/><Run Text="  "/><Run Text="{Binding OrderName, Mode=OneWay}"/></TextBlock>
+                      </DockPanel>
+                      <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,8"><Run Text="Now at "/><Run Text="{Binding CurrentStageFull, Mode=OneWay}" Foreground="{DynamicResource BrandText}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding Customer, Mode=OneWay}"/></TextBlock>
+                      <local:StagePills Segments="{Binding Segments}" Completed="{Binding Row.IsCompleted}" PillHeight="18"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock Text="Pick a day. Double-click for notes and details." FontSize="12" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Visibility="{Binding HasDayOrders, Converter={StaticResource InvBoolToVis}}"/>
+        </Grid>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

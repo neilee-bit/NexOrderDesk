@@ -38,6 +38,7 @@ public partial class FileViewerWindow : Window
         _files = files;
         _index = Math.Clamp(index, 0, Math.Max(0, files.Count - 1));
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         Pager.Visibility = files.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         Loaded += async (_, _) => await ShowCurrentAsync();
     }

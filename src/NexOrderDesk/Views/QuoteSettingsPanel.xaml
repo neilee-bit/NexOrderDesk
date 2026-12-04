@@ -5,7 +5,7 @@
     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="380"/></Grid.ColumnDefinitions>
 
     <!-- ================= letterheads ================= -->
-    <Border Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="16,12">
+    <Border Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="16,12">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top">
           <Border DockPanel.Dock="Right" Style="{StaticResource SegGroup}" VerticalAlignment="Center">
@@ -15,23 +15,23 @@
             </StackPanel>
           </Border>
           <StackPanel>
-            <TextBlock Text="Letterheads" FontSize="15" FontWeight="Bold" Foreground="White"/>
-            <TextBlock Text="Upload each letterhead as a PDF or picture, then drag on the page where the quotation is written." FontSize="11" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap"/>
+            <TextBlock Text="Letterheads" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+            <TextBlock Text="Upload each letterhead as a PDF or picture, then drag on the page where the quotation is written." FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap"/>
           </StackPanel>
         </DockPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
           <Button DockPanel.Dock="Right" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE74E;" Content="Save letterheads" Padding="14,7" Click="OnSaveLetterheads"/>
-          <TextBlock x:Name="LhStatus" FontSize="11" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <TextBlock x:Name="LhStatus" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
         </DockPanel>
         <Grid Margin="0,10,0,0">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="250"/></Grid.ColumnDefinitions>
           <!-- page with the work area -->
-          <Border Background="#121212" CornerRadius="6" Padding="8">
+          <Border Background="{DynamicResource ShellBg}" CornerRadius="6" Padding="8">
             <Viewbox Stretch="Uniform">
               <Grid x:Name="Page" Width="793.7" Height="1122.5" Background="White" Cursor="Cross"
                     MouseLeftButtonDown="OnAreaDown" MouseMove="OnAreaMove" MouseLeftButtonUp="OnAreaUp">
                 <Image x:Name="PageImage" Stretch="Fill"/>
-                <TextBlock x:Name="NoImageText" Text="No letterhead uploaded" FontSize="30" Foreground="#BBBBBB" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <TextBlock x:Name="NoImageText" Text="No letterhead uploaded" FontSize="30" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 <Canvas>
                   <Rectangle x:Name="AreaRect" Stroke="#E5484D" StrokeThickness="3" StrokeDashArray="4 2" Fill="#22E5484D"/>
                   <TextBlock x:Name="AreaLabel" Text="QUOTATION AREA" FontSize="16" FontWeight="Bold" Foreground="#E5484D"/>
@@ -44,21 +44,21 @@
               <TextBlock Text="NAME" Style="{StaticResource ShellLabel}" Margin="0,0,0,4"/>
               <TextBox x:Name="NameBox" Style="{StaticResource ShellTextBox}" Height="30" MaxLength="30" TextChanged="OnFieldChanged"/>
               <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE898;" Content="Upload PDF or picture…" Padding="10,7" Margin="0,10,0,0" Click="OnUpload"/>
-              <TextBlock x:Name="SourceText" FontSize="10" Foreground="{StaticResource ShellFaint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+              <TextBlock x:Name="SourceText" FontSize="10" Foreground="{DynamicResource ShellFaint}" TextWrapping="Wrap" Margin="0,4,0,0"/>
               <TextBlock Text="WORK AREA (% of the page)" Style="{StaticResource ShellLabel}"/>
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <StackPanel><TextBlock Text="Left" FontSize="9.5" Foreground="{StaticResource ShellFaint}"/><TextBox x:Name="AX" Style="{StaticResource ShellTextBox}" Height="28" LostFocus="OnAreaBox"/></StackPanel>
-                <StackPanel Grid.Column="2"><TextBlock Text="Top" FontSize="9.5" Foreground="{StaticResource ShellFaint}"/><TextBox x:Name="AY" Style="{StaticResource ShellTextBox}" Height="28" LostFocus="OnAreaBox"/></StackPanel>
-                <StackPanel Grid.Column="4"><TextBlock Text="Width" FontSize="9.5" Foreground="{StaticResource ShellFaint}"/><TextBox x:Name="AW" Style="{StaticResource ShellTextBox}" Height="28" LostFocus="OnAreaBox"/></StackPanel>
-                <StackPanel Grid.Column="6"><TextBlock Text="Height" FontSize="9.5" Foreground="{StaticResource ShellFaint}"/><TextBox x:Name="AH" Style="{StaticResource ShellTextBox}" Height="28" LostFocus="OnAreaBox"/></StackPanel>
+                <StackPanel><TextBlock Text="Left" FontSize="9.5" Foreground="{DynamicResource ShellFaint}"/><TextBox x:Name="AX" Style="{StaticResource ShellTextBox}" Height="28" LostFocus="OnAreaBox"/></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Text="Top" FontSize="9.5" Foreground="{DynamicResource ShellFaint}"/><TextBox x:Name="AY" Style="{StaticResource ShellTextBox}" Height="28" LostFocus="OnAreaBox"/></StackPanel>
+                <StackPanel Grid.Column="4"><TextBlock Text="Width" FontSize="9.5" Foreground="{DynamicResource ShellFaint}"/><TextBox x:Name="AW" Style="{StaticResource ShellTextBox}" Height="28" LostFocus="OnAreaBox"/></StackPanel>
+                <StackPanel Grid.Column="6"><TextBlock Text="Height" FontSize="9.5" Foreground="{DynamicResource ShellFaint}"/><TextBox x:Name="AH" Style="{StaticResource ShellTextBox}" Height="28" LostFocus="OnAreaBox"/></StackPanel>
               </Grid>
               <TextBlock Text="ACCENT COLOUR (e.g. #C62828)" Style="{StaticResource ShellLabel}"/>
               <TextBox x:Name="AccentBox" Style="{StaticResource ShellTextBox}" Height="30" MaxLength="9" TextChanged="OnFieldChanged"/>
               <TextBlock Text="PAYMENT DETAILS" Style="{StaticResource ShellLabel}"/>
               <TextBox x:Name="PaymentBox" Style="{StaticResource ShellMultiBox}" Height="96" MaxLength="1000" TextChanged="OnFieldChanged"/>
               <TextBlock Text="PLACE ON THE PAGE" Style="{StaticResource ShellLabel}"/>
-              <ComboBox x:Name="PlaceBox" Height="28" SelectionChanged="OnFieldChanged"/>
+              <ComboBox Style="{StaticResource ShellCombo}" x:Name="PlaceBox" Height="28" SelectionChanged="OnFieldChanged"/>
               <CheckBox x:Name="PaymentDefaultBox" Style="{StaticResource ShellCheck}" Content="Show payment details by default" Margin="0,8,0,0" Click="OnFieldChanged"/>
               <TextBlock Text="FOOTER LINE (optional)" Style="{StaticResource ShellLabel}"/>
               <TextBox x:Name="FooterBox" Style="{StaticResource ShellTextBox}" Height="30" MaxLength="200" TextChanged="OnFieldChanged"/>
@@ -70,33 +70,61 @@
     </Border>
 
     <!-- ================= AI assistant ================= -->
-    <Border Grid.Column="2" Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="16,12">
+    <Border Grid.Column="2" Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="16,12">
       <DockPanel>
         <StackPanel DockPanel.Dock="Top">
-          <TextBlock Text="AI quotation assistant" FontSize="15" FontWeight="Bold" Foreground="White"/>
-          <TextBlock FontSize="11" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap"
-                     Text="Any OpenAI-compatible provider (e.g. platform.experientiallabs.ai with its free models). The API key is kept on the server - PCs never see it."/>
+          <TextBlock Text="AI quotation assistant" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+          <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap"
+                     Text="OpenRouter or Groq (free models) or any OpenAI-compatible URL. API keys are kept on the server - PCs never see them. Tick the models everyone may use."/>
           <CheckBox x:Name="AgentEnabled" Style="{StaticResource ShellCheck}" Content="Assistant switched on" Margin="0,8,0,0"/>
-          <TextBlock Text="PROVIDER URL" Style="{StaticResource ShellLabel}"/>
-          <TextBox x:Name="BaseUrlBox" Style="{StaticResource ShellTextBox}" Height="30"/>
-          <DockPanel>
-            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE72C;" Content="Load models" FontSize="10.5" Click="OnLoadModels" VerticalAlignment="Bottom"/>
-            <TextBlock Text="MODEL" Style="{StaticResource ShellLabel}"/>
-          </DockPanel>
-          <ComboBox x:Name="ModelBox" IsEditable="True" Height="28"/>
-          <TextBlock Text="API KEY" Style="{StaticResource ShellLabel}"/>
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="PROVIDER" Style="{StaticResource ShellLabel}"/>
+              <ComboBox Style="{StaticResource ShellCombo}" x:Name="ProviderBox" Height="28" SelectionChanged="OnProviderChanged"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Text="PROVIDER URL (Other only)" Style="{StaticResource ShellLabel}"/>
+              <TextBox x:Name="BaseUrlBox" Style="{StaticResource ShellTextBox}" Height="28"/>
+            </StackPanel>
+          </Grid>
+          <TextBlock x:Name="KeyLabel" Text="API KEY" Style="{StaticResource ShellLabel}"/>
           <DockPanel>
             <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Save key" Padding="10,5" Margin="6,0,0,0" Click="OnSaveKey"/>
-            <PasswordBox x:Name="KeyBox" Height="30" VerticalContentAlignment="Center" Padding="6,0"/>
+            <PasswordBox x:Name="KeyBox" Height="30" VerticalContentAlignment="Center" Padding="6,0" Background="{DynamicResource ShellInput}"
+                         Foreground="{DynamicResource ShellText}" BorderBrush="{DynamicResource ShellInputLine}" CaretBrush="{DynamicResource ShellText}"/>
           </DockPanel>
-          <TextBlock x:Name="KeyState" FontSize="10.5" Foreground="{StaticResource ShellFaint}" Margin="0,3,0,0"/>
+          <TextBlock x:Name="KeyState" FontSize="10.5" Foreground="{DynamicResource ShellFaint}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+          <DockPanel Margin="0,8,0,0">
+            <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="Load models" Padding="10,4" FontSize="11" Click="OnLoadModels"/>
+            <CheckBox DockPanel.Dock="Right" x:Name="FreeOnly" Style="{StaticResource ShellCheck}" Content="Free only" IsChecked="True" Margin="0,0,10,0" VerticalAlignment="Center"
+                      Checked="OnModelFilter" Unchecked="OnModelFilter"/>
+            <TextBox x:Name="ModelSearch" Style="{StaticResource ShellTextBox}" Height="28" TextChanged="OnModelFilter" ToolTip="Search the models" Margin="0,0,10,0"/>
+          </DockPanel>
+          <Border Background="{DynamicResource ShellInput}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1" CornerRadius="7" Height="150" Margin="0,6,0,0">
+            <ListBox x:Name="ModelsList" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel>
+                    <Border DockPanel.Dock="Right" CornerRadius="6" Padding="5,0" Background="{DynamicResource ShellGreenTint}" Visibility="{Binding Free, Converter={StaticResource BoolToVis}}">
+                      <TextBlock Text="FREE" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource ShellGreen}"/>
+                    </Border>
+                    <CheckBox Style="{StaticResource ShellCheck}" IsChecked="{Binding IsOn, Mode=TwoWay}" Content="{Binding Id}" ToolTip="{Binding Name}"/>
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Border>
+          <TextBlock Text="DEFAULT MODEL (used when someone has not picked one)" Style="{StaticResource ShellLabel}"/>
+          <ComboBox Style="{StaticResource ShellCombo}" x:Name="ModelBox" IsEditable="True" Height="28"/>
+          <TextBlock x:Name="EnabledText" FontSize="10.5" Foreground="{DynamicResource ShellFaint}" Margin="0,3,0,0" TextWrapping="Wrap"/>
           <DockPanel Margin="0,6,0,0">
             <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE8E5;" Content="Load from file…" FontSize="10.5" Click="OnLoadKnowledge" VerticalAlignment="Bottom"/>
             <TextBlock Text="PRICES, PRODUCTS &amp; TERMS (what the assistant knows)" Style="{StaticResource ShellLabel}"/>
           </DockPanel>
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-          <TextBlock x:Name="AgentStatus" FontSize="11" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+          <TextBlock x:Name="AgentStatus" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE768;" Content="Test" Padding="12,7" Margin="0,0,8,0" Click="OnTest"/>
             <Button Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE74E;" Content="Save assistant settings" Padding="12,7" Click="OnSaveAgent"/>

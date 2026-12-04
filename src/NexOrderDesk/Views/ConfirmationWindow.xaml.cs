@@ -15,12 +15,12 @@ public partial class ConfirmationWindow : Window
     private ConfirmationWindow(ConfirmationInfo info, string fallbackName)
     {
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         _text = OrderConfirmation.Text(info);
         _number = info.OrderNumber.Trim().TrimStart('#');
         MessageTextBox.Text = _text.Replace("\n", Environment.NewLine);
         CardNumber.Text = "#" + _number;
         CardName.Text = info.OrderName.Trim().Length > 0 ? info.OrderName.Trim() : fallbackName;
-        CardDelivery.Text = OrderConfirmation.Date(info.DeliveryDate);
     }
 
     public static void Show(OrderViewModel o) => Show(o.ConfirmationInfo(), o.Type.Name);

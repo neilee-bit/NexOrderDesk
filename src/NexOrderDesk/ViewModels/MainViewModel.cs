@@ -12,7 +12,7 @@ using NexOrderDesk.Services;
 using NexOrderDesk.Views;
 namespace NexOrderDesk.ViewModels;
 
-public enum AppSection { Progress, Sheets, Finance, Payments, Home, Quotes }
+public enum AppSection { Progress, Sheets, Finance, Payments, Home, Quotes, Customers, Reports, Tasks, Calendar, Products }
 
 /// <summary>A short message at the bottom right (approval / rejection / sync problems).</summary>
 public sealed record ToastItem(string Title, string Text, System.Windows.Media.Brush Accent);
@@ -69,9 +69,10 @@ public partial class MainViewModel : ObservableObject
 
         FileStore.Fallback += msg => Application.Current?.Dispatcher.InvokeAsync(() => Toast("Company server", msg, StatusBrushes.Amber));
         Progress.OpenDetail = OpenDetail;
-        Progress.OpenView = row => Views.OrderViewWindow.Show(row);
+        Progress.OpenView = row => _ = ViewOrderAsync(row);                // v0.6: the software sheet, not the PDF
+        WireV06();
         AdminMenu.DeleteRequested = DeleteOrderAsync;
-        ViewOrderCommand = new RelayCommand(p => { if (p is CloudOrderItem i) Views.OrderViewWindow.Show(i.Row); });
+        ViewOrderCommand = new RelayCommand(p => { if (p is CloudOrderItem i) { if (i.IsArchiveOnly) _ = OpenPdfAsync(i); else _ = ViewOrderAsync(i.Row); } });
         OpenFinanceOrderCommand = new RelayCommand(async p => { if (p is CloudOrderItem i) await OpenFinanceOrderAsync(i); });
         ShowFinanceCommand = new RelayCommand(_ => Section = AppSection.Finance, _ => CanSeeFinance);
         Progress.Reload = RefreshAsync;
@@ -91,6 +92,9 @@ public partial class MainViewModel : ObservableObject
         _timer.Tick += async (_, _) => await RefreshAsync(quiet: true);
         if (AppSession.IsOnline) { _timer.Start(); _ = StartOnlineAsync(); }
         SyncText = AppSession.IsOnline ? "Connecting…" : "Offline - order sheets on this PC only";
+        UpdateConnection(AppSession.IsOnline);
+        StartSessionWatch();                                                // v0.6: 12-hour sign-in (not Admin / Owners)
+        if (_section == AppSection.Home) _ = LoadHomeAsync();
     }
 
     public SettingsService Settings { get; }
@@ -132,6 +136,7 @@ public partial class MainViewModel : ObservableObject
         get => _section;
         set
         {
+            value = CheckSection(value);                                    // v0.6 sections
             if (value == AppSection.Home && !CanSeeHome) value = AppSection.Progress;
             if (value == AppSection.Quotes && !CanSeeQuotes) value = CanSeeHome ? AppSection.Home : AppSection.Progress;
             if (value == AppSection.Payments && !CanSeePayments) value = AppSection.Progress;
@@ -147,6 +152,7 @@ public partial class MainViewModel : ObservableObject
                 if (value == AppSection.Home) _ = LoadHomeAsync();
                 if (value == AppSection.Finance) _ = RefreshAsync(quiet: true);
                 if (value == AppSection.Payments) _ = Payments.LoadAsync();
+                OnSectionShown(value);
             }
         }
     }
@@ -296,6 +302,18 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<CloudOrderItem> MineSubmitted { get; } = new();
 
     /// <summary>v0.5 Marketing: copies the customer message of an approved order and shows it (text + picture).</summary>
+    private ICommand? _additionalCmd;
+    /// <summary>v0.6: "Additional qty" - an approved order copied with empty size quantities as a new order.</summary>
+    public ICommand AdditionalQtyCommand => _additionalCmd ??= new RelayCommand(async p =>
+    {
+        var row = p switch { CloudOrderItem i => i.Row, OrderRow r => r, _ => null };
+        if (row == null) return;
+        var ok = MessageBox.Show(Application.Current.MainWindow, $"Make an additional quantity order from #{row.OrderNumber} ({row.OrderName})?\n\n" +
+            "A new sheet opens with the same details and pictures, but every size quantity is empty. It is processed as a new order with a new order number.",
+            "Additional quantity", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+        if (ok == MessageBoxResult.OK) await AdditionalQuantityAsync(row.Id);
+    }, p => CanSeeSheets && p switch { CloudOrderItem i => i.Row.Status == "approved", OrderRow r => r.Status == "approved", _ => false });
+
     public ICommand CustomerMessageCommand => _customerMsgCmd ??= new RelayCommand(p =>
     {
         if (p is not CloudOrderItem i || !i.CanCopyMessage) return;
@@ -560,6 +578,52 @@ public partial class MainViewModel : ObservableObject
         return o;
     }
 
+    /// <summary>v0.6 "Additional quantity": a new sheet with the same details as an old order (pictures, materials, styles)
+    /// but every size quantity cleared. It is processed as a new order with a new order number.</summary>
+    public async Task AdditionalQuantityAsync(string orderId)
+    {
+        if (!CanSeeSheets) return;
+        Mouse.OverrideCursor = Cursors.AppStarting;
+        try
+        {
+            var row = await PromoApi.Instance.OrderAsync(orderId) ?? throw new CloudException("The order was not found (it may have been deleted).");
+            var type = Settings.OrderTypes.FirstOrDefault(t => t.Id == row.OrderTypeId)
+                       ?? Settings.OrderTypes.FirstOrDefault(t => t.Layout.ToString() == row.Layout)
+                       ?? Settings.OrderTypes.First();
+            var sheetJson = row.SheetArchived ? await OrderArchive.LoadSheetAsync(row.Id) ?? throw new CloudException(
+                "This old order's sheet is kept on the company server, which cannot be reached right now.") : row.Sheet;
+            var dto = SheetDto.FromJson(sheetJson) ?? new SheetDto();
+            ClearQuantities(dto);
+            var images = await AssetStore.LoadAsync(dto.ImageHashes());
+
+            Section = AppSection.Sheets; ShowApproved = false;
+            var o = MakeOrder(type, 0);
+            if (_marketingLayout) { o.Mode = SheetMode.Marketing; o.OrderNumber = ""; }
+            o.ApplySheet(dto, images, includeHeader: false);
+            o.OrderName = row.OrderName; o.Customer = row.Customer; o.CustomerNumber = row.CustomerNumber;
+            var coord = _marketingLayout ? AppSession.UserName : (row.Coordinator.Length > 0 ? row.Coordinator : row.CreatedByName);
+            if (coord.Length > 0) o.Coordinator = PickCoordinator(coord);
+            var tag = AdditionalNote(row.OrderNumber);
+            if (!o.Notes.Contains(tag)) o.Notes = o.Notes.Trim().Length == 0 ? tag : tag + "\n" + o.Notes;
+            o.SetEditable(true);
+            Tabs.Add(o); SelectedTab = o;
+            if (!_marketingLayout && AppSession.IsOnline && AppSession.CanUseClerk) await SuggestNumberAsync(o);
+            o.ShowStatus($"Additional quantity for #{row.OrderNumber}: same details, enter the new size quantities and the delivery date.", 12);
+        }
+        catch (CloudException ex) { MessageBox.Show(Application.Current.MainWindow, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+        finally { Mouse.OverrideCursor = null; }
+    }
+
+    internal static string AdditionalNote(string number) => $"Additional quantity for #{number}";
+
+    /// <summary>Clears every size and flag quantity (the sizes stay ticked), and the header order number.</summary>
+    internal static void ClearQuantities(SheetDto dto)
+    {
+        dto.OrderNumber = ""; dto.DeliveryDate = null;
+        foreach (var list in dto.Sizes.Values) foreach (var s in list) s.Quantity = null;
+        foreach (var f in dto.FlagSizes) f.Quantity = null;
+    }
+
     private static async Task<List<PaymentRow>> SafePaymentsAsync(string id)
     {
         try { return await PromoApi.Instance.PaymentsAsync(id); } catch (CloudException) { return new(); }
@@ -756,6 +820,7 @@ public partial class MainViewModel : ObservableObject
                 }
             }
             if (_showApproved && _recordsMode == "declined" && _tick % 3 == 0) await LoadDeclinedAsync();
+            if (_tick % 3 == 1) _ = Tasks.LoadAsync(quiet: true);                  // v0.6: new tasks for my section
             foreach (var n in new[] { nameof(IncomingCount), nameof(ApprovedCount), nameof(MineUnread), nameof(HasIncoming), nameof(HasMine),
                          nameof(FinanceCount), nameof(HasFinanceQueue) })
                 OnPropertyChanged(n);
@@ -763,10 +828,12 @@ public partial class MainViewModel : ObservableObject
             SyncText = "Synced " + DateTime.Now.ToString("HH:mm")
                        + (FileStore.ServerOnline == true ? " · Server ✓" : FileStore.ServerOnline == false ? " · Server offline" : "")
                        + (waiting > 0 ? $" · {waiting} file(s) waiting for the server" : "");
+            UpdateConnection(true);
         }
         catch (CloudException ex)
         {
             SyncText = ex.IsOffline ? "Offline - retrying…" : "Sync problem";
+            UpdateConnection(!ex.IsOffline);
             if (!quiet && !ex.IsOffline) Toast("Sync problem", ex.Message, StatusBrushes.Amber);
             if (ex.Status == System.Net.HttpStatusCode.Unauthorized) SessionEnded?.Invoke(this, ex.Message);
         }
@@ -893,6 +960,7 @@ public partial class MainViewModel : ObservableObject
     public void Toast(string title, string text, System.Windows.Media.Brush accent)
     {
         var t = new ToastItem(title, text, accent);
+        Remember(title, text, accent);                                      // v0.6: kept under the bell
         Toasts.Add(t);
         while (Toasts.Count > 4) Toasts.RemoveAt(0);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(12) };

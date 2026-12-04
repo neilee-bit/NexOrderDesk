@@ -21,6 +21,7 @@ public partial class OrderViewWindow : Window
     {
         _row = row;
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         Title = $"Order {(row.OrderNumber.Length > 0 ? "#" + row.OrderNumber : "")}  {row.OrderName}";
     }
 

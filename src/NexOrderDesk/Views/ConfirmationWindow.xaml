@@ -1,17 +1,17 @@
 <Window x:Class="NexOrderDesk.Views.ConfirmationWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Share Order Confirmation" Width="760" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource ShellPanel}" FontFamily="Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
+        Background="{DynamicResource ShellPanel}" FontFamily="Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
   <Grid Margin="20,18,20,18">
     <Grid.ColumnDefinitions><ColumnDefinition Width="340"/><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
     <!-- ====== picture card (copied / saved as PNG) ====== -->
-    <Border x:Name="Card" Width="340" Height="410" CornerRadius="0" Background="#FBFDF8" ClipToBounds="True">
+    <Border x:Name="Card" Width="340" Height="500" CornerRadius="0" Background="#FBFDF8" ClipToBounds="True">
       <Grid>
         <!-- corner waves -->
         <Path Data="M0,0 L120,0 C80,18 40,40 0,88 Z" Fill="#2E9E3B"/>
         <Path Data="M120,0 L150,0 C100,20 50,50 0,100 L0,88 C40,40 80,18 120,0 Z" Fill="#FFC914"/>
-        <Path Data="M340,410 L220,410 C270,390 310,365 340,322 Z" Fill="#2E9E3B"/>
-        <Path Data="M220,410 L190,410 C240,388 300,350 340,308 L340,322 C310,365 270,390 220,410 Z" Fill="#FFC914"/>
+        <Path Data="M340,500 L220,500 C270,480 310,455 340,412 Z" Fill="#2E9E3B"/>
+        <Path Data="M220,500 L190,500 C240,478 300,440 340,398 L340,412 C310,455 270,480 220,500 Z" Fill="#FFC914"/>
         <StackPanel Margin="22,16,22,0">
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
             <Border Width="16" Height="16" CornerRadius="3,8,3,8" Background="#1F8A2E" Margin="0,0,5,0"/>
@@ -28,11 +28,12 @@
               <TextBlock Text="Confirmed!" FontSize="27" FontWeight="ExtraBold" FontStyle="Italic" Foreground="#0F2A12"/>
             </Border>
           </StackPanel>
-          <TextBlock Text="Your order is confirmed and now in production." FontSize="11.5" Foreground="#3A4A3C" HorizontalAlignment="Center" Margin="0,4,0,10"/>
+          <TextBlock Text="Dear Customer, your order has been successfully placed and confirmed. It is now in production." FontSize="11" Foreground="#3A4A3C" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="4,4,4,8"/>
+          <TextBlock Text="ORDER DETAILS" FontSize="10.5" FontWeight="ExtraBold" Foreground="#1F8A2E" Margin="2,0,0,4"/>
           <Border Background="White" CornerRadius="12" BorderBrush="#7CC56A" BorderThickness="1.5" Padding="12,4">
             <StackPanel>
               <Grid Margin="0,5"><Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <TextBlock Text="Order Number" FontSize="11.5" FontWeight="Bold" Foreground="#16261A" VerticalAlignment="Center"/>
+                <TextBlock Text="Ref No" FontSize="11.5" FontWeight="Bold" Foreground="#16261A" VerticalAlignment="Center"/>
                 <Border Grid.Column="1" Background="#FFF2B8" CornerRadius="9" Padding="8,2"><TextBlock x:Name="CardNumber" FontSize="14" FontWeight="ExtraBold" Foreground="#16261A" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/></Border>
               </Grid>
               <Border Height="1" Background="#EEF0EC"/>
@@ -40,25 +41,23 @@
                 <TextBlock Text="Order Name" FontSize="11.5" FontWeight="Bold" Foreground="#16261A" VerticalAlignment="Center"/>
                 <Border Grid.Column="1" Background="#FFF2B8" CornerRadius="9" Padding="8,2"><TextBlock x:Name="CardName" FontSize="12.5" FontWeight="Bold" Foreground="#16261A" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/></Border>
               </Grid>
-              <Border Height="1" Background="#EEF0EC"/>
-              <Grid Margin="0,5"><Grid.ColumnDefinitions><ColumnDefinition Width="104"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <TextBlock Text="Delivery Date" FontSize="11.5" FontWeight="Bold" Foreground="#16261A" VerticalAlignment="Center"/>
-                <Border Grid.Column="1" Background="#FFF2B8" CornerRadius="9" Padding="8,2"><TextBlock x:Name="CardDelivery" FontSize="12.5" FontWeight="Bold" Foreground="#16261A" HorizontalAlignment="Center"/></Border>
-              </Grid>
             </StackPanel>
           </Border>
-          <Border Background="#EEF6EA" CornerRadius="10" Padding="12,7" Margin="0,10,0,0">
+          <TextBlock Text="We will notify you once your order is ready." FontSize="10.5" Foreground="#1F2A20" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+          <Border Background="#EEF6EA" CornerRadius="10" Padding="12,7" Margin="0,8,0,0">
             <StackPanel>
-              <TextBlock Text="You will be notified once your order is ready." FontSize="10.5" Foreground="#1F2A20" TextWrapping="Wrap"/>
-              <TextBlock Text="Changes to the order may delay production or affect the delivery date." FontSize="10.5" Foreground="#1F2A20" TextWrapping="Wrap" Margin="0,4,0,0"/>
+              <TextBlock Text="PLEASE NOTE:" FontSize="10.5" FontWeight="ExtraBold" Foreground="#B7791F"/>
+              <BulletDecorator Margin="0,3,0,0"><BulletDecorator.Bullet><Ellipse Width="4" Height="4" Fill="#1F8A2E" Margin="0,6,6,0" VerticalAlignment="Top"/></BulletDecorator.Bullet>
+                <TextBlock Text="Any changes made during order processing will incur an additional Rs. 500 charge." FontSize="10" Foreground="#1F2A20" TextWrapping="Wrap"/></BulletDecorator>
+              <BulletDecorator Margin="0,3,0,0"><BulletDecorator.Bullet><Ellipse Width="4" Height="4" Fill="#1F8A2E" Margin="0,6,6,0" VerticalAlignment="Top"/></BulletDecorator.Bullet>
+                <TextBlock Text="Changes to the order may delay production or affect the delivery date." FontSize="10" Foreground="#1F2A20" TextWrapping="Wrap"/></BulletDecorator>
+              <BulletDecorator Margin="0,3,0,0"><BulletDecorator.Bullet><Ellipse Width="4" Height="4" Fill="#1F8A2E" Margin="0,6,6,0" VerticalAlignment="Top"/></BulletDecorator.Bullet>
+                <TextBlock FontSize="10" Foreground="#1F2A20" TextWrapping="Wrap"><Run Text="For any questions, please "/><Run Text="contact us." FontWeight="Bold" Foreground="#1F8A2E"/></TextBlock></BulletDecorator>
             </StackPanel>
           </Border>
-          <TextBlock HorizontalAlignment="Center" FontSize="10.5" Foreground="#3A4A3C" Margin="0,8,0,0">
-            <Run Text="For any questions, "/><Run Text="contact us." FontWeight="Bold" Foreground="#1F8A2E"/>
-          </TextBlock>
           <Border HorizontalAlignment="Center" CornerRadius="16" Padding="26,5" Margin="0,8,0,0">
             <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#2AA33A" Offset="0"/><GradientStop Color="#13701F" Offset="1"/></LinearGradientBrush></Border.Background>
-            <TextBlock Text="Thank You" FontSize="15" FontWeight="ExtraBold" Foreground="White"/>
+            <TextBlock Text="Thank you" FontSize="15" FontWeight="ExtraBold" Foreground="White"/>
           </Border>
         </StackPanel>
       </Grid>
@@ -67,7 +66,7 @@
     <!-- ====== message + buttons ====== -->
     <DockPanel Grid.Column="2">
       <StackPanel DockPanel.Dock="Top">
-        <TextBlock Text="Order confirmation" FontSize="16" FontWeight="Bold" Foreground="White"/>
+        <TextBlock Text="Order confirmation" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
         <TextBlock x:Name="CopiedText" Text="✔  The message is copied - paste it in WhatsApp, SMS or e-mail." FontSize="11.5" Foreground="{StaticResource StatusGreen}"
                    TextWrapping="Wrap" Margin="0,4,0,10"/>
       </StackPanel>

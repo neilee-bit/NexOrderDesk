@@ -8,7 +8,8 @@ using NexOrderDesk.Cloud;
 namespace NexOrderDesk.Services;
 
 /// <summary>
-/// v0.5 quotation pages: the letterhead picture fills the A4 page and the quotation is written inside the letterhead's work
+/// v0.5/v0.6 quotation pages (v0.6: letter layout - customer, date, Dear Sir, centred title, Description | Qty | Unit Price table,
+/// Terms &amp; Conditions, Regards + signature, Account Details): the letterhead picture fills the A4 page and the quotation is written inside the letterhead's work
 /// area (set by the Admin). Long quotations continue on more pages (the table header is repeated). The same pages are the
 /// preview, the PDF (main) and the PNG pictures.
 /// </summary>
@@ -16,7 +17,9 @@ public static class QuoteRenderer
 {
     public const double A4W = 793.7, A4H = 1122.5;
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-    private static readonly FontFamily Font = new("Segoe UI");
+    /// <summary>v0.6: a book-like serif for the letter, Segoe UI for the table head and the account box.</summary>
+    private static readonly FontFamily Font = new("Cambria, Georgia, Times New Roman");
+    private static readonly FontFamily Sans = new("Segoe UI");
 
     public static string Money(decimal v) => v.ToString("#,##0.00", Inv);
     public static string Date(DateTime d) => d.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"));
@@ -27,39 +30,26 @@ public static class QuoteRenderer
     /// <summary>The pages of a quotation (each A4, in 1/96 inch).</summary>
     public static List<FrameworkElement> BuildPages(QuotationRow q, LetterheadDef lh, ImageSource? letterhead)
     {
-        var accent = Brush(lh.Accent, Color.FromRgb(0xC6, 0x28, 0x28));
         double areaX = lh.X * A4W, areaY = lh.Y * A4H, areaW = Math.Max(200, lh.W * A4W), areaH = Math.Max(200, lh.H * A4H);
 
-        // ---- blocks in reading order
+        // ---- blocks in reading order (v0.6 letter layout: customer, date, Dear Sir, centred title, table, terms, regards + account)
         var blocks = new List<(FrameworkElement El, bool IsRow)>();
-        blocks.Add((Header(q, accent), false));
-        var tableHead = TableHeader(accent);
-        blocks.Add((tableHead, false));
+        blocks.Add((Header(q), false));
+        blocks.Add((TableHeader(), false));
         int n = 0;
-        foreach (var it in q.Items) blocks.Add((Row(++n, it, n % 2 == 0), true));
-        if (q.Items.Count == 0) blocks.Add((Text("No items yet.", 10.5, FontWeights.Normal, Brushes.Gray, new Thickness(6, 8, 0, 8)), true));
-        blocks.Add((Totals(q, accent), false));
-
+        foreach (var it in q.Items) blocks.Add((Row(it, ++n == q.Items.Count && !q.ShowTotal), true));
+        if (q.Items.Count == 0) blocks.Add((RowBox(Text("No items yet.", 11, FontWeights.Normal, Brushes.Gray, new Thickness(12, 10, 0, 10)), true), true));
+        if (q.ShowTotal || q.Discount > 0) blocks.Add((Totals(q), true));
+        if (q.Notes.Trim().Length > 0) blocks.Add((Terms(q.Notes), false));
         bool showPay = q.ShowPayment && lh.Payment.Trim().Length > 0;
-        FrameworkElement? payBox = showPay ? PaymentBox(lh, accent) : null;
-        if (payBox != null && lh.PaymentPlace == PaymentPlacement.AfterTotals) blocks.Add((payBox, false));
-        if (q.Notes.Trim().Length > 0) blocks.Add((Notes(q.Notes, accent), false));
-        blocks.Add((Signature(q), false));
+        blocks.Add((Closing(q, showPay ? AccountBox(lh) : null), false));
 
-        // bottom blocks (payment at the bottom, footer) are reserved on the last page
         var bottom = new StackPanel();
-        if (payBox != null && lh.PaymentPlace != PaymentPlacement.AfterTotals)
-        {
-            payBox.Margin = new Thickness(0, 6, 0, 0);
-            if (lh.PaymentPlace == PaymentPlacement.BottomLeft) { payBox.HorizontalAlignment = HorizontalAlignment.Left; payBox.Width = areaW * 0.55; }
-            else if (lh.PaymentPlace == PaymentPlacement.BottomRight) { payBox.HorizontalAlignment = HorizontalAlignment.Right; payBox.Width = areaW * 0.55; }
-            bottom.Children.Add(payBox);
-        }
-        if (lh.Footer.Trim().Length > 0) bottom.Children.Add(Text(lh.Footer.Trim(), 8.5, FontWeights.Normal, Brushes.Gray, new Thickness(0, 6, 0, 0), TextAlignment.Center));
-        double bottomH = Measure(bottom, areaW);
+        if (lh.Footer.Trim().Length > 0) bottom.Children.Add(Text(lh.Footer.Trim(), 8.5, FontWeights.Normal, Brushes.Gray, new Thickness(0, 6, 0, 0), TextAlignment.Center, Sans));
+        double bottomH = bottom.Children.Count > 0 ? Measure(bottom, areaW) : 0;
         const double pageNoH = 14;
 
-        // ---- pagination
+        // ---- pagination (the table header is repeated on a new page)
         var pages = new List<List<FrameworkElement>>();
         var cur = new List<FrameworkElement>(); double used = 0;
         double Limit(bool last) => areaH - pageNoH - (last ? bottomH : 0);
@@ -71,11 +61,10 @@ public static class QuoteRenderer
             if (cur.Count > 0 && used + h > Limit(lastBlock) + 0.5)
             {
                 pages.Add(cur); cur = new(); used = 0;
-                if (isRow) { var th = TableHeader(accent); cur.Add(th); used += Measure(th, areaW); }
+                if (isRow) { var th = TableHeader(); cur.Add(th); used += Measure(th, areaW); }
             }
             cur.Add(el); used += h;
         }
-        // the bottom blocks need room on the last page
         if (used > Limit(true) + 0.5 && cur.Count > 1) { var moved = cur[^1]; cur.RemoveAt(cur.Count - 1); pages.Add(cur); cur = new() { moved }; }
         pages.Add(cur);
 
@@ -97,7 +86,7 @@ public static class QuoteRenderer
                 area.Children.Add(bottom);
             }
             if (pages.Count > 1)
-                area.Children.Add(new TextBlock { Text = $"{q.QuoteNo}  ·  page {p + 1} of {pages.Count}", FontFamily = Font, FontSize = 8, Foreground = Brushes.Gray,
+                area.Children.Add(new TextBlock { Text = $"{q.QuoteNo}  ·  page {p + 1} of {pages.Count}", FontFamily = Sans, FontSize = 8, Foreground = Brushes.Gray,
                                                   HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom });
             page.Children.Add(area);
             page.Measure(new Size(A4W, A4H)); page.Arrange(new Rect(0, 0, A4W, A4H)); page.UpdateLayout();
@@ -145,141 +134,216 @@ public static class QuoteRenderer
     }
 
     // ------------------------------------------------------------------ blocks
-    private static FrameworkElement Header(QuotationRow q, Brush accent)
+    private static readonly Brush Navy = Frozen(Color.FromRgb(0x1C, 0x2B, 0x45));
+    private static readonly Brush Ink = Frozen(Color.FromRgb(0x14, 0x18, 0x20));
+    private static readonly Brush Line = Frozen(Color.FromRgb(0x2B, 0x33, 0x40));
+    private static readonly Brush Shade = Frozen(Color.FromRgb(0xEE, 0xF1, 0xF5));
+    private static readonly Brush Cell = Frozen(Color.FromRgb(0xF7, 0xF8, 0xFA));
+
+    /// <summary>Customer + address, date, quotation number (small), "Dear Sir,", the centred title with its underline, the intro.</summary>
+    private static FrameworkElement Header(QuotationRow q)
     {
-        var g = new Grid { Margin = new Thickness(0, 0, 0, 10) };
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var left = new StackPanel();
-        left.Children.Add(Text("QUOTATION", 22, FontWeights.ExtraBold, accent, new Thickness(0, 0, 0, 8)));
-        left.Children.Add(Text("TO", 8, FontWeights.Bold, Brushes.Gray, new Thickness(0, 0, 0, 1)));
-        left.Children.Add(Text(q.Customer.Trim().Length > 0 ? q.Customer.Trim() : "-", 12.5, FontWeights.Bold, Brushes.Black, new Thickness(0)));
-        foreach (var line in q.CustomerAddress.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            left.Children.Add(Text(line, 10, FontWeights.Normal, Brushes.Black, new Thickness(0)));
-        if (q.CustomerPhone.Trim().Length > 0) left.Children.Add(Text("Tel: " + q.CustomerPhone.Trim(), 10, FontWeights.Normal, Brushes.Black, new Thickness(0, 1, 0, 0)));
-        g.Children.Add(left);
-
-        var right = new Grid { Margin = new Thickness(16, 4, 0, 0), VerticalAlignment = VerticalAlignment.Top };
-        right.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        right.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        void Pair(string k, string v, bool strong = false)
-        {
-            int r = right.RowDefinitions.Count;
-            right.RowDefinitions.Add(new RowDefinition());
-            var a = Text(k, 9, FontWeights.SemiBold, Brushes.Gray, new Thickness(0, 1, 12, 1)); Grid.SetRow(a, r);
-            var b = Text(v, strong ? 11.5 : 10, strong ? FontWeights.Bold : FontWeights.SemiBold, Brushes.Black, new Thickness(0, 1, 0, 1), TextAlignment.Right);
-            Grid.SetRow(b, r); Grid.SetColumn(b, 1);
-            right.Children.Add(a); right.Children.Add(b);
-        }
-        Pair("Quotation No.", q.QuoteNo.Length > 0 ? q.QuoteNo : "(new)", true);
-        Pair("Date", Date(q.QuoteDate));
-        if (q.ValidDays > 0) Pair("Valid until", Date(q.QuoteDate.AddDays(q.ValidDays)));
-        Grid.SetColumn(right, 1);
-        g.Children.Add(right);
-
-        var sp = new StackPanel();
-        sp.Children.Add(g);
+        var sp = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var top = new DockPanel();
+        var no = Text("Ref: " + (q.QuoteNo.Length > 0 ? q.QuoteNo : "(new)"), 9, FontWeights.SemiBold, Brushes.Gray, new Thickness(12, 2, 0, 0), TextAlignment.Right, Sans);
+        DockPanel.SetDock(no, Dock.Right);
+        top.Children.Add(no);
+        var who = new StackPanel();
+        var name = q.Customer.Trim().Length > 0 ? q.Customer.Trim() : "-";
+        var address = q.CustomerAddress.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        who.Children.Add(Text(name + (address.Length > 0 || name.EndsWith(',') ? "," : ""), 13.5, FontWeights.Bold, Ink, new Thickness(0)));
+        for (int i = 0; i < address.Length; i++)
+            who.Children.Add(Text(address[i].TrimEnd(',', '.') + (i < address.Length - 1 ? "," : "."), 12, FontWeights.Normal, Ink, new Thickness(0)));
+        if (q.CustomerPhone.Trim().Length > 0) who.Children.Add(Text(q.CustomerPhone.Trim(), 11, FontWeights.Normal, Ink, new Thickness(0, 1, 0, 0)));
+        top.Children.Add(who);
+        sp.Children.Add(top);
+        sp.Children.Add(Text(q.QuoteDate.ToString("dd/MM/yyyy", Inv), 12, FontWeights.Normal, Ink, new Thickness(0, 8, 0, 0)));
+        if (q.Salutation.Trim().Length > 0) sp.Children.Add(Text(q.Salutation.Trim(), 12, FontWeights.Normal, Ink, new Thickness(0, 14, 0, 0)));
         if (q.Title.Trim().Length > 0)
-            sp.Children.Add(new Border
-            {
-                BorderBrush = accent, BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(8, 2, 0, 2), Margin = new Thickness(0, 0, 0, 10),
-                Child = Text(q.Title.Trim(), 12, FontWeights.SemiBold, Brushes.Black, new Thickness(0)),
-            });
+        {
+            var title = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
+            title.Children.Add(Text(q.Title.Trim(), 19, FontWeights.Bold, Ink, new Thickness(0), TextAlignment.Center));
+            var rule = new Grid { Height = 4, Margin = new Thickness(0, 4, 0, 0) };
+            rule.Children.Add(new Border { Height = 1.2, Background = Navy, VerticalAlignment = VerticalAlignment.Center });
+            rule.Children.Add(new Border { Height = 3.2, Width = 70, Background = Navy, CornerRadius = new CornerRadius(1.6), HorizontalAlignment = HorizontalAlignment.Center });
+            title.Children.Add(rule);
+            sp.Children.Add(title);
+        }
+        var intro = q.Intro.Trim().Length > 0 ? q.Intro.Trim() : "";
+        if (intro.Length > 0) sp.Children.Add(Text(intro, 12, FontWeights.Normal, Ink, new Thickness(0, 12, 0, 0)));
         return sp;
     }
+
+    private const double QtyW = 92, PriceW = 134;
 
     private static Grid Columns()
     {
         var g = new Grid();
-        foreach (var w in new[] { new GridLength(28), new GridLength(1, GridUnitType.Star), new GridLength(58), new GridLength(86), new GridLength(96) })
+        foreach (var w in new[] { new GridLength(1, GridUnitType.Star), new GridLength(QtyW), new GridLength(PriceW) })
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
         return g;
     }
 
-    private static FrameworkElement TableHeader(Brush accent)
+    private static FrameworkElement TableHeader()
     {
         var g = Columns();
-        string[] heads = { "#", "Description", "Qty", "Unit price", "Amount (Rs)" };
+        string[] heads = { "Description", "Qty", "Unit Price" };
         for (int i = 0; i < heads.Length; i++)
         {
-            var t = Text(heads[i], 9, FontWeights.Bold, Brushes.White, new Thickness(6, 5, 6, 5), i >= 2 ? TextAlignment.Right : TextAlignment.Left);
-            Grid.SetColumn(t, i); g.Children.Add(t);
+            var b = new Border { BorderBrush = Brushes.White, BorderThickness = new Thickness(i > 0 ? 1 : 0, 0, 0, 0), Padding = new Thickness(6, 7, 6, 7),
+                                 Child = Text(heads[i], 12.5, FontWeights.SemiBold, Brushes.White, new Thickness(0), TextAlignment.Center, Sans) };
+            Grid.SetColumn(b, i); g.Children.Add(b);
         }
-        return new Border { Background = accent, CornerRadius = new CornerRadius(3), Child = g };
+        return new Border { Background = Navy, CornerRadius = new CornerRadius(5, 5, 0, 0), Margin = new Thickness(0, 4, 0, 0), Child = g };
     }
 
-    private static FrameworkElement Row(int n, QuoteItemDto it, bool shade)
+    private static Border RowBox(UIElement child, bool last) => new()
+    {
+        BorderBrush = Line, BorderThickness = new Thickness(1, 0, 1, 1), Background = Cell, Child = child,
+        CornerRadius = last ? new CornerRadius(0, 0, 5, 5) : new CornerRadius(0),
+    };
+
+    /// <summary>One item: bold title on a shaded strip, ■ specification bullets; Qty; one unit price or one cell per price line.</summary>
+    private static FrameworkElement Row(QuoteItemDto it, bool last)
     {
         var g = Columns();
-        var cells = new[]
+        var desc = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+        if (it.Description.Trim().Length > 0)
+            desc.Children.Add(new Border { Background = Shade, Padding = new Thickness(10, 5, 8, 5), Margin = new Thickness(3, 3, 3, 4),
+                                           Child = Text(it.Description.Trim(), 12.5, FontWeights.Bold, Ink, new Thickness(0)) });
+        foreach (var spec in it.Specs.Where(x => x.Trim().Length > 0))
         {
-            Text(n.ToString(Inv), 10, FontWeights.Normal, Brushes.Gray, new Thickness(6, 5, 6, 5)),
-            Text(it.Description, 10, FontWeights.Normal, Brushes.Black, new Thickness(6, 5, 6, 5)),
-            Text(it.Qty.ToString(it.Qty == Math.Round(it.Qty) ? "#,##0" : "#,##0.##", Inv), 10, FontWeights.Normal, Brushes.Black, new Thickness(6, 5, 6, 5), TextAlignment.Right),
-            Text(Money(it.UnitPrice), 10, FontWeights.Normal, Brushes.Black, new Thickness(6, 5, 6, 5), TextAlignment.Right),
-            Text(Money(Math.Round(it.Qty * it.UnitPrice, 2)), 10, FontWeights.SemiBold, Brushes.Black, new Thickness(6, 5, 6, 5), TextAlignment.Right),
-        };
-        for (int i = 0; i < cells.Length; i++) { Grid.SetColumn(cells[i], i); g.Children.Add(cells[i]); }
-        return new Border
-        {
-            Background = shade ? new SolidColorBrush(Color.FromRgb(0xF6, 0xF7, 0xF8)) : Brushes.Transparent,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE6, 0xE8, 0xEB)), BorderThickness = new Thickness(0, 0, 0, 1), Child = g,
-        };
-    }
-
-    private static FrameworkElement Totals(QuotationRow q, Brush accent)
-    {
-        var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Width = 260, Margin = new Thickness(0, 8, 0, 6) };
-        void Line(string k, string v, bool strong)
-        {
-            var d = new DockPanel { Margin = new Thickness(0, 1, 6, 1) };
-            var val = Text(v, strong ? 13 : 10.5, strong ? FontWeights.ExtraBold : FontWeights.SemiBold, strong ? accent : Brushes.Black, new Thickness(0), TextAlignment.Right);
-            DockPanel.SetDock(val, Dock.Right);
-            d.Children.Add(val);
-            d.Children.Add(Text(k, strong ? 11.5 : 10, strong ? FontWeights.Bold : FontWeights.Normal, Brushes.Black, new Thickness(0)));
-            sp.Children.Add(d);
+            var line = new DockPanel { Margin = new Thickness(22, 1, 8, 1) };
+            var bullet = new Border { Width = 5, Height = 5, Background = Ink, Margin = new Thickness(0, 7, 12, 0), VerticalAlignment = VerticalAlignment.Top };
+            DockPanel.SetDock(bullet, Dock.Left);
+            line.Children.Add(bullet);
+            line.Children.Add(Text(spec.Trim(), 11.5, FontWeights.Normal, Ink, new Thickness(0)));
+            desc.Children.Add(line);
         }
-        var sub = Subtotal(q);
-        if (q.Discount > 0) { Line("Sub total", Money(sub), false); Line("Discount", "- " + Money(q.Discount), false); }
-        sp.Children.Add(new Border { Height = 1.2, Background = accent, Margin = new Thickness(0, 3, 0, 3) });
-        Line("Total (Rs)", Money(Total(q)), true);
-        return sp;
-    }
+        Grid.SetColumn(desc, 0); g.Children.Add(desc);
 
-    private static FrameworkElement Notes(string notes, Brush accent)
-    {
-        var sp = new StackPanel { Margin = new Thickness(0, 8, 0, 4) };
-        sp.Children.Add(Text("TERMS & NOTES", 8.5, FontWeights.Bold, accent, new Thickness(0, 0, 0, 3)));
-        sp.Children.Add(Text(notes.Trim().Replace("\r", ""), 9.5, FontWeights.Normal, Brushes.Black, new Thickness(0)));
-        return sp;
-    }
+        var qty = new Border { BorderBrush = Line, BorderThickness = new Thickness(1, 0, 0, 0),
+                               Child = Text(it.Qty > 0 ? it.Qty.ToString(it.Qty == Math.Round(it.Qty) ? "#,##0" : "#,##0.##", Inv) : "", 14, FontWeights.Bold, Ink,
+                                            new Thickness(4, 0, 4, 0), TextAlignment.Center) };
+        ((TextBlock)qty.Child).VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(qty, 1); g.Children.Add(qty);
 
-    private static FrameworkElement PaymentBox(LetterheadDef lh, Brush accent)
-    {
-        var sp = new StackPanel();
-        sp.Children.Add(Text("PAYMENT DETAILS", 8.5, FontWeights.Bold, accent, new Thickness(0, 0, 0, 3)));
-        sp.Children.Add(Text(lh.Payment.Trim().Replace("\r", ""), 9.5, FontWeights.Normal, Brushes.Black, new Thickness(0)));
-        return new Border
+        var priceCol = new Border { BorderBrush = Line, BorderThickness = new Thickness(1, 0, 0, 0) };
+        if (it.Prices.Count == 0)
         {
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xDD, 0xE0, 0xE4)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
-            Background = new SolidColorBrush(Color.FromRgb(0xFA, 0xFA, 0xFB)), Padding = new Thickness(9, 6, 9, 7), Margin = new Thickness(0, 8, 0, 4), Child = sp,
-        };
+            var t = Text(it.UnitPrice > 0 ? "Rs." + Money(it.UnitPrice) : "", 14, FontWeights.Bold, Ink, new Thickness(4, 0, 4, 0), TextAlignment.Center);
+            t.VerticalAlignment = VerticalAlignment.Center;
+            priceCol.Child = t;
+        }
+        else
+        {
+            // one cell per price line, lined up at the bottom like the size bullets
+            var cells = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 0) };
+            foreach (var pr in it.Prices)
+            {
+                var cell = new StackPanel { Margin = new Thickness(4, 4, 4, 4) };
+                if (pr.Label.Trim().Length > 0) cell.Children.Add(Text(pr.Label.Trim(), 8.5, FontWeights.SemiBold, Brushes.DimGray, new Thickness(0), TextAlignment.Center, Sans));
+                cell.Children.Add(Text(Money0(pr.Price), 13, FontWeights.Bold, Ink, new Thickness(0), TextAlignment.Center));
+                cells.Children.Add(new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = cell });
+            }
+            var grid = new Grid();
+            grid.Children.Add(cells);
+            priceCol.Child = grid;
+        }
+        Grid.SetColumn(priceCol, 2); g.Children.Add(priceCol);
+        return RowBox(g, last);
     }
 
-    private static FrameworkElement Signature(QuotationRow q)
+    /// <summary>Optional total (and discount) under the table.</summary>
+    private static FrameworkElement Totals(QuotationRow q)
     {
-        var sp = new StackPanel { Margin = new Thickness(0, 22, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Width = 200 };
-        sp.Children.Add(new Border { Height = 1, Background = Brushes.Gray, Margin = new Thickness(0, 0, 0, 3) });
-        sp.Children.Add(Text(q.CreatedByName.Length > 0 ? q.CreatedByName : AppSession.UserName, 10, FontWeights.SemiBold, Brushes.Black, new Thickness(0)));
-        sp.Children.Add(Text("Prepared by", 8.5, FontWeights.Normal, Brushes.Gray, new Thickness(0)));
+        var g = Columns();
+        var sp = new StackPanel { Margin = new Thickness(0, 6, 10, 6) };
+        if (q.Discount > 0)
+        {
+            sp.Children.Add(Text("Sub total   Rs." + Money(Subtotal(q)), 11, FontWeights.Normal, Ink, new Thickness(0), TextAlignment.Right));
+            sp.Children.Add(Text("Discount   - Rs." + Money(q.Discount), 11, FontWeights.Normal, Ink, new Thickness(0, 1, 0, 0), TextAlignment.Right));
+        }
+        sp.Children.Add(Text("Total", 13, FontWeights.Bold, Ink, new Thickness(0, 2, 0, 0), TextAlignment.Right));
+        Grid.SetColumnSpan(sp, 2); g.Children.Add(sp);
+        var total = new Border { BorderBrush = Line, BorderThickness = new Thickness(1, 0, 0, 0),
+                                 Child = Text("Rs." + Money(Total(q)), 13.5, FontWeights.ExtraBold, Ink, new Thickness(4, 0, 4, 6), TextAlignment.Center) };
+        ((TextBlock)total.Child).VerticalAlignment = VerticalAlignment.Bottom;
+        Grid.SetColumn(total, 2); g.Children.Add(total);
+        return new Border { BorderBrush = Line, BorderThickness = new Thickness(1, 1, 1, 1), Background = Shade, CornerRadius = new CornerRadius(0, 0, 5, 5), Child = g };
+    }
+
+    /// <summary>"Terms &amp; Conditions" strip and ■ bullets (one line of the notes = one bullet).</summary>
+    private static FrameworkElement Terms(string notes)
+    {
+        var sp = new StackPanel { Margin = new Thickness(0, 18, 0, 0) };
+        var head = new Border
+        {
+            CornerRadius = new CornerRadius(4), Padding = new Thickness(12, 4, 8, 4), Margin = new Thickness(0, 0, 0, 6),
+            Background = new LinearGradientBrush(Color.FromRgb(0xE2, 0xE7, 0xEF), Color.FromArgb(0x00, 0xE2, 0xE7, 0xEF), 0),
+            Child = Text("Terms & Conditions", 13.5, FontWeights.Bold, Navy, new Thickness(0)),
+        };
+        sp.Children.Add(head);
+        foreach (var raw in notes.Replace("\r", "").Split('\n'))
+        {
+            var t = raw.Trim().TrimStart('-', '•', '*', '■', '▪').Trim();
+            if (t.Length == 0) continue;
+            var line = new DockPanel { Margin = new Thickness(12, 1, 0, 1) };
+            var bullet = new Border { Width = 5, Height = 5, Background = Ink, Margin = new Thickness(0, 7, 14, 0), VerticalAlignment = VerticalAlignment.Top };
+            DockPanel.SetDock(bullet, Dock.Left);
+            line.Children.Add(bullet);
+            line.Children.Add(Text(t, 11.5, FontWeights.Normal, Ink, new Thickness(0)));
+            sp.Children.Add(line);
+        }
         return sp;
     }
+
+    /// <summary>"Waiting for a favorable reply... Regards," + name (title) (phone) on the left, the account details box on the right.</summary>
+    private static FrameworkElement Closing(QuotationRow q, FrameworkElement? account)
+    {
+        var g = new Grid { Margin = new Thickness(0, 22, 0, 0) };
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var left = new StackPanel();
+        var closing = (q.Closing.Trim().Length > 0 ? q.Closing : QuotationRow.DefaultClosing).Replace("\r", "").Trim();
+        left.Children.Add(Text(closing, 12, FontWeights.Normal, Ink, new Thickness(0)));
+        var name = q.SignName.Trim().Length > 0 ? q.SignName.Trim() : (q.CreatedByName.Length > 0 ? q.CreatedByName : AppSession.UserName);
+        left.Children.Add(Text(name, 12.5, FontWeights.Bold, Ink, new Thickness(0, 34, 0, 0)));
+        if (q.SignTitle.Trim().Length > 0) left.Children.Add(Text("(" + q.SignTitle.Trim().Trim('(', ')') + ")", 11.5, FontWeights.Normal, Ink, new Thickness(0, 1, 0, 0)));
+        if (q.SignPhone.Trim().Length > 0) left.Children.Add(Text("(" + q.SignPhone.Trim().Trim('(', ')') + ")", 11.5, FontWeights.Normal, Ink, new Thickness(0, 1, 0, 0)));
+        g.Children.Add(left);
+        if (account != null) { Grid.SetColumn(account, 1); account.VerticalAlignment = VerticalAlignment.Top; account.Margin = new Thickness(16, 0, 0, 0); g.Children.Add(account); }
+        return g;
+    }
+
+    /// <summary>Account Details: navy title, then the letterhead's payment text with "Key:" in bold.</summary>
+    private static FrameworkElement AccountBox(LetterheadDef lh)
+    {
+        var body = new StackPanel { Margin = new Thickness(12, 7, 14, 9) };
+        foreach (var raw in lh.Payment.Replace("\r", "").Split('\n'))
+        {
+            var t = raw.Trim();
+            if (t.Length == 0) continue;
+            var tb = new TextBlock { FontFamily = Sans, FontSize = 11.5, Foreground = Ink, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 1) };
+            int c = t.IndexOf(':');
+            if (c > 0 && c < 24) { tb.Inlines.Add(new System.Windows.Documents.Run(t[..(c + 1)]) { FontWeight = FontWeights.Bold }); tb.Inlines.Add(new System.Windows.Documents.Run(t[(c + 1)..])); }
+            else tb.Text = t;
+            body.Children.Add(tb);
+        }
+        var sp = new StackPanel();
+        sp.Children.Add(new Border { Background = Navy, CornerRadius = new CornerRadius(5, 5, 0, 0), Padding = new Thickness(12, 5, 12, 5),
+                                     Child = Text("Account Details:", 12.5, FontWeights.SemiBold, Brushes.White, new Thickness(0), TextAlignment.Left, Sans) });
+        sp.Children.Add(body);
+        return new Border { BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Background = Brushes.White, MinWidth = 230, MaxWidth = 300, Child = sp };
+    }
+
+    private static string Money0(decimal v) => v == Math.Round(v) ? v.ToString("#,##0", Inv) : v.ToString("#,##0.00", Inv);
+    private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
     // ------------------------------------------------------------------ helpers
-    private static TextBlock Text(string s, double size, FontWeight weight, Brush fg, Thickness margin, TextAlignment align = TextAlignment.Left) => new()
+    private static TextBlock Text(string s, double size, FontWeight weight, Brush fg, Thickness margin, TextAlignment align = TextAlignment.Left, FontFamily? family = null) => new()
     {
-        Text = s, FontFamily = Font, FontSize = size, FontWeight = weight, Foreground = fg, Margin = margin, TextAlignment = align, TextWrapping = TextWrapping.Wrap,
+        Text = s, FontFamily = family ?? Font, FontSize = size, FontWeight = weight, Foreground = fg, Margin = margin, TextAlignment = align, TextWrapping = TextWrapping.Wrap,
     };
 
     private static double Measure(FrameworkElement el, double width)

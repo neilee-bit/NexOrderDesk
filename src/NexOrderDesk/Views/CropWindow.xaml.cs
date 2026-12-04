@@ -34,6 +34,7 @@ public partial class CropWindow : Window
     private CropWindow(ImageSource img, Rect crop)
     {
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         _img = img;
         _w = Math.Max(1, img.Width); _h = Math.Max(1, img.Height);
         if (img is BitmapSource b) { _pxW = b.PixelWidth; _pxH = b.PixelHeight; } else { _pxW = _w; _pxH = _h; }

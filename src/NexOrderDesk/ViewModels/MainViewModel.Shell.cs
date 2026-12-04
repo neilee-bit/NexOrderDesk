@@ -1,0 +1,302 @@
+using System.Collections.ObjectModel;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using NexOrderDesk.Cloud;
+using NexOrderDesk.Core;
+using NexOrderDesk.Services;
+namespace NexOrderDesk.ViewModels;
+
+/// <summary>One line of the notification list (the bell).</summary>
+public sealed record NoticeItem(string Title, string Text, Brush Accent, DateTime At)
+{
+    public string TimeText => At.Date == DateTime.Today ? At.ToString("HH:mm") : At.ToString("dd MMM HH:mm");
+}
+
+/// <summary>A search result in the top bar.</summary>
+public sealed record SearchHit(string Kind, string Title, string Sub, string Glyph, object Target);
+
+/// <summary>
+/// v0.6 shell: side bar (collapsible), the new sections, day / night mode, the connection ring around the profile picture,
+/// the bell (recent notifications), the search box and the 12-hour sign-in rule.
+/// </summary>
+public partial class MainViewModel
+{
+    private bool _sideCollapsed = UiPrefs.Instance.SideCollapsed, _searchOpen, _noticesOpen;
+    private string _conn = "offline", _search = "";
+    private int _unseenNotices;
+    private DispatcherTimer? _topSearchTimer, _sessionTimer;
+    private ICommand? _toggleSideCmd, _themeCmd, _openHitCmd, _noticesCmd;
+
+    /// <summary>The sync details (shown in the profile, not in the bar any more).</summary>
+    public static string ConnectionText { get; private set; } = "";
+
+    // ------------------------------------------------------------------ side bar
+    public bool IsSideCollapsed
+    {
+        get => _sideCollapsed;
+        set { if (Set(ref _sideCollapsed, value)) { UiPrefs.Instance.SideCollapsed = value; UiPrefs.Instance.Save(); } }
+    }
+    public ICommand ToggleSideCommand => _toggleSideCmd ??= new RelayCommand(_ => IsSideCollapsed = !IsSideCollapsed);
+
+    // ------------------------------------------------------------------ day / night
+    public bool IsNight
+    {
+        get => ShellTheme.IsDark;
+        set { ShellTheme.Apply(value); UiPrefs.Instance.NightMode = value; UiPrefs.Instance.Save(); OnPropertyChanged(); OnPropertyChanged(nameof(ThemeGlyph)); }
+    }
+    public string ThemeGlyph => ShellTheme.IsDark ? "" : "";     // sun in the night mode, moon in the day mode
+    public ICommand ToggleThemeCommand => _themeCmd ??= new RelayCommand(_ => IsNight = !IsNight);
+
+    // ------------------------------------------------------------------ new sections
+    public bool CanSeeReports => AppSession.User is { Active: true } u && (u.IsAdmin || u.Department == "owner" || u.CanFinanceCheck);
+    public bool CanSeeTasks => AppSession.User is { Active: true };
+    public bool CanSeeCalendar => AppSession.User is { Active: true } u && (u.IsAdmin || u.SeesProgress || u.SeesSheets || u.Department == "owner");
+    public bool CanSeeProducts => CanSeeQuotes || CanSeeReports;
+    public bool CanSeeCustomers => CanUseCustomers || CanSeeReports;
+    public bool IsOwner => AppSession.User?.Department == "owner";
+
+    public bool IsCustomersSection { get => _section == AppSection.Customers; set { if (value) Section = AppSection.Customers; else OnPropertyChanged(); } }
+    public bool IsReportsSection { get => _section == AppSection.Reports; set { if (value) Section = AppSection.Reports; else OnPropertyChanged(); } }
+    public bool IsTasksSection { get => _section == AppSection.Tasks; set { if (value) Section = AppSection.Tasks; else OnPropertyChanged(); } }
+    public bool IsCalendarSection { get => _section == AppSection.Calendar; set { if (value) Section = AppSection.Calendar; else OnPropertyChanged(); } }
+    public bool IsProductsSection { get => _section == AppSection.Products; set { if (value) Section = AppSection.Products; else OnPropertyChanged(); } }
+
+    public ReportsViewModel Reports { get; } = new();
+    public TasksViewModel Tasks { get; } = new();
+    public CalendarViewModel Calendar { get; } = new();
+    public CustomersViewModel CustomersPage { get; } = new();
+    public ProductsViewModel Products { get; } = new();
+
+    /// <summary>Connects the v0.6 parts (called once from the constructor).</summary>
+    private void WireV06()
+    {
+        Calendar.Orders = () => CanSeeProgress ? Progress.AllRows : Mine.Select(m => m.Row);
+        Calendar.TaskRows = () => Tasks.All.Select(t => t.Row);
+        Calendar.DayOpened = day => Views.CalendarDayWindow.Show(this, day);
+        Tasks.NewForMe += t => Toast(t.Important ? "Important task" : "New task", $"{t.CreatedByName}: {t.Title}" + (t.OrderNumber.Length > 0 ? $" (#{t.OrderNumber})" : ""),
+                                     t.Important ? StatusBrushes.Red : StatusBrushes.Amber);
+        Reports.OpenOrder = (id, number) => _ = ViewOrderByIdAsync(id);
+        Reports.OpenCustomer = name => { Section = AppSection.Customers; CustomersPage.Select(name); };
+        CustomersPage.OpenOrder = r => _ = ViewOrderAsync(r);
+        Progress.Updated += () =>
+        {
+            Calendar.Rebuild();
+            OnPropertyChanged(nameof(ActiveOrders)); OnPropertyChanged(nameof(DeliveringToday)); OnPropertyChanged(nameof(DeliveringTodayCount));
+        };
+        ShellTheme.Changed += () => { OnPropertyChanged(nameof(IsNight)); OnPropertyChanged(nameof(ThemeGlyph)); };
+    }
+
+    /// <summary>The Home "Active orders" rows: the most urgent orders in production.</summary>
+    public IEnumerable<ProgressItem> ActiveOrders =>
+        Progress.AllRows.Where(r => !r.IsCompleted).Select(r => new ProgressItem(r, AppSession.User, DateTime.Today))
+            .OrderBy(i => i.Health == OrderHealth.Delayed ? 0 : 1).ThenBy(i => i.Row.DeliveryDate ?? DateTime.MaxValue).Take(8);
+
+    /// <summary>Orders to deliver today (Home, right panel).</summary>
+    public List<ProgressItem> DeliveringToday => Calendar.OrdersOn(DateTime.Today);
+    public int DeliveringTodayCount => DeliveringToday.Count;
+
+    /// <summary>Called by the Section setter: what each new section loads when it opens.</summary>
+    private void OnSectionShown(AppSection s)
+    {
+        foreach (var n in new[] { nameof(IsCustomersSection), nameof(IsReportsSection), nameof(IsTasksSection), nameof(IsCalendarSection), nameof(IsProductsSection), nameof(SectionTitle) })
+            OnPropertyChanged(n);
+        switch (s)
+        {
+            case AppSection.Reports: _ = Reports.LoadAsync(); break;
+            case AppSection.Tasks: _ = Tasks.LoadAsync(); break;
+            case AppSection.Calendar: _ = Calendar.LoadAsync(); break;
+            case AppSection.Customers: _ = CustomersPage.LoadAsync(); break;
+            case AppSection.Products: _ = Products.LoadAsync(); break;
+        }
+    }
+
+    private AppSection CheckSection(AppSection value) => value switch
+    {
+        AppSection.Reports when !CanSeeReports => AppSection.Home,
+        AppSection.Customers when !CanSeeCustomers => AppSection.Home,
+        AppSection.Calendar when !CanSeeCalendar => AppSection.Home,
+        AppSection.Products when !CanSeeProducts => AppSection.Home,
+        _ => value,
+    };
+
+    public string SectionTitle => _section switch
+    {
+        AppSection.Home => "Home", AppSection.Sheets => "Orders", AppSection.Progress => "Active orders", AppSection.Quotes => "Quotations",
+        AppSection.Payments => "Payments", AppSection.Finance => "Finance check", AppSection.Customers => "Customers", AppSection.Reports => "Reports",
+        AppSection.Tasks => "Tasks", AppSection.Calendar => "Calendar", AppSection.Products => "Products", _ => "",
+    };
+
+    // ------------------------------------------------------------------ connection ring around the profile picture
+    /// <summary>"online" (green), "server" (purple: online, company server offline), "waiting" (yellow: files not on the server yet), "offline" (red).</summary>
+    public string ConnState { get => _conn; private set { if (Set(ref _conn, value)) { OnPropertyChanged(nameof(RingBrush)); OnPropertyChanged(nameof(ConnTip)); } } }
+    public Brush RingBrush => _conn switch
+    {
+        "online" => Frozen("#3FB950"), "server" => Frozen("#A371F7"), "waiting" => Frozen("#F5B841"), _ => Frozen("#F85149"),
+    };
+    public string ConnTip => _conn switch
+    {
+        "online" => "Online - everything is synced",
+        "server" => "Online - the company server is not reachable (files wait on this PC)",
+        "waiting" => "Online - files are waiting to go to the company server",
+        _ => "Offline - working on this PC only",
+    } + (ConnectionText.Length > 0 ? "\n" + ConnectionText : "");
+
+    private static Brush Frozen(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); return b; }
+
+    /// <summary>After every sync: the ring colour and the details for the profile.</summary>
+    private void UpdateConnection(bool online)
+    {
+        ConnectionText = SyncText;
+        if (!online || !AppSession.IsOnline) { ConnState = "offline"; return; }
+        if (FileStore.ServerOnline == false) ConnState = "server";
+        else if (FileStore.OutboxCount > 0) ConnState = "waiting";
+        else ConnState = "online";
+        OnPropertyChanged(nameof(ConnTip));
+    }
+
+    // ------------------------------------------------------------------ bell: recent notifications
+    public ObservableCollection<NoticeItem> Notices { get; } = new();
+    public int UnseenNotices { get => _unseenNotices; private set { if (Set(ref _unseenNotices, value)) OnPropertyChanged(nameof(HasUnseenNotices)); } }
+    public bool HasUnseenNotices => _unseenNotices > 0;
+    public bool HasNotices => Notices.Count > 0;
+    public bool NoticesOpen { get => _noticesOpen; set { if (Set(ref _noticesOpen, value) && value) UnseenNotices = 0; } }
+    public ICommand ToggleNoticesCommand => _noticesCmd ??= new RelayCommand(_ => NoticesOpen = !NoticesOpen);
+
+    private void Remember(string title, string text, Brush accent)
+    {
+        Notices.Insert(0, new NoticeItem(title, text, accent, DateTime.Now));
+        while (Notices.Count > 40) Notices.RemoveAt(Notices.Count - 1);
+        if (!_noticesOpen) UnseenNotices++;
+        OnPropertyChanged(nameof(HasNotices));
+    }
+
+    // ------------------------------------------------------------------ search (orders, quotations, customers, tasks)
+    public ObservableCollection<SearchHit> SearchHits { get; } = new();
+    public bool SearchOpen { get => _searchOpen; set => Set(ref _searchOpen, value); }
+    public string SearchText
+    {
+        get => _search;
+        set
+        {
+            if (!Set(ref _search, value ?? "")) return;
+            _topSearchTimer ??= NewTimer(TimeSpan.FromMilliseconds(320), async () => await SearchAsync());
+            _topSearchTimer.Stop(); _topSearchTimer.Start();
+        }
+    }
+
+    private static DispatcherTimer NewTimer(TimeSpan every, Func<Task> run)
+    {
+        var t = new DispatcherTimer { Interval = every };
+        t.Tick += async (_, _) => { t.Stop(); await run(); };
+        return t;
+    }
+
+    private async Task SearchAsync()
+    {
+        var text = _search.Trim();
+        SearchHits.Clear();
+        if (text.Length < 2) { SearchOpen = false; return; }
+        if (AppSession.IsOnline)
+        {
+            try
+            {
+                foreach (var r in await PromoApi.Instance.SearchOrdersAsync(text, 8))
+                    SearchHits.Add(new SearchHit("Order", $"#{r.OrderNumber}  {r.OrderName}".Trim(), $"{r.Customer} · {StatusName(r)}", "", r));
+                if (CanSeeQuotes)
+                    foreach (var q in (await PromoApi.Instance.QuotationsAsync(text, 4)))
+                        SearchHits.Add(new SearchHit("Quotation", $"{q.QuoteNo}  {q.Customer}", q.Title, "", q));
+            }
+            catch (CloudException) { }
+        }
+        foreach (var c in CustomerStore.All.Where(c => c.Name.Contains(text, StringComparison.OrdinalIgnoreCase) || c.Phone.Contains(text)).Take(4))
+            SearchHits.Add(new SearchHit("Customer", c.Name, c.Phone, "", c));
+        foreach (var t in Tasks.All.Where(t => t.Row.Title.Contains(text, StringComparison.OrdinalIgnoreCase)).Take(3))
+            SearchHits.Add(new SearchHit("Task", t.Row.Title, t.Row.ToText, "", t));
+        SearchOpen = SearchHits.Count > 0 || text.Length >= 2;
+    }
+
+    private static string StatusName(OrderRow r) => r.Status switch
+    {
+        "approved" => r.ProductionStatus == "completed" ? "Completed" : "In production",
+        "submitted" => r.FinanceStatus == "pending" ? "At Finance" : "Waiting for the Order Clerk",
+        "declined" => "Declined", "draft" => "Draft", _ => r.Status,
+    };
+
+    public ICommand OpenHitCommand => _openHitCmd ??= new RelayCommand(async p =>
+    {
+        SearchOpen = false;
+        switch ((p as SearchHit)?.Target)
+        {
+            case OrderRow r: await ViewOrderAsync(r); break;
+            case QuotationRow q: Section = AppSection.Quotes; await Quotes.OpenAsync(q.Id); break;
+            case CustomerRow c: Section = AppSection.Customers; CustomersPage.Select(c.Name); break;
+            case TaskItem: Section = AppSection.Tasks; break;
+        }
+    });
+
+    // ------------------------------------------------------------------ v0.6 "View" opens the order in PromoSys (not the PDF)
+    /// <summary>
+    /// Shows an order as the software sheet (read-only): people with Order Sheets get it as a tab, everyone else in a sheet
+    /// window. The PDF stays the backup / history copy (Open PDF).
+    /// </summary>
+    public async Task ViewOrderAsync(OrderRow row)
+    {
+        if (row.Id.Length == 0) return;
+        if (!_opening.Add(row.Id)) return;
+        System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.AppStarting;
+        try
+        {
+            if (CanSeeSheets)
+            {
+                Section = AppSection.Sheets; ShowApproved = false;
+                if (SelectExisting(row.Id)) return;
+                var mode = _marketingLayout ? SheetMode.Marketing : SheetMode.ClerkReview;
+                var o = await LoadOrderAsync(row.Id, mode);
+                if (o == null) return;
+                if (SelectExisting(row.Id)) { o.Detach(); return; }
+                if (!(mode == SheetMode.Marketing && row.Status is "draft" or "declined")) o.SetEditable(false);
+                Tabs.Add(o); SelectedTab = o;
+            }
+            else
+            {
+                var o = await LoadOrderAsync(row.Id, SheetMode.ClerkReview);
+                if (o == null) return;
+                o.SetEditable(false);
+                Views.OrderSheetWindow.Show(o, row);
+            }
+        }
+        catch (CloudException ex)
+        {
+            // the sheet cannot be loaded (very old order / server unreachable): the PDF copy is the fallback
+            if (row.PdfPath is { Length: > 0 }) Views.OrderViewWindow.Show(row);
+            else System.Windows.MessageBox.Show(System.Windows.Application.Current.MainWindow, ex.Message, AppInfo.ProductName);
+        }
+        finally { _opening.Remove(row.Id); System.Windows.Input.Mouse.OverrideCursor = null; }
+    }
+
+    /// <summary>Opens an order known only by its id (reports, customers, tasks).</summary>
+    public async Task ViewOrderByIdAsync(string id)
+    {
+        try { if (await PromoApi.Instance.OrderAsync(id) is { } r) await ViewOrderAsync(r); }
+        catch (CloudException ex) { Toast("Order", ex.Message, StatusBrushes.Amber); }
+    }
+
+    // ------------------------------------------------------------------ 12-hour sign-in rule
+    private void StartSessionWatch()
+    {
+        if (AppSession.User is not { } me || LoginStore.MayStaySignedIn(me)) return;
+        _sessionTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        _sessionTimer.Tick += (_, _) =>
+        {
+            if (AppSession.User is { } u && LoginStore.SessionExpired(u))
+            {
+                _sessionTimer.Stop();
+                SessionEnded?.Invoke(this, "You were signed out after 12 hours. Sign in again with your access code.");
+            }
+        };
+        _sessionTimer.Start();
+        if (LoginStore.SessionExpired(me))
+            Dispatcher.CurrentDispatcher.BeginInvoke(() => SessionEnded?.Invoke(this, "You were signed out after 12 hours. Sign in again with your access code."));
+    }
+}

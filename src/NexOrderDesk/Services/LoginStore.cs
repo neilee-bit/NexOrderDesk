@@ -24,6 +24,26 @@ public static class LoginStore
 
     public static bool HasSaved => Load() != null;
 
+    /// <summary>v0.6: "Keep me signed in" is for the Admin and the Owners (the owner key); others are signed out after 12 hours.</summary>
+    public static bool MayStaySignedIn(Profile p) => p.IsAdmin || p.Department == "owner";
+    public static readonly TimeSpan WorkSession = TimeSpan.FromHours(12);
+
+    /// <summary>A sign-in with the access code: starts the 12-hour session.</summary>
+    public static void StartSession(Profile p)
+    {
+        var u = UiPrefs.Instance;
+        u.SignedInAt = DateTimeOffset.UtcNow; u.SignedInUser = p.Id; u.Save();
+    }
+
+    /// <summary>True when the 12 hours of this person's session are over (never for the Admin / Owners).</summary>
+    public static bool SessionExpired(Profile p)
+    {
+        if (MayStaySignedIn(p)) return false;
+        var u = UiPrefs.Instance;
+        if (u.SignedInUser != p.Id || u.SignedInAt == null) { StartSession(p); return false; }
+        return DateTimeOffset.UtcNow - u.SignedInAt.Value > WorkSession;
+    }
+
     public static void Remember(bool on)
     {
         _remember = on;
@@ -64,6 +84,8 @@ public static class LoginStore
         {
             _remember = true;
             var me = await PromoApi.Instance.ResumeAsync(saved.Value.Token);
+            // v0.6: only the Admin and the Owners stay signed in; everyone else signs in with the code every 12 hours
+            if (me != null && !MayStaySignedIn(me)) { Forget(); return null; }
             return me;
         }
         catch (CloudException ex) when (!ex.IsOffline) { Forget(); return null; }

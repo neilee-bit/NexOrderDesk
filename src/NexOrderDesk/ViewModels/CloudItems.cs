@@ -121,6 +121,8 @@ public sealed class CloudOrderItem : ObservableObject
         _ => StatusBrushes.Grey
     };
     public bool IsDeclined => Row.Status == "declined";
+    /// <summary>v0.6: approved orders can be copied as "Additional quantity".</summary>
+    public bool IsApproved => Row.Status == "approved";
     public string DeclineReason => Row.DeclineReason;
     public string ApprovedText => IsArchiveOnly ? (Row.ApprovedAt != null ? "Order date " + TimeText.Full(Row.ApprovedAt) : "") :
         Row.Status switch

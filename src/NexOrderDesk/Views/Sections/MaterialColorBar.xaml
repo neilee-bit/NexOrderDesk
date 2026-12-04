@@ -34,6 +34,10 @@
                 <DataTrigger Binding="{Binding DataContext.ProminentColor, RelativeSource={RelativeSource AncestorType=s:MaterialColorBar}}" Value="True">
                   <Setter Property="Height" Value="34"/><Setter Property="CornerRadius" Value="17"/>
                 </DataTrigger>
+                <!-- v0.6: Marketing sheets - the material is the key spec: taller row, highlighted -->
+                <DataTrigger Binding="{Binding DataContext.IsMarketingSheet, RelativeSource={RelativeSource AncestorType=s:MaterialColorBar}}" Value="True">
+                  <Setter Property="Height" Value="36"/><Setter Property="CornerRadius" Value="18"/><Setter Property="Background" Value="#FFF8D6"/>
+                </DataTrigger>
               </Style.Triggers>
             </Style>
           </Border.Style>
@@ -63,6 +67,10 @@
                     <!-- flags (2.9.1): the flag material is the key spec - bigger, bolder name -->
                     <DataTrigger Binding="{Binding DataContext.IsFlags, RelativeSource={RelativeSource AncestorType=s:MaterialColorBar}}" Value="True">
                       <Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="ExtraBold"/>
+                    </DataTrigger>
+                    <!-- v0.6: Marketing sheets - bigger, bolder material names -->
+                    <DataTrigger Binding="{Binding DataContext.IsMarketingSheet, RelativeSource={RelativeSource AncestorType=s:MaterialColorBar}}" Value="True">
+                      <Setter Property="FontSize" Value="15.5"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="Foreground" Value="#111111"/>
                     </DataTrigger>
                   </Style.Triggers>
                 </Style>

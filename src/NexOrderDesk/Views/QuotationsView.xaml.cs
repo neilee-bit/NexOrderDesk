@@ -52,7 +52,7 @@ public partial class QuotationsView : UserControl
         foreach (var p in _pages)
         {
             // the page element itself is kept for export: the preview shows a picture of it
-            var bmp = QuoteRenderer.Render(p, 110);
+            var bmp = QuoteRenderer.Render(p, 140);
             Pages.Children.Add(new Border
             {
                 Background = Brushes.White, Margin = new Thickness(0, 0, 0, 12), Effect = (System.Windows.Media.Effects.Effect)FindResource("SoftShadow"),
@@ -120,6 +120,28 @@ public partial class QuotationsView : UserControl
             _vm.Status = "✔  Page 1 copied as a picture - paste it in WhatsApp or e-mail.";
         }
         catch (Exception ex) { _vm.Status = "The clipboard is busy - try again. " + ex.Message; }
+    }
+
+    /// <summary>v0.6: the pages large (in the PromoSys viewer).</summary>
+    private void OnFullSize(object sender, RoutedEventArgs e)
+    {
+        if (_vm == null || _pages.Count == 0) return;
+        try
+        {
+            Mouse.OverrideCursor = Cursors.Wait;
+            var dir = Path.Combine(Path.GetTempPath(), "PromoSys", "quote-preview");
+            Directory.CreateDirectory(dir);
+            foreach (var old in Directory.GetFiles(dir, "*.png")) { try { File.Delete(old); } catch { } }
+            var files = QuoteRenderer.WritePng(Path.Combine(dir, $"{_vm.FileBaseName}-{DateTime.Now:HHmmss}.png"), _pages, 170);
+            Mouse.OverrideCursor = null;
+            FileViewerWindow.OpenMany(files.Select(f => ViewerFile.Local(f)).ToList());
+        }
+        catch (Exception ex) { Mouse.OverrideCursor = null; _vm.Status = "The preview could not be opened: " + ex.Message; }
+    }
+
+    private void OnPagesClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2) OnFullSize(sender, e);
     }
 
     private void OnChatKey(object sender, KeyEventArgs e)

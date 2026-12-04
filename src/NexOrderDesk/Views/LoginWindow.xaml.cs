@@ -17,6 +17,7 @@ public partial class LoginWindow : Window
     public LoginWindow(string? message = null)
     {
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         if (!string.IsNullOrEmpty(message)) ShowError(message);
         OfflineButton.Visibility = LastUser.Read()?.Clerk == true || !CloudConfig.IsConfigured ? Visibility.Visible : Visibility.Collapsed;
         if (!CloudConfig.IsConfigured) ShowError("This build has no server address, so only offline work is possible.");
@@ -74,7 +75,8 @@ public partial class LoginWindow : Window
         {
             var me = await PromoApi.Instance.SignInAsync(code);
             AppSession.SignedIn(me);
-            Services.LoginStore.Remember(RememberBox.IsChecked == true);
+            Services.LoginStore.Remember(RememberBox.IsChecked == true && Services.LoginStore.MayStaySignedIn(me));
+            Services.LoginStore.StartSession(me);
             LastUser.Write(me);
             Accepted = true;
             Close();

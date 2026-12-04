@@ -67,6 +67,7 @@ public partial class PaymentsWindow : Window
     private PaymentsWindow(string orderId, string title, OrderViewModel? order)
     {
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         _orderId = orderId; _order = order;
         OrderTitle.Text = title;
         DateBox.SelectedDate = DateTime.Today;

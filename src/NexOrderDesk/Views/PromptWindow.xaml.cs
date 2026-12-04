@@ -8,6 +8,7 @@ public partial class PromptWindow : Window
     private PromptWindow(Window? owner, string title, string message)
     {
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         if (owner != null && owner.IsVisible) Owner = owner; else WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Title = AppInfo.ProductName;
         TitleText.Text = title;

@@ -16,6 +16,13 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // v0.6: own thin frame - minimise / maximise (Windows 11 snap layouts) / close in the caption
+        CaptionButtons.Children.Add(WindowFrame.CaptionButton("\uE921", "Minimise", () => WindowState = WindowState.Minimized, false));
+        var max = WindowFrame.CaptionButton("\uE922", "Maximise", () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized, false);
+        StateChanged += (_, _) => ((TextBlock)max.Content).Text = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+        CaptionButtons.Children.Add(max);
+        CaptionButtons.Children.Add(WindowFrame.CaptionButton("\uE8BB", "Close", Close, true));
+        WindowFrame.AttachCustom(this, max);
         _vm = new MainViewModel();
         DataContext = _vm;
         _vm.SessionEnded += (_, msg) => Dispatcher.BeginInvoke(new Action(() => SignOut(msg, ask: false)));
@@ -51,19 +58,31 @@ public partial class MainWindow : Window
     private void OnCheckUpdates(object sender, RoutedEventArgs e) => UpdateWindow.Open();
 
     // ---------------------------------------------------------------- account
+    private static void Uncheck(object sender) { if (sender is RadioButton r) r.IsChecked = false; }
+
+    /// <summary>Enter opens the first search result, Esc closes the list.</summary>
+    private void OnSearchKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) { _vm.SearchOpen = false; _vm.SearchText = ""; e.Handled = true; }
+        else if (e.Key == Key.Enter && _vm.SearchHits.FirstOrDefault() is { } hit) { _vm.OpenHitCommand.Execute(hit); e.Handled = true; }
+        else if (e.Key == Key.Down && _vm.SearchHits.Count > 0) _vm.SearchOpen = true;
+    }
+
     private void OnAdmin(object sender, RoutedEventArgs e)
     {
+        Uncheck(sender);
         if (AppSession.IsAdmin) new AdminWindow { Owner = this }.ShowDialog();
         else if (AppSession.User?.CanManageUsers == true) new AdminWindow(leaderMode: true) { Owner = this }.ShowDialog();
         else return;
         _ = _vm.RefreshAsync();
     }
 
-    private void OnSignOut(object sender, RoutedEventArgs e) => SignOut(null, ask: true);
+    private void OnSignOut(object sender, RoutedEventArgs e) { Uncheck(sender); SignOut(null, ask: true); }
 
     /// <summary>v0.3: profile (picture, access, keep me signed in).</summary>
     private void OnProfile(object sender, RoutedEventArgs e)
     {
+        Uncheck(sender);
         if (!AppSession.IsOnline) { MessageBox.Show(this, "Working offline - sign in to see your profile.", AppInfo.ProductName); return; }
         var w = new ProfileWindow(_vm.DepartmentName, _vm.AvatarChanged) { Owner = this };
         w.ShowDialog();
@@ -100,6 +119,8 @@ public partial class MainWindow : Window
     //  - otherwise a picture goes to the selected image card (or the first empty one) on the front side
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // Ctrl+K / Ctrl+F (outside the order sheets): search
+        if ((e.Key == Key.K || (e.Key == Key.F && !_vm.IsSheetsSection)) && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; return; }
         if (!_vm.IsSheetsSection) return;                       // keys belong to the order sheets only
         var tab = _vm.SelectedTab;
         bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;

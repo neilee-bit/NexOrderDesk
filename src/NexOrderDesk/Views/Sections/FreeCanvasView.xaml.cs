@@ -78,6 +78,51 @@ public partial class FreeCanvasView : UserControl
         Surface.SizeChanged += (_, e) => { if (e.HeightChanged || e.WidthChanged) KeepInside(); };
         Unloaded += (_, _) => { lock (All) All.RemoveAll(w => !w.TryGetTarget(out var v) || v == this); if (_lastActive == this) _lastActive = null; };
         ApplyMode();
+        BuildContextMenu();
+    }
+
+    /// <summary>v0.6: right-click → Paste picture (clipboard), add a text box, import pictures. Editing only.</summary>
+    private void BuildContextMenu()
+    {
+        var menu = new ContextMenu();
+        var paste = new MenuItem { Header = "Paste picture", InputGestureText = "Ctrl+V", Icon = Glyph("\uE77F") };
+        paste.Click += (_, _) => { SetActive(); if (!Paste()) Toast("Nothing to paste - copy a picture first."); };
+        var copy = new MenuItem { Header = "Copy", InputGestureText = "Ctrl+C", Icon = Glyph("\uE8C8") };
+        copy.Click += (_, _) => CopySelected();
+        var text = new MenuItem { Header = "Add text box", Icon = Glyph("\uE8D2") };
+        text.Click += (_, _) => { SetActive(); AddText(""); };
+        var browse = new MenuItem { Header = "Import pictures…", Icon = Glyph("\uE8B9") };
+        browse.Click += (_, _) => { SetActive(); Browse(); };
+        var del = new MenuItem { Header = "Delete", InputGestureText = "Del", Icon = Glyph("\uE74D") };
+        del.Click += (_, _) => { if (_selected != null) Doc?.Items.Remove(_selected); };
+        menu.Items.Add(paste); menu.Items.Add(copy); menu.Items.Add(new Separator()); menu.Items.Add(text); menu.Items.Add(browse);
+        menu.Items.Add(new Separator()); menu.Items.Add(del);
+        menu.Opened += (_, _) =>
+        {
+            bool hasPic = false, hasText = false;
+            try { hasPic = ImageLoader.ClipboardHasImage() || (_copiedImage != null && Clipboard.ContainsData(CopyFormat)); hasText = Clipboard.ContainsText(); }
+            catch { /* clipboard busy */ }
+            paste.IsEnabled = hasPic || (!Compact && hasText);
+            paste.Header = hasPic || Compact ? "Paste picture" : "Paste text";
+            copy.IsEnabled = del.IsEnabled = _selected != null;
+            text.Visibility = Compact ? Visibility.Collapsed : Visibility.Visible;
+        };
+        ContextMenu = menu;
+        ContextMenuOpening += (_, e) =>
+        {
+            if (!IsEditable || e.OriginalSource is TextBox) { e.Handled = true; return; }     // text boxes keep their own menu
+            SetActive();
+        };
+    }
+
+    private static TextBlock Glyph(string g) => new() { Text = g, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 13 };
+
+    private void Toast(string text)
+    {
+        var tip = new ToolTip { Content = text, Placement = PlacementMode.Mouse, IsOpen = true, StaysOpen = false };
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
+        t.Tick += (_, _) => { t.Stop(); tip.IsOpen = false; };
+        t.Start();
     }
 
     /// <summary>The workspace Ctrl+V should go to: the last one used, if it is on screen and editable, else any visible one.</summary>

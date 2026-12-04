@@ -1,14 +1,14 @@
 <Window x:Class="NexOrderDesk.Views.UpdateWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:h="clr-namespace:NexOrderDesk.Core"
         Title="Software update" Width="560" Height="560" MinWidth="480" MinHeight="420" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip"
-        WindowStartupLocation="CenterOwner" Background="#F4F5F7" FontFamily="Segoe UI" UseLayoutRounding="True">
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource ShellBg}" FontFamily="Segoe UI" UseLayoutRounding="True">
   <Window.Resources>
     <Style x:Key="DlgButton" TargetType="Button">
       <Setter Property="Height" Value="32"/><Setter Property="Padding" Value="14,0"/><Setter Property="FontSize" Value="12.5"/>
-      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="#1E1E1E"/><Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Background" Value="White"/><Setter Property="Margin" Value="6,0,0,0"/>
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{DynamicResource ShellText}"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Background" Value="{DynamicResource ShellCard}"/><Setter Property="Margin" Value="6,0,0,0"/>
       <Setter Property="Template"><Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Bd" CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="#D9DCE1" BorderThickness="1" Padding="{TemplateBinding Padding}">
+          <Border x:Name="Bd" CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
@@ -21,10 +21,10 @@
       <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
       <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
     </Style>
-    <Style x:Key="Key" TargetType="TextBlock"><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="#6B7280"/><Setter Property="Margin" Value="0,3,14,3"/></Style>
+    <Style x:Key="Key" TargetType="TextBlock"><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/><Setter Property="Margin" Value="0,3,14,3"/></Style>
     <Style x:Key="Val" TargetType="TextBlock"><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Margin" Value="0,3"/></Style>
     <Style x:Key="Big" TargetType="TextBlock"><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
-    <Style x:Key="Body" TargetType="TextBlock"><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Foreground" Value="#374151"/><Setter Property="LineHeight" Value="18"/></Style>
+    <Style x:Key="Body" TargetType="TextBlock"><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Foreground" Value="{DynamicResource ShellText}"/><Setter Property="LineHeight" Value="18"/></Style>
   </Window.Resources>
 
   <Grid>
@@ -61,14 +61,14 @@
           <TextBlock Style="{StaticResource Key}" Text="Installed version"/>
           <TextBlock Grid.Column="1" Style="{StaticResource Val}" x:Name="CurrentText"/>
           <TextBlock Grid.Row="1" Style="{StaticResource Key}" Text="New version"/>
-          <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Val}" x:Name="NewText" Foreground="#0F7B3F"/>
+          <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Val}" x:Name="NewText" Foreground="{DynamicResource ShellGreen}"/>
           <TextBlock Grid.Row="2" Style="{StaticResource Key}" Text="Release date"/>
           <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Val}" x:Name="DateText"/>
         </Grid>
         <DockPanel Grid.Row="2">
-          <TextBlock DockPanel.Dock="Top" Text="WHAT'S NEW" FontSize="10" FontWeight="Bold" Foreground="#6B7280" Margin="0,0,0,4"/>
+          <TextBlock DockPanel.Dock="Top" Text="WHAT'S NEW" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" Margin="0,0,0,4"/>
           <TextBox x:Name="NotesBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="12"
-                   BorderBrush="#D9DCE1" Background="White" Padding="8,6"/>
+                   BorderBrush="{DynamicResource ShellLine}" Background="{DynamicResource ShellCard}" Foreground="{DynamicResource ShellText}" Padding="8,6"/>
         </DockPanel>
       </Grid>
 
@@ -93,7 +93,7 @@
         <Button x:Name="InstallBtn" Style="{StaticResource Primary}" Content="Install now and restart" Click="OnInstall" Visibility="Collapsed"/>
         <Button x:Name="CloseBtn" Style="{StaticResource DlgButton}" Content="Close" IsCancel="True" Click="OnClose"/>
       </StackPanel>
-      <TextBlock x:Name="VersionFoot" VerticalAlignment="Center" FontSize="10.5" Foreground="#9AA0A9"/>
+      <TextBlock x:Name="VersionFoot" VerticalAlignment="Center" FontSize="10.5" Foreground="{DynamicResource ShellFaint}"/>
     </DockPanel>
   </Grid>
 </Window>

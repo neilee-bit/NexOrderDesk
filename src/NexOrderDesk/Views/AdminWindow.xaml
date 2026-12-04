@@ -1,7 +1,7 @@
 <Window x:Class="NexOrderDesk.Views.AdminWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:h="clr-namespace:NexOrderDesk.Core"
         xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" xmlns:c="clr-namespace:NexOrderDesk.Cloud" xmlns:local="clr-namespace:NexOrderDesk.Views"
         Title="{Binding WindowTitle}" Width="1180" Height="780" MinWidth="900" MinHeight="580" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource ShellBg}" FontFamily="Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" Loaded="OnLoaded">
+        Background="{DynamicResource ShellBg}" FontFamily="Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" Loaded="OnLoaded">
   <Grid Margin="20,16,20,16">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <StackPanel Margin="0,0,0,12">
@@ -9,8 +9,8 @@
         <Button DockPanel.Dock="Right" Style="{StaticResource BrandButton}" Content="+  New user" Command="{Binding NewUserCommand}" VerticalAlignment="Center"
                 Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}"/>
         <StackPanel>
-          <TextBlock Text="{Binding WindowTitle}" FontSize="20" FontWeight="Bold" Foreground="White"/>
-          <TextBlock Text="{Binding WindowHint}" FontSize="11.5" Foreground="{StaticResource ShellMuted}" Margin="0,2,0,0"/>
+          <TextBlock Text="{Binding WindowTitle}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+          <TextBlock Text="{Binding WindowHint}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,0"/>
         </StackPanel>
       </DockPanel>
       <Border Style="{StaticResource SegGroup}" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}">
@@ -31,18 +31,18 @@
       <!-- users + departments -->
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <Border Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="8">
+        <Border Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="8">
           <ListBox ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser, Mode=TwoWay}" Background="Transparent" BorderThickness="0"
                    ItemContainerStyle="{StaticResource SelectListItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="{x:Type c:Profile}">
                 <DockPanel>
-                  <TextBlock DockPanel.Dock="Right" Text="{Binding CodeHintText}" FontFamily="Consolas" FontSize="10.5" Foreground="{StaticResource ShellFaint}" VerticalAlignment="Center"/>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding CodeHintText}" FontFamily="Consolas" FontSize="10.5" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center"/>
                   <StackPanel>
-                    <TextBlock FontSize="12.5" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis">
+                    <TextBlock FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis">
                       <Run Text="{Binding DisplayName, Mode=OneWay}"/>
                     </TextBlock>
-                    <TextBlock FontSize="10.5" Foreground="{StaticResource ShellMuted}">
+                    <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}">
                       <Run Text="{Binding DepartmentLabel, Mode=OneWay}"/>
                     </TextBlock>
                   </StackPanel>
@@ -60,7 +60,7 @@
             </ListBox.ItemTemplate>
           </ListBox>
         </Border>
-        <Border Grid.Row="1" Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="12,4,12,12" Margin="0,12,0,0"
+        <Border Grid.Row="1" Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="12,4,12,12" Margin="0,12,0,0"
                 Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}">
           <StackPanel>
             <TextBlock Text="ADD A DEPARTMENT" Style="{StaticResource ShellLabel}"/>
@@ -74,12 +74,12 @@
       </Grid>
 
       <!-- editor -->
-      <Border Grid.Column="2" Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="20,10,20,16">
+      <Border Grid.Column="2" Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="20,10,20,16">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel>
             <DockPanel Margin="0,6,0,2">
-              <TextBlock DockPanel.Dock="Right" Text="{Binding EditCodeHint}" FontSize="11" Foreground="{StaticResource ShellMuted}" VerticalAlignment="Center"/>
-              <TextBlock Text="{Binding EditTitle}" FontSize="15" FontWeight="Bold" Foreground="White"/>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding EditCodeHint}" FontSize="11" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding EditTitle}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
             </DockPanel>
 
             <Grid IsEnabled="{Binding IsFullAdmin}">
@@ -93,7 +93,7 @@
                 <DockPanel>
                   <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Apply department defaults" Margin="8,0,0,0" Command="{Binding PresetCommand}"
                           ToolTip="Fill the permissions usually needed for this department"/>
-                  <ComboBox Height="32" ItemsSource="{Binding Departments}" SelectedItem="{Binding EditDepartment, Mode=TwoWay}" DisplayMemberPath="Name"
+                  <ComboBox Style="{StaticResource ShellCombo}" Height="32" ItemsSource="{Binding Departments}" SelectedItem="{Binding EditDepartment, Mode=TwoWay}" DisplayMemberPath="Name"
                             VerticalContentAlignment="Center" FontSize="12"/>
                 </DockPanel>
               </StackPanel>
@@ -128,7 +128,7 @@
             </StackPanel>
 
             <TextBlock Text="PRODUCTION SECTIONS THIS USER CAN COMPLETE" Style="{StaticResource ShellLabel}" Margin="0,16,0,4"/>
-            <TextBlock FontSize="11" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" Margin="0,0,0,6"
+            <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,0,0,6"
                        Text="Order Received is done by the Order Clerk's approval. Any section - also the Final Approval - can be given to anyone (for example the Order Clerk, when the Production Manager asks). Every Done is kept in the order's history with name, date and time."/>
             <ItemsControl ItemsSource="{Binding Sections}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -156,14 +156,14 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <Border Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="8">
+        <Border Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="8">
           <ListBox ItemsSource="{Binding Workflows}" SelectedItem="{Binding SelectedWorkflow, Mode=TwoWay}" Background="Transparent" BorderThickness="0"
                    ItemContainerStyle="{StaticResource SelectListItem}">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="{x:Type c:WorkflowDef}">
                 <StackPanel>
-                  <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="White"/>
-                  <TextBlock FontSize="10.5" Foreground="{StaticResource ShellMuted}"><Run Text="{Binding Stages.Count, Mode=OneWay}"/><Run Text=" sections"/></TextBlock>
+                  <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+                  <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}"><Run Text="{Binding Stages.Count, Mode=OneWay}"/><Run Text=" sections"/></TextBlock>
                 </StackPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -171,7 +171,7 @@
         </Border>
         <StackPanel Grid.Row="1" Margin="0,12,0,0">
           <Button Style="{StaticResource ShellButton}" Content="+  New workflow" Command="{Binding NewWorkflowCommand}" HorizontalAlignment="Left"/>
-          <Border Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="12,4,12,12" Margin="0,12,0,0">
+          <Border Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="12,4,12,12" Margin="0,12,0,0">
             <StackPanel>
               <TextBlock Text="ADD A PRODUCTION SECTION" Style="{StaticResource ShellLabel}"/>
               <DockPanel>
@@ -182,7 +182,7 @@
           </Border>
         </StackPanel>
       </Grid>
-      <Border Grid.Column="2" Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="20,10,20,16">
+      <Border Grid.Column="2" Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="20,10,20,16">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel IsEnabled="{Binding HasWorkflow}">
             <TextBlock Text="WORKFLOW NAME" Style="{StaticResource ShellLabel}"/>
@@ -191,7 +191,7 @@
               <TextBox Style="{StaticResource ShellTextBox}" Height="32" Text="{Binding WorkflowName, UpdateSourceTrigger=PropertyChanged}"/>
             </DockPanel>
             <TextBlock Text="SECTIONS (TICK THE ONES THIS KIND OF ORDER GOES THROUGH - USE THE ARROWS TO CHANGE THE ORDER)" Style="{StaticResource ShellLabel}" Margin="0,16,0,4"/>
-            <TextBlock FontSize="11" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" Margin="0,0,0,6"
+            <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,0,0,6"
                        Text="Unticked sections are hidden on these orders. Order Received is always first and the Final Approval always last."/>
             <ItemsControl ItemsSource="{Binding WorkflowStages}">
               <ItemsControl.ItemTemplate>
@@ -207,7 +207,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock Text="DOES A SECTION'S DONE ALSO COMPLETE THE ORDER?" Style="{StaticResource ShellLabel}" Margin="0,16,0,4"/>
-            <ComboBox Height="32" ItemsSource="{Binding CompleteWithChoices}" SelectedValuePath="Key" DisplayMemberPath="Value"
+            <ComboBox Style="{StaticResource ShellCombo}" Height="32" ItemsSource="{Binding CompleteWithChoices}" SelectedValuePath="Key" DisplayMemberPath="Value"
                       SelectedValue="{Binding CompleteWith, Mode=TwoWay}" VerticalContentAlignment="Center" FontSize="12"/>
             <TextBlock Text="ORDER TYPES THAT USE THIS WORKFLOW (THE ORDER CLERK CAN STILL CHOOSE ANOTHER ONE WHEN APPROVING)" Style="{StaticResource ShellLabel}" Margin="0,16,0,4"/>
             <ItemsControl ItemsSource="{Binding WorkflowTypes}">
@@ -228,21 +228,21 @@
     </Grid>
 
     <!-- ============================== v0.4 Customers ============================== -->
-    <Border Grid.Row="1" Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="22,14,22,18" Visibility="{Binding TabCustomers, Converter={StaticResource BoolToVis}}">
+    <Border Grid.Row="1" Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="22,14,22,18" Visibility="{Binding TabCustomers, Converter={StaticResource BoolToVis}}">
       <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
         <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Text="Registered customers" FontSize="15" FontWeight="Bold" Foreground="White"/>
-          <TextBlock DockPanel.Dock="Top" Text="{Binding CustStatus}" FontSize="11.5" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+          <TextBlock DockPanel.Dock="Top" Text="Registered customers" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding CustStatus}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,8"/>
           <TextBox DockPanel.Dock="Top" Style="{StaticResource ShellTextBox}" Text="{Binding CustFilter, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" ToolTip="Search by name or phone"/>
-          <ListBox ItemsSource="{Binding CustomerList}" SelectedItem="{Binding SelectedCustomer}" Background="#1C1C1C" BorderThickness="0" Foreground="White">
+          <ListBox ItemsSource="{Binding CustomerList}" SelectedItem="{Binding SelectedCustomer}" Background="{DynamicResource ShellInput}" BorderThickness="0" Foreground="{DynamicResource ShellText}">
             <ListBox.ItemTemplate>
               <DataTemplate>
                 <DockPanel Margin="2,3">
-                  <TextBlock DockPanel.Dock="Right" Text="{Binding Phone}" Foreground="#9A9A9A" Margin="12,0,0,0"/>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Phone}" Foreground="{DynamicResource ShellMuted}" Margin="12,0,0,0"/>
                   <StackPanel>
                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                    <TextBlock Text="{Binding AddressOneLine}" FontSize="10.5" Foreground="#8A8A8A" TextTrimming="CharacterEllipsis"
+                    <TextBlock Text="{Binding AddressOneLine}" FontSize="10.5" Foreground="{DynamicResource ShellFaint}" TextTrimming="CharacterEllipsis"
                                Visibility="{Binding HasAddress, Converter={StaticResource BoolToVis}}"/>
                   </StackPanel>
                 </DockPanel>
@@ -251,19 +251,19 @@
           </ListBox>
         </DockPanel>
         <StackPanel Grid.Column="2">
-          <TextBlock Text="Customer" FontSize="13" FontWeight="Bold" Foreground="White"/>
-          <TextBlock Text="Name" FontSize="11" Foreground="{StaticResource ShellMuted}" Margin="0,10,0,3"/>
+          <TextBlock Text="Customer" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+          <TextBlock Text="Name" FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="0,10,0,3"/>
           <TextBox Style="{StaticResource ShellTextBox}" Text="{Binding CustName, UpdateSourceTrigger=PropertyChanged}" MaxLength="120"/>
-          <TextBlock Text="Phone (filled in as Customer No.)" FontSize="11" Foreground="{StaticResource ShellMuted}" Margin="0,10,0,3"/>
+          <TextBlock Text="Phone (filled in as Customer No.)" FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="0,10,0,3"/>
           <TextBox Style="{StaticResource ShellTextBox}" Text="{Binding CustPhone, UpdateSourceTrigger=PropertyChanged}" MaxLength="40"/>
-          <TextBlock Text="Address (one line each - printed on quotations)" FontSize="11" Foreground="{StaticResource ShellMuted}" Margin="0,10,0,3"/>
+          <TextBlock Text="Address (one line each - printed on quotations)" FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="0,10,0,3"/>
           <TextBox Style="{StaticResource ShellMultiBox}" Height="80" Text="{Binding CustAddress, UpdateSourceTrigger=PropertyChanged}" MaxLength="400"/>
           <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
             <Button Style="{StaticResource BrandButton}" Content="Save" MinWidth="80" Command="{Binding CustSaveCommand}" Margin="0,0,8,0"/>
             <Button Style="{StaticResource ShellButton}" Content="+ New" Command="{Binding CustNewCommand}" Margin="0,0,8,0"/>
             <Button Style="{StaticResource ShellButton}" Content="Delete" Command="{Binding CustDeleteCommand}"/>
           </StackPanel>
-          <TextBlock FontSize="11" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" Margin="0,14,0,0"
+          <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,14,0,0"
                      Text="Two spellings of the same customer: correct one of them here and delete the other. A name can be registered only once."/>
         </StackPanel>
       </Grid>
@@ -273,11 +273,11 @@
     <local:QuoteSettingsPanel Grid.Row="1" Visibility="{Binding TabQuotes, Converter={StaticResource BoolToVis}}"/>
 
     <!-- ============================== Company server & backups ============================== -->
-    <Border Grid.Row="1" Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="22,14,22,18" Visibility="{Binding TabStorage, Converter={StaticResource BoolToVis}}">
+    <Border Grid.Row="1" Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="22,14,22,18" Visibility="{Binding TabStorage, Converter={StaticResource BoolToVis}}">
       <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel MaxWidth="820" HorizontalAlignment="Left">
-          <TextBlock Text="Where order files are kept" FontSize="15" FontWeight="Bold" Foreground="White"/>
-          <TextBlock FontSize="11.5" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,10"
+          <TextBlock Text="Where order files are kept" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+          <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,10"
                      Text="PDFs, pictures on the sheets, payment attachments and the order history are kept on the company's storage PC. Every PC on the office network uses the same server. Only order details, approvals and progress go online - nothing heavy, so the free online plan stays far below 500 MB. When the server cannot be reached, files wait on the PC and are sent automatically later."/>
           <RadioButton Style="{StaticResource ShellRadio}" GroupName="Storage" Content="PromoSys Server on the storage PC - recommended (see SERVER_SETUP.md)" IsChecked="{Binding StorageServer, Mode=TwoWay}"/>
           <Grid Margin="24,6,0,6" IsEnabled="{Binding StorageServer}">
@@ -304,10 +304,10 @@
           </StackPanel>
           <TextBlock Text="{Binding StorageStatus}" FontSize="12" Foreground="#D6D6D6" TextWrapping="Wrap" Margin="0,10,0,0"/>
 
-          <Border Height="1" Background="{StaticResource ShellLine}" Margin="0,18,0,14"/>
+          <Border Height="1" Background="{DynamicResource ShellLine}" Margin="0,18,0,14"/>
           <DockPanel>
             <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE72C;" Content="Refresh" Command="{Binding UsageCommand}"/>
-            <TextBlock Text="Online free plan (Supabase &quot;PromoSys Demo&quot;)" FontSize="15" FontWeight="Bold" Foreground="White"/>
+            <TextBlock Text="Online free plan (Supabase &quot;PromoSys Demo&quot;)" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
           </DockPanel>
           <TextBlock Text="{Binding UsageText}" FontSize="12" Foreground="#D6D6D6" TextWrapping="Wrap" Margin="0,6,0,8"/>
           <WrapPanel>
@@ -322,9 +322,9 @@
                     ToolTip="Their full sheets are kept on the company server only; online they keep the light details (progress, search)"/>
           </WrapPanel>
 
-          <Border Height="1" Background="{StaticResource ShellLine}" Margin="0,18,0,14"/>
-          <TextBlock Text="Order history and backups" FontSize="15" FontWeight="Bold" Foreground="White"/>
-          <TextBlock FontSize="11.5" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,10"
+          <Border Height="1" Background="{DynamicResource ShellLine}" Margin="0,18,0,14"/>
+          <TextBlock Text="Order history and backups" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+          <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,10"
                      Text="Every approved order is also archived on the server with its full sheet, and can be searched by order number, order name, customer or customer no. in Order Progress and under Approved / Declined → History - fast even with thousands of orders. Once a day the first Order Clerk / Admin PC saves a backup of all online order data on the server, and the server copies everything to its backup disk every night."/>
           <TextBlock Text="{Binding ArchiveText}" FontSize="12" Foreground="#D6D6D6" Margin="0,0,0,8"/>
           <StackPanel Orientation="Horizontal">
@@ -337,10 +337,10 @@
     </Border>
 
     <!-- ============================== Default options ============================== -->
-    <Border Grid.Row="1" Background="{StaticResource ShellPanel}" CornerRadius="9" Padding="22,14,22,18" Visibility="{Binding TabOptions, Converter={StaticResource BoolToVis}}">
+    <Border Grid.Row="1" Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="22,14,22,18" Visibility="{Binding TabOptions, Converter={StaticResource BoolToVis}}">
       <StackPanel MaxWidth="820" HorizontalAlignment="Left">
-        <TextBlock Text="Default options for every section" FontSize="15" FontWeight="Bold" Foreground="White"/>
-        <TextBlock FontSize="11.5" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,12"
+        <TextBlock Text="Default options for every section" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+        <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,12"
                    Text="Set up the option lists on this PC (coordinators, customers, materials, neck / sleeve types, colours, print types, bottoms, jackets, flags) and the order types with their icons and colours - then publish them. Every PC (Marketing, Order Clerk and all sections) applies the new version automatically within a minute. Orders and order numbers are never changed; customer names each PC has learned are kept."/>
         <StackPanel Orientation="Horizontal">
           <Button Style="{StaticResource BrandButton}" Content="Publish this PC's options to everyone" Padding="14,7" Command="{Binding PublishOptionsCommand}"/>

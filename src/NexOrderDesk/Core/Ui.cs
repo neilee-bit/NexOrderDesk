@@ -72,6 +72,26 @@ public static class Ui
         c.ContentTemplate = new DataTemplate { VisualTree = panel };
     }
 
+    /// <summary>v0.6: a soft fade + rise every time the element becomes visible (sections, toasts).</summary>
+    public static readonly DependencyProperty FadeInProperty = DependencyProperty.RegisterAttached(
+        "FadeIn", typeof(bool), typeof(Ui), new PropertyMetadata(false, (d, e) =>
+        {
+            if (d is not FrameworkElement fe || e.NewValue is not true) return;
+            fe.IsVisibleChanged += (_, a) => { if (a.NewValue is true) Animate(fe); };
+            if (fe.IsVisible) Animate(fe);
+        }));
+    public static bool GetFadeIn(DependencyObject d) => (bool)d.GetValue(FadeInProperty);
+    public static void SetFadeIn(DependencyObject d, bool v) => d.SetValue(FadeInProperty, v);
+
+    private static void Animate(FrameworkElement fe)
+    {
+        if (!SystemParameters.ClientAreaAnimation) return;
+        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+        if (fe.RenderTransform is not TranslateTransform t || t.IsFrozen) { t = new TranslateTransform(); fe.RenderTransform = t; }
+        fe.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+        t.BeginAnimation(TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
+    }
+
     /// <summary>Common icons (Segoe MDL2 Assets code points).</summary>
     public static class Glyph
     {

@@ -16,6 +16,7 @@ public partial class OrderTypesWindow : Window
     public OrderTypesWindow()
     {
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         Palette.ItemsSource = ColorMath.Presets;
         foreach (var key in OrderIcons.Keys)
         {

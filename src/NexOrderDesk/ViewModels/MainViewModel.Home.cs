@@ -18,8 +18,8 @@ public partial class MainViewModel
 
     public bool CanSeeHome => AppSession.User is { Active: true };
     /// <summary>Quotations: the Admin, Marketing / the Order Clerk (order sheets) and Finance.</summary>
-    public bool CanSeeQuotes => AppSession.User is { Active: true } u && (u.IsAdmin || u.CanUseMarketing || u.CanUseClerk || u.CanFinanceCheck || AppSession.CanSeeSheets);
-    public bool CanUseCustomers => AppSession.User is { Active: true } u && (u.IsAdmin || u.CanUseMarketing || u.CanUseClerk || u.CanFinanceCheck);
+    public bool CanSeeQuotes => AppSession.User is { Active: true } u && (u.IsAdmin || u.CanUseMarketing || u.CanUseClerk || u.CanFinanceCheck || u.Department == "owner" || AppSession.CanSeeSheets);
+    public bool CanUseCustomers => AppSession.User is { Active: true } u && (u.IsAdmin || u.CanUseMarketing || u.CanUseClerk || u.CanFinanceCheck || u.Department == "owner");
 
     public bool IsHomeSection
     {
@@ -38,6 +38,46 @@ public partial class MainViewModel
 
     public string Greeting => (DateTime.Now.Hour switch { < 12 => "Good morning", < 17 => "Good afternoon", _ => "Good evening" })
                               + (AppSession.User?.DisplayName is { Length: > 0 } n ? ", " + n.Split(' ')[0] : "");
+    /// <summary>v0.6 "Welcome Back, Name!".</summary>
+    public string WelcomeText => "Welcome back" + (AppSession.User?.DisplayName is { Length: > 0 } n ? ", " + n.Split(' ')[0] : "") + "!";
+
+    // ---- v0.6 quote of the day and shortcut numbers
+    private string _quote = DailyQuote.Fallback().Text, _quoteAuthor = DailyQuote.Fallback().Author;
+    private int _ordersToday, _ordersWeek, _ordersMonth, _quotesMonth;
+    private List<OrderRow> _recentOrders = new();
+    public string QuoteText { get => _quote; private set => Set(ref _quote, value); }
+    public string QuoteAuthor { get => _quoteAuthor; private set => Set(ref _quoteAuthor, value); }
+    public int OrdersToday { get => _ordersToday; private set => Set(ref _ordersToday, value); }
+    public int OrdersWeek { get => _ordersWeek; private set => Set(ref _ordersWeek, value); }
+    public int OrdersMonth { get => _ordersMonth; private set => Set(ref _ordersMonth, value); }
+    public int QuotesMonth { get => _quotesMonth; private set => Set(ref _quotesMonth, value); }
+    public IReadOnlyList<OrderRow> RecentOrders => _recentOrders;
+
+    private async Task LoadHomeStatsAsync()
+    {
+        var (q, a) = await DailyQuote.TodayAsync();
+        QuoteText = q; QuoteAuthor = a;
+        if (!AppSession.IsOnline) return;
+        try
+        {
+            _recentOrders = await PromoApi.Instance.OrdersSinceAsync(DateTimeOffset.Now.AddDays(-31), 2000);
+            DateTime When(OrderRow r) => (r.SubmittedAt ?? r.CreatedAt).LocalDateTime;
+            OrdersToday = _recentOrders.Count(r => When(r).Date == DateTime.Today);
+            OrdersWeek = _recentOrders.Count(r => When(r) >= DateTime.Today.AddDays(-6));
+            OrdersMonth = _recentOrders.Count(r => When(r) >= DateTime.Today.AddDays(-30));
+            if (CanSeeQuotes) QuotesMonth = (await PromoApi.Instance.QuotationsAsync("", 300)).Count(x => x.CreatedAt.LocalDateTime >= new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1));
+            if (CanSeeReports && !Reports.IsBusy) _ = Reports.LoadAsync();
+            if (CanSeeProducts) _ = Products.LoadAsync();
+            _ = Tasks.LoadAsync(quiet: true);
+            Calendar.Rebuild();
+            OnPropertyChanged(nameof(ActiveOrders));
+        }
+        catch (CloudException) { }
+    }
+
+    /// <summary>The Orders shortcut opens the orders overview (every order of the last weeks, by status).</summary>
+    public ICommand OrdersOverviewCommand => _ordersOverviewCmd ??= new RelayCommand(_ => Views.OrdersOverviewWindow.Show(this));
+    private ICommand? _ordersOverviewCmd;
     public string TodayText => DateTime.Now.ToString("dddd, d MMMM yyyy");
     public int MyDeclinedCount => Mine.Count(m => m.Row.Status == "declined");
     public bool IsClerk => AppSession.CanUseClerk;
@@ -54,7 +94,8 @@ public partial class MainViewModel
 
     private async Task LoadHomeAsync()
     {
-        foreach (var n in new[] { nameof(Greeting), nameof(TodayText), nameof(MyDeclinedCount) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(Greeting), nameof(WelcomeText), nameof(TodayText), nameof(MyDeclinedCount) }) OnPropertyChanged(n);
+        _ = LoadHomeStatsAsync();
         if (!AppSession.IsOnline) { if (QuickLinks.Count == 0) SetLinks(DefaultLinks); return; }
         try
         {
@@ -83,6 +124,11 @@ public partial class MainViewModel
             case "payments": Section = AppSection.Payments; break;
             case "finance": Section = AppSection.Finance; break;
             case "quotes": Section = AppSection.Quotes; break;
+            case "reports": Section = AppSection.Reports; break;
+            case "tasks": Section = AppSection.Tasks; break;
+            case "calendar": Section = AppSection.Calendar; break;
+            case "products": Section = AppSection.Products; break;
+            case "customers": Section = AppSection.Customers; break;
             default: Section = AppSection.Home; break;
         }
     });

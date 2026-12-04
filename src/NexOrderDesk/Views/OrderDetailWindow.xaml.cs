@@ -9,6 +9,7 @@ public partial class OrderDetailWindow : Window
     private OrderDetailWindow(OrderDetailViewModel vm)
     {
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         DataContext = vm;
         Title = $"Order #{vm.OrderNumber} - {AppInfo.Title}";
     }

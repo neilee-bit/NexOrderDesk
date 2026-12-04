@@ -28,6 +28,7 @@ public partial class App : Application
             return;
         }
         base.OnStartup(e);
+        NexOrderDesk.Core.ShellTheme.Apply(NexOrderDesk.Services.UiPrefs.Instance.NightMode);   // v0.6 day / night
         ShutdownMode = ShutdownMode.OnExplicitShutdown;    // sign-in window first, the app ends when the main window closes
         NexOrderDesk.Services.CentralSync.LoadCache();     // v0.2: the company server folder is known even before signing in
         NexOrderDesk.Services.LoginStore.Attach();         // v0.3: "Keep me signed in"

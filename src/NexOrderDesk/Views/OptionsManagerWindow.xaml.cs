@@ -21,6 +21,7 @@ public partial class OptionsManagerWindow : Window
     public OptionsManagerWindow(string key)
     {
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         _colors = key == "colors";
         var (title, list) = _s.GetList(key);
         _strings = _colors ? null : list;

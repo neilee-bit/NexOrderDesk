@@ -18,11 +18,11 @@
               ToolTip="Open to check, complete and approve or decline" h:AdminMenu.DeleteOrder="True">
         <StackPanel Margin="10,8,10,9">
           <DockPanel>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding WhenText}" FontSize="10" Foreground="{StaticResource ShellFaint}" VerticalAlignment="Center"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding WhenText}" FontSize="10" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center"/>
             <Ellipse Width="8" Height="8" Fill="{Binding TypeBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-            <TextBlock Text="{Binding TypeName}" FontSize="12.5" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding TypeName}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
-          <TextBlock FontSize="11" Foreground="{StaticResource ShellMuted}" Margin="15,3,0,0" TextTrimming="CharacterEllipsis">
+          <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="15,3,0,0" TextTrimming="CharacterEllipsis">
             <Run Text="Coordinator "/><Run Text="{Binding Coordinator, Mode=OneWay}" Foreground="#D6D6D6"/>
           </TextBlock>
           <DockPanel Margin="15,2,0,0">
@@ -39,7 +39,7 @@
                 <TextBlock Text="FIN. OK" FontSize="8.5" FontWeight="Bold" Foreground="#4CD964" VerticalAlignment="Center"/>
               </StackPanel>
             </Border>
-            <TextBlock Text="{Binding DeliveryText}" FontSize="11" Foreground="{StaticResource ShellMuted}"/>
+            <TextBlock Text="{Binding DeliveryText}" FontSize="11" Foreground="{DynamicResource ShellMuted}"/>
           </DockPanel>
         </StackPanel>
       </Button>
@@ -55,20 +55,20 @@
               <Border DockPanel.Dock="Right" Style="{StaticResource Pill}" Background="#1A1A1A">
                 <StackPanel Orientation="Horizontal">
                   <Ellipse Width="6" Height="6" Fill="{Binding StatusBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                  <TextBlock Text="{Binding StatusText}" FontSize="10" FontWeight="SemiBold" Foreground="#E0E0E0"/>
+                  <TextBlock Text="{Binding StatusText}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
                 </StackPanel>
               </Border>
               <Ellipse Width="8" Height="8" Fill="{Binding TypeBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-              <TextBlock Text="{Binding TypeName}" FontSize="12.5" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding TypeName}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
-            <TextBlock FontSize="10.5" Foreground="{StaticResource ShellMuted}" Margin="15,3,0,0">
+            <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}" Margin="15,3,0,0">
               <Run Text="{Binding OrderNumberText, Mode=OneWay}" Foreground="{StaticResource Brand}" FontWeight="Bold"/><Run Text=" "/><Run Text="{Binding WhenText, Mode=OneWay}"/>
             </TextBlock>
             <!-- v0.4: name, customer, coordinator, delivery + Finance / Order Clerk / payment state -->
             <TextBlock FontSize="10.5" Foreground="#D6D6D6" Margin="15,2,0,0" TextTrimming="CharacterEllipsis">
               <Run Text="{Binding Row.OrderName, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding CustomerText, Mode=OneWay}"/>
             </TextBlock>
-            <TextBlock FontSize="10" Foreground="{StaticResource ShellMuted}" Margin="15,1,0,0" TextTrimming="CharacterEllipsis">
+            <TextBlock FontSize="10" Foreground="{DynamicResource ShellMuted}" Margin="15,1,0,0" TextTrimming="CharacterEllipsis">
               <Run Text="{Binding Coordinator, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding DeliveryText, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding ResubmitText, Mode=OneWay}" Foreground="{StaticResource Brand}"/>
             </TextBlock>
             <WrapPanel Margin="15,4,0,0">
@@ -103,13 +103,54 @@
         </Grid>
       </Button>
     </DataTemplate>
+    <!-- v0.6: compact order history for Marketing (one line per order, actions only where they apply) -->
+    <DataTemplate x:Key="MineCompact" DataType="{x:Type vm:CloudOrderItem}">
+      <Button Style="{StaticResource RowButton}" Margin="0,0,0,4" Command="{Binding DataContext.OpenCloudOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
+              h:AdminMenu.DeleteOrder="True">
+        <Grid Margin="9,6,9,6">
+          <StackPanel>
+            <DockPanel>
+              <Border DockPanel.Dock="Right" CornerRadius="9" Padding="7,1" Background="{DynamicResource ShellRaised}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                  <Ellipse Width="6" Height="6" Fill="{Binding StatusBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                  <TextBlock Text="{Binding StatusText}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+                </StackPanel>
+              </Border>
+              <Ellipse Width="7" Height="7" Fill="{Binding TypeBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <TextBlock FontSize="12" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                <Run Text="{Binding OrderNumberText, Mode=OneWay}" Foreground="{DynamicResource BrandText}" FontWeight="Bold"/><Run Text="  "/><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold"/>
+              </TextBlock>
+            </DockPanel>
+            <TextBlock FontSize="10" Foreground="{DynamicResource ShellMuted}" Margin="13,2,0,0" TextTrimming="CharacterEllipsis">
+              <Run Text="{Binding CustomerText, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding DeliveryText, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding WhenText, Mode=OneWay}"/>
+            </TextBlock>
+            <WrapPanel Margin="13,3,0,0">
+              <Border CornerRadius="3" Padding="4,0" Margin="0,0,4,2" BorderBrush="{Binding PayStateBrush}" BorderThickness="1" Visibility="{Binding HasPayState, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding PayState}" FontSize="8.5" FontWeight="Bold" Foreground="{Binding PayStateBrush}"/>
+              </Border>
+              <Button Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE8BD;" Content="Message" FontSize="10" Margin="0,0,10,0"
+                      Command="{Binding DataContext.CustomerMessageCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
+                      Visibility="{Binding CanCopyMessage, Converter={StaticResource BoolToVis}}" ToolTip="The confirmation message for the customer"/>
+              <Button Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE8C8;" Content="Additional qty" FontSize="10" Margin="0,0,10,0"
+                      Command="{Binding DataContext.AdditionalQtyCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
+                      Visibility="{Binding IsApproved, Converter={StaticResource BoolToVis}}"
+                      ToolTip="Same details, empty size quantities - processed as a new order with a new number"/>
+            </WrapPanel>
+            <TextBlock Text="{Binding DeclineReason}" FontSize="10" Foreground="#FF9FA2" TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis" Margin="13,2,0,0"
+                       Visibility="{Binding IsDeclined, Converter={StaticResource BoolToVis}}"/>
+          </StackPanel>
+          <Ellipse Width="7" Height="7" Fill="{StaticResource Brand}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-5,-3,0,0"
+                   Visibility="{Binding HasUnread, Converter={StaticResource BoolToVis}}" ToolTip="New message from the Order Clerk"/>
+        </Grid>
+      </Button>
+    </DataTemplate>
   </UserControl.Resources>
 
   <Grid>
     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
     <!-- ============================== left sidebar ============================== -->
-    <Border Width="244" Background="{StaticResource ShellPanel}" BorderBrush="#262626" BorderThickness="0,0,1,0"
+    <Border Width="244" Background="{DynamicResource ShellPanel}" BorderBrush="#262626" BorderThickness="0,0,1,0"
             Visibility="{Binding ShowSideList, Converter={StaticResource BoolToVis}}">
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -122,8 +163,8 @@
         </Border>
         <DockPanel Grid.Row="1" Margin="14,12,12,8">
           <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE72C;" Content="" Command="{Binding RefreshCommand}" ToolTip="Refresh now"/>
-          <TextBlock Text="{Binding SideTitle}" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource ShellMuted}" VerticalAlignment="Center"/>
-          <Border Background="#2E2E2E" CornerRadius="7" Padding="6,0" Margin="7,0,0,0" VerticalAlignment="Center"
+          <TextBlock Text="{Binding SideTitle}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
+          <Border Background="{DynamicResource ShellRaised}" CornerRadius="7" Padding="6,0" Margin="7,0,0,0" VerticalAlignment="Center"
                   Visibility="{Binding IsClerkLayout, Converter={StaticResource BoolToVis}}">
             <TextBlock Text="{Binding IncomingCount}" FontSize="10" FontWeight="Bold" Foreground="White"/>
           </Border>
@@ -134,7 +175,7 @@
             <!-- Order Clerk: oldest at the top, new and corrected orders at the bottom -->
             <StackPanel Visibility="{Binding IsClerkLayout, Converter={StaticResource BoolToVis}}">
               <ItemsControl ItemsSource="{Binding Incoming}" ItemTemplate="{StaticResource IncomingItem}"/>
-              <TextBlock Text="No orders waiting. New Marketing orders appear here after Finance gives FIN. OK." FontSize="11" Foreground="{StaticResource ShellFaint}"
+              <TextBlock Text="No orders waiting. New Marketing orders appear here after Finance gives FIN. OK." FontSize="11" Foreground="{DynamicResource ShellFaint}"
                          TextWrapping="Wrap" Margin="4,6,4,0" Visibility="{Binding HasIncoming, Converter={StaticResource InvBoolToVis}}"/>
               <!-- v0.5: sent by Marketing, still at Finance -->
               <StackPanel Visibility="{Binding HasIncomingAtFinance, Converter={StaticResource BoolToVis}}" Margin="0,12,0,0">
@@ -160,30 +201,30 @@
                   </RadioButton>
                 </UniformGrid>
               </Border>
-              <ItemsControl ItemsSource="{Binding MineSubmitted}" ItemTemplate="{StaticResource MineItem}" Visibility="{Binding ShowSubmitted, Converter={StaticResource BoolToVis}}"/>
+              <ItemsControl ItemsSource="{Binding MineSubmitted}" ItemTemplate="{StaticResource MineCompact}" Visibility="{Binding ShowSubmitted, Converter={StaticResource BoolToVis}}"/>
               <ItemsControl ItemsSource="{Binding MineDrafts}" ItemTemplate="{StaticResource MineItem}" Visibility="{Binding ShowDrafts, Converter={StaticResource BoolToVis}}"/>
-              <TextBlock Text="Orders you submit appear here with their Finance, Order Clerk and payment state. Save draft keeps an order here without sending it." FontSize="11" Foreground="{StaticResource ShellFaint}"
+              <TextBlock Text="Orders you submit appear here with their Finance, Order Clerk and payment state. Save draft keeps an order here without sending it." FontSize="11" Foreground="{DynamicResource ShellFaint}"
                          TextWrapping="Wrap" Margin="4,6,4,0" Visibility="{Binding HasMine, Converter={StaticResource InvBoolToVis}}"/>
             </StackPanel>
           </Grid>
         </ScrollViewer>
 
         <!-- bottom (dark grey): Approved Orders -->
-        <Border Grid.Row="3" Background="#2A2A2A" Padding="10" Visibility="{Binding CanSeeRecords, Converter={StaticResource BoolToVis}}">
+        <Border Grid.Row="3" Background="{DynamicResource ShellCardHover}" Padding="10" Visibility="{Binding CanSeeRecords, Converter={StaticResource BoolToVis}}">
           <ToggleButton IsChecked="{Binding ShowApproved, Mode=TwoWay}" Cursor="Hand" ToolTip="Approved and declined orders, their PDFs, history and the search of all old orders">
             <ToggleButton.Template>
               <ControlTemplate TargetType="ToggleButton">
-                <Border x:Name="Bd" Background="#333333" CornerRadius="7" Padding="11,8" BorderBrush="Transparent" BorderThickness="1">
+                <Border x:Name="Bd" Background="{DynamicResource ShellRaised}" CornerRadius="7" Padding="11,8" BorderBrush="Transparent" BorderThickness="1">
                   <DockPanel>
-                    <Border DockPanel.Dock="Right" Background="#1E1E1E" CornerRadius="7" Padding="6,0" VerticalAlignment="Center">
+                    <Border DockPanel.Dock="Right" Background="{DynamicResource ShellPanel}" CornerRadius="7" Padding="6,0" VerticalAlignment="Center">
                       <TextBlock Text="{Binding ApprovedCount}" FontSize="10" FontWeight="Bold" Foreground="White"/>
                     </Border>
                     <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{StaticResource StatusGreen}" FontWeight="Bold" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="Approved / Declined" FontSize="12" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                    <TextBlock Text="Approved / Declined" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
                   </DockPanel>
                 </Border>
                 <ControlTemplate.Triggers>
-                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#3A3A3A"/></Trigger>
+                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellInputLine}"/></Trigger>
                   <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brand}"/></Trigger>
                 </ControlTemplate.Triggers>
               </ControlTemplate>
@@ -199,7 +240,7 @@
       <Border Background="#1A1A1A" Padding="10,5,10,0">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
-            <TextBlock Text="{Binding LayoutName, StringFormat='{}{0} layout'}" FontSize="10.5" Foreground="{StaticResource ShellMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBlock Text="{Binding LayoutName, StringFormat='{}{0} layout'}" FontSize="10.5" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
             <Button Style="{StaticResource ToolbarButton}" Content="Export options" Command="{Binding ExportCommand}" ToolTip="Back up option lists to a JSON file"/>
             <Button Style="{StaticResource ToolbarButton}" Content="Import options" Command="{Binding ImportCommand}" ToolTip="Restore option lists from a JSON file"/>
           </StackPanel>
@@ -231,7 +272,7 @@
                                 CommandParameter="{Binding}" Click="OnNewType">
                           <StackPanel Orientation="Horizontal">
                             <Border Width="20" Height="20" CornerRadius="5" Background="{Binding Dot}" Margin="0,0,9,0">
-                              <Viewbox Width="12" Height="12"><Grid><Path Data="{Binding Icon}" Fill="#1E1E1E" Visibility="{Binding NoIconImage, Converter={StaticResource BoolToVis}}"/>
+                              <Viewbox Width="12" Height="12"><Grid><Path Data="{Binding Icon}" Fill="{DynamicResource ShellPanel}" Visibility="{Binding NoIconImage, Converter={StaticResource BoolToVis}}"/>
                                 <Image Source="{Binding IconImage}" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding HasIconImage, Converter={StaticResource BoolToVis}}"/></Grid></Viewbox>
                             </Border>
                             <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
@@ -260,18 +301,18 @@
           </Style>
         </ItemsControl.ItemContainerStyle>
       </ItemsControl>
-      <TextBlock Grid.Row="1" Text="{Binding EmptyText}" Foreground="#9A9A9A" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"
+      <TextBlock Grid.Row="1" Text="{Binding EmptyText}" Foreground="{DynamicResource ShellMuted}" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"
                  Visibility="{Binding HasNoTabs, Converter={StaticResource BoolToVis}}"/>
     </Grid>
 
     <!-- ============================== Approved Orders (Documents) ============================== -->
-    <Grid Grid.Column="1" Background="{StaticResource ShellBg}" Visibility="{Binding ShowApproved, Converter={StaticResource BoolToVis}}">
+    <Grid Grid.Column="1" Background="{DynamicResource ShellBg}" Visibility="{Binding ShowApproved, Converter={StaticResource BoolToVis}}">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <DockPanel Margin="22,16,22,10">
         <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="&#x2190;  Back to order sheets" Command="{Binding ShowSheetsCommand}"/>
         <StackPanel>
-          <TextBlock Text="{Binding RecordsTitle}" FontSize="19" FontWeight="Bold" Foreground="White"/>
-          <TextBlock Text="{Binding RecordsHint}" FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource ShellMuted}" Margin="0,3,0,0"/>
+          <TextBlock Text="{Binding RecordsTitle}" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+          <TextBlock Text="{Binding RecordsHint}" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource ShellMuted}" Margin="0,3,0,0"/>
         </StackPanel>
       </DockPanel>
       <DockPanel Grid.Row="1" Margin="22,0,22,10">
@@ -294,7 +335,7 @@
                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:CloudOrderItem}">
-            <Border Background="{StaticResource ShellCard}" CornerRadius="8" BorderBrush="#2E2E2E" BorderThickness="1" Padding="14,9" Margin="0,0,8,0"
+            <Border Background="{DynamicResource ShellCard}" CornerRadius="8" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" Padding="14,9" Margin="0,0,8,0"
                     h:AdminMenu.DeleteOrder="True">
               <Grid>
                 <Grid.ColumnDefinitions>
@@ -303,29 +344,32 @@
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="{Binding OrderNumberText}" FontSize="16" FontWeight="ExtraBold" Foreground="{StaticResource Brand}"/>
                   <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding TypeName}" FontSize="10" Foreground="{StaticResource ShellMuted}"/>
-                    <Border Background="#2E2E2E" CornerRadius="3" Padding="4,0" Margin="5,0,0,0" Visibility="{Binding HasSource, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding TypeName}" FontSize="10" Foreground="{DynamicResource ShellMuted}"/>
+                    <Border Background="{DynamicResource ShellRaised}" CornerRadius="3" Padding="4,0" Margin="5,0,0,0" Visibility="{Binding HasSource, Converter={StaticResource BoolToVis}}">
                       <TextBlock Text="{Binding SourceText}" FontSize="8" FontWeight="Bold" Foreground="#BDBDBD"/>
                     </Border>
                   </StackPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                  <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock FontSize="10.5" Foreground="{StaticResource ShellMuted}" TextTrimming="CharacterEllipsis">
-                    <Run Text="{Binding Row.Customer, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding Row.CustomerNumber, Mode=OneWay}" Foreground="{StaticResource ShellFaint}"/><Run Text="  ·  "/><Run Text="{Binding ApprovedText, Mode=OneWay}"/>
+                  <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis">
+                    <Run Text="{Binding Row.Customer, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding Row.CustomerNumber, Mode=OneWay}" Foreground="{DynamicResource ShellFaint}"/><Run Text="  ·  "/><Run Text="{Binding ApprovedText, Mode=OneWay}"/>
                   </TextBlock>
                 </StackPanel>
                 <Border Grid.Column="2" Style="{StaticResource Pill}" Background="#1A1A1A">
-                  <TextBlock Text="{Binding StageText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#E0E0E0" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding StageText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
                 </Border>
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                   <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8A5;" Content="PDF" Margin="0,0,6,0" Command="{Binding DataContext.OpenDocumentCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
                           CommandParameter="{Binding}" ToolTip="Open the approved order PDF"/>
                   <Button Style="{StaticResource ShellButton}" Content="View" Margin="0,0,6,0" Command="{Binding DataContext.ViewOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
-                          CommandParameter="{Binding}" ToolTip="View the order and its PDF inside PromoSys"/>
+                          CommandParameter="{Binding}" ToolTip="View the order as the software sheet (the PDF is the backup copy)"/>
                   <Button Style="{StaticResource ShellButton}" Content="History" Margin="0,0,6,0" Command="{Binding DataContext.OpenProgressDetailCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
                           CommandParameter="{Binding}" ToolTip="Approval and production history with dates and times"
                           Visibility="{Binding CanOpenSheet, Converter={StaticResource BoolToVis}}"/>
+                  <Button Style="{StaticResource ShellButton}" Content="Additional qty" Margin="0,0,6,0" Command="{Binding DataContext.AdditionalQtyCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
+                          CommandParameter="{Binding}" ToolTip="Same details, empty size quantities - processed as a new order with a new number"
+                          Visibility="{Binding IsApproved, Converter={StaticResource BoolToVis}}"/>
                   <Button Style="{StaticResource ShellButton}" Content="Open sheet" Command="{Binding DataContext.OpenCloudOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
                           CommandParameter="{Binding}" ToolTip="Open the order sheet (Edit + Submit makes a corrected PDF version)"
                           Visibility="{Binding CanOpenSheet, Converter={StaticResource BoolToVis}}"/>
@@ -335,7 +379,7 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
-      <TextBlock Grid.Row="2" Text="No orders found." FontSize="13" Foreground="{StaticResource ShellFaint}" HorizontalAlignment="Center" Margin="0,40,0,0"
+      <TextBlock Grid.Row="2" Text="No orders found." FontSize="13" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" Margin="0,40,0,0"
                  Visibility="{Binding HasNoRecords, Converter={StaticResource BoolToVis}}"/>
     </Grid>
   </Grid>

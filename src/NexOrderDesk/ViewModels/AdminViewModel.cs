@@ -79,6 +79,15 @@ public sealed partial class AdminViewModel : ObservableObject
         {
             if (value == null || value.Key == _edit.Department) return;
             _edit.Department = value.Key;
+            if (value.Key == Workflow.OwnerDept)
+            {
+                // v0.6 Owners: the access of the preset (everything except the Admin / developer parts)
+                var o = Workflow.Preset(value.Key, _edit.DisplayName);
+                _edit.CanViewSheets = o.CanViewSheets; _edit.SheetRole = o.SheetRole; _edit.CanSwitchLayout = o.CanSwitchLayout;
+                _edit.CanFinanceCheck = o.CanFinanceCheck; _edit.CanViewProgress = o.CanViewProgress;
+                _edit.CanViewApproved = o.CanViewApproved; _edit.CanViewDeclined = o.CanViewDeclined; _edit.CanViewHistory = o.CanViewHistory;
+                OnPropertyChanged(string.Empty);
+            }
             OnPropertyChanged();
             UpdateAllowedSections();
             OnPropertyChanged(nameof(IsProductionManager));

@@ -16,30 +16,30 @@
               CommandParameter="{Binding}" ToolTip="Open to check the price, advance and payment documents" h:AdminMenu.DeleteOrder="True">
         <StackPanel Margin="10,8,10,9">
           <DockPanel>
-            <TextBlock DockPanel.Dock="Right" Text="{Binding WhenText}" FontSize="10" Foreground="{StaticResource ShellFaint}" VerticalAlignment="Center"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding WhenText}" FontSize="10" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center"/>
             <Ellipse Width="8" Height="8" Fill="{Binding TypeBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-            <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="Bold" Foreground="White" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
-          <TextBlock FontSize="11" Foreground="{StaticResource ShellMuted}" Margin="15,3,0,0" TextTrimming="CharacterEllipsis">
+          <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="15,3,0,0" TextTrimming="CharacterEllipsis">
             <Run Text="{Binding Row.Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Coordinator, Mode=OneWay}" Foreground="#D6D6D6"/>
           </TextBlock>
           <DockPanel Margin="15,2,0,0">
             <Border DockPanel.Dock="Right" Background="#3A2F0A" CornerRadius="3" Padding="5,0" Visibility="{Binding IsResubmitted, Converter={StaticResource BoolToVis}}">
               <TextBlock Text="CORRECTED" FontSize="8.5" FontWeight="Bold" Foreground="{StaticResource Brand}"/>
             </Border>
-            <TextBlock Text="{Binding DeliveryText}" FontSize="11" Foreground="{StaticResource ShellMuted}"/>
+            <TextBlock Text="{Binding DeliveryText}" FontSize="11" Foreground="{DynamicResource ShellMuted}"/>
           </DockPanel>
         </StackPanel>
       </Button>
     </DataTemplate>
     <DataTemplate x:Key="CheckedItem" DataType="{x:Type vm:CloudOrderItem}">
-      <Border Background="#1E1E1E" CornerRadius="6" Padding="10,6" Margin="0,0,0,5" h:AdminMenu.DeleteOrder="True">
+      <Border Background="{DynamicResource ShellPanel}" CornerRadius="6" Padding="10,6" Margin="0,0,0,5" h:AdminMenu.DeleteOrder="True">
         <StackPanel>
           <DockPanel>
             <TextBlock DockPanel.Dock="Right" FontSize="9.5" FontWeight="Bold" Text="{Binding FinanceResult}" Foreground="{Binding FinanceBrush}"/>
-            <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold" Foreground="#E0E0E0" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
-          <TextBlock Text="{Binding FinanceWhen}" FontSize="10" Foreground="{StaticResource ShellFaint}" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="{Binding FinanceWhen}" FontSize="10" Foreground="{DynamicResource ShellFaint}" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
       </Border>
     </DataTemplate>
@@ -47,13 +47,13 @@
 
   <Grid>
     <Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-    <Border Background="{StaticResource ShellPanel}" BorderBrush="#262626" BorderThickness="0,0,1,0">
+    <Border Background="{DynamicResource ShellPanel}" BorderBrush="#262626" BorderThickness="0,0,1,0">
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="200"/></Grid.RowDefinitions>
         <DockPanel Margin="14,12,12,8">
           <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE72C;" Content="" Command="{Binding RefreshCommand}" ToolTip="Refresh now"/>
-          <TextBlock Text="WAITING FOR FINANCE CHECK" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource ShellMuted}" VerticalAlignment="Center"/>
-          <Border Background="#2E2E2E" CornerRadius="7" Padding="6,0" Margin="7,0,0,0" VerticalAlignment="Center">
+          <TextBlock Text="WAITING FOR FINANCE CHECK" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
+          <Border Background="{DynamicResource ShellRaised}" CornerRadius="7" Padding="6,0" Margin="7,0,0,0" VerticalAlignment="Center">
             <TextBlock Text="{Binding FinanceCount}" FontSize="10" FontWeight="Bold" Foreground="White"/>
           </Border>
         </DockPanel>
@@ -61,10 +61,10 @@
           <StackPanel>
             <ItemsControl ItemsSource="{Binding FinanceQueue}" ItemTemplate="{StaticResource FinanceItem}"/>
             <TextBlock Text="Nothing to check. Orders Marketing sends appear here first; after FIN. OK they go to the Order Clerk." FontSize="11"
-                       Foreground="{StaticResource ShellFaint}" TextWrapping="Wrap" Margin="4,6,4,0" Visibility="{Binding HasFinanceQueue, Converter={StaticResource InvBoolToVis}}"/>
+                       Foreground="{DynamicResource ShellFaint}" TextWrapping="Wrap" Margin="4,6,4,0" Visibility="{Binding HasFinanceQueue, Converter={StaticResource InvBoolToVis}}"/>
           </StackPanel>
         </ScrollViewer>
-        <TextBlock Grid.Row="2" Text="CHECKED RECENTLY" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource ShellMuted}" Margin="14,10,12,6"/>
+        <TextBlock Grid.Row="2" Text="CHECKED RECENTLY" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" Margin="14,10,12,6"/>
         <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Padding="10,0,8,8">
           <ItemsControl ItemsSource="{Binding FinanceChecked}" ItemTemplate="{StaticResource CheckedItem}"/>
         </ScrollViewer>
@@ -73,8 +73,8 @@
     <Grid Grid.Column="1">
       <ContentControl Content="{Binding FinanceOrder}" Focusable="False"/>
       <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasNoFinanceOrder, Converter={StaticResource BoolToVis}}" MaxWidth="440">
-        <TextBlock Text="Finance Checking" FontSize="18" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center"/>
-        <TextBlock FontSize="12" Foreground="{StaticResource ShellMuted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"
+        <TextBlock Text="Finance Checking" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center"/>
+        <TextBlock FontSize="12" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"
                    Text="Open an order on the left. Check the price, the advance amount, the advance sheet and the attached payment documents. FIN. OK sends it to the Order Clerk; Reject sends it back to Marketing with your reason. Nothing on the order can be changed here."/>
       </StackPanel>
     </Grid>

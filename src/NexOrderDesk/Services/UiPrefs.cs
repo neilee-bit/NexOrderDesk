@@ -1,0 +1,46 @@
+using System.IO;
+using System.Text.Json;
+using NexOrderDesk.Core;
+namespace NexOrderDesk.Services;
+
+/// <summary>
+/// v0.6 personal settings of this PC user: day / night mode, side bar, the daily quote, the sign-in time (12-hour rule)
+/// and the quotation signature. Kept in %LocalAppData%\PromoSys\ui.json (not in the shared option lists).
+/// </summary>
+public sealed class UiPrefs
+{
+    public bool NightMode { get; set; } = true;
+    public bool SideCollapsed { get; set; }
+    public string QuoteDay { get; set; } = "";
+    public string QuoteText { get; set; } = "";
+    public string QuoteAuthor { get; set; } = "";
+    /// <summary>When the current person signed in (UTC) - everyone except the Admin and the Owners is signed out after 12 hours.</summary>
+    public DateTimeOffset? SignedInAt { get; set; }
+    public string SignedInUser { get; set; } = "";
+    public Dictionary<string, Signature> Signatures { get; set; } = new();
+    public string AgentModel { get; set; } = "";
+
+    public sealed class Signature
+    {
+        public string Name { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Phone { get; set; } = "";
+    }
+
+    private static readonly string FilePath = Path.Combine(AppInfo.DataDir, "ui.json");
+    private static UiPrefs? _instance;
+    public static UiPrefs Instance => _instance ??= Load();
+
+    private static UiPrefs Load()
+    {
+        try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<UiPrefs>(File.ReadAllText(FilePath)) ?? new(); }
+        catch { }
+        return new UiPrefs();
+    }
+
+    public void Save()
+    {
+        try { Directory.CreateDirectory(AppInfo.DataDir); File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); }
+        catch { }
+    }
+}

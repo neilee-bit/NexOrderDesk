@@ -174,3 +174,17 @@ the sections that will be used (no printing method ticked = the workflow is kept
   API key (Save key - kept on the server only), and the price list / terms text the assistant uses. Test, then Save.
 - **Home links**: Home → Edit links (Admin), one per line `Name | https://address`.
 - **Invoice No.** on payments follows the last used number; the first one is typed once (e.g. `INV-1001`).
+
+## 10. New in v0.6
+
+- Database upgrade `cloud/supabase/migrations/0007_v06.sql` (only adds: Owners department, tasks, section notes,
+  income reports, assistant memory, one API key per AI provider, the quotation letter fields).
+- Server function `quote-agent` updated (OpenRouter / Groq / any OpenAI-compatible URL, memory, Sinhala and Singlish):
+  `supabase functions deploy quote-agent`.
+- **Owners**: Admin → Users → department **Owners**. Owners see everything except the Admin parts and stay signed in;
+  everyone else (except the Admin) is signed out after 12 hours.
+- **AI assistant** (Admin → Quotations): pick the provider, Save key, **Load models**, tick the models everyone may use
+  (Free only shows the free ones) and pick the default model, then Save assistant settings. Keys stay on the server.
+- **Account Details** on quotations: the letterhead's payment text, one `Key: value` per line
+  (e.g. `Acc Name: IRO Holdings`, `Acc No: …`, `Bank: …`, `Branch: …`).
+- **Day / night**: My profile → Night mode (order sheets always stay white).

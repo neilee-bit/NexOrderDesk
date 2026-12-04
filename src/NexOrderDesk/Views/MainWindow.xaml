@@ -1,154 +1,300 @@
 <Window x:Class="NexOrderDesk.Views.MainWindow" x:Name="RootWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:NexOrderDesk.Views" xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" xmlns:h="clr-namespace:NexOrderDesk.Core"
-        Title="{x:Static h:AppInfo.Title}" Icon="/Assets/app.ico" Width="1280" Height="860" MinWidth="900" MinHeight="580"
-        Background="{StaticResource ShellBg}" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="{x:Static h:AppInfo.Title}" Icon="/Assets/app.ico" Width="1440" Height="900" MinWidth="1000" MinHeight="620"
+        Background="{DynamicResource ShellBg}" FontFamily="Segoe UI Variable Text, Segoe UI" WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" PreviewKeyDown="OnPreviewKeyDown" Loaded="OnLoaded" Closing="OnClosing">
+  <!-- v0.6 shell: own thin frame (no Windows frame), side bar, rounded main panel with search, bell and the profile ring -->
   <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="46"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
-    <!-- ======================= top bar: Home · brand · Order Progress | Order Sheets · user ======================= -->
-    <Border Background="{StaticResource ShellBar}" BorderBrush="#222222" BorderThickness="0,0,0,1">
-      <DockPanel Margin="8,0,10,0">
-        <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Command="{Binding HomeCommand}" ToolTip="Home dashboard" VerticalAlignment="Center">
-          <Viewbox Width="16" Height="16">
-            <Path Data="M3,11 L12,3 L21,11 M5.5,9 V21 H10 V15 H14 V21 H18.5 V9" Stroke="{StaticResource Brand}" StrokeThickness="2.2"
-                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-          </Viewbox>
-        </Button>
-        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,18,0">
-          <TextBlock Text="PromoSys" FontSize="14.5" FontWeight="ExtraBold" Foreground="White" VerticalAlignment="Center"/>
-          <Border Background="#262626" CornerRadius="4" Padding="5,1" Margin="7,1,0,0" VerticalAlignment="Center">
-            <TextBlock FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource ShellMuted}"><Run Text="DEMO "/><Run Text="{x:Static h:AppInfo.DisplayVersion}"/></TextBlock>
+    <!-- ============================ side bar ============================ -->
+    <Border Background="{DynamicResource ShellSide}">
+      <Border.Style>
+        <Style TargetType="Border">
+          <Setter Property="Width" Value="236"/>
+          <Style.Triggers><DataTrigger Binding="{Binding IsSideCollapsed}" Value="True"><Setter Property="Width" Value="76"/></DataTrigger></Style.Triggers>
+        </Style>
+      </Border.Style>
+      <DockPanel Margin="14,16,10,14">
+        <!-- logo -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,4,0,10">
+          <Border Width="46" Height="46" CornerRadius="12" Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1">
+            <Grid>
+              <TextBlock Text="Promo" FontSize="10.5" FontWeight="ExtraBold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center" Margin="0,9,0,0"/>
+              <TextBlock Text="Sys" FontSize="10.5" FontWeight="ExtraBold" Foreground="{StaticResource Brand}" HorizontalAlignment="Center" Margin="0,22,0,0"/>
+            </Grid>
           </Border>
-        </StackPanel>
-
-        <!-- right: sync state, user, admin, updates, sign out -->
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-          <!-- shown when the start-up check finds a newer version -->
-          <Button x:Name="UpdatePill" Visibility="Collapsed" Click="OnUpdatePill" Cursor="Hand" Margin="0,0,8,0" ToolTip="See what's new and install the update">
-            <Button.Template>
-              <ControlTemplate TargetType="Button">
-                <Border Background="{StaticResource Brand}" CornerRadius="12" Padding="10,3">
-                  <ContentPresenter TextElement.FontSize="11" TextElement.FontWeight="Bold" TextElement.Foreground="{StaticResource OnBrand}"/>
-                </Border>
-              </ControlTemplate>
-            </Button.Template>
-          </Button>
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="Orders are shared online and refreshed every 10 seconds">
-            <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,6,0">
-              <Ellipse.Style>
-                <Style TargetType="Ellipse">
-                  <Setter Property="Fill" Value="{StaticResource StatusGreen}"/>
-                  <Style.Triggers><DataTrigger Binding="{Binding IsOnline}" Value="False"><Setter Property="Fill" Value="{StaticResource ShellFaint}"/></DataTrigger></Style.Triggers>
-                </Style>
-              </Ellipse.Style>
-            </Ellipse>
-            <TextBlock Text="{Binding SyncText}" FontSize="10.5" Foreground="{StaticResource ShellMuted}" VerticalAlignment="Center"/>
+          <StackPanel Margin="11,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsSideCollapsed, Converter={StaticResource InvBoolToVis}}">
+            <TextBlock Text="PromoSys" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+            <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellFaint}"><Run Text="Promotees · "/><Run Text="{x:Static h:AppInfo.DisplayVersion}"/></TextBlock>
           </StackPanel>
-          <Button Style="{StaticResource ShellButton}" Padding="9,4" Margin="0,0,6,0" Content="{Binding AdminButtonText}" Click="OnAdmin"
-                  Visibility="{Binding CanManageUsers, Converter={StaticResource BoolToVis}}" ToolTip="Users, permissions, workflows, company server and default options"/>
-          <Button Style="{StaticResource ShellButton}" Padding="9,4" Margin="0,0,10,0" h:Ui.Icon="&#xE72C;" Content="" Click="OnCheckUpdates" ToolTip="Check for updates"/>
-          <!-- v0.3: profile picture (round) - click for the profile and account settings -->
-          <Button Click="OnProfile" Cursor="Hand" ToolTip="My profile: picture, access, keep me signed in, sign out" VerticalAlignment="Center">
-            <Button.Template>
-              <ControlTemplate TargetType="Button">
-                <StackPanel Orientation="Horizontal" Background="Transparent">
-                  <Grid Width="28" Height="28">
-                    <Ellipse Fill="{StaticResource BrandSoft}"/>
-                    <TextBlock Text="{Binding UserInitials}" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource Brand}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Visibility="{Binding NoAvatar, Converter={StaticResource BoolToVis}}"/>
-                    <Ellipse Visibility="{Binding HasAvatar, Converter={StaticResource BoolToVis}}">
-                      <Ellipse.Fill><ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill"/></Ellipse.Fill>
-                    </Ellipse>
-                    <Ellipse Stroke="{StaticResource Brand}" StrokeThickness="1.2" Opacity="0.7"/>
-                  </Grid>
-                  <StackPanel Margin="7,0,8,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding UserName}" FontSize="11.5" FontWeight="SemiBold" Foreground="White"/>
-                    <TextBlock Text="{Binding DepartmentName}" FontSize="9.5" Foreground="{StaticResource ShellMuted}"/>
-                  </StackPanel>
-                </StackPanel>
-              </ControlTemplate>
-            </Button.Template>
-          </Button>
-          <Button Style="{StaticResource LinkButton}" Content="Sign out" Click="OnSignOut" VerticalAlignment="Center"/>
         </StackPanel>
 
-        <!-- sections -->
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Visibility="{Binding ShowNav, Converter={StaticResource BoolToVis}}">
-          <!-- v0.5 Home dashboard -->
-          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsHomeSection, Mode=TwoWay}"
-                       Visibility="{Binding CanSeeHome, Converter={StaticResource BoolToVis}}" h:Ui.Icon="&#xE80F;" Content="Home"/>
-          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" Content="Order Progress" IsChecked="{Binding IsProgressSection, Mode=TwoWay}"
-                       Visibility="{Binding CanSeeProgress, Converter={StaticResource BoolToVis}}"/>
-          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsSheetsSection, Mode=TwoWay}"
-                       Visibility="{Binding CanSeeSheets, Converter={StaticResource BoolToVis}}">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock Text="Order Sheets"/>
-              <Border Background="{StaticResource Brand}" CornerRadius="7" Padding="5,0" Margin="6,0,0,0" VerticalAlignment="Center"
-                      Visibility="{Binding HasIncoming, Converter={StaticResource BoolToVis}}" ToolTip="Incoming orders waiting for the Order Clerk">
-                <TextBlock Text="{Binding IncomingCount}" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource OnBrand}"/>
-              </Border>
-            </StackPanel>
-          </RadioButton>
-          <!-- v0.4 Payment Management -->
-          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsPaymentsSection, Mode=TwoWay}"
-                       Visibility="{Binding CanSeePayments, Converter={StaticResource BoolToVis}}">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock Text="Payments"/>
-              <Border Background="#1E8E3E" CornerRadius="7" Padding="5,0" Margin="6,0,0,0" VerticalAlignment="Center"
-                      Visibility="{Binding Payments.HasVerify, Converter={StaticResource BoolToVis}}" ToolTip="Payments waiting for Finance to verify">
-                <TextBlock Text="{Binding Payments.VerifyCount}" FontSize="9.5" FontWeight="Bold" Foreground="White"/>
-              </Border>
-            </StackPanel>
-          </RadioButton>
-          <!-- v0.5 Quotations -->
-          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsQuotesSection, Mode=TwoWay}" Content="Quotations"
-                       Visibility="{Binding CanSeeQuotes, Converter={StaticResource BoolToVis}}"/>
-          <!-- v0.3 Finance Checking -->
-          <RadioButton Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="{Binding IsFinanceSection, Mode=TwoWay}"
-                       Visibility="{Binding CanSeeFinance, Converter={StaticResource BoolToVis}}">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock Text="Finance Check"/>
-              <Border Background="#1E8E3E" CornerRadius="7" Padding="5,0" Margin="6,0,0,0" VerticalAlignment="Center"
-                      Visibility="{Binding HasFinanceQueue, Converter={StaticResource BoolToVis}}" ToolTip="Orders waiting for the payment check">
-                <TextBlock Text="{Binding FinanceCount}" FontSize="9.5" FontWeight="Bold" Foreground="White"/>
-              </Border>
-            </StackPanel>
-          </RadioButton>
+        <!-- account at the bottom -->
+        <StackPanel DockPanel.Dock="Bottom">
+          <TextBlock Text="Account" Style="{StaticResource SideHead}" Visibility="{Binding IsSideCollapsed, Converter={StaticResource InvBoolToVis}}"/>
+          <RadioButton Style="{StaticResource SideNav}" GroupName="NavAcc" Tag="&#xE77B;" Content="My profile" Click="OnProfile" IsChecked="False" ToolTip="Profile, night mode, connection"/>
+          <RadioButton Style="{StaticResource SideNav}" GroupName="NavAcc" Tag="&#xE713;" Content="{Binding AdminButtonText}" Click="OnAdmin" IsChecked="False"
+                       Visibility="{Binding CanManageUsers, Converter={StaticResource BoolToVis}}" ToolTip="Users, permissions, workflows, letterheads, company server"/>
+          <RadioButton Style="{StaticResource SideNav}" GroupName="NavAcc" Tag="&#xE7E8;" Content="Sign out" Click="OnSignOut" IsChecked="False"/>
         </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <TextBlock Text="Dashboard" Style="{StaticResource SideHead}" Visibility="{Binding IsSideCollapsed, Converter={StaticResource InvBoolToVis}}"/>
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE80F;" Content="Home" IsChecked="{Binding IsHomeSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeHome, Converter={StaticResource BoolToVis}}" ToolTip="Home"/>
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE7BF;" IsChecked="{Binding IsSheetsSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeSheets, Converter={StaticResource BoolToVis}}" ToolTip="Order sheets">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Orders"/>
+                <Border Background="{StaticResource Brand}" CornerRadius="8" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Visibility="{Binding HasIncoming, Converter={StaticResource BoolToVis}}">
+                  <TextBlock Text="{Binding IncomingCount}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource OnBrand}"/>
+                </Border>
+              </StackPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE916;" Content="Active orders" IsChecked="{Binding IsProgressSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeProgress, Converter={StaticResource BoolToVis}}" ToolTip="Orders in production"/>
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE8A5;" Content="Quotations" IsChecked="{Binding IsQuotesSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeQuotes, Converter={StaticResource BoolToVis}}" ToolTip="Quotations"/>
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE716;" Content="Customers" IsChecked="{Binding IsCustomersSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeCustomers, Converter={StaticResource BoolToVis}}" ToolTip="Customers"/>
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE7B8;" Content="Products" IsChecked="{Binding IsProductsSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeProducts, Converter={StaticResource BoolToVis}}" ToolTip="Products and price book"/>
+
+            <TextBlock Text="Money" Style="{StaticResource SideHead}" Visibility="{Binding IsSideCollapsed, Converter={StaticResource InvBoolToVis}}"/>
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE8C7;" IsChecked="{Binding IsPaymentsSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeePayments, Converter={StaticResource BoolToVis}}" ToolTip="Payments">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Payments"/>
+                <Border Background="#2EA043" CornerRadius="8" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Visibility="{Binding Payments.HasVerify, Converter={StaticResource BoolToVis}}">
+                  <TextBlock Text="{Binding Payments.VerifyCount}" FontSize="10" FontWeight="Bold" Foreground="White"/>
+                </Border>
+              </StackPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE9D5;" IsChecked="{Binding IsFinanceSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeFinance, Converter={StaticResource BoolToVis}}" ToolTip="Finance check">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Finance check"/>
+                <Border Background="#2EA043" CornerRadius="8" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Visibility="{Binding HasFinanceQueue, Converter={StaticResource BoolToVis}}">
+                  <TextBlock Text="{Binding FinanceCount}" FontSize="10" FontWeight="Bold" Foreground="White"/>
+                </Border>
+              </StackPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE9F9;" Content="Reports" IsChecked="{Binding IsReportsSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeReports, Converter={StaticResource BoolToVis}}" ToolTip="Reports"/>
+
+            <TextBlock Text="Productivity" Style="{StaticResource SideHead}" Visibility="{Binding IsSideCollapsed, Converter={StaticResource InvBoolToVis}}"/>
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE73A;" IsChecked="{Binding IsTasksSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeTasks, Converter={StaticResource BoolToVis}}" ToolTip="Tasks and messages">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Tasks"/>
+                <Border Background="#8957E5" CornerRadius="8" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Visibility="{Binding Tasks.MineOpenCount, Converter={StaticResource CountToVis}}">
+                  <TextBlock Text="{Binding Tasks.MineOpenCount}" FontSize="10" FontWeight="Bold" Foreground="White"/>
+                </Border>
+              </StackPanel>
+            </RadioButton>
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE787;" Content="Calendar" IsChecked="{Binding IsCalendarSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeCalendar, Converter={StaticResource BoolToVis}}" ToolTip="Delivery calendar"/>
+          </StackPanel>
+        </ScrollViewer>
       </DockPanel>
     </Border>
 
-    <!-- ======================= content ======================= -->
-    <v:HomeView Grid.Row="1" Visibility="{Binding IsHomeSection, Converter={StaticResource BoolToVis}}"/>
-    <v:QuotationsView Grid.Row="1" DataContext="{Binding Quotes}" Visibility="{Binding DataContext.IsQuotesSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
-    <v:ProgressView Grid.Row="1" Visibility="{Binding IsProgressSection, Converter={StaticResource BoolToVis}}"/>
-    <v:SheetsView x:Name="SheetsPane" Grid.Row="1" Visibility="{Binding IsSheetsSection, Converter={StaticResource BoolToVis}}"/>
-    <v:FinanceView Grid.Row="1" Visibility="{Binding IsFinanceSection, Converter={StaticResource BoolToVis}}"/>
-    <v:PaymentsView Grid.Row="1" DataContext="{Binding Payments}" Visibility="{Binding DataContext.IsPaymentsSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
-    <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasNoAccess, Converter={StaticResource BoolToVis}}">
-      <TextBlock Text="Your account has no sections yet" FontSize="16" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center"/>
-      <TextBlock Text="Ask the Admin to give you access to Order Progress, Order Sheets or Finance Checking." FontSize="12" Foreground="{StaticResource ShellMuted}" Margin="0,6,0,0"/>
-    </StackPanel>
+    <!-- ============================ caption + main panel ============================ -->
+    <Grid Grid.Column="1">
+      <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <!-- caption: drag area + window buttons (Windows 11 snap layouts on maximise) -->
+      <StackPanel x:Name="CaptionButtons" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"/>
 
-    <!-- notifications (approved / declined / sync) -->
-    <ItemsControl Grid.Row="1" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16" Width="340" Panel.ZIndex="50">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate DataType="{x:Type vm:ToastItem}">
-          <Border Background="#262626" BorderBrush="#3A3A3A" BorderThickness="1" CornerRadius="9" Margin="0,8,0,0" Effect="{StaticResource SoftShadow}">
-            <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition Width="4"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-              <Border Background="{Binding Accent}" CornerRadius="9,0,0,9"/>
-              <StackPanel Grid.Column="1" Margin="12,9,6,10">
-                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="Bold" Foreground="White"/>
-                <TextBlock Text="{Binding Text}" FontSize="11" Foreground="#C8C8C8" TextWrapping="Wrap" Margin="0,3,0,0" MaxHeight="64" TextTrimming="CharacterEllipsis"/>
-              </StackPanel>
-              <Button Grid.Column="2" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE711;" Content="" VerticalAlignment="Top" Margin="0,6,6,0" CommandParameter="{Binding}"
-                      Command="{Binding DataContext.DismissToastCommand, ElementName=RootWindow}"/>
+      <Border Grid.Row="1" Margin="0,0,14,14" CornerRadius="18" Background="{DynamicResource ShellPanel}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"
+              ClipToBounds="False">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="66"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <!-- top bar -->
+          <DockPanel Margin="18,0,18,0">
+            <Button DockPanel.Dock="Left" Style="{StaticResource TopIconButton}" Content="&#xE700;" Command="{Binding ToggleSideCommand}" ToolTip="Show / hide the menu names" VerticalAlignment="Center"/>
+            <!-- right: update, theme, bell, profile -->
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button x:Name="UpdatePill" Visibility="Collapsed" Click="OnUpdatePill" Cursor="Hand" Margin="0,0,10,0" ToolTip="See what's new and install the update">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Border Background="{StaticResource Brand}" CornerRadius="12" Padding="11,4">
+                      <ContentPresenter TextElement.FontSize="11" TextElement.FontWeight="Bold" TextElement.Foreground="{StaticResource OnBrand}"/>
+                    </Border>
+                  </ControlTemplate>
+                </Button.Template>
+              </Button>
+              <Button Style="{StaticResource TopIconButton}" Content="{Binding ThemeGlyph}" Command="{Binding ToggleThemeCommand}" ToolTip="Day / night mode" Margin="0,0,4,0"/>
+              <Grid Margin="0,0,10,0">
+                <Button x:Name="BellButton" Style="{StaticResource TopIconButton}" Content="&#xEA8F;" Command="{Binding ToggleNoticesCommand}" ToolTip="Notifications"/>
+                <Border Background="#F85149" CornerRadius="7" MinWidth="14" Height="14" Padding="3,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,2,0"
+                        IsHitTestVisible="False" Visibility="{Binding HasUnseenNotices, Converter={StaticResource BoolToVis}}">
+                  <TextBlock Text="{Binding UnseenNotices}" FontSize="9" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center"/>
+                </Border>
+                <Popup IsOpen="{Binding NoticesOpen}" StaysOpen="False" PlacementTarget="{Binding ElementName=BellButton}" Placement="Bottom" HorizontalOffset="-300"
+                       AllowsTransparency="True" PopupAnimation="Fade">
+                  <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="12" Width="340" MaxHeight="440"
+                          Margin="0,6,10,10" Padding="12" Effect="{StaticResource SoftShadow}">
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Top" Text="Notifications" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}" Margin="2,0,0,8"/>
+                      <TextBlock DockPanel.Dock="Top" Text="Nothing new." FontSize="11.5" Foreground="{DynamicResource ShellMuted}" Margin="2,0,0,4"
+                                 Visibility="{Binding HasNotices, Converter={StaticResource InvBoolToVis}}"/>
+                      <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Notices}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:NoticeItem}">
+                              <Border BorderBrush="{Binding Accent}" BorderThickness="2.5,0,0,0" Padding="9,3" Margin="0,0,0,8">
+                                <StackPanel>
+                                  <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding TimeText}" FontSize="10" Foreground="{DynamicResource ShellFaint}"/>
+                                    <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
+                                  </DockPanel>
+                                  <TextBlock Text="{Binding Text}" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </ScrollViewer>
+                    </DockPanel>
+                  </Border>
+                </Popup>
+              </Grid>
+              <!-- profile picture with the connection ring: green online · purple server offline · yellow files waiting · red offline -->
+              <Button Click="OnProfile" Cursor="Hand" ToolTip="{Binding ConnTip}" VerticalAlignment="Center">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                      <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding UserName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Right"/>
+                        <TextBlock Text="{Binding DepartmentName}" FontSize="10" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Right"/>
+                      </StackPanel>
+                      <Grid Width="40" Height="40">
+                        <Ellipse Stroke="{Binding RingBrush}" StrokeThickness="2"/>
+                        <Grid Margin="4">
+                          <Ellipse Fill="{StaticResource BrandSoft}"/>
+                          <TextBlock Text="{Binding UserInitials}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrandText}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     Visibility="{Binding NoAvatar, Converter={StaticResource BoolToVis}}"/>
+                          <Ellipse Visibility="{Binding HasAvatar, Converter={StaticResource BoolToVis}}">
+                            <Ellipse.Fill><ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill"/></Ellipse.Fill>
+                          </Ellipse>
+                        </Grid>
+                      </Grid>
+                    </StackPanel>
+                  </ControlTemplate>
+                </Button.Template>
+              </Button>
+            </StackPanel>
+            <!-- search: orders, quotations, customers, tasks -->
+            <Grid Width="430" HorizontalAlignment="Left" Margin="12,0,0,0" VerticalAlignment="Center">
+              <Border Background="{DynamicResource ShellInput}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1" CornerRadius="10" Height="40">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource ShellMuted}"
+                             VerticalAlignment="Center" Margin="0,0,14,0"/>
+                  <Grid>
+                    <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Background="Transparent" BorderThickness="0"
+                             Foreground="{DynamicResource ShellText}" CaretBrush="{DynamicResource ShellText}" FontSize="12.5" VerticalContentAlignment="Center" Padding="12,0,0,0"
+                             KeyDown="OnSearchKey"/>
+                    <TextBlock Text="Search orders, quotations, customers, tasks" FontSize="12.5" Foreground="{DynamicResource ShellFaint}" Margin="15,0,0,0" VerticalAlignment="Center"
+                               IsHitTestVisible="False">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Visibility" Value="Collapsed"/>
+                          <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </Grid>
+                </DockPanel>
+              </Border>
+              <Popup IsOpen="{Binding SearchOpen}" StaysOpen="False" PlacementTarget="{Binding ElementName=SearchBox}" Placement="Bottom" AllowsTransparency="True" PopupAnimation="Fade">
+                <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="12" Width="430" MaxHeight="420"
+                        Margin="0,8,10,10" Padding="6" Effect="{StaticResource SoftShadow}">
+                  <Grid>
+                    <ListBox ItemsSource="{Binding SearchHits}" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                      <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                          <Setter Property="Template">
+                            <Setter.Value>
+                              <ControlTemplate TargetType="ListBoxItem">
+                                <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="10,7"><ContentPresenter/></Border>
+                                <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger></ControlTemplate.Triggers>
+                              </ControlTemplate>
+                            </Setter.Value>
+                          </Setter>
+                        </Style>
+                      </ListBox.ItemContainerStyle>
+                      <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:SearchHit}">
+                          <Button Command="{Binding DataContext.OpenHitCommand, ElementName=RootWindow}" CommandParameter="{Binding}" Cursor="Hand">
+                            <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
+                            <DockPanel Background="Transparent">
+                              <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Foreground="{DynamicResource BrandText}"
+                                         VerticalAlignment="Center" Margin="0,0,12,0"/>
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding Kind}" FontSize="10" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center"/>
+                              <StackPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Sub}" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis"/>
+                              </StackPanel>
+                            </DockPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Text="Nothing found." FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="10,8" Visibility="{Binding SearchHits.Count, Converter={StaticResource ZeroToVis}}"/>
+                  </Grid>
+                </Border>
+              </Popup>
             </Grid>
-          </Border>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
+          </DockPanel>
+
+          <!-- ============================ sections ============================ -->
+          <Grid Grid.Row="1" x:Name="Sections">
+            <v:HomeView Visibility="{Binding IsHomeSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <v:QuotationsView DataContext="{Binding Quotes}" Visibility="{Binding DataContext.IsQuotesSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <v:ProgressView Visibility="{Binding IsProgressSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <v:SheetsView x:Name="SheetsPane" Visibility="{Binding IsSheetsSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <v:FinanceView Visibility="{Binding IsFinanceSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <v:PaymentsView DataContext="{Binding Payments}" Visibility="{Binding DataContext.IsPaymentsSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <v:ReportsView DataContext="{Binding Reports}" Visibility="{Binding DataContext.IsReportsSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <v:TasksView DataContext="{Binding Tasks}" Visibility="{Binding DataContext.IsTasksSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <v:CalendarView DataContext="{Binding Calendar}" Visibility="{Binding DataContext.IsCalendarSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <v:CustomersView DataContext="{Binding CustomersPage}" Visibility="{Binding DataContext.IsCustomersSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <v:ProductsView DataContext="{Binding Products}" Visibility="{Binding DataContext.IsProductsSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasNoAccess, Converter={StaticResource BoolToVis}}">
+              <TextBlock Text="Your account has no sections yet" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center"/>
+              <TextBlock Text="Ask the Admin to give you access to Order Progress, Order Sheets or Finance Checking." FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+
+      <!-- notifications (approved / declined / sync / tasks) -->
+      <ItemsControl Grid.Row="1" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,32,32" Width="340" Panel.ZIndex="50">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="{x:Type vm:ToastItem}">
+            <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="11" Margin="0,8,0,0" Effect="{StaticResource SoftShadow}"
+                    h:Ui.FadeIn="True">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="4"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Border Background="{Binding Accent}" CornerRadius="11,0,0,11"/>
+                <StackPanel Grid.Column="1" Margin="12,9,6,10">
+                  <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+                  <TextBlock Text="{Binding Text}" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,3,0,0" MaxHeight="64" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Button Grid.Column="2" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE711;" Content="" VerticalAlignment="Top" Margin="0,6,6,0" CommandParameter="{Binding}"
+                        Command="{Binding DataContext.DismissToastCommand, ElementName=RootWindow}"/>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Grid>
   </Grid>
 </Window>

@@ -1,0 +1,131 @@
+using System.Collections.ObjectModel;
+using System.Windows.Input;
+using NexOrderDesk.Cloud;
+using NexOrderDesk.Core;
+using NexOrderDesk.Services;
+namespace NexOrderDesk.ViewModels;
+
+/// <summary>An order in a customer's history (money columns only for Owners / Finance / Admin).</summary>
+public sealed class CustomerOrderItem
+{
+    public CustomerOrderItem(OrderRow r, CustomerOrderRow? m) { Row = r; Money = m; }
+    public OrderRow Row { get; }
+    public CustomerOrderRow? Money { get; }
+    public string Number => Row.OrderNumber.Length > 0 ? "#" + Row.OrderNumber : "—";
+    public string Name => Row.OrderName.Length > 0 ? Row.OrderName : Row.OrderTypeName;
+    public string DateText => (Row.ApprovedAt ?? Row.SubmittedAt ?? Row.CreatedAt).ToLocalTime().ToString("dd MMM yyyy");
+    public string DeliveryText => Row.DeliveryDate?.ToString("dd MMM yyyy") ?? "—";
+    public string StatusText => Row.Status switch
+    {
+        "approved" => Row.IsCompleted ? "Completed" : Workflow.NameOf(Row.CurrentStage) is { Length: > 0 } s ? s : "In production",
+        "submitted" => Row.FinanceStatus == "pending" ? "At Finance" : "At Order Clerk",
+        "declined" => "Declined", _ => Row.Status,
+    };
+    public string TotalText => Money == null ? "" : Cloud.Money.Rs(Money.Total);
+    public string PaidText => Money == null ? "" : Cloud.Money.Rs(Money.Paid);
+    public string BalanceText => Money == null ? "" : Money.Pending > 0 ? Cloud.Money.Rs(Money.Pending) : Money.Total > 0 ? "Paid" : "—";
+    public bool HasBalance => Money is { Pending: > 0 };
+    public string WaitingText => Money is { Waiting: > 0 } m ? Cloud.Money.Rs(m.Waiting) + " waiting" : "";
+}
+
+/// <summary>
+/// v0.6 Customers: registered customers (name, phone, address) for everyone who works with orders, each with the order
+/// history; Owners / Finance / Admin also see the money per order (total, paid, balance) and add payments for balances.
+/// </summary>
+public sealed class CustomersViewModel : ObservableObject
+{
+    private string _search = "", _status = "";
+    private CustomerRow? _selected;
+    private bool _busy;
+
+    public CustomersViewModel()
+    {
+        NewCommand = new RelayCommand(_ => { Views.CustomersWindow.Show(System.Windows.Application.Current.MainWindow); Fill(); });
+        EditCommand = new RelayCommand(_ => { if (_selected != null) { Views.CustomersWindow.Show(System.Windows.Application.Current.MainWindow, null, _selected.Name); Fill(); Select(_selected.Name); } });
+        OpenOrderCommand = new RelayCommand(p => { if (p is CustomerOrderItem i) OpenOrder?.Invoke(i.Row); });
+        PayCommand = new RelayCommand(p =>
+        {
+            if (p is not CustomerOrderItem i) return;
+            Views.PaymentsWindow.ShowFor(System.Windows.Application.Current.MainWindow, i.Row.Id, $"#{i.Row.OrderNumber}  {i.Name}");
+            _ = LoadOrdersAsync();
+        });
+        CustomerStore.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(Fill);
+    }
+
+    public Action<OrderRow>? OpenOrder { get; set; }
+    public ObservableCollection<CustomerRow> List { get; } = new();
+    public ObservableCollection<CustomerOrderItem> Orders { get; } = new();
+    public bool CanSeeMoney => AppSession.User is { Active: true } u && (u.IsAdmin || u.Department == "owner" || u.CanFinanceCheck);
+    public string Search { get => _search; set { if (Set(ref _search, value ?? "")) Fill(); } }
+    public string Status { get => _status; set => Set(ref _status, value ?? ""); }
+    public bool IsBusy { get => _busy; private set => Set(ref _busy, value); }
+    public CustomerRow? Selected
+    {
+        get => _selected;
+        set { if (Set(ref _selected, value)) { OnPropertyChanged(nameof(HasSelected)); OnPropertyChanged(nameof(AddressText)); _ = LoadOrdersAsync(); } }
+    }
+    public bool HasSelected => _selected != null;
+    public string AddressText => _selected?.Address.Replace("\n", ", ") ?? "";
+    public string CountText => $"{List.Count} customers";
+
+    public int OrderCount => Orders.Count;
+    public string TotalText => Cloud.Money.Rs(Orders.Sum(o => o.Money?.Total ?? 0));
+    public string PaidText => Cloud.Money.Rs(Orders.Sum(o => o.Money?.Paid ?? 0));
+    public string BalanceText => Cloud.Money.Rs(Orders.Sum(o => o.Money?.Pending ?? 0));
+    public bool HasBalance => Orders.Any(o => o.HasBalance);
+    public string FirstOrderText => Orders.Count == 0 ? "—" : Orders.Min(o => o.Row.CreatedAt).ToLocalTime().ToString("dd MMM yyyy");
+
+    public ICommand NewCommand { get; }
+    public ICommand EditCommand { get; }
+    public ICommand OpenOrderCommand { get; }
+    public ICommand PayCommand { get; }
+
+    public async Task LoadAsync()
+    {
+        await CustomerStore.LoadAsync(force: true);
+        Fill();
+        if (_selected == null && List.Count > 0) Selected = List[0];
+    }
+
+    private void Fill()
+    {
+        var words = _search.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var keep = _selected?.Id;
+        List.Clear();
+        foreach (var c in CustomerStore.All.Where(c => words.All(w => $"{c.Name} {c.Phone} {c.Address}".ToLowerInvariant().Contains(w)))) List.Add(c);
+        OnPropertyChanged(nameof(CountText));
+        if (keep != null && List.FirstOrDefault(c => c.Id == keep) is { } again && !ReferenceEquals(again, _selected)) { _selected = again; OnPropertyChanged(nameof(Selected)); }
+    }
+
+    public void Select(string name)
+    {
+        Search = "";
+        var c = CustomerStore.Find(name) is { } f ? List.FirstOrDefault(x => x.Id == f.Id) : null;
+        if (c != null) Selected = c;
+    }
+
+    private async Task LoadOrdersAsync()
+    {
+        Orders.Clear(); Raise();
+        if (_selected is not { } c || !AppSession.IsOnline) return;
+        IsBusy = true;
+        try
+        {
+            var rowsTask = PromoApi.Instance.OrdersOfCustomerAsync(c.Name);
+            List<CustomerOrderRow> money = new();
+            if (CanSeeMoney) { try { money = await PromoApi.Instance.CustomerOrdersAsync(c.Name); } catch (CloudException) { } }
+            var rows = await rowsTask;
+            if (!ReferenceEquals(c, _selected)) return;
+            var byId = money.ToDictionary(m => m.OrderId);
+            foreach (var r in rows) Orders.Add(new CustomerOrderItem(r, byId.GetValueOrDefault(r.Id)));
+        }
+        catch (CloudException ex) { Status = ex.Message; }
+        finally { IsBusy = false; Raise(); }
+    }
+
+    private void Raise()
+    {
+        foreach (var n in new[] { nameof(OrderCount), nameof(TotalText), nameof(PaidText), nameof(BalanceText), nameof(HasBalance), nameof(FirstOrderText) })
+            OnPropertyChanged(n);
+    }
+}

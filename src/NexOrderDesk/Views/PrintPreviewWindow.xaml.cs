@@ -20,6 +20,7 @@ public partial class PrintPreviewWindow : Window
     private PrintPreviewWindow(OrderViewModel o, bool pdfFirst)
     {
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         _o = o;
         OrderText.Text = $"Order #{o.OrderNumber}" + (string.IsNullOrWhiteSpace(o.OrderName) ? "" : $"  ·  {o.OrderName}");
         var layout = SheetOutput.ParseLayout(SettingsService.Instance.PrintLayout);

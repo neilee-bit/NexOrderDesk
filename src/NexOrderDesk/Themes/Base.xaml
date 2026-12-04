@@ -19,6 +19,9 @@
   <DropShadowEffect x:Key="SoftShadow" BlurRadius="6" ShadowDepth="1.5" Direction="270" Opacity="0.22"/>
   <BooleanToVisibilityConverter x:Key="BoolToVis"/>
   <h:InverseBoolToVisibilityConverter x:Key="InvBoolToVis"/>
+  <h:CountToVisibilityConverter x:Key="CountToVis"/>
+  <h:ZeroToVisibilityConverter x:Key="ZeroToVis"/>
+  <h:RatioToWidthConverter x:Key="RatioToWidth"/>
   <h:InverseBoolConverter x:Key="InvBool"/>
   
   <SolidColorBrush x:Key="BottomsDot" Color="#3B8BEB"/>

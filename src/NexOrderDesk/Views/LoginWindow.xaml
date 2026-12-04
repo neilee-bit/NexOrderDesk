@@ -1,7 +1,7 @@
 <Window x:Class="NexOrderDesk.Views.LoginWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:h="clr-namespace:NexOrderDesk.Core"
         Title="{x:Static h:AppInfo.Title}" Icon="/Assets/app.ico" Width="420" Height="470" ResizeMode="NoResize"
-        WindowStartupLocation="CenterScreen" Background="{StaticResource ShellBg}" FontFamily="Segoe UI"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource ShellBg}" FontFamily="Segoe UI"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" Loaded="OnLoaded">
   <Grid Margin="36,30,36,22">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -10,21 +10,21 @@
     <StackPanel Orientation="Horizontal">
       <Image Source="/Assets/logo.png" Width="48" Height="48" RenderOptions.BitmapScalingMode="HighQuality"/>
       <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-        <TextBlock Text="PromoSys" FontSize="22" FontWeight="ExtraBold" Foreground="White"/>
-        <TextBlock FontSize="11" Foreground="{StaticResource ShellMuted}">
+        <TextBlock Text="PromoSys" FontSize="22" FontWeight="ExtraBold" Foreground="{DynamicResource ShellText}"/>
+        <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}">
           <Run Text="{x:Static h:AppInfo.DisplayVersion}"/><Run Text="  ·  order management &amp; production tracking"/>
         </TextBlock>
       </StackPanel>
     </StackPanel>
 
     <StackPanel Grid.Row="1" VerticalAlignment="Center">
-      <TextBlock Text="Sign in" FontSize="17" FontWeight="Bold" Foreground="White"/>
-      <TextBlock Text="Enter the access code you got from the Admin." FontSize="12" Foreground="{StaticResource ShellMuted}" Margin="0,4,0,14"/>
+      <TextBlock Text="Sign in" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+      <TextBlock Text="Enter the access code you got from the Admin." FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="0,4,0,14"/>
       <TextBlock Text="ACCESS CODE" Style="{StaticResource ShellLabel}" Margin="0,0,0,5"/>
       <TextBox x:Name="CodeBox" Style="{StaticResource ShellTextBox}" Height="40" FontSize="18" FontFamily="Consolas" FontWeight="Bold"
                CharacterCasing="Upper" MaxLength="20" KeyDown="OnCodeKeyDown" TextChanged="OnCodeChanged"/>
       <CheckBox x:Name="RememberBox" Style="{StaticResource ShellCheck}" Margin="0,10,0,0" IsChecked="True"
-                Content="Keep me signed in on this PC" ToolTip="Next time PromoSys opens without asking for the code (until you sign out). The code itself is never saved."/>
+                Content="Keep me signed in (Admin and Owners)" ToolTip="The Admin and the Owners stay signed in on this PC until they sign out. Everyone else signs in with the access code again after 12 hours. The code itself is never saved."/>
       <Button x:Name="SignInButton" Style="{StaticResource BrandButton}" Height="38" Margin="0,10,0,0" FontSize="13" Click="OnSignIn" IsDefault="True">
         <TextBlock x:Name="SignInText" Text="Sign in"/>
       </Button>
@@ -36,7 +36,7 @@
     <DockPanel Grid.Row="2">
       <Button x:Name="OfflineButton" DockPanel.Dock="Left" Style="{StaticResource LinkButton}" Content="Work offline (order sheets on this PC only)"
               Click="OnOffline" Visibility="Collapsed" ToolTip="Like NexOrderDesk 2.9: order sheets, Print and PDF on this PC. Nothing is shared until you sign in."/>
-      <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="10" Foreground="{StaticResource ShellFaint}" VerticalAlignment="Center"
+      <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="10" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center"
                  Text="{x:Static h:AppInfo.Title}"/>
     </DockPanel>
   </Grid>

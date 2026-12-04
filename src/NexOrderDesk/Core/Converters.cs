@@ -24,3 +24,30 @@ public sealed class AtLeastConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
         => Binding.DoNothing;
 }
+
+/// <summary>v0.6: a number above 0 → Visible (badges).</summary>
+public sealed class CountToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type t, object p, System.Globalization.CultureInfo c) =>
+        value is int n && n > 0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    public object ConvertBack(object value, Type t, object p, System.Globalization.CultureInfo c) => Binding.DoNothing;
+}
+
+/// <summary>v0.6: 0 → Visible ("nothing found" texts).</summary>
+public sealed class ZeroToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type t, object p, System.Globalization.CultureInfo c) =>
+        value is int n && n == 0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    public object ConvertBack(object value, Type t, object p, System.Globalization.CultureInfo c) => Binding.DoNothing;
+}
+
+/// <summary>v0.6: 0..1 → a width out of the parameter (or 100) - simple bars.</summary>
+public sealed class RatioToWidthConverter : IValueConverter
+{
+    public object Convert(object value, Type t, object p, System.Globalization.CultureInfo c)
+    {
+        double max = p is string s && double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var m) ? m : 100;
+        return value is double d ? Math.Max(0, Math.Min(1, d)) * max : 0.0;
+    }
+    public object ConvertBack(object value, Type t, object p, System.Globalization.CultureInfo c) => Binding.DoNothing;
+}

@@ -12,6 +12,7 @@ public partial class AdminWindow : Window
     {
         _vm = new AdminViewModel(leaderMode);
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         DataContext = _vm;
         _vm.ShowCode = (name, code) => PromptWindow.ShowCode(this, name, code);
     }

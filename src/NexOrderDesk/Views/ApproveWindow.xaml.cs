@@ -13,6 +13,7 @@ public partial class ApproveWindow : Window
     {
         _methods = o.PrintMethods.Where(m => m.IsSelected).Select(m => m.Name).ToList();
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         TitleText.Text = $"Approve order #{o.OrderNumber.Trim()}?";
         var list = Workflow.Workflows.Where(w => w.Active).ToList();
         WorkflowCombo.ItemsSource = list;

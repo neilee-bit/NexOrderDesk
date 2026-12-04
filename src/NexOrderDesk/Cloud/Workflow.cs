@@ -163,6 +163,9 @@ public static class Workflow
     }
 
     /// <summary>Default permissions for a department (Admin can change everything afterwards).</summary>
+    /// <summary>v0.6: the Owners department.</summary>
+    public const string OwnerDept = "owner";
+
     public static Profile Preset(string department, string name)
     {
         var p = new Profile { DisplayName = name, Department = department, CanViewProgress = true, Active = true };
@@ -179,6 +182,9 @@ public static class Workflow
             case "pressing": p.StagePermissions = new() { Pressing }; break;
             case ProductionManagerDept: p.StagePermissions = ProductionManagerStages.ToList(); break;
             case "finance": p.CanFinanceCheck = true; p.CanViewProgress = false; break;
+            case OwnerDept:     // v0.6 Owners: everything except the Admin / developer parts
+                p.CanViewSheets = true; p.SheetRole = "clerk"; p.CanSwitchLayout = true; p.CanFinanceCheck = true;
+                p.CanViewApproved = p.CanViewDeclined = p.CanViewHistory = true; break;
         }
         return p;
     }

@@ -149,8 +149,23 @@ public static partial class SelfTest
         var pages = Services.QuoteRenderer.BuildPages(q, lh, null);
         Check("quotation: one A4 page", pages.Count == 1 && Math.Abs(pages[0].Width - Services.QuoteRenderer.A4W) < 1, pages.Count.ToString());
         var words = Texts(pages[0]);
-        Check("quotation: customer, number, total and payment details on the page", words.Contains("Hasini Tours") && words.Contains("QT-26001")
-              && words.Contains("148,500.00") && words.Any(t => t.Contains("BOC 123456")) && words.Contains("Nittambuwa"), string.Join(" | ", words.Take(40)));
+        bool Has(string x) => words.Any(t => t.Contains(x));
+        Check("quotation: customer, number, total and payment details on the page", Has("Hasini Tours") && Has("QT-26001")
+              && Has("148,500.00") && Has("BOC 123456") && Has("Nittambuwa"), string.Join(" | ", words.Take(40)));
+        // v0.6 letter layout: Dear Sir, centred title, Description | Qty | Unit Price, Terms & Conditions, Regards, Account Details
+        Check("quotation v0.6: letter layout", words.Contains("Dear Sir,") && words.Contains("Description") && words.Contains("Unit Price")
+              && words.Contains("Terms & Conditions") && Has("Regards") && words.Contains("Account Details:") && words.Contains("03/12/2026"), string.Join(" | ", words.Take(60)));
+        var specQ = new Cloud.QuotationRow { QuoteNo = "QT-26002", Customer = "Burullapitiya Maha Vidyalaya", CustomerAddress = "Minuwangoda", Title = "Quotation for Supply of T-shirts",
+                                             SignName = "C.T. Wijekoon.", SignTitle = "Marketing Manager", SignPhone = "071-6056065", QuoteDateText = "2026-11-18" };
+        specQ.Items.Add(new Cloud.QuoteItemDto { Description = "T-shirt with following specifications", Qty = 1000,
+            Specs = { "Material - Wet look 160GSM (1st quality)", "with Full Sublimation" },
+            Prices = { new() { Label = "KS to 2XS", Price = 1000 }, new() { Label = "2XS to M", Price = 1150 }, new() { Label = "M & above", Price = 1200 } } });
+        var sw = Texts(Services.QuoteRenderer.BuildPages(specQ, new Cloud.LetterheadDef { Payment = "Acc Name: IRO Holdings\nAcc No: 1001017134" }, null)[0]);
+        Check("quotation v0.6: specs, price lines and signature", sw.Contains("Material - Wet look 160GSM (1st quality)") && sw.Contains("1,150") && sw.Contains("KS to 2XS")
+              && sw.Contains("(Marketing Manager)") && sw.Contains("(071-6056065)") && sw.Contains("Quotation for Supply of T-shirts") && sw.Contains("1,000"), string.Join(" | ", sw));
+        var prices = ViewModels.QuoteLine.ParsePrices("KS to 2XS = 1000\n2XS to M: Rs. 1,150\n1200");
+        Check("quotation v0.6: price lines typed", prices.Count == 3 && prices[0].Label == "KS to 2XS" && prices[1].Price == 1150 && prices[2].Label == "" && prices[2].Price == 1200,
+              string.Join(";", prices.Select(x => x.Label + "=" + x.Price)));
         q.ShowPayment = false;
         Check("quotation: payment details can be hidden", !Texts(Services.QuoteRenderer.BuildPages(q, lh, null)[0]).Any(t => t.Contains("BOC 123456")), "");
         for (int i = 0; i < 60; i++) q.Items.Add(new Cloud.QuoteItemDto { Description = "Extra line " + i, Qty = 1, UnitPrice = 10 });
@@ -166,6 +181,9 @@ public static partial class SelfTest
                   && vm.Lines[0].Qty == 50 && vm.Lines[0].Unit == 1950 && vm.TotalText == "Rs 97,500.00" && vm.Notes == "50% advance", vm.TotalText);
         using (var doc = System.Text.Json.JsonDocument.Parse("""{"customer":"Kasun Stores","items":[{"description":"Polo shirt","qty":50,"unit_price":1950}],"notes":"50% advance"}"""))
             Check("assistant: same quotation = no change", !vm.ApplyAgentQuote(doc.RootElement), "");
+        using (var doc = System.Text.Json.JsonDocument.Parse("""{"items":[{"description":"Bottom with following specifications","specs":["Material - Tricot black","2 piping"],"qty":5,"unit_price":800}]}"""))
+            Check("assistant v0.6: specs taken", vm.ApplyAgentQuote(doc.RootElement) && vm.Lines.Count == 1 && vm.Lines[0].SpecsText.Contains("Tricot black")
+                  && vm.Lines[0].ToDto().Specs.Count == 2, vm.Lines.Count.ToString());
 
         // history: one entry per order (online wins over the archive copy and the imported old PDF of the same order)
         var online = new ViewModels.CloudOrderItem(new Cloud.OrderRow { Id = Guid.NewGuid().ToString(), OrderNumber = "4512", OrderName = "Hasini Tours Tees", Status = "approved" });
@@ -197,8 +215,8 @@ public static partial class SelfTest
         var mine = new ViewModels.CloudOrderItem(new Cloud.OrderRow { Id = "m1", OrderNumber = "4600", OrderName = "Club Jerseys", Customer = "Ruwan", Status = "approved", DeliveryDateText = "2026-12-20" })
         { Pay = new Cloud.OrderFinance { Total = 50000, Paid = 20000 } };
         var text = OrderConfirmation.Text(mine.MessageInfo);
-        Check("customer message: for approved orders, with balance", mine.CanCopyMessage && text.Contains("#4600") && text.Contains("Dear *Ruwan*")
-              && text.Contains("*Balance:* Rs 30,000.00") && text.Contains("20-Dec-2026"), text);
+        Check("customer message: for approved orders (company format)", mine.CanCopyMessage && text.Contains("> *Ref No:* #4600\n")
+              && text.Contains("> *Order Name:* Club Jerseys\n"), text);
         var waiting = new ViewModels.CloudOrderItem(new Cloud.OrderRow { Id = "m2", OrderNumber = "", Status = "submitted" });
         Check("customer message: not before approval", !waiting.CanCopyMessage, "");
         Check("file viewer: PDFs and pictures inside PromoSys", Views.FileViewerWindow.CanShow("slip.PDF") && Views.FileViewerWindow.CanShow("a.jpeg")
@@ -272,23 +290,17 @@ public static partial class SelfTest
         Check("review: approved order shows Print / PDF", IsShown(Find<FrameworkElement>(live, "PrintButton")), "");
         Check("review: share order confirmation shown after approval", o.ShowShareConfirmation && Texts(live).Any(t => t.Contains("Share Order Confirmation")), "");
         var msg = o.ConfirmationText;
+        // v0.6: exactly ORDER_CONFIRMED.txt (Order Clerk and Marketing use the same text)
         var expected = "\u2705 *ORDER CONFIRMED!*\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
-            + "```Your order has been placed successfully confirmed and is now in production.```\n\U0001F4CB *ORDER DETAILS*\n"
-            + "\u3000 *Order Number:* #256\n\u3000 *Order Name:* T-Shirt Order\n\u3000 *Delivery Date:* 29-Nov-2026\n"
-            + "\U0001F514 We'll notify you once your order is ready.\n\u26A0\uFE0F *PLEASE NOTE:*\n"
-            + "\u2022 Changes to the order may delay production or affect the delivery date.\n\u2022 For any questions, contact us.\n```Thank you.```";
+            + "```Dear customer Your order has been placed successfully confirmed and is now in production.``` \n\n"
+            + "\U0001F4CB *ORDER DETAILS*\n> *Ref No:* #256\n> *Order Name:* T-Shirt Order\n \n"
+            + "We'll notify you once your order is ready.\n\n\u26A0\uFE0F *PLEASE NOTE:*\n"
+            + "- Any changes made during order processing will incur an additional Rs. 500 charge.\n"
+            + "- Changes to the order may delay production or affect the delivery date.\n- For any questions, contact us.\n\n`Thank you.`";
         var basic = OrderConfirmation.Text("256", "T-Shirt Order", new DateTime(2026, 11, 29));
-        Check("confirmation: basic message exactly as agreed (no order date)", basic == expected && !msg.Contains("20-Nov-2026") && !msg.Contains("Order Date"), basic);
-        // v0.5: the upgraded message keeps the agreed lines and adds customer / type / quantity / payment only when known
-        Check("confirmation v0.5: agreed lines kept", msg.StartsWith("\u2705 *ORDER CONFIRMED!*\n") && msg.Contains("\u3000 *Order Number:* #256\n")
-              && msg.Contains("\u3000 *Delivery Date:* 29-Nov-2026\n") && msg.EndsWith("```Thank you.```"), msg);
-        var rich = OrderConfirmation.Text(new ConfirmationInfo { OrderNumber = "#300", OrderName = "Team Tees", Customer = "Hasini Tours", OrderType = "T-Shirt",
-            Quantity = 120, DeliveryDate = new DateTime(2026, 12, 20), Total = 94400, Paid = 40000, Coordinator = "Kasun" });
-        Check("confirmation v0.5: greeting, quantity and payment summary", rich.Contains("Dear *Hasini Tours*,") && rich.Contains("*Quantity:* 120 pcs")
-              && rich.Contains("*Total:* Rs 94,400.00") && rich.Contains("*Paid:* Rs 40,000.00") && rich.Contains("*Balance:* Rs 54,400.00")
-              && rich.Contains("settle the balance") && rich.Contains("*Coordinator:* Kasun") && rich.Contains("#300\n"), rich);
-        var paid = OrderConfirmation.Text(new ConfirmationInfo { OrderNumber = "301", Total = 1000, Paid = 1000, DeliveryDate = DateTime.Today });
-        Check("confirmation v0.5: fully paid", paid.Contains("Fully paid") && !paid.Contains("settle the balance"), paid);
+        Check("confirmation v0.6: message exactly as ORDER_CONFIRMED.txt", basic == expected && msg == expected, msg);
+        var rich = OrderConfirmation.Text(new ConfirmationInfo { OrderNumber = "#300", OrderName = "Team Tees", Customer = "Hasini Tours", Total = 94400, Paid = 40000 });
+        Check("confirmation v0.6: same format for every order (one # only)", rich.Contains("> *Ref No:* #300\n") && !rich.Contains("##") && !rich.Contains("Rs 94"), rich);
         Close(live, o);
     }
 
@@ -373,6 +385,109 @@ public static partial class SelfTest
         int after = vm.TabsView.Cast<object>().Count();
         Check("tabs: a new order (even double-clicked) adds exactly one tab", after == 2 && vm.Tabs.Count == 2, $"{after} / {vm.Tabs.Count}");
         Check("tabs: only the selected sheet is shown", vm.Tabs.Count(t => t.IsSelectedTab) == 1 && vm.SelectedTab?.IsSelectedTab == true, "");
+        vm.Stop();
+        foreach (var t in vm.Tabs) t.Detach();
+    }
+
+    /// <summary>v0.6: the new shell views open in day and night mode, calendar colours, 12-hour rule, Owners, Additional quantity.</summary>
+    private static void PromoV06(SettingsService s)
+    {
+        // day / night: the shell colours switch, the order sheet stays white
+        ShellTheme.Apply(false);
+        var day = ((System.Windows.Media.SolidColorBrush)Application.Current.Resources["ShellBg"]).Color;
+        ShellTheme.Apply(true);
+        var night = ((System.Windows.Media.SolidColorBrush)Application.Current.Resources["ShellBg"]).Color;
+        Check("theme: day and night colours", day.R > 200 && night.R < 40 && ShellTheme.IsDark, $"{day} / {night}");
+
+        // 12-hour rule: only the Admin and the Owners stay signed in
+        var staff = new Profile { Id = "st-1", DisplayName = "Staff", Department = "marketing", Active = true };
+        var owner = Workflow.Preset(Workflow.OwnerDept, "Owner");
+        var prefs = Services.UiPrefs.Instance;
+        var (oldAt, oldUser) = (prefs.SignedInAt, prefs.SignedInUser);
+        prefs.SignedInUser = staff.Id; prefs.SignedInAt = DateTimeOffset.UtcNow.AddHours(-13);
+        bool expired = Services.LoginStore.SessionExpired(staff);
+        prefs.SignedInAt = DateTimeOffset.UtcNow.AddHours(-2);
+        bool fresh = !Services.LoginStore.SessionExpired(staff);
+        prefs.SignedInAt = oldAt; prefs.SignedInUser = oldUser; prefs.Save();
+        Check("sign-in: staff signed out after 12 hours, Admin / Owners stay", expired && fresh && Services.LoginStore.MayStaySignedIn(owner)
+              && !Services.LoginStore.MayStaySignedIn(staff), $"{expired} {fresh}");
+        Check("owners: see sheets, approved, history and finance", owner.CanViewSheets && owner.CanViewApproved && owner.CanViewHistory && owner.CanFinanceCheck && !owner.IsAdmin, "");
+
+        // calendar: Monday first; more than 3 open orders on a day = danger; all done = done
+        var cal = new CalendarViewModel();
+        var target = DateTime.Today.AddDays(10);
+        var rows = new List<OrderRow>();
+        for (int i = 0; i < 4; i++) rows.Add(new OrderRow { Id = "c" + i, OrderNumber = "70" + i, Status = "approved", DeliveryDateText = target.ToString("yyyy-MM-dd") });
+        rows.Add(new OrderRow { Id = "d1", OrderNumber = "711", Status = "approved", ProductionStatus = "completed", DeliveryDateText = target.AddDays(1).ToString("yyyy-MM-dd") });
+        rows.Add(new OrderRow { Id = "o1", OrderNumber = "712", Status = "approved", DeliveryDateText = target.AddDays(2).ToString("yyyy-MM-dd") });
+        cal.Orders = () => rows;
+        cal.Month = target;
+        cal.Rebuild();
+        DayCell? Cell(DateTime d) => cal.Days.FirstOrDefault(c => c.Date == d.Date);
+        Check("calendar: weeks start on Monday", cal.Days.Count >= 35 && cal.Days[0].Date.DayOfWeek == DayOfWeek.Monday && CalendarViewModel.WeekDays[6] == "SUN", "");
+        Check("calendar: 4 open orders = danger, all done = done, 1 order = ok", Cell(target)?.Level == "danger" && Cell(target.AddDays(1))?.Level == "done"
+              && Cell(target.AddDays(2))?.Level == "ok", $"{Cell(target)?.Level} {Cell(target.AddDays(1))?.Level} {Cell(target.AddDays(2))?.Level}");
+        Check("calendar: the day's orders", cal.OrdersOn(target).Count == 4, "");
+
+        // Additional quantity: same details, size quantities cleared, new number
+        var dto = new SheetDto { OrderNumber = "4500", DeliveryDate = "2026-12-20", Notes = "Club logo front" };
+        dto.Sizes["adult"] = new List<SizeDto> { new() { Label = "M", Quantity = 12, Active = true }, new() { Label = "L", Quantity = 8, Active = true } };
+        dto.FlagSizes.Add(new FlagDto { Width = "3", Height = "5", Quantity = 2 });
+        MainViewModel.ClearQuantities(dto);
+        Check("additional qty: quantities cleared, sizes and details kept", dto.Sizes["adult"].All(x => x.Quantity == null && x.Active) && dto.FlagSizes[0].Quantity == null
+              && dto.OrderNumber == "" && dto.DeliveryDate == null && dto.Notes == "Club logo front" && MainViewModel.AdditionalNote("4500") == "Additional quantity for #4500", "");
+        var item = new Views.OverviewItem(new OrderRow { Status = "approved", OrderNumber = "4500" }, true);
+        Check("orders overview: approved orders can be copied", item.CanCopy && item.Kind == "production"
+              && !new Views.OverviewItem(new OrderRow { Status = "submitted" }, true).CanCopy, item.Kind);
+
+        // the new views open (night and day) without errors
+        var vm = new MainViewModel();
+        void Open(string name, Func<FrameworkElement> make)
+        {
+            foreach (var dark in new[] { true, false })
+            {
+                Window? w = null;
+                try
+                {
+                    ShellTheme.Apply(dark);
+                    w = new Window { Width = 1400, Height = 900, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Left = -4000, Top = -4000, ShowActivated = false, Content = make() };
+                    w.Show(); Pump();
+                    Check($"v0.6 view opens: {name} ({(dark ? "night" : "day")})", ((FrameworkElement)w.Content).ActualWidth > 100, "");
+                }
+                catch (Exception ex) { Fail($"v0.6 view: {name} - {ex.GetType().Name}: {ex.Message}"); }
+                finally { w?.Close(); }
+            }
+        }
+        Open("home", () => new Views.HomeView { DataContext = vm });
+        Open("customers", () => new Views.CustomersView { DataContext = vm.CustomersPage });
+        Open("products", () => new Views.ProductsView { DataContext = vm.Products });
+        Open("reports", () => new Views.ReportsView { DataContext = vm.Reports });
+        Open("tasks", () => new Views.TasksView { DataContext = vm.Tasks });
+        Open("calendar", () => new Views.CalendarView { DataContext = vm.Calendar });
+        Open("quotations", () => new Views.QuotationsView { DataContext = new QuotationsViewModel() });
+        Open("payments", () => new Views.PaymentsView { DataContext = vm.Payments });
+        ShellTheme.Apply(true);
+        try
+        {
+            var main = new Views.MainWindow { Left = -4000, Top = -4000, ShowActivated = false, ShowInTaskbar = false };
+            var root = (FrameworkElement)main.Content;
+            root.Measure(new Size(1400, 900)); root.Arrange(new Rect(0, 0, 1400, 900)); root.UpdateLayout();
+            Check("main window: new shell (side bar, search, shortcut cards)", Texts(root).Any(t => t.Contains("Dashboard", StringComparison.OrdinalIgnoreCase)) && FindAll<System.Windows.Controls.RadioButton>(root).Count() >= 8,
+                  string.Join(" | ", Texts(root).Take(30)));
+            (main.DataContext as MainViewModel)?.Stop();
+        }
+        catch (Exception ex) { Fail("main window: " + ex.GetType().Name + ": " + ex.Message); }
+        try
+        {
+            var ctor = typeof(Views.ConfirmationWindow).GetConstructors(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)[0];
+            var cw = (Window)ctor.Invoke(new object[] { new ConfirmationInfo { OrderNumber = "256", OrderName = "T-Shirt Order" }, "Order" });
+            var c = (FrameworkElement)cw.Content; c.Measure(new Size(900, 900)); c.Arrange(new Rect(0, 0, 900, 900)); c.UpdateLayout();
+            var t = Texts(c);
+            Check("confirmation picture: the agreed wording", t.Contains("#256") && t.Any(x => x.Contains("successfully placed and confirmed")) && t.Contains("PLEASE NOTE:")
+                  && t.Any(x => x.Contains("Rs. 500")) && t.Contains("Thank you"), string.Join(" | ", t.Take(30)));
+            cw.Close();
+        }
+        catch (Exception ex) { Fail("confirmation window: " + ex.GetType().Name + ": " + ex.Message); }
         vm.Stop();
         foreach (var t in vm.Tabs) t.Detach();
     }

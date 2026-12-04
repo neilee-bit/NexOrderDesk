@@ -15,14 +15,18 @@ public partial class ProfileWindow : Window
     {
         _changed = changed;
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         var me = AppSession.User!;
         NameText.Text = me.DisplayName;
         DeptText.Text = department + (me.IsAdmin ? " · Admin" : "") + (me.IsSectionLeader ? " · Section leader" : "");
         Initials.Text = string.Concat(me.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
         void Fact(string k, string v)
         {
-            var t = new TextBlock { FontSize = 11.5, Foreground = Brushes.Gainsboro, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) };
-            t.Inlines.Add(new System.Windows.Documents.Run(k + ":  ") { Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0x9A)) });
+            var t = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) };
+            t.SetResourceReference(TextBlock.ForegroundProperty, "ShellText");
+            var key = new System.Windows.Documents.Run(k + ":  ");
+            key.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "ShellMuted");
+            t.Inlines.Add(key);
             t.Inlines.Add(new System.Windows.Documents.Run(v));
             FactsPanel.Children.Add(t);
         }
@@ -33,11 +37,21 @@ public partial class ProfileWindow : Window
         if (me.SeesApproved) see.Add("Approved");
         if (me.SeesDeclined) see.Add("Declined");
         if (me.SeesHistory) see.Add("History");
+        if (me.IsAdmin || me.Department == Workflow.OwnerDept) see.Add("Reports, Customers (with payments), Tasks, Calendar");
+        if (me.Department == Workflow.OwnerDept) see.Insert(0, "Owners");
         Fact("Access", see.Count > 0 ? string.Join(", ", see) : "-");
         Fact("Sections", me.StagePermissions.Count > 0 ? string.Join(", ", me.StagePermissions.Select(Workflow.NameOf)) : "-");
         if (me.CodeHint.Length > 0) Fact("Access code", "…" + me.CodeHint);
         Fact("Company server", FileStore.Description);
+        Fact("Connection", ViewModels.MainViewModel.ConnectionText);           // v0.6: the sync details live here now
+        NightBox.IsChecked = Core.ShellTheme.IsDark;
         RememberBox.IsChecked = LoginStore.HasSaved;
+        // v0.6: only the Admin and the Owners may stay signed in; others are signed out after 12 hours
+        if (!LoginStore.MayStaySignedIn(me))
+        {
+            RememberBox.IsEnabled = false; RememberBox.IsChecked = false;
+            RememberBox.Content = "Signed out automatically after 12 hours (only the Admin and Owners stay signed in)";
+        }
         ShowPicture(me.Avatar);
     }
 
@@ -75,6 +89,13 @@ public partial class ProfileWindow : Window
             _changed();
         }
         catch (CloudException ex) { StatusText.Text = "⚠  " + ex.Message; }
+    }
+
+    /// <summary>v0.6 day / night mode for the whole app (order sheets always stay white).</summary>
+    private void OnNight(object sender, RoutedEventArgs e)
+    {
+        Core.ShellTheme.Apply(NightBox.IsChecked == true);
+        UiPrefs.Instance.NightMode = Core.ShellTheme.IsDark; UiPrefs.Instance.Save();
     }
 
     private void OnRemember(object sender, RoutedEventArgs e)

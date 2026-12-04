@@ -20,6 +20,7 @@ public partial class CustomersWindow : Window
     {
         _use = use;
         InitializeComponent();
+        NexOrderDesk.Core.WindowFrame.Attach(this);
         UseButton.Visibility = use != null ? Visibility.Visible : Visibility.Collapsed;
         Loaded += async (_, _) =>
         {
