@@ -195,7 +195,7 @@ public sealed class QuotationsViewModel : ObservableObject
     public string ChatInput { get => _chatInput; set { Set(ref _chatInput, value ?? ""); CommandManager.InvalidateRequerySuggested(); } }
     public bool ChatBusy { get => _chatBusy; private set { Set(ref _chatBusy, value); CommandManager.InvalidateRequerySuggested(); } }
     public bool IsPreview { get => _isPreview; set { if (Set(ref _isPreview, value)) { OnPropertyChanged(nameof(IsAssistant)); OnPropertyChanged(nameof(ShowModelPicker)); } } }
-    public bool IsAssistant { get => !_isPreview; set => IsPreview = !value; }
+    public bool IsAssistant { get => !_isPreview; set { if (value) IsPreview = false; } }
 
     // v0.6: the model the assistant uses (the Admin chooses which are available)
     public ObservableCollection<string> AgentModels { get; } = new();

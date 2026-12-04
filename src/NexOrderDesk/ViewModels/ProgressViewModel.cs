@@ -98,7 +98,7 @@ public sealed class ProgressViewModel : ObservableObject
         get => _completedView;
         set { if (Set(ref _completedView, value)) { OnPropertyChanged(nameof(AllView)); Rebuild(); } }
     }
-    public bool AllView { get => !_completedView; set => CompletedView = !value; }
+    public bool AllView { get => !_completedView; set { if (value) CompletedView = false; } }
 
     /// <summary>all, delayed, due, awaiting, mine.</summary>
     public string Filter

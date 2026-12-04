@@ -104,7 +104,7 @@ public sealed class PaymentsViewModel : ObservableObject
     public bool ShowLayoutSwitch => _tab == "pending";
 
     public bool IsGrid { get => _isGrid; set { if (Set(ref _isGrid, value)) OnPropertyChanged(nameof(IsList)); } }
-    public bool IsList { get => !_isGrid; set => IsGrid = !value; }
+    public bool IsList { get => !_isGrid; set { if (value) IsGrid = false; } }   // radio: only a check counts (no ping-pong between views)
 
     public string Search { get => _search; set { if (Set(ref _search, value ?? "")) { _searchTimer.Stop(); _searchTimer.Start(); } } }
     public string StatusText { get => _status; private set => Set(ref _status, value); }

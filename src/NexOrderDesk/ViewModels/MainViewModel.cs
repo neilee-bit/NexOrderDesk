@@ -284,7 +284,7 @@ public partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(HasNoTabs));
         }
     }
-    public bool IsClerkLayout { get => !_marketingLayout; set => IsMarketingLayout = !value; }
+    public bool IsClerkLayout { get => !_marketingLayout; set { if (value) IsMarketingLayout = false; } }
     public string LayoutName => _marketingLayout ? "Marketing" : "Order Clerk";
     public string SideTitle => _marketingLayout ? "MY ORDERS" : "INCOMING ORDERS";
     /// <summary>The side list is only useful online.</summary>
@@ -328,7 +328,7 @@ public partial class MainViewModel : ObservableObject
     public int SubmittedCount => MineSubmitted.Count;
     private bool _showDrafts;
     public bool ShowDrafts { get => _showDrafts; set { if (Set(ref _showDrafts, value)) OnPropertyChanged(nameof(ShowSubmitted)); } }
-    public bool ShowSubmitted { get => !_showDrafts; set => ShowDrafts = !value; }
+    public bool ShowSubmitted { get => !_showDrafts; set { if (value) ShowDrafts = false; } }
     public ObservableCollection<CloudOrderItem> Approved { get; } = new();
     public ObservableCollection<CloudOrderItem> ApprovedView { get; } = new();
     public ObservableCollection<ToastItem> Toasts { get; } = new();
