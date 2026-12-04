@@ -495,6 +495,22 @@ public static partial class SelfTest
             foreach (UIElement el in rootGrid.Children) { Mark("main window: arrange column " + el.GetType().Name); el.Arrange(new Rect(0, 0, 1200, 900)); }
             Mark("main window: measure root"); root.Measure(new Size(1400, 900));
             Mark("main window: arrange root"); root.Arrange(new Rect(0, 0, 1400, 900));
+            // which sizes change while the layout settles (a loop shows the same elements again and again)
+            int sizeEvents = 0;
+            EventManager.RegisterClassHandler(typeof(FrameworkElement), FrameworkElement.SizeChangedEvent, new SizeChangedEventHandler((o, e) =>
+            {
+                if (++sizeEvents > 400 || o is not FrameworkElement f) return;
+                var parts = new List<string>();
+                DependencyObject? cur = f;
+                for (int k = 0; k < 5 && cur != null; k++)
+                {
+                    if (cur is FrameworkElement c) parts.Add(c.GetType().Name + (c.Name.Length > 0 ? "#" + c.Name : ""));
+                    cur = VisualTreeHelper.GetParent(cur) ?? LogicalTreeHelper.GetParent(cur);
+                }
+                var chain = string.Join("<", parts);
+                Log.AppendLine($"      ~ size {e.NewSize.Width:0}x{e.NewSize.Height:0} {chain}");
+                if (sizeEvents % 20 == 0) Flush();
+            }), true);
             Mark("main window: update layout"); root.UpdateLayout();
             Mark("main window: shell layout");
             Lay();
