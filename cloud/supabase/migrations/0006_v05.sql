@@ -148,11 +148,11 @@ begin
   if v_me.id is null or not (is_admin() or can_view_sheets() or can_finance()) then raise exception 'Not allowed to make quotations.'; end if;
   select coalesce(jsonb_agg(jsonb_build_object(
            'description', left(coalesce(i->>'description', ''), 500),
-           'qty', round(greatest(0, _num(i->>'qty')), 2),
-           'unit_price', round(greatest(0, _num(i->>'unit_price')), 2)) order by n), '[]'::jsonb)
+           'qty', round(greatest(0, _num(replace(i->>'qty', ',', ''))), 2),
+           'unit_price', round(greatest(0, _num(replace(i->>'unit_price', ',', ''))), 2)) order by n), '[]'::jsonb)
     into v_items
     from jsonb_array_elements(case when jsonb_typeof(p->'items') = 'array' then p->'items' else '[]'::jsonb end) with ordinality t(i, n);
-  select greatest(0, round(coalesce(sum(round((i->>'qty')::numeric * (i->>'unit_price')::numeric, 2)), 0) - greatest(0, _num(p->>'discount')), 2))
+  select greatest(0, round(coalesce(sum(round((i->>'qty')::numeric * (i->>'unit_price')::numeric, 2)), 0) - greatest(0, _num(replace(p->>'discount', ',', ''))), 2))
     into v_total from jsonb_array_elements(v_items) i;
   if p_id is not null then select * into q from quotations where id = p_id for update; end if;
   if q.id is null then
@@ -169,7 +169,7 @@ begin
     valid_days = least(365, greatest(0, coalesce(nullif(p->>'valid_days', '')::int, valid_days))),
     customer = left(coalesce(p->>'customer', ''), 120), customer_phone = left(coalesce(p->>'customer_phone', ''), 40),
     customer_address = left(coalesce(p->>'customer_address', ''), 400), title = left(coalesce(p->>'title', ''), 200),
-    items = v_items, discount = round(greatest(0, _num(p->>'discount')), 2), notes = left(coalesce(p->>'notes', ''), 4000),
+    items = v_items, discount = round(greatest(0, _num(replace(p->>'discount', ',', ''))), 2), notes = left(coalesce(p->>'notes', ''), 4000),
     show_payment = coalesce((p->>'show_payment')::boolean, show_payment), total = v_total,
     chat = case when jsonb_typeof(p->'chat') = 'array' then (select coalesce(jsonb_agg(x order by n), '[]'::jsonb) from
              (select x, n from jsonb_array_elements(p->'chat') with ordinality t(x, n) order by n desc limit 40) z) else chat end,
