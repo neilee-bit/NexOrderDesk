@@ -106,7 +106,7 @@ jobs:
         run: |
           $exe = Join-Path $env:ProgramFiles 'PromoSys\PromoSys.exe'
           $out = Join-Path $env:TEMP 'selftest.txt'
-          $p = Start-Process $exe -ArgumentList '--selftest', "`"$out`"" -PassThru
+          $p = Start-Process $exe -ArgumentList '--selftest', "`"$out`"" -PassThru -RedirectStandardError (Join-Path $env:TEMP 'selftest_err.txt') -RedirectStandardOutput (Join-Path $env:TEMP 'selftest_out.txt')
           $finished = $p.WaitForExit(150000)
           if (-not $finished) {
             $diag = @()
@@ -151,6 +151,8 @@ jobs:
         run: |
           $log = Join-Path $env:LOCALAPPDATA 'PromoSys\error_log.txt'
           if (Test-Path $log) { Write-Host '--- error_log.txt'; Get-Content $log -Tail 60 }
+          $err = Join-Path $env:TEMP 'selftest_err.txt'
+          if (Test-Path $err) { Write-Host '--- stderr (stack overflow trace)'; Get-Content $err -TotalCount 150 }
           Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-15) } -ErrorAction SilentlyContinue |
             Where-Object { $_.ProviderName -in '.NET Runtime', 'Application Error', 'Windows Error Reporting' } |
             Select-Object -First 4 | ForEach-Object { Write-Host "--- event $($_.ProviderName)"; Write-Host (($_.Message -split "`n" | Select-Object -First 80) -join "`n") }
