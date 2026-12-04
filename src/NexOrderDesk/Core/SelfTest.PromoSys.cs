@@ -467,16 +467,21 @@ public static partial class SelfTest
         Open("quotations", () => new Views.QuotationsView { DataContext = new QuotationsViewModel() });
         Open("payments", () => new Views.PaymentsView { DataContext = vm.Payments });
         ShellTheme.Apply(true);
+        void Mark(string m) { Log.AppendLine("      > " + m); Flush(); }
         try
         {
+            Mark("main window: create");
             var main = new Views.MainWindow { Left = -4000, Top = -4000, ShowActivated = false, ShowInTaskbar = false };
+            Mark("main window: layout");
             var root = (FrameworkElement)main.Content;
             root.Measure(new Size(1400, 900)); root.Arrange(new Rect(0, 0, 1400, 900)); root.UpdateLayout();
+            Mark("main window: texts");
             Check("main window: new shell (side bar, search, shortcut cards)", Texts(root).Any(t => t.Contains("Dashboard", StringComparison.OrdinalIgnoreCase)) && FindAll<System.Windows.Controls.RadioButton>(root).Count() >= 8,
                   string.Join(" | ", Texts(root).Take(30)));
             (main.DataContext as MainViewModel)?.Stop();
         }
         catch (Exception ex) { Fail("main window: " + ex.GetType().Name + ": " + ex.Message); }
+        Mark("confirmation window");
         try
         {
             var ctor = typeof(Views.ConfirmationWindow).GetConstructors(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)[0];

@@ -540,7 +540,10 @@ public sealed class QuotationsViewModel : ObservableObject
                 Specs = Strs(i, "specs"), Prices = Prices(i),
                 Qty = Math.Max(0, D(i, "qty") ?? 0), UnitPrice = Math.Max(0, D(i, "unit_price") ?? 0),
             }).Where(i => i.Description.Trim().Length > 0 || i.Qty > 0).Take(100).ToList();
-            static string Key(QuoteItemDto x) => JsonSerializer.Serialize(new { d = x.Description.Trim(), x.Specs, p = x.Prices.Select(p => p.Label + "=" + p.Price), x.Qty, u = x.HasPriceLines ? 0 : x.UnitPrice });
+            // numbers as text: 1950 and 1950.00 are the same price
+            static string N(decimal v) => v.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+            static string Key(QuoteItemDto x) => JsonSerializer.Serialize(new { d = x.Description.Trim(), x.Specs, p = x.Prices.Select(p => p.Label + "=" + N(p.Price)),
+                                                                                 q = N(x.Qty), u = x.HasPriceLines ? "0" : N(x.UnitPrice) });
             var now = Lines.Select(l => l.ToDto()).Where(i => i.Description.Length > 0 || i.Qty > 0).ToList();
             bool same = list.Count == now.Count && list.Zip(now).All(p => Key(p.First) == Key(p.Second));
             if (!same)
