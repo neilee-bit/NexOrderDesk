@@ -509,6 +509,14 @@ public static partial class SelfTest
             vm.Stop();
         }
         catch (Exception ex) { Fail("main window: " + ex.GetType().Name + ": " + ex.Message); }
-        finally { main?.Hide(); }
+        finally
+        {
+            // close it like a sign-out (no "Close PromoSys?" question)
+            if (main != null)
+            {
+                typeof(Views.MainWindow).GetField("_signingOut", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.SetValue(main, true);
+                main.Close();
+            }
+        }
     }
 }
