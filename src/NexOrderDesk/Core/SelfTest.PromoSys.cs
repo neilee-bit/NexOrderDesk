@@ -484,13 +484,18 @@ public static partial class SelfTest
                 foreach (var c in LogicalTreeHelper.GetChildren(d).OfType<FrameworkElement>()) { yield return c; foreach (var x in Logical(c)) yield return x; }
             }
             var rootGrid = (System.Windows.Controls.Grid)main.Content;
+            var inSections = new HashSet<FrameworkElement>(Logical(sections));
             foreach (var el in Logical(rootGrid).Where(e => e is System.Windows.Controls.Control or System.Windows.Controls.ItemsControl or System.Windows.Controls.TextBlock).ToList())
             {
-                if (sections.IsAncestorOf(el)) continue;
+                if (inSections.Contains(el)) continue;
                 Mark($"main window: part {el.GetType().Name} {(el as System.Windows.Controls.ContentControl)?.Content as string ?? (el as System.Windows.Controls.TextBlock)?.Text ?? el.Name}");
                 el.Measure(new Size(400, 200));
             }
             foreach (UIElement el in rootGrid.Children) { Mark("main window: column " + el.GetType().Name); el.Measure(new Size(1200, 900)); }
+            foreach (UIElement el in rootGrid.Children) { Mark("main window: arrange column " + el.GetType().Name); el.Arrange(new Rect(0, 0, 1200, 900)); }
+            Mark("main window: measure root"); root.Measure(new Size(1400, 900));
+            Mark("main window: arrange root"); root.Arrange(new Rect(0, 0, 1400, 900));
+            Mark("main window: update layout"); root.UpdateLayout();
             Mark("main window: shell layout");
             Lay();
             foreach (var part in parts)
