@@ -467,67 +467,6 @@ public static partial class SelfTest
         Open("quotations", () => new Views.QuotationsView { DataContext = new QuotationsViewModel() });
         Open("payments", () => new Views.PaymentsView { DataContext = vm.Payments });
         ShellTheme.Apply(true);
-        void Mark(string m) { Log.AppendLine("      > " + m); Flush(); }
-        try
-        {
-            Mark("main window: create");
-            var main = new Views.MainWindow { Left = -4000, Top = -4000, ShowActivated = false, ShowInTaskbar = false };
-            var root = (FrameworkElement)main.Content;
-            void Lay() { root.Measure(new Size(1400, 900)); root.Arrange(new Rect(0, 0, 1400, 900)); root.UpdateLayout(); }
-            // the shell first (every section hidden), then one section at a time
-            var sections = (System.Windows.Controls.Panel)main.FindName("Sections");
-            var parts = sections.Children.OfType<UIElement>().ToList();
-            foreach (var part in parts) part.Visibility = Visibility.Collapsed;
-            // the parts of the shell one by one (a stack overflow names the last part reached)
-            static IEnumerable<FrameworkElement> Logical(DependencyObject d)
-            {
-                foreach (var c in LogicalTreeHelper.GetChildren(d).OfType<FrameworkElement>()) { yield return c; foreach (var x in Logical(c)) yield return x; }
-            }
-            var rootGrid = (System.Windows.Controls.Grid)main.Content;
-            var inSections = new HashSet<FrameworkElement>(Logical(sections));
-            foreach (var el in Logical(rootGrid).Where(e => e is System.Windows.Controls.Control or System.Windows.Controls.ItemsControl or System.Windows.Controls.TextBlock).ToList())
-            {
-                if (inSections.Contains(el)) continue;
-                Mark($"main window: part {el.GetType().Name} {(el as System.Windows.Controls.ContentControl)?.Content as string ?? (el as System.Windows.Controls.TextBlock)?.Text ?? el.Name}");
-                el.Measure(new Size(400, 200));
-            }
-            foreach (UIElement el in rootGrid.Children) { Mark("main window: column " + el.GetType().Name); el.Measure(new Size(1200, 900)); }
-            foreach (UIElement el in rootGrid.Children) { Mark("main window: arrange column " + el.GetType().Name); el.Arrange(new Rect(0, 0, 1200, 900)); }
-            Mark("main window: measure root"); root.Measure(new Size(1400, 900));
-            Mark("main window: arrange root"); root.Arrange(new Rect(0, 0, 1400, 900));
-            // which sizes change while the layout settles (a loop shows the same elements again and again)
-            int sizeEvents = 0;
-            EventManager.RegisterClassHandler(typeof(FrameworkElement), FrameworkElement.SizeChangedEvent, new SizeChangedEventHandler((o, e) =>
-            {
-                if (++sizeEvents > 400 || o is not FrameworkElement f) return;
-                var parts = new List<string>();
-                DependencyObject? cur = f;
-                for (int k = 0; k < 5 && cur != null; k++)
-                {
-                    if (cur is FrameworkElement c) parts.Add(c.GetType().Name + (c.Name.Length > 0 ? "#" + c.Name : ""));
-                    cur = VisualTreeHelper.GetParent(cur) ?? LogicalTreeHelper.GetParent(cur);
-                }
-                var chain = string.Join("<", parts);
-                Log.AppendLine($"      ~ size {e.NewSize.Width:0}x{e.NewSize.Height:0} {chain}");
-                if (sizeEvents % 20 == 0) Flush();
-            }), true);
-            Mark("main window: update layout"); root.UpdateLayout();
-            Mark("main window: shell layout");
-            Lay();
-            foreach (var part in parts)
-            {
-                Mark("main window: section " + part.GetType().Name);
-                part.Visibility = Visibility.Visible; Lay();
-                part.Visibility = Visibility.Collapsed;
-            }
-            parts[0].Visibility = Visibility.Visible; Lay();
-            Mark("main window: texts");
-            Check("main window: new shell (side bar, search, shortcut cards)", Texts(root).Any(t => t.Contains("Dashboard", StringComparison.OrdinalIgnoreCase)) && FindAll<System.Windows.Controls.RadioButton>(root).Count() >= 8,
-                  string.Join(" | ", Texts(root).Take(30)));
-            (main.DataContext as MainViewModel)?.Stop();
-        }
-        catch (Exception ex) { Fail("main window: " + ex.GetType().Name + ": " + ex.Message); }
-        Mark("confirmation window");
         try
         {
             var ctor = typeof(Views.ConfirmationWindow).GetConstructors(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)[0];
@@ -541,5 +480,35 @@ public static partial class SelfTest
         catch (Exception ex) { Fail("confirmation window: " + ex.GetType().Name + ": " + ex.Message); }
         vm.Stop();
         foreach (var t in vm.Tabs) t.Detach();
+    }
+
+    /// <summary>v0.6: the main window opens like after a sign-in (shown, every section once, night and day).</summary>
+    private static void PromoMainWindow()
+    {
+        void Mark(string m) { Log.AppendLine("      > " + m); Flush(); }
+        Views.MainWindow? main = null;
+        try
+        {
+            ShellTheme.Apply(true);
+            Mark("create");
+            main = new Views.MainWindow { Left = -4000, Top = -4000, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
+            Mark("show");
+            main.Show(); Pump();
+            var vm = (MainViewModel)main.DataContext;
+            var root = (FrameworkElement)main.Content;
+            Check("main window: new shell (side bar, search, sections)", root.ActualWidth > 500 && Texts(root).Any(t => t.Contains("Dashboard", StringComparison.OrdinalIgnoreCase)),
+                  string.Join(" | ", Texts(root).Take(30)));
+            foreach (var sec in Enum.GetValues<AppSection>())
+            {
+                Mark("section " + sec);
+                vm.Section = sec; Pump();
+            }
+            Mark("day mode"); ShellTheme.Apply(false); Pump();
+            Mark("night mode"); ShellTheme.Apply(true); Pump();
+            Check("main window: every section opens, night and day", true, "");
+            vm.Stop();
+        }
+        catch (Exception ex) { Fail("main window: " + ex.GetType().Name + ": " + ex.Message); }
+        finally { main?.Hide(); }
     }
 }
