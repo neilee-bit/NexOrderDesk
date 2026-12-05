@@ -92,13 +92,13 @@ public partial class LoginWindow : Window
     }
 
     // ---------------------------------------------------------------- v0.6.2 size from the screen
-    /// <summary>Design size of the screen; the window is scaled to the monitor (about 44% of its width, never taller than 78%).</summary>
+    /// <summary>Design size of the screen; the window is scaled to the monitor (about 42% of its width, never taller than 78%).</summary>
     public const double DesignWidth = 900, DesignHeight = 600;
 
     private void FitToScreen()
     {
         var wa = SystemParameters.WorkArea;
-        double w = Math.Clamp(wa.Width * 0.44, 560, 860);
+        double w = Math.Clamp(wa.Width * 0.42, 480, 820);
         double h = w * DesignHeight / DesignWidth;
         if (h > wa.Height * 0.78) { h = wa.Height * 0.78; w = h * DesignWidth / DesignHeight; }
         Width = Math.Round(w); Height = Math.Round(h);

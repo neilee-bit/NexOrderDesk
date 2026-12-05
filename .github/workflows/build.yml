@@ -145,6 +145,21 @@ jobs:
           if ($p.ExitCode -ne 0) { Write-Host "::error title=Self-test failed (exit $($p.ExitCode))::$body"; exit 1 }
           Write-Host "::notice title=Self-test passed::$body"
 
+      - name: UI pictures (day and night, every section, sign-in)
+        if: always()
+        shell: pwsh
+        run: |
+          $d = Join-Path $env:TEMP 'PromoSys_ui_shots'
+          if (Test-Path $d) { New-Item -ItemType Directory -Force -Path ui-shots | Out-Null; Copy-Item (Join-Path $d '*') ui-shots -Force }
+
+      - name: Keep the UI pictures
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: PromoSys-ui-shots
+          path: ui-shots/*
+          if-no-files-found: ignore
+
       - name: Crash details (when the self-test fails)
         if: failure()
         shell: pwsh

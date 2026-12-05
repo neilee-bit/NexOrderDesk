@@ -170,7 +170,7 @@
     </Setter>
   </Style>
   <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource ShellButton}">
-    <Setter Property="Foreground" Value="#FF8A8D"/>
+    <Setter Property="Foreground" Value="{DynamicResource ShellRed}"/>
   </Style>
   <!-- flat link-like button -->
   <Style x:Key="LinkButton" TargetType="Button">
@@ -536,5 +536,61 @@
         </Setter>
       </Style>
     </Style.Resources>
+  </Style>
+
+  <!-- v0.6.2 thin scroll bars everywhere: a 4 px line that widens to 7 px under the mouse, no arrow buttons, works on dark, light and the white sheets -->
+  <ControlTemplate x:Key="ThinThumb" TargetType="Thumb">
+    <Border x:Name="T" CornerRadius="3.5" Background="#8C96A0" Opacity="0.55"/>
+    <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="T" Property="Opacity" Value="0.85"/></Trigger>
+      <Trigger Property="IsDragging" Value="True"><Setter TargetName="T" Property="Opacity" Value="1"/></Trigger>
+    </ControlTemplate.Triggers>
+  </ControlTemplate>
+  <ControlTemplate x:Key="ThinPage" TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+  <Style TargetType="ScrollBar">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False"/>
+    <Setter Property="Width" Value="11"/>
+    <Setter Property="MinWidth" Value="11"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ScrollBar">
+          <Border Background="Transparent">
+            <Track x:Name="PART_Track" IsDirectionReversed="True" Margin="0,4">
+              <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False" Template="{StaticResource ThinPage}"/></Track.DecreaseRepeatButton>
+              <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Focusable="False" Template="{StaticResource ThinPage}"/></Track.IncreaseRepeatButton>
+              <Track.Thumb><Thumb x:Name="Th" Template="{StaticResource ThinThumb}" Width="4" MinHeight="28" HorizontalAlignment="Center"/></Track.Thumb>
+            </Track>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Th" Property="Width" Value="7"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <Trigger Property="Orientation" Value="Horizontal">
+        <Setter Property="Width" Value="Auto"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Height" Value="11"/>
+        <Setter Property="MinHeight" Value="11"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ScrollBar">
+              <Border Background="Transparent">
+                <Track x:Name="PART_Track" IsDirectionReversed="False" Margin="4,0">
+                  <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageLeftCommand" Focusable="False" Template="{StaticResource ThinPage}"/></Track.DecreaseRepeatButton>
+                  <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageRightCommand" Focusable="False" Template="{StaticResource ThinPage}"/></Track.IncreaseRepeatButton>
+                  <Track.Thumb><Thumb x:Name="Th" Template="{StaticResource ThinThumb}" Height="4" MinWidth="28" VerticalAlignment="Center"/></Track.Thumb>
+                </Track>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Th" Property="Height" Value="7"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Trigger>
+    </Style.Triggers>
   </Style>
 </ResourceDictionary>

@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -511,6 +512,7 @@ public static partial class SelfTest
                     if (vm.Section != sec) continue;
                     var bad = ContrastIssues(root);
                     Check($"v0.6.1 readable text: {sec} ({(dark ? "night" : "day")})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
+                    UiShot(root, (dark ? "night_" : "day_") + sec);
                 }
             }
             ShellTheme.Apply(true); Pump();
@@ -527,6 +529,26 @@ public static partial class SelfTest
                 main.Close();
             }
         }
+    }
+
+    /// <summary>v0.6.2: a picture of a window for the build (CI keeps them as "PromoSys-ui-shots") to look at day and night.</summary>
+    private static void UiShot(FrameworkElement root, string name)
+    {
+        try
+        {
+            var until = DateTime.Now.AddMilliseconds(500);      // let the entry animation finish
+            while (DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(20); }
+            if (root.ActualWidth < 10 || root.ActualHeight < 10) return;
+            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            bmp.Render(root);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            var dir = Path.Combine(Path.GetTempPath(), "PromoSys_ui_shots");
+            Directory.CreateDirectory(dir);
+            using var f = File.Create(Path.Combine(dir, new string(name.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray()) + ".png"));
+            enc.Save(f);
+        }
+        catch { /* only pictures */ }
     }
 
     /// <summary>v0.6.1: EMB sheets, Duplicate, greetings by time of day, sublimation sections, WhatsApp badge, animation level, the new sign-in.</summary>
@@ -617,6 +639,7 @@ public static partial class SelfTest
             {
                 lw = new Views.LoginWindow { ShowActivated = false, ShowInTaskbar = false };
                 lw.Show(); Pump();
+                if (round == 1) UiShot((FrameworkElement)lw.Content, "login");
                 var wa = SystemParameters.WorkArea;
                 var t = Texts((FrameworkElement)lw.Content);
                 Check($"v0.6.2 sign-in screen ({(round == 1 ? "first" : "after sign-out")}): fox running, fits the screen, no 12-hour line",
