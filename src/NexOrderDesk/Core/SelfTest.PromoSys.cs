@@ -544,6 +544,8 @@ public static partial class SelfTest
                 var emb = o.PrintMethods.FirstOrDefault(m => IsEmbName(m.Name));
                 var other = o.PrintMethods.FirstOrDefault(m => !IsEmbName(m.Name));
                 if (emb == null) { Fail($"v0.6.1 EMB {type.Id}: no embroidery printing method in the options"); continue; }
+                foreach (var m in o.PrintMethods) m.IsSelected = false;      // only embroidery (bottoms: "only embroidery" makes it EMB)
+                Pump();
                 emb.IsSelected = true; Pump();
                 string want = type.Id == "tshirt" ? "EMB ORDER SPECIFICATION SHEET" : (typeTitle.StartsWith("EMB ", StringComparison.OrdinalIgnoreCase) ? typeTitle : "EMB " + typeTitle.Trim());
                 Check($"v0.6.1 EMB {type.Id}: title and red", o.IsEmb && o.SheetTitle == want && string.Equals(o.AccentHex, OrderViewModel.EmbRed, StringComparison.OrdinalIgnoreCase),
@@ -640,6 +642,14 @@ public static partial class SelfTest
                         if (!sib.IsVisible || sib.Opacity < 0.8) continue;
                         if (child is UIElement ce && (System.Windows.Controls.Grid.GetRow(sib) != System.Windows.Controls.Grid.GetRow(ce)
                                                       || System.Windows.Controls.Grid.GetColumn(sib) != System.Windows.Controls.Grid.GetColumn(ce))) continue;
+                        // only when it really lies under the middle of the text
+                        try
+                        {
+                            if (sib is not FrameworkElement sf || d is not FrameworkElement df) continue;
+                            var mid = df.TranslatePoint(new Point(df.ActualWidth / 2, df.ActualHeight / 2), sf);
+                            if (mid.X < 0 || mid.Y < 0 || mid.X > sf.ActualWidth || mid.Y > sf.ActualHeight) continue;
+                        }
+                        catch (InvalidOperationException) { continue; }
                         var fill = sib switch { System.Windows.Shapes.Shape sh => sh.Fill, System.Windows.Controls.Border bd => bd.Background, _ => null };
                         if (fill is System.Windows.Media.SolidColorBrush f && f.Color.A > 200 && f.Opacity > 0.8) return f.Color;
                     }
