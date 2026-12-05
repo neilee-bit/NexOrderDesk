@@ -151,6 +151,14 @@ jobs:
         run: |
           $d = Join-Path $env:TEMP 'PromoSys_ui_shots'
           if (Test-Path $d) { New-Item -ItemType Directory -Force -Path ui-shots | Out-Null; Copy-Item (Join-Path $d '*') ui-shots -Force }
+          if (Test-Path $d) {
+            foreach ($f in Get-ChildItem $d -Filter *.jpg) {
+              Write-Host ("UISHOT-BEGIN " + $f.Name)
+              $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+              for ($i = 0; $i -lt $b.Length; $i += 4000) { Write-Host ("UISHOT " + $b.Substring($i, [Math]::Min(4000, $b.Length - $i))) }
+              Write-Host ("UISHOT-END " + $f.Name)
+            }
+          }
 
       - name: Keep the UI pictures
         if: always()

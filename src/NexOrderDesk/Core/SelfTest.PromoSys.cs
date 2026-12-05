@@ -539,13 +539,14 @@ public static partial class SelfTest
             var until = DateTime.Now.AddMilliseconds(500);      // let the entry animation finish
             while (DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(20); }
             if (root.ActualWidth < 10 || root.ActualHeight < 10) return;
-            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            const double k = 0.6;      // small pictures (the build prints them into its log)
+            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(root.ActualWidth * k), (int)(root.ActualHeight * k), 96 * k, 96 * k, System.Windows.Media.PixelFormats.Pbgra32);
             bmp.Render(root);
-            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            var enc = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 72 };
             enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
             var dir = Path.Combine(Path.GetTempPath(), "PromoSys_ui_shots");
             Directory.CreateDirectory(dir);
-            using var f = File.Create(Path.Combine(dir, new string(name.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray()) + ".png"));
+            using var f = File.Create(Path.Combine(dir, new string(name.Where(c => char.IsLetterOrDigit(c) || c == '_').ToArray()) + ".jpg"));
             enc.Save(f);
         }
         catch { /* only pictures */ }
