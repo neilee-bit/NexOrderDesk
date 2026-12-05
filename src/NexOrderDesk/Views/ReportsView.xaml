@@ -65,7 +65,7 @@
                   <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
                   <Grid Grid.Column="1" x:Name="Track" Height="14" VerticalAlignment="Center" Margin="0,0,12,0">
                     <Border CornerRadius="7" Background="{DynamicResource ShellRaised}"/>
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" h:Motion.Grow="True">
                       <Border CornerRadius="7,0,0,7" Background="#3FB950" Width="{Binding ReceivedRatio, Converter={StaticResource RatioToWidth}, ConverterParameter=420}"/>
                       <Border CornerRadius="0,7,7,0" Background="#99F5B841" Width="{Binding WaitingRatio, Converter={StaticResource RatioToWidth}, ConverterParameter=420}"/>
                     </StackPanel>

@@ -22,6 +22,19 @@
     </Border>
     <CheckBox x:Name="NightBox" Style="{StaticResource ShellCheck}" Margin="0,14,0,0" Content="Night mode (dark)" Click="OnNight"
               ToolTip="Day / night look for the whole app. Order sheets always stay white."/>
+    <DockPanel Margin="0,12,0,0">
+      <TextBlock Text="Animations" FontSize="12.5" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+      <Border Style="{StaticResource SegGroup}" HorizontalAlignment="Left">
+        <StackPanel Orientation="Horizontal">
+          <RadioButton x:Name="AnimOff" Style="{StaticResource SegButton}" GroupName="Anim" Content="Off" Padding="12,0" Click="OnAnimation" Tag="off"
+                       ToolTip="No movement - everything appears at once (best for slow PCs)"/>
+          <RadioButton x:Name="AnimSubtle" Style="{StaticResource SegButton}" GroupName="Anim" Content="Subtle" Padding="12,0" Click="OnAnimation" Tag="subtle"
+                       ToolTip="Short, soft fades only"/>
+          <RadioButton x:Name="AnimFull" Style="{StaticResource SegButton}" GroupName="Anim" Content="Full" Padding="12,0" Click="OnAnimation" Tag="full"
+                       ToolTip="Start-up reveal, cards and lists flowing in, growing charts"/>
+        </StackPanel>
+      </Border>
+    </DockPanel>
     <CheckBox x:Name="RememberBox" Style="{StaticResource ShellCheck}" Margin="0,8,0,0" Content="Keep me signed in on this PC"
               Click="OnRemember" ToolTip="PromoSys opens without asking for the code until you sign out (the code itself is never saved)"/>
     <TextBlock x:Name="StatusText" FontSize="11.5" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap" Margin="0,8,0,0"/>

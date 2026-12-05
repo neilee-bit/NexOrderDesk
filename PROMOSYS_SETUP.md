@@ -188,3 +188,15 @@ the sections that will be used (no printing method ticked = the workflow is kept
 - **Account Details** on quotations: the letterhead's payment text, one `Key: value` per line
   (e.g. `Acc Name: IRO Holdings`, `Acc No: …`, `Bank: …`, `Branch: …`).
 - **Day / night**: My profile → Night mode (order sheets always stay white).
+
+## 11. New in v0.6.1
+
+- Database upgrade `cloud/supabase/migrations/0008_v061.sql` (already applied to "PromoSys Demo"): declined orders are left out
+  of the customer's history, invoice numbers are given by the server, `orders.print_methods` for the sublimation sections.
+- Server function `quote-agent` updated (the AI line of the day): `supabase functions deploy quote-agent` (already deployed).
+- **Invoice numbers**: Finance types the first invoice number once (Pays → Payments → Invoice no.); after that every payment gets
+  the next number automatically. Only Finance, the Owners and the Admin can type or change a number.
+- **WhatsApp Web** (testing): Admin → Company server & backups → Testing features → tick **WhatsApp Web inside PromoSys**.
+  It appears under Dashboard on every PC within a minute. Each person links their own WhatsApp with the QR code;
+  the login is kept per person on each PC (`%LocalAppData%\PromoSys\WhatsApp`). **Unlink on this PC** removes it.
+- **Animations**: My profile → Animations (Off / Subtle / Full), per PC.

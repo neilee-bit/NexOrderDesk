@@ -83,14 +83,7 @@ public static class Ui
     public static bool GetFadeIn(DependencyObject d) => (bool)d.GetValue(FadeInProperty);
     public static void SetFadeIn(DependencyObject d, bool v) => d.SetValue(FadeInProperty, v);
 
-    private static void Animate(FrameworkElement fe)
-    {
-        if (!SystemParameters.ClientAreaAnimation) return;
-        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
-        if (fe.RenderTransform is not TranslateTransform t || t.IsFrozen) { t = new TranslateTransform(); fe.RenderTransform = t; }
-        fe.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
-        t.BeginAnimation(TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(240)) { EasingFunction = ease });
-    }
+    private static void Animate(FrameworkElement fe) => Motion.Enter(fe);    // v0.6.1: by the person's animation level
 
     /// <summary>Common icons (Segoe MDL2 Assets code points).</summary>
     public static class Glyph

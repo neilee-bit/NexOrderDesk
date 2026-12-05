@@ -28,9 +28,13 @@ public static partial class SelfTest
     private static void Step(string name) { Log.AppendLine($"--- {name}  ({Clock.Elapsed.TotalSeconds:0.0} s)"); Flush(); }
     private static void Flush() { try { File.WriteAllText(_file, Log.ToString()); } catch { } }
 
+    /// <summary>True while the self-test runs (no start-up reveal then).</summary>
+    public static bool IsRunning { get; private set; }
+
     public static int Run(string resultFile)
     {
         _file = resultFile;
+        IsRunning = true;
         try
         {
             var s = SettingsService.Instance;
@@ -65,6 +69,7 @@ public static partial class SelfTest
             Step("promosys v0.4: pictures + declined banner"); PromoSheetV04(s);
             Step("promosys v0.5: quotations, history, icons, customer message"); PromoV05(s);
             Step("promosys v0.6: shell, theme, calendar, owners, additional qty"); PromoV06(s);
+            Step("promosys v0.6.1: EMB, duplicate, greetings, sections, login"); PromoV061(s);
             Step("promosys: printing methods"); PromoPrintKinds();
             Step("promosys: workflow rules"); PromoWorkflow();
             Step("promosys: tabs"); PromoTabs();

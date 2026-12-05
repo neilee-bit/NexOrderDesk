@@ -31,6 +31,8 @@
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
     <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\Login\*.png" />
+    <Resource Include="Assets\Login\*.jpg" />
   </ItemGroup>
   <!-- release info compiled into the app (read by AppInfo / the update checker) -->
   <ItemGroup>

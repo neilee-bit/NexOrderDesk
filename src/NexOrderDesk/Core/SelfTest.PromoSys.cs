@@ -529,14 +529,121 @@ public static partial class SelfTest
         }
     }
 
+    /// <summary>v0.6.1: EMB sheets, Duplicate, greetings by time of day, sublimation sections, WhatsApp badge, animation level, the new sign-in.</summary>
+    private static void PromoV061(SettingsService s)
+    {
+        static bool IsEmbName(string n) => n.Contains("mbroid", StringComparison.OrdinalIgnoreCase);
+        // ---- EMB: t-shirt with embroidery (any) / bottoms with embroidery only; the order type itself never changes
+        foreach (var type in new[] { s.OrderTypes.FirstOrDefault(t => t.Id == "tshirt"), s.OrderTypes.FirstOrDefault(t => t.Layout == SheetLayout.Bottoms) })
+        {
+            if (type == null) continue;
+            var o = new OrderViewModel(type, s, 9900) { OrderName = "SELFTEST EMB" };
+            try
+            {
+                var plainColour = o.AccentHex; var plainTitle = o.SheetTitle; var typeTitle = type.SheetTitle; var typeColour = type.AccentHex;
+                var emb = o.PrintMethods.FirstOrDefault(m => IsEmbName(m.Name));
+                var other = o.PrintMethods.FirstOrDefault(m => !IsEmbName(m.Name));
+                if (emb == null) { Fail($"v0.6.1 EMB {type.Id}: no embroidery printing method in the options"); continue; }
+                emb.IsSelected = true; Pump();
+                string want = type.Id == "tshirt" ? "EMB ORDER SPECIFICATION SHEET" : (typeTitle.StartsWith("EMB ", StringComparison.OrdinalIgnoreCase) ? typeTitle : "EMB " + typeTitle.Trim());
+                Check($"v0.6.1 EMB {type.Id}: title and red", o.IsEmb && o.SheetTitle == want && string.Equals(o.AccentHex, OrderViewModel.EmbRed, StringComparison.OrdinalIgnoreCase),
+                      $"{o.SheetTitle} / {o.AccentHex}");
+                if (other != null)
+                {
+                    other.IsSelected = true; Pump();
+                    Check($"v0.6.1 EMB {type.Id}: embroidery + another method", type.Id == "tshirt" || o.Layout == SheetLayout.Tops ? o.IsEmb : !o.IsEmb, o.SheetTitle);
+                    other.IsSelected = false; Pump();
+                }
+                emb.IsSelected = false; Pump();
+                Check($"v0.6.1 EMB {type.Id}: back to normal, the order type is unchanged", !o.IsEmb && o.SheetTitle == plainTitle && o.AccentHex == plainColour
+                      && type.SheetTitle == typeTitle && type.AccentHex == typeColour, $"{o.SheetTitle} / {o.AccentHex}");
+            }
+            catch (Exception ex) { Fail($"v0.6.1 EMB {type.Id}: {ex.GetType().Name}: {ex.Message}"); }
+            finally { o.Detach(); }
+        }
+
+        // ---- Duplicate: same details, sizes empty, a new tab
+        var tee = s.OrderTypes.FirstOrDefault(t => t.Id == "tshirt");
+        if (tee != null)
+        {
+            var vm = new MainViewModel();
+            var src = new OrderViewModel(tee, s, 9901) { OrderName = "SELFTEST DUP", Customer = "Dup Club" };
+            try
+            {
+                src.AdultShort.First(e => e.Label == "M").Quantity = 5;
+                src.AdultShort.First(e => e.Label == "L").Quantity = 3;
+                int before = vm.Tabs.Count;
+                vm.Duplicate(src); Pump();
+                var copy = vm.Tabs.LastOrDefault();
+                Check("v0.6.1 duplicate: a new sheet with the same details and empty sizes", vm.Tabs.Count == before + 1 && copy != null && copy != src
+                      && copy.OrderName == "SELFTEST DUP" && copy.Customer == "Dup Club" && copy.Type == tee
+                      && copy.AdultShort.All(e => (e.Quantity ?? 0) == 0) && src.AdultShort.First(e => e.Label == "M").Quantity == 5,
+                      $"{vm.Tabs.Count - before} {copy?.OrderName} {copy?.Customer} {string.Join(",", copy?.AdultShort.Select(e => e.Quantity) ?? Array.Empty<int?>())}");
+            }
+            catch (Exception ex) { Fail("v0.6.1 duplicate: " + ex.GetType().Name + ": " + ex.Message); }
+            finally { src.Detach(); vm.Stop(); foreach (var t in vm.Tabs) t.Detach(); }
+        }
+
+        // ---- greetings and the line of the day: four parts of the day, never "Welcome back"
+        var day = new DateTime(2026, 12, 5);
+        var greets = new[] { 8, 14, 19, 23 }.Select(h => MainViewModel.GreetingFor(day.AddHours(h), "Neilee Perera")).ToList();
+        Check("v0.6.1 greeting: by time of day, with the name, no 'Welcome back'", greets.All(g => g.Contains("Neilee") && !g.Contains("Welcome back", StringComparison.OrdinalIgnoreCase))
+              && greets.Distinct().Count() == 4, string.Join(" | ", greets));
+        Check("v0.6.1 line of the day: morning / afternoon / evening / night", DailyQuote.Slot(day.AddHours(8)) == "morning" && DailyQuote.Slot(day.AddHours(13)) == "afternoon"
+              && DailyQuote.Slot(day.AddHours(18)) == "evening" && DailyQuote.Slot(day.AddHours(23)) == "night" && DailyQuote.Slot(day.AddHours(3)) == "night"
+              && DailyQuote.SlotKey(day.AddHours(3)) == DailyQuote.SlotKey(day.AddDays(-1).AddHours(23)), "");
+
+        // ---- Printing / Pressing / Design: sublimation orders
+        Check("v0.6.1 sublimation orders recognised", new OrderRow { PrintMethods = "full sublimation | dtf" }.IsSublimation && !new OrderRow { PrintMethods = "dtf | embroidery" }.IsSublimation
+              && new OrderRow { PrintMethods = "Sublimation" }.IsSublimation, "");
+
+        // ---- WhatsApp unread badge from the page title
+        Check("v0.6.1 WhatsApp unread count", MainViewModel.UnreadFromTitle("(3) WhatsApp") == 3 && MainViewModel.UnreadFromTitle("WhatsApp") == 0 && MainViewModel.UnreadFromTitle(null) == 0, "");
+
+        // ---- animation level (My profile)
+        var keep = Motion.Level;
+        Motion.Level = "off"; bool off = Motion.Off;
+        Motion.Level = "nonsense"; bool full = Motion.Full;
+        Motion.Level = keep;
+        Check("v0.6.1 animation level: off / subtle / full", off && full && Motion.Level == keep, keep);
+
+        // ---- the new sign-in window opens with the running fox
+        Views.LoginWindow? lw = null;
+        try
+        {
+            lw = new Views.LoginWindow { Left = -4000, Top = -4000, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
+            lw.Show(); Pump();
+            var t = Texts((FrameworkElement)lw.Content);
+            Check("v0.6.1 sign-in screen: fox, title, access code", lw.Fox.Source != null && t.Contains("Login") && t.Contains("Access Code") && t.Any(x => x.Contains("production tracking")),
+                  string.Join(" | ", t.Take(20)));
+        }
+        catch (Exception ex) { Fail("v0.6.1 sign-in screen: " + ex.GetType().Name + ": " + ex.Message); }
+        finally { lw?.Close(); }
+    }
+
     /// <summary>v0.6.1: texts whose colour is too close to the colour behind them (e.g. black text in night mode).</summary>
     internal static List<string> ContrastIssues(FrameworkElement root)
     {
         static double Lum(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0;
         static Color? Behind(DependencyObject d)
         {
-            for (var p = VisualTreeHelper.GetParent(d); p != null; p = VisualTreeHelper.GetParent(p))
+            var child = d;
+            for (var p = VisualTreeHelper.GetParent(d); p != null; child = p, p = VisualTreeHelper.GetParent(p))
             {
+                // a shape or a filled border drawn before it in the same panel (e.g. a round icon button)
+                if (p is System.Windows.Controls.Grid or System.Windows.Controls.Canvas && p is System.Windows.Controls.Panel panel)
+                {
+                    int at = panel.Children.IndexOf(child as UIElement);
+                    for (int i = at - 1; i >= 0; i--)
+                    {
+                        var sib = panel.Children[i];
+                        if (!sib.IsVisible || sib.Opacity < 0.8) continue;
+                        if (child is UIElement ce && (System.Windows.Controls.Grid.GetRow(sib) != System.Windows.Controls.Grid.GetRow(ce)
+                                                      || System.Windows.Controls.Grid.GetColumn(sib) != System.Windows.Controls.Grid.GetColumn(ce))) continue;
+                        var fill = sib switch { System.Windows.Shapes.Shape sh => sh.Fill, System.Windows.Controls.Border bd => bd.Background, _ => null };
+                        if (fill is System.Windows.Media.SolidColorBrush f && f.Color.A > 200 && f.Opacity > 0.8) return f.Color;
+                    }
+                }
                 System.Windows.Media.Brush? b = p switch
                 {
                     System.Windows.Controls.Border x => x.Background,
@@ -552,7 +659,10 @@ public static partial class SelfTest
         foreach (var tb in FindAll<System.Windows.Controls.TextBlock>(root))
         {
             if (!tb.IsVisible || tb.ActualWidth < 1 || string.IsNullOrWhiteSpace(tb.Text) || tb.Opacity < 0.5) continue;
-            if (tb.Foreground is not System.Windows.Media.SolidColorBrush fg || fg.Color.A < 150) continue;
+            // runs with their own colour decide (e.g. the Home quote)
+            var own = tb.Inlines.OfType<System.Windows.Documents.Run>()
+                        .FirstOrDefault(r => r.ReadLocalValue(System.Windows.Documents.TextElement.ForegroundProperty) != DependencyProperty.UnsetValue)?.Foreground;
+            if ((own ?? tb.Foreground) is not System.Windows.Media.SolidColorBrush fg || fg.Color.A < 150) continue;
             if (Behind(tb) is not { } bg) continue;
             if (Math.Abs(Lum(fg.Color) - Lum(bg)) < 0.22) list.Add($"'{tb.Text.Trim()[..Math.Min(24, tb.Text.Trim().Length)]}' {fg.Color} on {bg}");
         }

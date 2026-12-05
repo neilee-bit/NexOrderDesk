@@ -337,5 +337,26 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </Grid>
+
+    <!-- v0.6.1 start-up reveal: the logo on a dark green glow flies to the top left, then a circle opens the app -->
+    <Grid x:Name="Splash" Grid.ColumnSpan="2" Panel.ZIndex="100" Visibility="Collapsed" IsHitTestVisible="False">
+      <Grid.Background>
+        <RadialGradientBrush GradientOrigin="0.5,0.45" Center="0.5,0.45" RadiusX="0.75" RadiusY="0.75">
+          <GradientStop Color="#173F2B" Offset="0"/>
+          <GradientStop Color="#0B1F15" Offset="0.55"/>
+          <GradientStop Color="#060D09" Offset="1"/>
+        </RadialGradientBrush>
+      </Grid.Background>
+      <Grid x:Name="SplashLogo" Width="118" Height="118" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
+        <Ellipse Margin="-40">
+          <Ellipse.Fill>
+            <RadialGradientBrush><GradientStop Color="#5534E028" Offset="0"/><GradientStop Color="#0034E028" Offset="1"/></RadialGradientBrush>
+          </Ellipse.Fill>
+        </Ellipse>
+        <Viewbox Stretch="Uniform">
+          <Canvas Width="1024" Height="1024"><Path Data="{StaticResource FoxLogo}" Fill="White"/></Canvas>
+        </Viewbox>
+      </Grid>
+    </Grid>
   </Grid>
 </Window>

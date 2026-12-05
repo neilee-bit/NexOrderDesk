@@ -26,8 +26,28 @@ public partial class MainWindow : Window
         _vm = new MainViewModel();
         DataContext = _vm;
         _vm.SessionEnded += (_, msg) => Dispatcher.BeginInvoke(new Action(() => SignOut(msg, ask: false)));
+        // v0.6.1 start-up reveal (by the animation level in My profile)
+        if (!Motion.Off && !SelfTest.IsRunning) { Splash.Visibility = Visibility.Visible; ContentRendered += (_, _) => StartReveal(); }
         // v0.6.1: WhatsApp connects in the background for people who linked it on this PC before
         _vm.WhatsAppPrewarm += () => Dispatcher.BeginInvoke(new Action(async () => { await Task.Delay(4000); await WaPane.StartAsync(); }));
+    }
+
+    private void StartReveal() => Motion.Reveal(Splash, SplashLogo, LogoBox, () =>
+    {
+        // side bar icons one after the other, then the open section's cards
+        int i = 0;
+        foreach (var rb in FindNav(this)) Motion.SlideIn(rb, 40 + 35 * i++);
+        Motion.Stagger(Sections);
+    });
+
+    private static IEnumerable<RadioButton> FindNav(DependencyObject d)
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); i++)
+        {
+            var c = System.Windows.Media.VisualTreeHelper.GetChild(d, i);
+            if (c is RadioButton { IsVisible: true } rb && rb.GroupName is "Nav" or "NavAcc") { yield return rb; continue; }
+            foreach (var x in FindNav(c)) yield return x;
+        }
     }
 
     /// <summary>Set by App: called after sign-out to show the sign-in window again.</summary>

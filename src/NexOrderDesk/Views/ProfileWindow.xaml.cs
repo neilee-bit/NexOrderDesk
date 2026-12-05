@@ -45,6 +45,7 @@ public partial class ProfileWindow : Window
         Fact("Company server", FileStore.Description);
         Fact("Connection", ViewModels.MainViewModel.ConnectionText);           // v0.6: the sync details live here now
         NightBox.IsChecked = Core.ShellTheme.IsDark;
+        ShowAnimationLevel();
         RememberBox.IsChecked = LoginStore.HasSaved;
         // v0.6: only the Admin and the Owners may stay signed in; others are signed out after 12 hours
         if (!LoginStore.MayStaySignedIn(me))
@@ -92,6 +93,19 @@ public partial class ProfileWindow : Window
     }
 
     /// <summary>v0.6 day / night mode for the whole app (order sheets always stay white).</summary>
+    /// <summary>v0.6.1 animation level: off / subtle / full (this PC, this person).</summary>
+    private void OnAnimation(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.RadioButton { Tag: string level }) return;
+        Core.Motion.Level = level;
+    }
+
+    private void ShowAnimationLevel()
+    {
+        var l = Core.Motion.Level;
+        AnimOff.IsChecked = l == "off"; AnimSubtle.IsChecked = l == "subtle"; AnimFull.IsChecked = l == "full";
+    }
+
     private void OnNight(object sender, RoutedEventArgs e)
     {
         Core.ShellTheme.Apply(NightBox.IsChecked == true);
