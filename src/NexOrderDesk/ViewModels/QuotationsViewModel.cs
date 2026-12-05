@@ -85,7 +85,6 @@ public sealed class QuotationsViewModel : ObservableObject
     private QuotationRow? _row;
     private QuotationRow? _selected;
     private readonly DispatcherTimer _searchTimer, _previewTimer;
-    private bool _loadedOnce;
 
     public QuotationsViewModel()
     {
@@ -132,7 +131,6 @@ public sealed class QuotationsViewModel : ObservableObject
         await CustomerStore.LoadAsync();
         await LoadListAsync();
         _ = LoadModelsAsync();
-        _loadedOnce = true;
         OnPropertyChanged(nameof(LetterheadReady));
         PreviewChanged?.Invoke();
     }

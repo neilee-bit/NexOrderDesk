@@ -249,7 +249,7 @@
                      ItemContainerStyle="{StaticResource TabItemStyle}" Background="Transparent" BorderThickness="0" Padding="0">
               <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
             </ListBox>
-            <ToggleButton x:Name="AddToggle" Content="+" Width="28" Height="26" FontSize="16" FontWeight="Bold" Foreground="White"
+            <ToggleButton x:Name="AddToggle" Content="+" Width="28" Height="26" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ShellText}"
                           Background="{DynamicResource ShellRaised}" BorderThickness="0" Cursor="Hand" VerticalAlignment="Bottom" Margin="2,0,0,2" ToolTip="New order (Ctrl+N)">
               <ToggleButton.Template>
                 <ControlTemplate TargetType="ToggleButton">

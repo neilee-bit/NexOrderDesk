@@ -149,8 +149,34 @@ public sealed partial class AdminViewModel
     public ICommand PublishOptionsCommand { get; private set; } = null!;
     public ICommand ImportAndPublishCommand { get; private set; } = null!;
 
+    // ---- v0.6.1 testing features (company settings)
+    private bool _waWeb, _waLoaded;
+    /// <summary>WhatsApp Web inside PromoSys for everyone (still testing). Saved right away.</summary>
+    public bool WhatsAppWeb
+    {
+        get => _waWeb;
+        set { if (Set(ref _waWeb, value) && _waLoaded) _ = SaveWhatsAppAsync(value); }
+    }
+    private async Task LoadTestingAsync()
+    {
+        try { _waWeb = (await PromoApi.Instance.SettingAsync<WhatsAppSetting>("whatsapp_web"))?.Enabled == true; }
+        catch { /* offline */ }
+        _waLoaded = true;
+        OnPropertyChanged(nameof(WhatsAppWeb));
+    }
+    private async Task SaveWhatsAppAsync(bool on)
+    {
+        try
+        {
+            await PromoApi.Instance.SaveSettingAsync("whatsapp_web", new WhatsAppSetting { Enabled = on });
+            Message = on ? "WhatsApp Web is switched on - it appears under Dashboard on every PC within a minute." : "WhatsApp Web is switched off for everyone.";
+        }
+        catch (Exception ex) { Message = "Could not save: " + ex.Message; }
+    }
+
     private void InitExtras()
     {
+        _ = LoadTestingAsync();
         NewWorkflowCommand = new RelayCommand(_ => EditWorkflow(new WorkflowDef { Key = "", Name = "New workflow",
             Stages = new() { Workflow.OrderReceived, Workflow.Design, Workflow.FinalApproval }, Sort = (Workflows.Count + 1) * 10 }), _ => !_busy);
         SaveWorkflowCommand = new RelayCommand(async _ => await SaveWorkflowAsync(), _ => !_busy && _wf != null && _wfName.Trim().Length > 1);

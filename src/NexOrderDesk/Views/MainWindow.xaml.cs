@@ -26,6 +26,8 @@ public partial class MainWindow : Window
         _vm = new MainViewModel();
         DataContext = _vm;
         _vm.SessionEnded += (_, msg) => Dispatcher.BeginInvoke(new Action(() => SignOut(msg, ask: false)));
+        // v0.6.1: WhatsApp connects in the background for people who linked it on this PC before
+        _vm.WhatsAppPrewarm += () => Dispatcher.BeginInvoke(new Action(async () => { await Task.Delay(4000); await WaPane.StartAsync(); }));
     }
 
     /// <summary>Set by App: called after sign-out to show the sign-in window again.</summary>

@@ -40,6 +40,7 @@ public static class ShellTheme
         ("ShellRedTint", "#2EF85149", "#FDECEC"),
         ("ShellGreenTint", "#2638B26A", "#E8F6EE"),
         ("ShellAmberTint", "#2EF5B841", "#FFF4E5"),
+        ("LogoFill", "#FFFFFF", "#0B4D36"),   // v0.6.1 the fox logo
     };
 
     /// <summary>Puts the colours of the mode into the app resources (call once at start, then on every switch).</summary>

@@ -19,11 +19,12 @@
       <DockPanel Margin="14,16,10,14">
         <!-- logo -->
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,4,0,10">
-          <Border Width="46" Height="46" CornerRadius="12" Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1">
-            <Grid>
-              <TextBlock Text="Promo" FontSize="10.5" FontWeight="ExtraBold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center" Margin="0,9,0,0"/>
-              <TextBlock Text="Sys" FontSize="10.5" FontWeight="ExtraBold" Foreground="{StaticResource Brand}" HorizontalAlignment="Center" Margin="0,22,0,0"/>
-            </Grid>
+          <Border x:Name="LogoBox" Width="46" Height="46" CornerRadius="12" Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1">
+            <Viewbox Margin="6" Stretch="Uniform">
+              <Canvas Width="1024" Height="1024">
+                <Path Data="{StaticResource FoxLogo}" Fill="{DynamicResource LogoFill}"/>
+              </Canvas>
+            </Viewbox>
           </Border>
           <StackPanel Margin="11,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsSideCollapsed, Converter={StaticResource InvBoolToVis}}">
             <TextBlock Text="PromoSys" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
@@ -87,6 +88,16 @@
             </RadioButton>
             <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE9F9;" Content="Reports" IsChecked="{Binding IsReportsSection, Mode=TwoWay}"
                          Visibility="{Binding CanSeeReports, Converter={StaticResource BoolToVis}}" ToolTip="Reports"/>
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE8BD;" IsChecked="{Binding IsWhatsAppSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeWhatsApp, Converter={StaticResource BoolToVis}}" ToolTip="WhatsApp Web with your own WhatsApp (testing)">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="WhatsApp"/>
+                <Border Background="#25D366" CornerRadius="8" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Visibility="{Binding HasWhatsAppUnread, Converter={StaticResource BoolToVis}}">
+                  <TextBlock Text="{Binding WhatsAppUnread}" FontSize="10" FontWeight="Bold" Foreground="#0B1F14"/>
+                </Border>
+              </StackPanel>
+            </RadioButton>
 
             <TextBlock Text="Productivity" Style="{StaticResource SideHead}" Visibility="{Binding IsSideCollapsed, Converter={StaticResource InvBoolToVis}}"/>
             <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE73A;" IsChecked="{Binding IsTasksSection, Mode=TwoWay}"
@@ -267,6 +278,7 @@
             <v:CalendarView DataContext="{Binding Calendar}" Visibility="{Binding DataContext.IsCalendarSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
             <v:CustomersView DataContext="{Binding CustomersPage}" Visibility="{Binding DataContext.IsCustomersSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
             <v:ProductsView DataContext="{Binding Products}" Visibility="{Binding DataContext.IsProductsSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <v:WhatsAppView x:Name="WaPane" Visibility="{Binding IsWhatsAppSection, Converter={StaticResource BoolToVis}}"/>
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasNoAccess, Converter={StaticResource BoolToVis}}">
               <TextBlock Text="Your account has no sections yet" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center"/>
               <TextBlock Text="Ask the Admin to give you access to Order Progress, Order Sheets or Finance Checking." FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="0,6,0,0"/>

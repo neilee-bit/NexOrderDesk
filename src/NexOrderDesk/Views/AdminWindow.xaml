@@ -332,6 +332,13 @@
             <Button Style="{StaticResource ShellButton}" Content="Import old order PDFs…" Margin="10,0,0,0" Padding="12,7" Command="{Binding ImportOldPdfsCommand}"
                     ToolTip="Adds old NexOrderDesk PDFs (Order_1234_Name.pdf) to the searchable order history"/>
           </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource ShellLine}" Margin="0,18,0,14"/>
+          <TextBlock Text="Testing features" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+          <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,10"
+                     Text="New things that are still being tried out. Switching one on or off applies to every PC within a minute."/>
+          <CheckBox Style="{StaticResource ShellCheck}" IsChecked="{Binding WhatsAppWeb, Mode=TwoWay}"
+                    Content="WhatsApp Web inside PromoSys (Dashboard → WhatsApp): everyone links their own WhatsApp once with the QR code, then it connects by itself"/>
         </StackPanel>
       </ScrollViewer>
     </Border>

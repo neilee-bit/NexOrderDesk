@@ -100,7 +100,7 @@ public partial class MainViewModel
     /// <summary>Called by the Section setter: what each new section loads when it opens.</summary>
     private void OnSectionShown(AppSection s)
     {
-        foreach (var n in new[] { nameof(IsCustomersSection), nameof(IsReportsSection), nameof(IsTasksSection), nameof(IsCalendarSection), nameof(IsProductsSection), nameof(SectionTitle) })
+        foreach (var n in new[] { nameof(IsCustomersSection), nameof(IsReportsSection), nameof(IsTasksSection), nameof(IsCalendarSection), nameof(IsProductsSection), nameof(IsWhatsAppSection), nameof(SectionTitle) })
             OnPropertyChanged(n);
         switch (s)
         {
@@ -118,6 +118,7 @@ public partial class MainViewModel
         AppSection.Customers when !CanSeeCustomers => AppSection.Home,
         AppSection.Calendar when !CanSeeCalendar => AppSection.Home,
         AppSection.Products when !CanSeeProducts => AppSection.Home,
+        AppSection.WhatsApp when !CanSeeWhatsApp => AppSection.Home,
         _ => value,
     };
 
@@ -125,7 +126,7 @@ public partial class MainViewModel
     {
         AppSection.Home => "Home", AppSection.Sheets => "Orders", AppSection.Progress => "Active orders", AppSection.Quotes => "Quotations",
         AppSection.Payments => "Payments", AppSection.Finance => "Finance check", AppSection.Customers => "Customers", AppSection.Reports => "Reports",
-        AppSection.Tasks => "Tasks", AppSection.Calendar => "Calendar", AppSection.Products => "Products", _ => "",
+        AppSection.Tasks => "Tasks", AppSection.Calendar => "Calendar", AppSection.Products => "Products", AppSection.WhatsApp => "WhatsApp", _ => "",
     };
 
     // ------------------------------------------------------------------ connection ring around the profile picture

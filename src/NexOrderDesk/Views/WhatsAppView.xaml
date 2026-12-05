@@ -1,0 +1,34 @@
+<UserControl x:Class="NexOrderDesk.Views.WhatsAppView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:h="clr-namespace:NexOrderDesk.Core">
+  <!-- v0.6.1 WhatsApp Web inside PromoSys (testing): each person links their own WhatsApp once, then it connects by itself -->
+  <Grid Margin="30,4,26,22">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <DockPanel Margin="0,0,0,12">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="Reload" Padding="12,6" Click="OnReload" ToolTip="Load WhatsApp Web again"/>
+        <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE7E8;" Content="Unlink on this PC" Padding="12,6" Margin="8,0,0,0" Click="OnUnlink"
+                ToolTip="Removes your WhatsApp login from this PC (you can link again with the QR code)"/>
+      </StackPanel>
+      <StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="WhatsApp" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+          <Border Background="{DynamicResource ShellAmberTint}" CornerRadius="6" Padding="7,1" Margin="10,6,0,0" VerticalAlignment="Center">
+            <TextBlock Text="Testing" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellAmber}"/>
+          </Border>
+        </StackPanel>
+        <TextBlock x:Name="Status" FontSize="12.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,6,0,0"
+                   Text="Your own WhatsApp, without opening a browser. Link it once with the QR code (WhatsApp on your phone → Linked devices); after that it connects by itself on this PC."/>
+      </StackPanel>
+    </DockPanel>
+    <Border Grid.Row="1" Background="{DynamicResource ShellPanel}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+      <Grid>
+        <StackPanel x:Name="Placeholder" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock Text="&#xE8BD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="40" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center"/>
+          <TextBlock x:Name="PlaceholderText" Text="Opening WhatsApp Web…" FontSize="13" Foreground="{DynamicResource ShellMuted}" Margin="0,10,0,0" HorizontalAlignment="Center"
+                     TextWrapping="Wrap" MaxWidth="460" TextAlignment="Center"/>
+        </StackPanel>
+        <Border x:Name="Host" Margin="1"/>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

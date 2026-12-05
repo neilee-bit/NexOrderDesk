@@ -12,7 +12,7 @@ using NexOrderDesk.Services;
 using NexOrderDesk.Views;
 namespace NexOrderDesk.ViewModels;
 
-public enum AppSection { Progress, Sheets, Finance, Payments, Home, Quotes, Customers, Reports, Tasks, Calendar, Products }
+public enum AppSection { Progress, Sheets, Finance, Payments, Home, Quotes, Customers, Reports, Tasks, Calendar, Products, WhatsApp }
 
 /// <summary>A short message at the bottom right (approval / rejection / sync problems).</summary>
 public sealed record ToastItem(string Title, string Text, System.Windows.Media.Brush Accent);
@@ -751,6 +751,7 @@ public partial class MainViewModel : ObservableObject
                 catch (CloudException) { /* central settings not available: keep this PC's settings */ }
             }
             if (_tick % 30 == 0) await LoadCatalogAsync();
+            if (_tick % 6 == 1) await LoadWhatsAppFlagAsync();      // v0.6.1 Admin switch (testing)
             // v0.4: registered customers (every 10 minutes) and Payment Management (open section / Finance's count)
             await CustomerStore.LoadAsync();
             if (CanSeePayments && (_tick % 3 == 1) && (Payments.IsVisible || Payments.CanVerify)) await Payments.LoadAsync();

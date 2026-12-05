@@ -451,6 +451,7 @@ public static partial class SelfTest
                 {
                     ShellTheme.Apply(dark);
                     w = new Window { Width = 1400, Height = 900, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Left = -4000, Top = -4000, ShowActivated = false, Content = make() };
+                    w.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "ShellBg");   // like the main window
                     w.Show(); Pump();
                     Check($"v0.6 view opens: {name} ({(dark ? "night" : "day")})", ((FrameworkElement)w.Content).ActualWidth > 100, "");
                     var bad = ContrastIssues((FrameworkElement)w.Content);
@@ -540,7 +541,6 @@ public static partial class SelfTest
                 {
                     System.Windows.Controls.Border x => x.Background,
                     System.Windows.Controls.Panel x => x.Background,
-                    System.Windows.Controls.Control x => x.Background,
                     _ => null
                 };
                 if (b is System.Windows.Media.SolidColorBrush sb && sb.Color.A > 200 && sb.Opacity > 0.8) return sb.Color;
