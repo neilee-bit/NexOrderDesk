@@ -334,6 +334,11 @@
           </StackPanel>
 
           <Border Height="1" Background="{DynamicResource ShellLine}" Margin="0,18,0,14"/>
+          <TextBlock Text="Animations" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+          <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,8"
+                     Text="One animation style for every PromoSys. Anyone can still switch animations off on their own PC (My profile → Animations)."/>
+          <ComboBox ItemsSource="{Binding AnimationStyles}" SelectedIndex="{Binding AnimationStyleIndex, Mode=TwoWay}" Width="380" HorizontalAlignment="Left"/>
+          <Border Height="1" Background="{DynamicResource ShellLine}" Margin="0,18,0,14"/>
           <TextBlock Text="Testing features" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
           <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,10"
                      Text="New things that are still being tried out. Switching one on or off applies to every PC within a minute."/>

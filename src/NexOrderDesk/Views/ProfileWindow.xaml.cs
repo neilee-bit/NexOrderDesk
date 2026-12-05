@@ -96,14 +96,14 @@ public partial class ProfileWindow : Window
     /// <summary>v0.6.1 animation level: off / subtle / full (this PC, this person).</summary>
     private void OnAnimation(object sender, RoutedEventArgs e)
     {
-        if (sender is not System.Windows.Controls.RadioButton { Tag: string level }) return;
-        Core.Motion.Level = level;
+        if (sender is not System.Windows.Controls.RadioButton { Tag: string v }) return;
+        Core.Motion.Enabled = v == "on";
     }
 
     private void ShowAnimationLevel()
     {
-        var l = Core.Motion.Level;
-        AnimOff.IsChecked = l == "off"; AnimSubtle.IsChecked = l == "subtle"; AnimFull.IsChecked = l == "full";
+        AnimOn.IsChecked = Core.Motion.Enabled; AnimOff.IsChecked = !Core.Motion.Enabled;
+        AnimStyleText.Text = "Style: " + Core.Motion.StyleName(Core.Motion.Style) + " (the Admin picks it for everyone)";
     }
 
     private void OnNight(object sender, RoutedEventArgs e)

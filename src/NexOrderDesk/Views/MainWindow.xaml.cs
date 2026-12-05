@@ -27,9 +27,23 @@ public partial class MainWindow : Window
         DataContext = _vm;
         _vm.SessionEnded += (_, msg) => Dispatcher.BeginInvoke(new Action(() => SignOut(msg, ask: false)));
         // v0.6.1 start-up reveal (by the animation level in My profile)
-        if (!Motion.Off && !SelfTest.IsRunning) { Splash.Visibility = Visibility.Visible; ContentRendered += (_, _) => StartReveal(); }
-        // v0.6.1: WhatsApp connects in the background for people who linked it on this PC before
-        _vm.WhatsAppPrewarm += () => Dispatcher.BeginInvoke(new Action(async () => { await Task.Delay(4000); await WaPane.StartAsync(); }));
+        Motion.Skeleton = SkeletonPane;
+        SkeletonPane.Tag = (SkeletonPane.Resources["Shimmer"] as System.Windows.Media.LinearGradientBrush)?.RelativeTransform;
+        if (!Motion.Off && !SelfTest.IsRunning)
+        {
+            // Showcase: logo reveal; Flow: the side bar icons come in; Simple: nothing extra (like v0.6.0)
+            if (Motion.Style == Motion.Showcase) Splash.Visibility = Visibility.Visible;
+            ContentRendered += (_, _) => StartReveal();
+        }
+        Closed += (_, _) => { if (Motion.Skeleton == SkeletonPane) Motion.Skeleton = null; };
+        // v0.6.2: WhatsApp gets the whole panel (no top bar); it starts the first time it is opened, then stays connected
+        _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.IsWhatsAppSection)) WhatsAppMode(_vm.IsWhatsAppSection); };
+    }
+
+    private void WhatsAppMode(bool on)
+    {
+        TopRow.Height = new GridLength(on ? 0 : 66);
+        TopBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void StartReveal() => Motion.Reveal(Splash, SplashLogo, LogoBox, () =>

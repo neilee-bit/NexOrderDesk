@@ -21,7 +21,15 @@ public partial class WhatsAppView : UserControl
     public WhatsAppView()
     {
         InitializeComponent();
-        IsVisibleChanged += async (_, e) => { if ((bool)e.NewValue) await StartAsync(); };
+        IsVisibleChanged += async (_, e) =>
+        {
+            bool shown = (bool)e.NewValue;
+            // v0.6.2: while another section is open WhatsApp keeps its connection with as little memory as possible
+            try { if (_web?.CoreWebView2 != null) _web.CoreWebView2.MemoryUsageTargetLevel = shown ? CoreWebView2MemoryUsageTargetLevel.Normal : CoreWebView2MemoryUsageTargetLevel.Low; }
+            catch { /* older runtime */ }
+            if (shown) await StartAsync();
+        };
+        PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.F5) { OnReload(this, new RoutedEventArgs()); e.Handled = true; } };
     }
 
     /// <summary>This person's WhatsApp profile folder on this PC.</summary>
@@ -44,7 +52,11 @@ public partial class WhatsAppView : UserControl
             Placeholder.Visibility = Visibility.Visible;
             var dir = ProfileDir(uid);
             Directory.CreateDirectory(dir);
-            var env = await CoreWebView2Environment.CreateAsync(null, dir);
+            // v0.6.2 lighter browser: no extensions, sync, background downloads or extra renderer processes
+            var options = new CoreWebView2EnvironmentOptions(
+                "--disable-background-networking --disable-component-update --disable-sync --disable-extensions --no-first-run " +
+                "--renderer-process-limit=2 --disable-features=msSmartScreenProtection,AutofillServerCommunication,msEdgeShopping,msWebOOUI,msPdfOOUI,Translate");
+            var env = await CoreWebView2Environment.CreateAsync(null, dir, options);
             var web = new Microsoft.Web.WebView2.Wpf.WebView2();
             Host.Child = web;
             await web.EnsureCoreWebView2Async(env);
@@ -52,6 +64,8 @@ public partial class WhatsAppView : UserControl
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = true;
+            core.Settings.IsPasswordAutosaveEnabled = false;
+            core.Settings.IsGeneralAutofillEnabled = false;
             // links in chats open in the normal browser, WhatsApp itself stays here
             core.NewWindowRequested += (_, e) =>
             {
@@ -93,22 +107,5 @@ public partial class WhatsAppView : UserControl
     {
         if (_web?.CoreWebView2 != null) _web.CoreWebView2.Navigate(Address);
         else await StartAsync();
-    }
-
-    private async void OnUnlink(object sender, RoutedEventArgs e)
-    {
-        var uid = AppSession.User?.Id ?? "";
-        if (uid.Length == 0) return;
-        if (MessageBox.Show(Window.GetWindow(this)!, "Remove your WhatsApp login from this PC?\n\nTo stop it everywhere, also remove PromoSys under Linked devices in WhatsApp on your phone.",
-                            "WhatsApp", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        Close();
-        if (DataContext is MainViewModel vm) vm.WhatsAppUnread = 0;
-        var dir = ProfileDir(uid);
-        for (int i = 0; i < 10 && Directory.Exists(dir); i++)
-        {
-            await Task.Delay(500);      // the browser needs a moment to let go of its files
-            try { Directory.Delete(dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        }
-        await StartAsync();             // shows the QR code again
     }
 }

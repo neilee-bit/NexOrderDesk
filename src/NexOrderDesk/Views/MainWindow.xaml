@@ -126,9 +126,9 @@
       <Border Grid.Row="1" Margin="0,0,14,14" CornerRadius="18" Background="{DynamicResource ShellPanel}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"
               ClipToBounds="False">
         <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="66"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-          <!-- top bar -->
-          <DockPanel Margin="18,0,18,0">
+          <Grid.RowDefinitions><RowDefinition x:Name="TopRow" Height="66"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <!-- top bar (hidden in WhatsApp) -->
+          <DockPanel x:Name="TopBar" Margin="18,0,18,0">
             <Button DockPanel.Dock="Left" Style="{StaticResource TopIconButton}" Content="&#xE700;" Command="{Binding ToggleSideCommand}" ToolTip="Show / hide the menu names" VerticalAlignment="Center"/>
             <!-- right: update, theme, bell, profile -->
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -279,6 +279,23 @@
             <v:CustomersView DataContext="{Binding CustomersPage}" Visibility="{Binding DataContext.IsCustomersSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
             <v:ProductsView DataContext="{Binding Products}" Visibility="{Binding DataContext.IsProductsSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
             <v:WhatsAppView x:Name="WaPane" Visibility="{Binding IsWhatsAppSection, Converter={StaticResource BoolToVis}}"/>
+            <!-- v0.6.2 Showcase animation: a short shimmer skeleton before the cards come in -->
+            <Grid x:Name="SkeletonPane" Visibility="Collapsed" IsHitTestVisible="False" Margin="30,4,26,22" Panel.ZIndex="20" Background="{DynamicResource ShellPanel}">
+              <Grid.Resources>
+                <LinearGradientBrush x:Key="Shimmer" StartPoint="0,0" EndPoint="1,0" MappingMode="RelativeToBoundingBox">
+                  <LinearGradientBrush.RelativeTransform><TranslateTransform X="-1"/></LinearGradientBrush.RelativeTransform>
+                  <GradientStop Color="#00FFFFFF" Offset="0.3"/><GradientStop Color="#22FFFFFF" Offset="0.5"/><GradientStop Color="#00FFFFFF" Offset="0.7"/>
+                </LinearGradientBrush>
+                <Style TargetType="Border"><Setter Property="Background" Value="{DynamicResource ShellCard}"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Margin" Value="0,0,14,14"/></Style>
+              </Grid.Resources>
+              <Grid.RowDefinitions><RowDefinition Height="54"/><RowDefinition Height="118"/><RowDefinition Height="2*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Border Grid.ColumnSpan="2" Width="300" HorizontalAlignment="Left" Height="30" VerticalAlignment="Top"/>
+              <Border Grid.Row="1"/><Border Grid.Row="1" Grid.Column="1"/><Border Grid.Row="1" Grid.Column="2"/>
+              <Border Grid.Row="2" Grid.ColumnSpan="2"/><Border Grid.Row="2" Grid.Column="2"/>
+              <Border Grid.Row="3"/><Border Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2"/>
+              <Rectangle Grid.RowSpan="4" Grid.ColumnSpan="3" Fill="{StaticResource Shimmer}" RadiusX="12" RadiusY="12"/>
+            </Grid>
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasNoAccess, Converter={StaticResource BoolToVis}}">
               <TextBlock Text="Your account has no sections yet" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center"/>
               <TextBlock Text="Ask the Admin to give you access to Order Progress, Order Sheets or Finance Checking." FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="0,6,0,0"/>

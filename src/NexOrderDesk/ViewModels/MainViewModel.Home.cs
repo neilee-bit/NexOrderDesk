@@ -38,22 +38,23 @@ public partial class MainViewModel
 
     public string Greeting => (DateTime.Now.Hour switch { < 12 => "Good morning", < 17 => "Good afternoon", _ => "Good evening" })
                               + (AppSession.User?.DisplayName is { Length: > 0 } n ? ", " + n.Split(' ')[0] : "");
-    /// <summary>v0.6.1: a greeting for the part of the day (a few different ones, the same during that part of the day).</summary>
-    public string WelcomeText => GreetingFor(DateTime.Now, AppSession.User?.DisplayName ?? "");
+    /// <summary>v0.6.2: "Welcome, Neilee" the first time today on this PC, "Welcome back, Neilee" after that (like before v0.6.1).</summary>
+    public string WelcomeText => GreetingFor(AppSession.User?.DisplayName ?? "", _firstToday);
+    private readonly bool _firstToday = FirstOpenToday();
 
-    public static string GreetingFor(DateTime now, string displayName)
+    private static bool FirstOpenToday()
+    {
+        var today = DateTime.Now.ToString("yyyy-MM-dd") + "|" + (AppSession.User?.Id ?? "");
+        if (UiPrefs.Instance.LastWelcome == today) return false;
+        UiPrefs.Instance.LastWelcome = today; UiPrefs.Instance.Save();
+        return true;
+    }
+
+    public static string GreetingFor(string displayName, bool firstToday)
     {
         var n = displayName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
-        string[] lines = DailyQuote.Slot(now) switch
-        {
-            "morning" => new[] { "Good morning, {0}!", "Rise and shine, {0}!", "Morning, {0} - let's make it a great day", "A fresh start, {0}!" },
-            "afternoon" => new[] { "Good afternoon, {0}!", "Keep it rolling, {0}!", "Hope the day is going well, {0}", "Halfway there, {0}!" },
-            "evening" => new[] { "Good evening, {0}!", "Nice work today, {0}", "Almost done for the day, {0}!", "Evening, {0} - let's wrap it up" },
-            _ => new[] { "Working late, {0}?", "Good night, {0}!", "Burning the midnight oil, {0}?", "Late shift, {0} - take it easy" },
-        };
-        var pick = lines[Math.Abs(DailyQuote.SlotKey(now).GetHashCode() ^ n.GetHashCode()) % lines.Length];
-        if (n.Length == 0) pick = pick.Replace(", {0}", "").Replace(" {0}", "");
-        return string.Format(pick, n);
+        var word = firstToday ? "Welcome" : "Welcome back";
+        return n.Length > 0 ? $"{word}, {n}" : word;
     }
 
     // ---- v0.6 quote of the day and shortcut numbers

@@ -45,7 +45,7 @@
             <DataTrigger Binding="{Binding IsSunday}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="#FF6B6B"/></DataTrigger>
             <DataTrigger Binding="{Binding IsToday}" Value="True">
               <Setter TargetName="Cell" Property="BorderBrush" Value="#2DD4BF"/><Setter TargetName="Cell" Property="BorderThickness" Value="1.6"/>
-              <Setter TargetName="Num" Property="FontWeight" Value="Bold"/><Setter TargetName="Num" Property="Foreground" Value="#2DD4BF"/>
+              <Setter TargetName="Num" Property="FontWeight" Value="Bold"/><Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellTeal}"/>
             </DataTrigger>
           </DataTemplate.Triggers>
         </DataTemplate>

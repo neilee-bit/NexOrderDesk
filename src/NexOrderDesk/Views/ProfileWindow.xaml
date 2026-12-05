@@ -26,14 +26,13 @@
       <TextBlock Text="Animations" FontSize="12.5" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,12,0"/>
       <Border Style="{StaticResource SegGroup}" HorizontalAlignment="Left">
         <StackPanel Orientation="Horizontal">
-          <RadioButton x:Name="AnimOff" Style="{StaticResource SegButton}" GroupName="Anim" Content="Off" Padding="12,0" Click="OnAnimation" Tag="off"
-                       ToolTip="No movement - everything appears at once (best for slow PCs)"/>
-          <RadioButton x:Name="AnimSubtle" Style="{StaticResource SegButton}" GroupName="Anim" Content="Subtle" Padding="12,0" Click="OnAnimation" Tag="subtle"
-                       ToolTip="Short, soft fades only"/>
-          <RadioButton x:Name="AnimFull" Style="{StaticResource SegButton}" GroupName="Anim" Content="Full" Padding="12,0" Click="OnAnimation" Tag="full"
-                       ToolTip="Start-up reveal, cards and lists flowing in, growing charts"/>
+          <RadioButton x:Name="AnimOn" Style="{StaticResource SegButton}" GroupName="Anim" Content="On" Padding="14,0" Click="OnAnimation" Tag="on"
+                       ToolTip="Animations in the style the Admin picked"/>
+          <RadioButton x:Name="AnimOff" Style="{StaticResource SegButton}" GroupName="Anim" Content="Off" Padding="14,0" Click="OnAnimation" Tag="off"
+                       ToolTip="No movement on this PC - everything appears at once"/>
         </StackPanel>
       </Border>
+      <TextBlock x:Name="AnimStyleText" FontSize="11" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
     </DockPanel>
     <CheckBox x:Name="RememberBox" Style="{StaticResource ShellCheck}" Margin="0,8,0,0" Content="Keep me signed in on this PC"
               Click="OnRemember" ToolTip="PromoSys opens without asking for the code until you sign out (the code itself is never saved)"/>

@@ -157,12 +157,41 @@ public sealed partial class AdminViewModel
         get => _waWeb;
         set { if (Set(ref _waWeb, value) && _waLoaded) _ = SaveWhatsAppAsync(value); }
     }
+    // ---- v0.6.2 animation style for everyone
+    private string _animStyle = Core.Motion.Style;
+    private bool _animLoaded;
+    public IReadOnlyList<string> AnimationStyles { get; } = new[] { "Simple (default, like v0.6.0)", "Flow (smooth view changes, cards lift)", "Showcase (shimmer, cards one by one, logo reveal)" };
+    /// <summary>Index into AnimationStyles; saved right away.</summary>
+    public int AnimationStyleIndex
+    {
+        get => Math.Max(0, Array.IndexOf(Core.Motion.Styles, _animStyle));
+        set
+        {
+            var v = Core.Motion.Styles[Math.Clamp(value, 0, Core.Motion.Styles.Length - 1)];
+            if (v == _animStyle) return;
+            _animStyle = v; OnPropertyChanged();
+            if (_animLoaded) _ = SaveAnimationsAsync(v);
+        }
+    }
+    private async Task SaveAnimationsAsync(string style)
+    {
+        try
+        {
+            await PromoApi.Instance.SaveSettingAsync("animations", new AnimationSetting { Style = style });
+            Core.Motion.Style = style;
+            Message = $"Animation style \"{Core.Motion.StyleName(style)}\" is set for everyone (other PCs within a minute).";
+        }
+        catch (Exception ex) { Message = "Could not save: " + ex.Message; }
+    }
+
     private async Task LoadTestingAsync()
     {
         try { _waWeb = (await PromoApi.Instance.SettingAsync<WhatsAppSetting>("whatsapp_web"))?.Enabled == true; }
         catch { /* offline */ }
-        _waLoaded = true;
-        OnPropertyChanged(nameof(WhatsAppWeb));
+        try { if ((await PromoApi.Instance.SettingAsync<AnimationSetting>("animations"))?.Style is { } st && Core.Motion.Styles.Contains(st)) _animStyle = st; }
+        catch { /* offline */ }
+        _waLoaded = true; _animLoaded = true;
+        OnPropertyChanged(nameof(WhatsAppWeb)); OnPropertyChanged(nameof(AnimationStyleIndex));
     }
     private async Task SaveWhatsAppAsync(bool on)
     {

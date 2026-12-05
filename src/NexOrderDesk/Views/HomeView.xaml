@@ -45,7 +45,7 @@
         <!-- welcome + quote of the day -->
         <TextBlock Text="{Binding WelcomeText}" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" Margin="0,6,0,0"/>
         <TextBlock FontSize="13.5" TextWrapping="Wrap" Margin="0,8,0,0">
-          <Run Text="&quot; " Foreground="{DynamicResource ShellMuted}"/><Run Text="{Binding QuoteText, Mode=OneWay}" Foreground="{DynamicResource ShellMuted}"/><Run Text=" &quot;    " Foreground="{DynamicResource ShellMuted}"/><Run Text="{Binding QuoteAuthor, Mode=OneWay}" Foreground="#2DD4BF" FontWeight="SemiBold"/>
+          <Run Text="&quot; " Foreground="{DynamicResource ShellMuted}"/><Run Text="{Binding QuoteText, Mode=OneWay}" Foreground="{DynamicResource ShellMuted}"/><Run Text=" &quot;    " Foreground="{DynamicResource ShellMuted}"/><Run Text="{Binding QuoteAuthor, Mode=OneWay}" Foreground="{DynamicResource ShellTeal}" FontWeight="SemiBold"/>
         </TextBlock>
 
         <!-- shortcuts -->
@@ -54,7 +54,7 @@
           <!-- Orders (teal) -->
           <Button Style="{StaticResource Shortcut}" Background="#1A0F3D37" BorderBrush="#1C9C8A" Margin="0,0,14,0" Command="{Binding OrdersOverviewCommand}" ToolTip="Every order of the last weeks by status">
             <StackPanel>
-              <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="&#xE7BF;" Style="{StaticResource ShortIcon}" Foreground="#2DD4BF"/><TextBlock Text="Orders" Style="{StaticResource ShortHead}"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="&#xE7BF;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellTeal}"/><TextBlock Text="Orders" Style="{StaticResource ShortHead}"/></StackPanel>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}"><Run Text="{Binding OrdersToday, Mode=OneWay}"/><Run Text=" Orders"/></TextBlock><TextBlock Text="Today" Style="{StaticResource ShortKey}"/></DockPanel>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}"><Run Text="{Binding OrdersWeek, Mode=OneWay}"/><Run Text=" Orders"/></TextBlock><TextBlock Text="Last week" Style="{StaticResource ShortKey}"/></DockPanel>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}"><Run Text="{Binding OrdersMonth, Mode=OneWay}"/><Run Text=" Orders"/></TextBlock><TextBlock Text="Last month" Style="{StaticResource ShortKey}"/></DockPanel>
@@ -125,7 +125,7 @@
                     </TextBlock.Style>
                   </TextBlock>
                   <local:StagePills Grid.Column="3" Segments="{Binding Segments}" Completed="{Binding Row.IsCompleted}" PillHeight="22" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                  <Button Grid.Column="4" Style="{StaticResource LinkButton}" Content="View" FontSize="14" FontWeight="SemiBold" Foreground="#2DD4BF" HorizontalAlignment="Right"
+                  <Button Grid.Column="4" Style="{StaticResource LinkButton}" Content="View" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ShellTeal}" HorizontalAlignment="Right"
                           Command="{Binding DataContext.Progress.ViewCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                 </Grid>
               </Border>

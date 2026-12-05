@@ -9,6 +9,12 @@ public sealed class WhatsAppSetting
     [JsonPropertyName("enabled")] public bool Enabled { get; set; }
 }
 
+/// <summary>v0.6.2 company setting "animations": the style the Admin picked for everyone (simple / flow / showcase).</summary>
+public sealed class AnimationSetting
+{
+    [JsonPropertyName("style")] public string Style { get; set; } = "simple";
+}
+
 /// <summary>v0.6.1: WhatsApp Web inside the app - each person links their own WhatsApp once, then it connects by itself.</summary>
 public partial class MainViewModel
 {
@@ -23,8 +29,6 @@ public partial class MainViewModel
     public int WhatsAppUnread { get => _waUnread; set { if (Set(ref _waUnread, value)) OnPropertyChanged(nameof(HasWhatsAppUnread)); } }
     public bool HasWhatsAppUnread => _waUnread > 0 && CanSeeWhatsApp;
 
-    /// <summary>Raised when WhatsApp should connect in the background (the person linked it on this PC before).</summary>
-    public event Action? WhatsAppPrewarm;
 
     /// <summary>"(3) WhatsApp" → 3.</summary>
     public static int UnreadFromTitle(string? title)
@@ -42,6 +46,9 @@ public partial class MainViewModel
 
     internal async Task LoadWhatsAppFlagAsync()
     {
+        // v0.6.2: the company animation style comes with the same check
+        try { if ((await PromoApi.Instance.SettingAsync<AnimationSetting>("animations"))?.Style is { } st) Core.Motion.Style = st; }
+        catch { /* offline: keep the last one */ }
         bool on;
         try { on = (await PromoApi.Instance.SettingAsync<WhatsAppSetting>("whatsapp_web"))?.Enabled == true; }
         catch { return; }      // offline: keep what we have
@@ -49,6 +56,5 @@ public partial class MainViewModel
         _waEnabled = on;
         OnPropertyChanged(nameof(CanSeeWhatsApp)); OnPropertyChanged(nameof(HasWhatsAppUnread));
         if (!on && _section == AppSection.WhatsApp) Section = AppSection.Home;
-        if (on && UiPrefs.Instance.WhatsAppUsers.Contains(AppSession.User?.Id ?? "")) WhatsAppPrewarm?.Invoke();
     }
 }

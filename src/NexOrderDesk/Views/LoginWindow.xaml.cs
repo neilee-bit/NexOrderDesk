@@ -4,7 +4,6 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 using NexOrderDesk.Cloud;
 using NexOrderDesk.Core;
 namespace NexOrderDesk.Views;
@@ -21,8 +20,20 @@ public partial class LoginWindow : Window
     {
         InitializeComponent();
         VersionRun.Text = " " + AppInfo.DisplayVersion;
-        Stage.SizeChanged += (_, _) => Stage.Clip = new RectangleGeometry(new Rect(0, 0, Stage.ActualWidth, Stage.ActualHeight), 21, 21);
-        StartFox();
+        SourceInitialized += (_, _) =>
+        {
+            try
+            {
+                var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                int round = 2;                                   // DWMWCP_ROUND (Windows 11)
+                DwmSetWindowAttribute(hwnd, 33, ref round, 4);
+            }
+            catch { /* Windows 10: square corners */ }
+        };
+        FitToScreen();
+        // v0.6.2: the fox runs on WPF's animation clock (it kept still after a sign-out with the old timer)
+        Loaded += (_, _) => StartFox();
+        IsVisibleChanged += (_, e) => { if (e.NewValue is true) StartFox(); };
         if (!string.IsNullOrEmpty(message)) ShowError(message);
         OfflineButton.Visibility = LastUser.Read()?.Clerk == true || !CloudConfig.IsConfigured ? Visibility.Visible : Visibility.Collapsed;
         if (!CloudConfig.IsConfigured) ShowError("This build has no server address, so only offline work is possible.");
@@ -80,10 +91,23 @@ public partial class LoginWindow : Window
         SignInText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    // ---------------------------------------------------------------- v0.6.1 the running fox and the five dots
-    private DispatcherTimer? _foxTimer;
+    // ---------------------------------------------------------------- v0.6.2 size from the screen
+    /// <summary>Design size of the screen; the window is scaled to the monitor (about 44% of its width, never taller than 78%).</summary>
+    public const double DesignWidth = 900, DesignHeight = 600;
+
+    private void FitToScreen()
+    {
+        var wa = SystemParameters.WorkArea;
+        double w = Math.Clamp(wa.Width * 0.44, 560, 860);
+        double h = w * DesignHeight / DesignWidth;
+        if (h > wa.Height * 0.78) { h = wa.Height * 0.78; w = h * DesignWidth / DesignHeight; }
+        Width = Math.Round(w); Height = Math.Round(h);
+    }
+
+    // ---------------------------------------------------------------- the running fox and the five dots
     private static BitmapImage[]? _foxFrames;
-    private int _frame, _tickCount;
+    private const int FrameMs = 55;       // v0.6.2 faster run
+    private const int DotMs = 160;
 
     private void StartFox()
     {
@@ -91,36 +115,46 @@ public partial class LoginWindow : Window
         {
             _foxFrames ??= Enumerable.Range(0, 9).Select(i =>
             {
-                var b = new BitmapImage(new Uri($"pack://application:,,,/Assets/Login/fox_{i}.png"));
+                var b = new BitmapImage();
+                b.BeginInit(); b.UriSource = new Uri($"pack://application:,,,/Assets/Login/fox_{i}.png"); b.CacheOption = BitmapCacheOption.OnLoad; b.EndInit();
                 b.Freeze();
                 return b;
             }).ToArray();
         }
         catch { return; }          // no pictures: the screen still works
-        Fox.Source = _foxFrames[0];
-        if (Motion.Off) { ShowDots(4); return; }
-        _foxTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Motion.Full ? 90 : 120) };
-        _foxTimer.Tick += (_, _) =>
+        var run = new System.Windows.Media.Animation.ObjectAnimationUsingKeyFrames
         {
-            _frame = (_frame + 1) % _foxFrames.Length;
-            Fox.Source = _foxFrames[_frame];
-            if (++_tickCount % 3 == 0) ShowDots((_tickCount / 3) % 6);
+            Duration = TimeSpan.FromMilliseconds(FrameMs * _foxFrames.Length),
+            RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
         };
-        _foxTimer.Start();
-        Closed += (_, _) => _foxTimer?.Stop();
-    }
+        for (int i = 0; i < _foxFrames.Length; i++)
+            run.KeyFrames.Add(new System.Windows.Media.Animation.DiscreteObjectKeyFrame(_foxFrames[i], TimeSpan.FromMilliseconds(FrameMs * i)));
+        run.Freeze();
+        Fox.Source = _foxFrames[0];
+        Fox.BeginAnimation(System.Windows.Controls.Image.SourceProperty, run);
 
-    /// <summary>The dots light up one after the other (like a loading bar), brightest at the front.</summary>
-    private void ShowDots(int lit)
-    {
+        // the dots light up one after the other (like a loading bar), brightest at the front
+        const int steps = 6;
         for (int i = 0; i < Dots.Children.Count; i++)
         {
             if (Dots.Children[i] is not System.Windows.Shapes.Ellipse e) continue;
-            e.Fill = i > lit ? DotOff : i == lit ? DotOn : DotMid;
+            var anim = new System.Windows.Media.Animation.ColorAnimationUsingKeyFrames
+            {
+                Duration = TimeSpan.FromMilliseconds(DotMs * steps),
+                RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
+            };
+            for (int k = 0; k < steps; k++)
+                anim.KeyFrames.Add(new System.Windows.Media.Animation.DiscreteColorKeyFrame(i > k ? DotOff : i == k ? DotOn : DotMid, TimeSpan.FromMilliseconds(DotMs * k)));
+            anim.Freeze();
+            var brush = new SolidColorBrush(DotOff);
+            e.Fill = brush;
+            brush.BeginAnimation(SolidColorBrush.ColorProperty, anim);
         }
     }
-    private static readonly Brush DotOff = Frozen("#1D4A1A"), DotMid = Frozen("#2E9E25"), DotOn = Frozen("#6CFF5A");
-    private static Brush Frozen(string c) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(c)); b.Freeze(); return b; }
+    private static readonly Color DotOff = Color.FromRgb(0x1D, 0x4A, 0x1A), DotMid = Color.FromRgb(0x2E, 0x9E, 0x25), DotOn = Color.FromRgb(0x6C, 0xFF, 0x5A);
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     // ---------------------------------------------------------------- own frame
     private void OnDrag(object sender, MouseButtonEventArgs e)

@@ -68,7 +68,7 @@
               <Button Style="{StaticResource LinkButton}" Content="Additional qty" FontSize="11.5" Margin="0,0,12,0" Click="OnAdditional" Tag="{Binding}"
                       ToolTip="Copy this order with the same details and empty size quantities - it becomes a new order with a new number"
                       Visibility="{Binding CanCopy, Converter={StaticResource BoolToVis}}"/>
-              <Button Style="{StaticResource LinkButton}" Content="View" FontSize="11.5" FontWeight="SemiBold" Foreground="#2DD4BF" Click="OnView" Tag="{Binding}"/>
+              <Button Style="{StaticResource LinkButton}" Content="View" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellTeal}" Click="OnView" Tag="{Binding}"/>
             </StackPanel>
           </Grid>
         </DataTemplate>

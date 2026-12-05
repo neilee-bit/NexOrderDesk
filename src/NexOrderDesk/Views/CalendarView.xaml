@@ -25,7 +25,7 @@
                   <Border Background="{DynamicResource ShellPanel}" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
                     <StackPanel>
                       <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="View" FontWeight="SemiBold" Foreground="#2DD4BF"
+                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="View" FontWeight="SemiBold" Foreground="{DynamicResource ShellTeal}"
                                 Command="{Binding DataContext.Progress.ViewCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
                         <TextBlock FontSize="13" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"><Run Text="{Binding OrderNumber, Mode=OneWay, StringFormat=#{0}}" FontWeight="Bold"/><Run Text="  "/><Run Text="{Binding OrderName, Mode=OneWay}"/></TextBlock>
                       </DockPanel>

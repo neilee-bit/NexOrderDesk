@@ -87,7 +87,7 @@
                       <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource LinkButton}" Content="Payments" FontSize="11.5" Margin="0,0,10,0" Command="{Binding DataContext.PayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                 Visibility="{Binding DataContext.CanSeeMoney, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
-                        <Button Style="{StaticResource LinkButton}" Content="View" FontSize="11.5" FontWeight="SemiBold" Foreground="#2DD4BF" Command="{Binding DataContext.OpenOrderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                        <Button Style="{StaticResource LinkButton}" Content="View" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellTeal}" Command="{Binding DataContext.OpenOrderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                         <Button Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE74D;" Content="" Margin="10,0,0,0" ToolTip="Delete this order (Admin)" Foreground="{DynamicResource ShellRed}"
                                 Command="{Binding DataContext.DeleteOrderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                 Visibility="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>

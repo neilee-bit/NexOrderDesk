@@ -6,7 +6,7 @@
   <UserControl.Resources>
     <DataTemplate DataType="{x:Type vm:OrderViewModel}">
       <Viewbox Stretch="Uniform" Margin="8,6,8,6">
-        <Border Width="840" Height="{Binding SheetHeight}" CornerRadius="4" Background="{DynamicResource SheetBrush}" Effect="{StaticResource SoftShadow}">
+        <Border Width="840" Height="{Binding SheetHeight}" CornerRadius="4" Background="{DynamicResource SheetBrush}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1">
           <s:OrderSheetView/>
         </Border>
       </Viewbox>

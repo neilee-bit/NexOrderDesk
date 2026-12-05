@@ -22,11 +22,15 @@ public sealed class UiPrefs
     /// <summary>v0.6.1: declined orders whose message was marked as noticed ("orderId@declined time").</summary>
     public HashSet<string> NoticedDeclines { get; set; } = new();
     /// <summary>v0.6.1: animations - "off", "subtle" or "full".</summary>
-    public string Animations { get; set; } = "full";
+    public string Animations { get; set; } = "on";
+    /// <summary>v0.6.2: the company animation style the Admin picked (simple / flow / showcase), remembered for the next start.</summary>
+    public string AnimStyle { get; set; } = "simple";
     /// <summary>v0.6.1: the greeting / quote of this part of the day (morning, afternoon, evening, night).</summary>
     public string QuoteSlot { get; set; } = "";
     /// <summary>v0.6.1: people who opened WhatsApp Web here (it then connects in the background after the sign-in).</summary>
     public HashSet<string> WhatsAppUsers { get; set; } = new();
+    /// <summary>v0.6.2: day + user of the last "Welcome" (after that it says "Welcome back").</summary>
+    public string LastWelcome { get; set; } = "";
 
     public sealed class Signature
     {

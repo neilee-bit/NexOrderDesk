@@ -588,9 +588,8 @@ public static partial class SelfTest
 
         // ---- greetings and the line of the day: four parts of the day, never "Welcome back"
         var day = new DateTime(2026, 12, 5);
-        var greets = new[] { 8, 14, 19, 23 }.Select(h => MainViewModel.GreetingFor(day.AddHours(h), "Neilee Perera")).ToList();
-        Check("v0.6.1 greeting: by time of day, with the name, no 'Welcome back'", greets.All(g => g.Contains("Neilee") && !g.Contains("Welcome back", StringComparison.OrdinalIgnoreCase))
-              && greets.Distinct().Count() == 4, string.Join(" | ", greets));
+        Check("v0.6.2 greeting: Welcome / Welcome back with the first name", MainViewModel.GreetingFor("Neilee Perera", true) == "Welcome, Neilee"
+              && MainViewModel.GreetingFor("Neilee Perera", false) == "Welcome back, Neilee" && MainViewModel.GreetingFor("", false) == "Welcome back", "");
         Check("v0.6.1 line of the day: morning / afternoon / evening / night", DailyQuote.Slot(day.AddHours(8)) == "morning" && DailyQuote.Slot(day.AddHours(13)) == "afternoon"
               && DailyQuote.Slot(day.AddHours(18)) == "evening" && DailyQuote.Slot(day.AddHours(23)) == "night" && DailyQuote.Slot(day.AddHours(3)) == "night"
               && DailyQuote.SlotKey(day.AddHours(3)) == DailyQuote.SlotKey(day.AddDays(-1).AddHours(23)), "");
@@ -603,24 +602,46 @@ public static partial class SelfTest
         Check("v0.6.1 WhatsApp unread count", MainViewModel.UnreadFromTitle("(3) WhatsApp") == 3 && MainViewModel.UnreadFromTitle("WhatsApp") == 0 && MainViewModel.UnreadFromTitle(null) == 0, "");
 
         // ---- animation level (My profile)
-        var keep = Motion.Level;
-        Motion.Level = "off"; bool off = Motion.Off;
-        Motion.Level = "nonsense"; bool full = Motion.Full;
-        Motion.Level = keep;
-        Check("v0.6.1 animation level: off / subtle / full", off && full && Motion.Level == keep, keep);
+        var keepStyle = Motion.Style; var keepOn = Motion.Enabled;
+        Motion.Style = "nonsense"; bool simpleDefault = Motion.Style == Motion.Simple;
+        Motion.Style = Motion.Showcase; bool show = Motion.Current == Motion.Showcase;
+        Motion.Enabled = false; bool off = Motion.Current == "off" && Motion.Off;
+        Motion.Enabled = keepOn; Motion.Style = keepStyle;
+        Check("v0.6.2 animation styles: simple (default) / flow / showcase, off per PC", simpleDefault && show && off && Motion.Style == keepStyle, keepStyle);
 
-        // ---- the new sign-in window opens with the running fox
-        Views.LoginWindow? lw = null;
+        // ---- the sign-in window: fits the screen, the fox runs - also the second time (after a sign-out)
+        for (int round = 1; round <= 2; round++)
+        {
+            Views.LoginWindow? lw = null;
+            try
+            {
+                lw = new Views.LoginWindow { ShowActivated = false, ShowInTaskbar = false };
+                lw.Show(); Pump();
+                var wa = SystemParameters.WorkArea;
+                var t = Texts((FrameworkElement)lw.Content);
+                Check($"v0.6.2 sign-in screen ({(round == 1 ? "first" : "after sign-out")}): fox running, fits the screen, no 12-hour line",
+                      lw.Fox.Source != null && lw.Fox.HasAnimatedProperties && lw.Width <= wa.Width * 0.5 && lw.Height <= wa.Height * 0.8
+                      && Math.Abs(lw.Width / lw.Height - 1.5) < 0.02 && t.Contains("Login") && t.Contains("Access Code") && !t.Any(x => x.Contains("12 hours")),
+                      $"{lw.Width:0}x{lw.Height:0} of {wa.Width:0}x{wa.Height:0}; animated {lw.Fox.HasAnimatedProperties}");
+            }
+            catch (Exception ex) { Fail("v0.6.2 sign-in screen: " + ex.GetType().Name + ": " + ex.Message); }
+            finally { lw?.Close(); Pump(); }
+        }
+
+        // ---- order progress pills: no glow, round, never long bars for short workflows
         try
         {
-            lw = new Views.LoginWindow { Left = -4000, Top = -4000, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
-            lw.Show(); Pump();
-            var t = Texts((FrameworkElement)lw.Content);
-            Check("v0.6.1 sign-in screen: fox, title, access code", lw.Fox.Source != null && t.Contains("Login") && t.Contains("Access Code") && t.Any(x => x.Contains("production tracking")),
-                  string.Join(" | ", t.Take(20)));
+            var pills = new Views.StagePills { Width = 420, Height = 24, PillHeight = 22 };
+            pills.Segments = new List<StageSegment> { new("Design", true, false), new("Printing", false, true), new("Packing", false, false) };
+            var host = new Window { Content = pills, Left = -4000, Top = -4000, Width = 500, Height = 120, ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None };
+            host.Show(); Pump();
+            var borders = pills.Children.OfType<System.Windows.Controls.Border>().ToList();
+            Check("v0.6.2 progress pills: short, round, no glow", borders.Count == 3 && borders.All(b => b.Effect == null && b.ActualWidth <= 118.5 && b.CornerRadius.TopLeft >= b.Height / 2 - 0.5)
+                  && borders.Where((b, i) => i != 1).All(b => b.ActualWidth <= 42.5),
+                  string.Join(", ", borders.Select(b => $"{b.ActualWidth:0}x{b.Height:0} r{b.CornerRadius.TopLeft:0}")));
+            host.Close();
         }
-        catch (Exception ex) { Fail("v0.6.1 sign-in screen: " + ex.GetType().Name + ": " + ex.Message); }
-        finally { lw?.Close(); }
+        catch (Exception ex) { Fail("v0.6.2 progress pills: " + ex.GetType().Name + ": " + ex.Message); }
     }
 
     /// <summary>v0.6.1: texts whose colour is too close to the colour behind them (e.g. black text in night mode).</summary>

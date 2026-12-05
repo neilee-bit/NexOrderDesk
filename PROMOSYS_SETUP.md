@@ -200,3 +200,10 @@ the sections that will be used (no printing method ticked = the workflow is kept
   It appears under Dashboard on every PC within a minute. Each person links their own WhatsApp with the QR code;
   the login is kept per person on each PC (`%LocalAppData%\PromoSys\WhatsApp`). **Unlink on this PC** removes it.
 - **Animations**: My profile → Animations (Off / Subtle / Full), per PC.
+
+## 12. New in v0.6.2
+
+- No database or server function changes.
+- **Animation style for everyone**: Admin → Company server & backups → Animations (Simple, Flow or Showcase). Each PC picks it up
+  within a minute; people can switch animations off for themselves in My profile.
+- **WhatsApp** fills the panel; log out of WhatsApp from its own menu (⋮ → Log out). F5 reloads it.
