@@ -66,6 +66,7 @@ public sealed class QuotationRow
     public const string DefaultClosing = "Waiting for a favorable reply from you.\nRegards,";
     public const string DefaultTerms = "Order confirmation by paying 50% advance.\nThis quotation is valid for one month from the above date.\nDelivery lead time is three weeks from the date confirmation.";
 
+    [JsonIgnore] public string ShortDate => QuoteDate.ToString("dd MMM");
     [JsonIgnore] public DateTime QuoteDate =>
         DateTime.TryParseExact(QuoteDateText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : CreatedAt.LocalDateTime.Date;
 }

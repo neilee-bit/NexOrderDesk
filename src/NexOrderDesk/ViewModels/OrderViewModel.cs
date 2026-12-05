@@ -165,7 +165,42 @@ public partial class OrderViewModel : ObservableObject
     public bool IsGarment => IsTops || IsBottoms || IsJacket;
     /// <summary>Bottoms / shorts / flags mostly use coloured material: bigger, easier colour picker.</summary>
     public bool ProminentColor => IsBottoms || IsFlags;
-    public string SheetTitle => Type.SheetTitle;
+    public string SheetTitle => IsEmb ? EmbTitle : Type.SheetTitle;
+
+    // ---- v0.6.1 embroidery: the sheet becomes the EMB order spec sheet (red, for this order only) ----
+    public const string EmbRed = "#D62828";
+    private bool _isEmb;
+    /// <summary>
+    /// Embroidery chosen as printing method. T-shirts: any embroidery; other sheets (bottoms, shorts, jackets…): embroidery
+    /// is the only method. Then the title starts with EMB and the order is red - the order type itself is not changed.
+    /// </summary>
+    public bool IsEmb => _isEmb;
+    public string EmbTitle
+    {
+        get
+        {
+            var t = Type.SheetTitle.Trim();
+            if (Type.Id == "tshirt") return "EMB ORDER SPECIFICATION SHEET";
+            return t.StartsWith("EMB ", StringComparison.OrdinalIgnoreCase) ? t : "EMB " + t;
+        }
+    }
+
+    private static bool IsEmbMethod(string name) => name.Contains("embroid", StringComparison.OrdinalIgnoreCase)
+                                                   || System.Text.RegularExpressions.Regex.IsMatch(name, @"(?<![a-z])emb(?![a-z])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>Works out EMB from the chosen printing methods (title and colour follow).</summary>
+    public void RefreshEmb()
+    {
+        var sel = PrintMethods.Where(m => m.IsSelected).Select(m => m.Name).ToList();
+        bool emb = sel.Count > 0 && (Type.Id == "tshirt" || Layout == SheetLayout.Tops ? sel.Any(IsEmbMethod) : sel.All(IsEmbMethod));
+        if (emb == _isEmb) return;
+        _isEmb = emb;
+        OnPropertyChanged(nameof(IsEmb)); OnPropertyChanged(nameof(SheetTitle));
+        if (!_customAccent) AccentHex = PlainAccent;
+    }
+
+    /// <summary>The colour of the order without a custom colour: red for EMB, else the order type's colour.</summary>
+    private string PlainAccent => _isEmb ? EmbRed : Type.AccentHex;
     public Geometry Icon => Type.Icon;
     /// <summary>Uploaded icon of the order type (null = built-in icon).</summary>
     public ImageSource? IconImage => Type.IconImage;
@@ -186,14 +221,14 @@ public partial class OrderViewModel : ObservableObject
     }
     public bool HasCustomAccent => _customAccent;
     public void SetAccent(string hex) { if (ColorMath.NormalizeHex(hex) == null) return; _customAccent = true; AccentHex = hex; OnPropertyChanged(nameof(HasCustomAccent)); }
-    public void ResetAccent() { _customAccent = false; AccentHex = Type.AccentHex; OnPropertyChanged(nameof(HasCustomAccent)); }
+    public void ResetAccent() { _customAccent = false; AccentHex = PlainAccent; OnPropertyChanged(nameof(HasCustomAccent)); }
     /// <summary>Makes this order's colour the default colour of its order type (all new orders of this type).</summary>
     public void SaveAccentAsTypeDefault() { Type.AccentHex = AccentHex; _customAccent = false; OnPropertyChanged(nameof(HasCustomAccent)); _s.Save(); }
 
     private void OnTypeChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(OrderTypeDef.AccentHex) && !_customAccent) AccentHex = Type.AccentHex;
-        if (e.PropertyName == nameof(OrderTypeDef.SheetTitle)) OnPropertyChanged(nameof(SheetTitle));
+        if (e.PropertyName == nameof(OrderTypeDef.AccentHex) && !_customAccent) AccentHex = PlainAccent;
+        if (e.PropertyName == nameof(OrderTypeDef.SheetTitle)) { OnPropertyChanged(nameof(SheetTitle)); OnPropertyChanged(nameof(EmbTitle)); }
         if (e.PropertyName == nameof(OrderTypeDef.IconKey)) OnPropertyChanged(nameof(Icon));
         if (e.PropertyName == nameof(OrderTypeDef.IconFile))
         { OnPropertyChanged(nameof(IconImage)); OnPropertyChanged(nameof(HasIconImage)); OnPropertyChanged(nameof(NoIconImage)); }
@@ -449,6 +484,7 @@ public partial class OrderViewModel : ObservableObject
         }
         if (initial && !PrintMethods.Any(m => m.IsSelected) && PrintMethods.Count > 0) PrintMethods[0].IsSelected = true;
         OnPropertyChanged(nameof(PrintSummary));
+        RefreshEmb();
         RebuildPrintGrid();
     }
 
@@ -494,6 +530,7 @@ public partial class OrderViewModel : ObservableObject
         MorePrint?.Refresh();
         if (MorePrint != null && o.IsSelected && MorePrint.Items.Contains(o)) MorePrint.IsOpen = false;   // picked from the second level
         OnPropertyChanged(nameof(PrintSummary));
+        RefreshEmb();
     }
 
     // ---- sizes ----

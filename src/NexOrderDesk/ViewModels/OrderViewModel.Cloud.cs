@@ -38,6 +38,8 @@ public interface ICloudActions
     Task OpenPaymentsAsync(OrderViewModel o);
     /// <summary>v0.4 Marketing: save online as a draft (not sent).</summary>
     Task SaveDraftAsync(OrderViewModel o, bool quiet);
+    /// <summary>v0.6.1: a new sheet with the same details (pictures, materials, styles) and empty size quantities.</summary>
+    void Duplicate(OrderViewModel o);
 }
 
 /// <summary>A file on the advance payment sheet: already online (StoragePath) or waiting to be sent with Submit (LocalPath).</summary>
@@ -441,6 +443,7 @@ public partial class OrderViewModel
         foreach (var m in PrintMethods) m.IsSelected = false;
         foreach (var name in d.PrintMethods)
             if (PrintMethods.FirstOrDefault(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } pm) pm.IsSelected = true;
+        RefreshEmb();                                                       // v0.6.1 EMB title / red
 
         // sizes: switch the optional columns on first, then the quantities
         IncludeExtraSizes = d.IncludeExtraSizes; IncludeKids = d.IncludeKids; IncludeBottomPs = d.IncludeBottomPs;

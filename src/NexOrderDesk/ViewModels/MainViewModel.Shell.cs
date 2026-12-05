@@ -79,6 +79,7 @@ public partial class MainViewModel
         Reports.OpenOrder = (id, number) => _ = ViewOrderByIdAsync(id);
         Reports.OpenCustomer = name => { Section = AppSection.Customers; CustomersPage.Select(name); };
         CustomersPage.OpenOrder = r => _ = ViewOrderAsync(r);
+        CustomersPage.DeleteOrder = DeleteOrderAsync;
         Progress.Updated += () =>
         {
             Calendar.Rebuild();
@@ -298,5 +299,48 @@ public partial class MainViewModel
         _sessionTimer.Start();
         if (LoginStore.SessionExpired(me))
             Dispatcher.CurrentDispatcher.BeginInvoke(() => SessionEnded?.Invoke(this, "You were signed out after 12 hours. Sign in again with your access code."));
+    }
+
+    // ---------------------------------------------------------------- v0.6.1 declined orders: "Mark as noticed" / "Edit again"
+    public sealed record DeclineNotice(CloudOrderItem Item, string Key, string Title, string Reason, bool IsFinance);
+    public ObservableCollection<DeclineNotice> DeclineNotices { get; } = new();
+    public bool HasDeclineNotices => DeclineNotices.Count > 0;
+    private ICommand? _noticeDeclineCmd, _editDeclinedCmd;
+    public ICommand NoticeDeclineCommand => _noticeDeclineCmd ??= new RelayCommand(p => { if (p is DeclineNotice n) MarkNoticed(n); });
+    public ICommand EditDeclinedCommand => _editDeclinedCmd ??= new RelayCommand(async p =>
+    {
+        if (p is not DeclineNotice n) return;
+        MarkNoticed(n);
+        await OpenCloudOrderAsync(n.Item);
+    });
+
+    private static string DeclineKey(OrderRow r) => r.Id + "@" + (r.DeclinedAt?.UtcTicks ?? 0);
+
+    private void MarkNoticed(DeclineNotice n)
+    {
+        UiPrefs.Instance.NoticedDeclines.Add(n.Key);
+        // keep the list short: only declined orders still in "my orders"
+        var live = Mine.Where(m => m.Row.Status == "declined").Select(m => DeclineKey(m.Row)).ToHashSet();
+        UiPrefs.Instance.NoticedDeclines.RemoveWhere(k => !live.Contains(k) && k != n.Key);
+        UiPrefs.Instance.Save();
+        DeclineNotices.Remove(n);
+        OnPropertyChanged(nameof(HasDeclineNotices));
+    }
+
+    /// <summary>My declined orders whose message was not marked as noticed yet (newest first).</summary>
+    private void UpdateDeclineNotices()
+    {
+        var noticed = UiPrefs.Instance.NoticedDeclines;
+        var want = Mine.Where(m => m.Row.Status == "declined" && !noticed.Contains(DeclineKey(m.Row)))
+                       .OrderByDescending(m => m.Row.DeclinedAt).Take(5)
+                       .Select(m => new DeclineNotice(m, DeclineKey(m.Row),
+                           $"{m.TypeName} order{(m.OrderNumberText.Length > 0 ? " " + m.OrderNumberText : "")}{(m.Row.OrderName.Length > 0 ? " · " + m.Row.OrderName : "")} was declined",
+                           m.Row.DeclineReason.StartsWith("Finance:") ? m.Row.DeclineReason[8..].Trim() : m.Row.DeclineReason,
+                           m.Row.DeclineReason.StartsWith("Finance:")))
+                       .ToList();
+        if (want.Select(w => w.Key).SequenceEqual(DeclineNotices.Select(d => d.Key))) return;
+        DeclineNotices.Clear();
+        foreach (var w in want) DeclineNotices.Add(w);
+        OnPropertyChanged(nameof(HasDeclineNotices));
     }
 }

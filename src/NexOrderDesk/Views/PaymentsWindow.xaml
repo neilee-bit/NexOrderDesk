@@ -86,7 +86,7 @@
                 <TextBlock Text="INVOICE NO." Style="{StaticResource Head}"/>
               </DockPanel>
               <TextBox x:Name="RefBox" Style="{StaticResource Input}" Height="32" MaxLength="40" FontWeight="SemiBold"
-                       ToolTip="The next number after the last invoice used is filled in. Each invoice number can be used for one payment only."/>
+                       ToolTip="Set automatically: the next number after the last invoice. Only Finance, the Owners and the Admin can type or change it."/>
             </StackPanel>
           </Grid>
           <TextBlock Text="NOTE" Style="{StaticResource Head}" Margin="0,8,0,3"/>
@@ -204,6 +204,9 @@
                                 Click="OnVerify" Tag="{Binding}" Visibility="{Binding CanReview, Converter={StaticResource BoolToVis}}"/>
                         <Button Style="{StaticResource ActionButton}" Content="Reject" Foreground="{DynamicResource ShellRed}" Height="26" Padding="8,0" FontSize="11" Margin="0,0,4,0"
                                 Click="OnReject" Tag="{Binding}" Visibility="{Binding CanReview, Converter={StaticResource BoolToVis}}"/>
+                        <Button Style="{StaticResource ActionButton}" Content="Invoice no." Height="26" Padding="8,0" FontSize="11" Margin="0,0,4,0"
+                                Click="OnEditInvoice" Tag="{Binding}" Visibility="{Binding CanEditInvoice, Converter={StaticResource BoolToVis}}"
+                                ToolTip="Change the invoice number (Finance, Owners, Admin)"/>
                         <Button Style="{StaticResource ActionButton}" Height="26" Width="30" Click="OnDelete" Tag="{Binding}" ToolTip="Delete this payment"
                                 Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}">
                           <Viewbox Width="12" Height="12"><Path Data="{StaticResource TrashGeometry}" Stroke="{DynamicResource ShellRed}" StrokeThickness="1.8" StrokeLineJoin="Round"/></Viewbox>

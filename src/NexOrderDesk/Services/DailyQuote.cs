@@ -1,10 +1,9 @@
-using System.Net.Http;
 using System.Text.Json;
 namespace NexOrderDesk.Services;
 
 /// <summary>
-/// v0.6 quote of the day on Home: fetched once a day from the web (ZenQuotes "today"), kept short, and the same for
-/// everyone that day. Without internet a quote from the built-in list is used (it changes every day too).
+/// v0.6.1 line on Home: written by the AI assistant for each part of the day (morning, afternoon, evening, night).
+/// Without the assistant a built-in quote is picked at random.
 /// </summary>
 public static class DailyQuote
 {
@@ -43,27 +42,36 @@ public static class DailyQuote
         ("The harder I work, the luckier I get.", "Samuel Goldwyn"),
     };
 
-    /// <summary>Today's quote (cached for the day).</summary>
-    public static async Task<(string Text, string Author)> TodayAsync()
+    /// <summary>v0.6.1: morning, afternoon, evening or night.</summary>
+    public static string Slot(DateTime t) => t.Hour switch { >= 5 and < 12 => "morning", >= 12 and < 17 => "afternoon", >= 17 and < 21 => "evening", _ => "night" };
+    public static string SlotKey(DateTime t) => (t.Hour < 5 ? t.Date.AddDays(-1) : t.Date).ToString("yyyy-MM-dd") + "/" + Slot(t);
+
+    /// <summary>
+    /// v0.6.1: a fresh line for this part of the day, written by the AI assistant (morning, afternoon, evening and night -
+    /// a new one each time). Without the assistant a built-in quote is picked at random.
+    /// </summary>
+    public static async Task<(string Text, string Author)> NowAsync(string firstName)
     {
         var p = UiPrefs.Instance;
-        var day = DateTime.Today.ToString("yyyy-MM-dd");
-        if (p.QuoteDay == day && p.QuoteText.Length > 0) return (p.QuoteText, p.QuoteAuthor);
-        var q = Fallback();
-        try
+        var key = SlotKey(DateTime.Now);
+        if (p.QuoteSlot == key && p.QuoteText.Length > 0) return (p.QuoteText, p.QuoteAuthor);
+        var q = Random();
+        if (Cloud.AppSession.IsOnline)
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-            using var doc = JsonDocument.Parse(await http.GetStringAsync("https://zenquotes.io/api/today"));
-            var first = doc.RootElement.EnumerateArray().FirstOrDefault();
-            var text = first.TryGetProperty("q", out var t) ? t.GetString()?.Trim() ?? "" : "";
-            var author = first.TryGetProperty("a", out var a) ? a.GetString()?.Trim() ?? "" : "";
-            // keep it short for the welcome line
-            if (text.Length is > 8 and <= 140 && !text.Contains("Too many requests", StringComparison.OrdinalIgnoreCase)) q = (text, author);
+            try
+            {
+                var r = await Cloud.PromoApi.Instance.QuoteAgentAsync(new { action = "quote", slot = Slot(DateTime.Now), name = firstName, day = DateTime.Now.DayOfWeek.ToString() });
+                var text = r.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString()!.Trim().Trim('"') : "";
+                if (text.Length is > 8 and <= 160) q = (text, r.TryGetProperty("author", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString()!.Trim() : "");
+            }
+            catch { /* the assistant is not set up or busy: a built-in quote */ }
         }
-        catch { /* offline or the site is busy: the built-in quote of the day */ }
-        p.QuoteDay = day; p.QuoteText = q.Text; p.QuoteAuthor = q.Author; p.Save();
+        p.QuoteSlot = key; p.QuoteDay = key; p.QuoteText = q.Text; p.QuoteAuthor = q.Author; p.Save();
         return q;
     }
+
+    private static readonly Random Rng = new();
+    public static (string Text, string Author) Random() => Builtin[Rng.Next(Builtin.Length)];
 
     public static (string Text, string Author) Fallback() => Builtin[DateTime.Today.DayOfYear % Builtin.Length];
 }

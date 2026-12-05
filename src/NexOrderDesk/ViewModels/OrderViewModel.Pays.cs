@@ -198,6 +198,11 @@ public partial class OrderViewModel
     }
 
     /// <summary>Marketing: save the order online without sending it (Draft Orders).</summary>
+    private ICommand? _duplicateCmd;
+    /// <summary>v0.6.1: Duplicate - the same order details as a new sheet, with the size quantities cleared.</summary>
+    public ICommand DuplicateCommand => _duplicateCmd ??= new RelayCommand(_ => Cloud?.Duplicate(this), _ => Cloud != null && (AppSession.CanUseMarketing || AppSession.CanUseClerk || AppSession.IsAdmin));
+    public bool ShowDuplicate => Cloud != null && (AppSession.CanUseMarketing || AppSession.CanUseClerk || AppSession.IsAdmin);
+
     public ICommand SaveDraftCommand => _saveDraftCmd ??= new RelayCommand(_ => { if (Cloud != null) _ = Cloud.SaveDraftAsync(this, quiet: false); },
         _ => IsMarketingSheet && IsEditable && !IsCloudBusy && Cloud != null);
     public bool ShowSaveDraft => IsMarketingSheet && IsEditable;

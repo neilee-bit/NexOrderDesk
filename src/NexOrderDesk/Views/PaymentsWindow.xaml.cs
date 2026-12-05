@@ -35,6 +35,8 @@ public sealed class PaymentLine : ObservableObject
     public ImageSource? Thumb { get => _thumb; set { if (Set(ref _thumb, value)) OnPropertyChanged(nameof(SlipLabel)); } }
     public bool CanReview => Row.IsPending && (AppSession.User?.CanFinanceCheck == true || AppSession.IsAdmin);
     public bool CanDelete => AppSession.IsAdmin || (Row.CreatedBy == AppSession.User?.Id && !Row.IsApproved);
+    /// <summary>v0.6.1: invoice numbers are set automatically; Finance, the Owners and the Admin can change them.</summary>
+    public bool CanEditInvoice => PaymentsWindow.CanTypeInvoice && !Row.IsRejected;
 }
 
 /// <summary>A slip chosen for the new payment (file or pasted picture).</summary>
@@ -89,10 +91,20 @@ public partial class PaymentsWindow : Window
 
     private string _suggestedInvoice = "";
 
+    /// <summary>v0.6.1: only Finance, the Owners and the Admin type invoice numbers; everyone else gets the next number.</summary>
+    public static bool CanTypeInvoice => AppSession.User is { Active: true } u && (u.IsAdmin || u.CanFinanceCheck || u.Department == Workflow.OwnerDept);
+
     /// <summary>v0.5: fills the next invoice number (after the last one used), unless something else was typed.</summary>
     private async Task SuggestInvoiceAsync()
     {
         if (EntryCard.Visibility != Visibility.Visible) return;
+        if (!CanTypeInvoice)
+        {
+            RefBox.IsReadOnly = true; RefBox.Focusable = false; RefBox.Opacity = 0.75;
+            RefBox.Text = await PromoApi.Instance.NextInvoiceNoAsync();
+            InvoiceHint.Text = "automatic";
+            return;
+        }
         var next = await PromoApi.Instance.NextInvoiceNoAsync();
         if (RefBox.Text.Trim().Length > 0 && RefBox.Text.Trim() != _suggestedInvoice) return;
         _suggestedInvoice = next;
@@ -256,7 +268,7 @@ public partial class PaymentsWindow : Window
         _busy = true; SubmitButton.IsEnabled = false; SubmitButton.Content = "Sending…";
         try
         {
-            var p = await PromoApi.Instance.AddPaymentAsync(_orderId, _clientKey, amount.Value, date, RefBox.Text.Trim(), NoteBox.Text.Trim(), kind);
+            var p = await PromoApi.Instance.AddPaymentAsync(_orderId, _clientKey, amount.Value, date, CanTypeInvoice ? RefBox.Text.Trim() : "", NoteBox.Text.Trim(), kind);
             if (_slips.Count > 0)
             {
                 var files = new List<AttachmentInfo>();
@@ -290,6 +302,20 @@ public partial class PaymentsWindow : Window
         // v0.5: all slips of the payment in the in-app viewer (arrows to page)
         if ((sender as FrameworkElement)?.Tag is not PaymentLine l || l.Row.Files.Count == 0) return;
         FileViewerWindow.OpenMany(l.Row.Files.Select(f => CloudActions.StoredFile("attachments", f.Path, f.Name)).ToList());
+    }
+
+    private async void OnEditInvoice(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not PaymentLine l) return;
+        var typed = PromptWindow.Ask(this, "Invoice number", $"Invoice number of payment #{l.Row.PaymentNo} (Rs {Money.Text(l.Row.Amount)}):", l.Row.Reference, okText: "Save");
+        if (typed == null || typed.Trim() == l.Row.Reference) return;
+        try
+        {
+            await PromoApi.Instance.SetPaymentInvoiceAsync(l.Row.Id, typed.Trim());
+            await ReloadAsync();
+            AfterChange();
+        }
+        catch (CloudException ex) { MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     private async void OnVerify(object sender, RoutedEventArgs e)

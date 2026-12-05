@@ -222,7 +222,7 @@
                   <TextBlock Text="{Binding OrderNumberText}" FontSize="14" FontWeight="ExtraBold" Foreground="{StaticResource Brand}" Width="90" VerticalAlignment="Center"/>
                   <StackPanel VerticalAlignment="Center">
                     <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis">
-                      <Run Text="{Binding Row.OrderName, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding SourceText, Mode=OneWay}" FontSize="9" Foreground="#9E9E9E"/>
+                      <Run Text="{Binding Row.OrderName, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding SourceText, Mode=OneWay}" FontSize="9" Foreground="{DynamicResource ShellMuted}"/>
                     </TextBlock>
                     <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis">
                       <Run Text="{Binding Row.Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Row.CustomerNumber, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding ApprovedText, Mode=OneWay}"/>

@@ -38,11 +38,26 @@ public partial class MainViewModel
 
     public string Greeting => (DateTime.Now.Hour switch { < 12 => "Good morning", < 17 => "Good afternoon", _ => "Good evening" })
                               + (AppSession.User?.DisplayName is { Length: > 0 } n ? ", " + n.Split(' ')[0] : "");
-    /// <summary>v0.6 "Welcome Back, Name!".</summary>
-    public string WelcomeText => "Welcome back" + (AppSession.User?.DisplayName is { Length: > 0 } n ? ", " + n.Split(' ')[0] : "") + "!";
+    /// <summary>v0.6.1: a greeting for the part of the day (a few different ones, the same during that part of the day).</summary>
+    public string WelcomeText => GreetingFor(DateTime.Now, AppSession.User?.DisplayName ?? "");
+
+    public static string GreetingFor(DateTime now, string displayName)
+    {
+        var n = displayName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+        string[] lines = DailyQuote.Slot(now) switch
+        {
+            "morning" => new[] { "Good morning, {0}!", "Rise and shine, {0}!", "Morning, {0} - let's make it a great day", "A fresh start, {0}!" },
+            "afternoon" => new[] { "Good afternoon, {0}!", "Keep it rolling, {0}!", "Hope the day is going well, {0}", "Halfway there, {0}!" },
+            "evening" => new[] { "Good evening, {0}!", "Nice work today, {0}", "Almost done for the day, {0}!", "Evening, {0} - let's wrap it up" },
+            _ => new[] { "Working late, {0}?", "Good night, {0}!", "Burning the midnight oil, {0}?", "Late shift, {0} - take it easy" },
+        };
+        var pick = lines[Math.Abs(DailyQuote.SlotKey(now).GetHashCode() ^ n.GetHashCode()) % lines.Length];
+        if (n.Length == 0) pick = pick.Replace(", {0}", "").Replace(" {0}", "");
+        return string.Format(pick, n);
+    }
 
     // ---- v0.6 quote of the day and shortcut numbers
-    private string _quote = DailyQuote.Fallback().Text, _quoteAuthor = DailyQuote.Fallback().Author;
+    private string _quote = DailyQuote.Fallback().Text, _quoteAuthor = "";
     private int _ordersToday, _ordersWeek, _ordersMonth, _quotesMonth;
     private List<OrderRow> _recentOrders = new();
     public string QuoteText { get => _quote; private set => Set(ref _quote, value); }
@@ -53,10 +68,21 @@ public partial class MainViewModel
     public int QuotesMonth { get => _quotesMonth; private set => Set(ref _quotesMonth, value); }
     public IReadOnlyList<OrderRow> RecentOrders => _recentOrders;
 
+    private string _quoteSlot = "";
+    /// <summary>v0.6.1: a new AI line when the part of the day changes (morning, afternoon, evening, night).</summary>
+    private async Task RefreshQuoteAsync()
+    {
+        var key = DailyQuote.SlotKey(DateTime.Now);
+        if (key == _quoteSlot) return;
+        _quoteSlot = key;
+        var (q, a) = await DailyQuote.NowAsync(AppSession.User?.DisplayName.Split(' ').FirstOrDefault() ?? "");
+        QuoteText = q; QuoteAuthor = a;
+        OnPropertyChanged(nameof(WelcomeText)); OnPropertyChanged(nameof(Greeting));
+    }
+
     private async Task LoadHomeStatsAsync()
     {
-        var (q, a) = await DailyQuote.TodayAsync();
-        QuoteText = q; QuoteAuthor = a;
+        await RefreshQuoteAsync();
         if (!AppSession.IsOnline) return;
         try
         {

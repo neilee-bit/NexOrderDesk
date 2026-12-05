@@ -10,6 +10,7 @@
 //        -> { reply, quotation | null, remembered: [..], model }
 //   { action: "models", provider }   -> { models: [{ id, name, free }] }   (Admin)
 //   { action: "test", model? }        -> { ok, model, reply }               (Admin)
+//   { action: "quote", slot, day }    -> { text }                             (everyone signed in, v0.6.1)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const URL = Deno.env.get("SUPABASE_URL")!;
@@ -141,12 +142,34 @@ Deno.serve(async (req) => {
     const { data: u } = await db.auth.getUser(jwt);
     if (!u?.user) return reply(401, { error: "Sign in again." });
     const { data: me } = await db.from("profiles").select("id,display_name,is_admin,can_view_sheets,can_finance_check,department,active").eq("id", u.user.id).single();
-    if (!me?.active || !(me.is_admin || me.can_view_sheets || me.can_finance_check || me.department === "owner")) return reply(403, { error: "Not allowed." });
-
+    if (!me?.active) return reply(403, { error: "Not allowed." });
     const body = await req.json().catch(() => ({}));
     const action = String(body.action ?? "chat");
+    // v0.6.1: everyone signed in gets the Home line; the quotation tools are for Marketing, the Order Clerk, Finance, Owners and the Admin
+    if (action !== "quote" && !(me.is_admin || me.can_view_sheets || me.can_finance_check || me.department === "owner")) return reply(403, { error: "Not allowed." });
     const { data: s } = await db.from("app_settings").select("value").eq("key", "quote_agent").maybeSingle();
     const cfg: Cfg = (s?.value ?? {}) as Cfg;
+
+    // ---- v0.6.1: a short line for the Home page (morning / afternoon / evening / night), new each time
+    if (action === "quote") {
+      const qspec = cfg.model || (cfg.models ?? [])[0] || "";
+      if (!qspec || cfg.enabled === false) return reply(200, { text: "" });
+      const q = splitModel(qspec, cfg);
+      const qkey = await keyOf(q.provider);
+      if (!qkey) return reply(200, { text: "" });
+      const slot = ["morning", "afternoon", "evening", "night"].includes(String(body.slot)) ? String(body.slot) : "day";
+      const topics = ["teamwork", "quality", "care for the customer", "finishing on time", "small details", "creativity", "calm focus", "pride in good work", "learning", "kindness"];
+      const topic = topics[Math.floor(Math.random() * topics.length)];
+      const prompt = `Write ONE short, original, uplifting line (max 18 words) for the ${slot} for staff of a custom garment printing company in Sri Lanka. ` +
+                     `Theme: ${topic}. Today is ${String(body.day ?? "")}. No quotation marks, no emojis, no hashtags, no names. ` +
+                     `Answer as JSON: {"text": "..."}`;
+      try {
+        const text = await complete(q.provider, qkey, baseOf(q.provider, cfg), q.model,
+          [{ role: "system", content: "You write short original motivational lines. Answer only with JSON." }, { role: "user", content: prompt }], 1.0);
+        const line = String(extractJson(text)?.text ?? text).replace(/^["'\s]+|["'\s]+$/g, "").slice(0, 160);
+        return reply(200, { text: line, author: "" });
+      } catch { return reply(200, { text: "" }); }
+    }
 
     // ---- the models of a provider (Admin): free ones marked
     if (action === "models") {

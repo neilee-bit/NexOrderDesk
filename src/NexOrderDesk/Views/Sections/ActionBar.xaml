@@ -27,6 +27,10 @@
       <Button x:Name="PdfButton" FontSize="10.5" Style="{StaticResource ActionButton}" Padding="8,0" MinWidth="70" Margin="0,0,6,0" h:Ui.Icon="&#xE8A5;" Content="PDF" Command="{Binding PdfCommand}"
               Visibility="{Binding ShowPrintPdf, Converter={StaticResource BoolToVis}}"
               ToolTip="Save as PDF with the same layouts and an A4 preview"/>
+      <!-- v0.6.1: Duplicate - same details, empty sizes (another colour / logo of the same order) -->
+      <Button FontSize="10.5" Style="{StaticResource ActionButton}" Padding="8,0" Margin="0,0,6,0" h:Ui.Icon="&#xE8C8;" Content="Duplicate" Command="{Binding DuplicateCommand}"
+              Visibility="{Binding ShowDuplicate, Converter={StaticResource BoolToVis}}"
+              ToolTip="A new sheet with the same details and pictures, the size quantities empty - for another colour or logo of the same order"/>
       <!-- v0.4 Marketing: keep the order online without sending it (Draft Orders) -->
       <Button FontSize="10.5" Style="{StaticResource ActionButton}" Padding="8,0" MinWidth="92" Margin="0,0,6,0" h:Ui.Icon="&#xE74E;" Content="Save draft"
               Command="{Binding SaveDraftCommand}" Visibility="{Binding ShowSaveDraft, Converter={StaticResource BoolToVis}}"

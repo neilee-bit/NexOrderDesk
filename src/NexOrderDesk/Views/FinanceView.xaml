@@ -21,10 +21,10 @@
             <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
           <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="15,3,0,0" TextTrimming="CharacterEllipsis">
-            <Run Text="{Binding Row.Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Coordinator, Mode=OneWay}" Foreground="#D6D6D6"/>
+            <Run Text="{Binding Row.Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Coordinator, Mode=OneWay}" Foreground="{DynamicResource ShellText}"/>
           </TextBlock>
           <DockPanel Margin="15,2,0,0">
-            <Border DockPanel.Dock="Right" Background="#3A2F0A" CornerRadius="3" Padding="5,0" Visibility="{Binding IsResubmitted, Converter={StaticResource BoolToVis}}">
+            <Border DockPanel.Dock="Right" Background="{DynamicResource ShellAmberTint}" CornerRadius="3" Padding="5,0" Visibility="{Binding IsResubmitted, Converter={StaticResource BoolToVis}}">
               <TextBlock Text="CORRECTED" FontSize="8.5" FontWeight="Bold" Foreground="{StaticResource Brand}"/>
             </Border>
             <TextBlock Text="{Binding DeliveryText}" FontSize="11" Foreground="{DynamicResource ShellMuted}"/>

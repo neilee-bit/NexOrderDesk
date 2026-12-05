@@ -29,7 +29,7 @@
           <TextBlock Text="{Binding OrderName}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Bottom" Margin="14,0,0,5"
                      TextTrimming="CharacterEllipsis" MaxWidth="460"/>
         </StackPanel>
-        <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="#D6D6D6" Margin="0,2,0,0"/>
+        <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource ShellText}" Margin="0,2,0,0"/>
       </StackPanel>
     </DockPanel>
 
@@ -128,8 +128,8 @@
                 <Button Style="{StaticResource RowButton}" Margin="0,0,0,6" CommandParameter="{Binding}" ToolTip="Open this PDF"
                         Command="{Binding DataContext.OpenPdfCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}">
                   <DockPanel Margin="10,7">
-                    <Border DockPanel.Dock="Left" Background="#3A1F1F" CornerRadius="4" Padding="5,2" Margin="0,0,9,0" VerticalAlignment="Center">
-                      <TextBlock Text="PDF" FontSize="9" FontWeight="Bold" Foreground="#FF8A8D"/>
+                    <Border DockPanel.Dock="Left" Background="{DynamicResource ShellRedTint}" CornerRadius="4" Padding="5,2" Margin="0,0,9,0" VerticalAlignment="Center">
+                      <TextBlock Text="PDF" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource ShellRed}"/>
                     </Border>
                     <StackPanel>
                       <TextBlock FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis">
@@ -163,7 +163,7 @@
                     <StackPanel>
                       <TextBlock Text="{Binding Note}" FontSize="11.5" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap"/>
                       <TextBlock FontSize="10" Foreground="{DynamicResource ShellFaint}" Margin="0,2,0,0">
-                        <Run Text="{Binding StageName, Mode=OneWay}" Foreground="#F5B841" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding CreatedByName, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding WhenText, Mode=OneWay}"/>
+                        <Run Text="{Binding StageName, Mode=OneWay}" Foreground="{DynamicResource ShellAmber}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding CreatedByName, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding WhenText, Mode=OneWay}"/>
                       </TextBlock>
                     </StackPanel>
                   </DockPanel>
@@ -199,7 +199,7 @@
 
     <!-- footer -->
     <DockPanel Grid.Row="3" Margin="0,12,0,0">
-      <TextBlock DockPanel.Dock="Left" Text="{Binding Message}" Foreground="#FF9FA2" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
+      <TextBlock DockPanel.Dock="Left" Text="{Binding Message}" Foreground="{DynamicResource ShellRed}" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
                  Visibility="{Binding HasMessage, Converter={StaticResource BoolToVis}}"/>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
         <Button Style="{StaticResource DangerButton}" Content="Undo last section" Margin="0,0,8,0" Command="{Binding UndoCommand}"

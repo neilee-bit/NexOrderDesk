@@ -144,6 +144,18 @@ public sealed class ProgressViewModel : ObservableObject
         : _completedView ? "No completed orders match." : "No ongoing orders match this filter.";
 
     private string _signature = "";
+
+    /// <summary>v0.6.1: Design, Printing and Pressing work on the sublimation orders only (the Admin, Owners and the
+    /// Production Manager still see every order).</summary>
+    public static bool SublimationOnly
+    {
+        get
+        {
+            var u = AppSession.User;
+            if (u == null || u.IsAdmin) return false;
+            return u.Department is "design" or "printing" or "pressing";
+        }
+    }
     /// <summary>v0.6: every approved order known (Home active orders, calendar).</summary>
     public IReadOnlyList<OrderRow> AllRows => _all;
     public event Action? Updated;
@@ -151,6 +163,12 @@ public sealed class ProgressViewModel : ObservableObject
     /// <summary>New data from the server. The list is only rebuilt when something changed (keeps the scroll position).</summary>
     public void Update(List<OrderRow> approved)
     {
+        if (SublimationOnly)
+        {
+            // sublimation orders, and any other order only while it waits for this user's own section (it never gets stuck)
+            var mine = AppSession.User?.StagePermissions ?? new();
+            approved = approved.Where(r => r.IsSublimation || (!r.IsCompleted && r.CurrentStage is { } c && mine.Contains(c))).ToList();
+        }
         var sig = DateTime.Today.ToString("yyyyMMdd") + "|" + string.Join(";", approved.Select(r => r.Id + "@" + r.UpdatedAt.UtcTicks));
         _all = approved;
         if (sig == _signature) return;

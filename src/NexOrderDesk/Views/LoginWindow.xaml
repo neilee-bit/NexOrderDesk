@@ -28,8 +28,8 @@
       <Button x:Name="SignInButton" Style="{StaticResource BrandButton}" Height="38" Margin="0,10,0,0" FontSize="13" Click="OnSignIn" IsDefault="True">
         <TextBlock x:Name="SignInText" Text="Sign in"/>
       </Button>
-      <Border x:Name="ErrorBox" Background="#2A1A1B" BorderBrush="#5A2A2D" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,12,0,0" Visibility="Collapsed">
-        <TextBlock x:Name="ErrorText" Foreground="#FF9FA2" FontSize="11.5" TextWrapping="Wrap"/>
+      <Border x:Name="ErrorBox" Background="{DynamicResource ShellRedTint}" BorderBrush="#5A2A2D" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,12,0,0" Visibility="Collapsed">
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource ShellRed}" FontSize="11.5" TextWrapping="Wrap"/>
       </Border>
     </StackPanel>
 

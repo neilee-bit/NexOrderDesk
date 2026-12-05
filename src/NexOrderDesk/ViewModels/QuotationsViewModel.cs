@@ -99,6 +99,7 @@ public sealed class QuotationsViewModel : ObservableObject
             Touch();
         };
         NewCommand = new RelayCommand(async _ => await NewAsync(), _ => !_busy);
+        ClearCommand = new RelayCommand(async _ => await ClearAsync(), _ => !_busy);
         SaveCommand = new RelayCommand(async _ => await SaveAsync(), _ => !_busy && CanEdit && (_dirty || _id == null));
         CopyCommand = new RelayCommand(async _ => await CopyAsync(), _ => !_busy && _id != null);
         DeleteCommand = new RelayCommand(async _ => await DeleteAsync(), _ => !_busy && _id != null && IsMine);
@@ -131,7 +132,7 @@ public sealed class QuotationsViewModel : ObservableObject
         await CustomerStore.LoadAsync();
         await LoadListAsync();
         _ = LoadModelsAsync();
-        if (!_loadedOnce) { _loadedOnce = true; if (_id == null && !_dirty) await NewAsync(); }
+        _loadedOnce = true;
         OnPropertyChanged(nameof(LetterheadReady));
         PreviewChanged?.Invoke();
     }
@@ -151,7 +152,7 @@ public sealed class QuotationsViewModel : ObservableObject
     }
 
     // ------------------------------------------------------------------ editor
-    public string QuoteNo { get => _quoteNo; set { if (Set(ref _quoteNo, value ?? "")) Touch(); } }
+    public string QuoteNo { get => _quoteNo; set { if (Set(ref _quoteNo, value ?? "")) { Touch(); OnPropertyChanged(nameof(HeaderText)); } } }
     public bool QuoteNoEditable => _id == null && CanEdit;
     public string Letterhead { get => _letterhead; set { if (Set(ref _letterhead, value == "iro" ? "iro" : "pro")) { OnPropertyChanged(nameof(IsPro)); OnPropertyChanged(nameof(IsIro)); ApplyPaymentDefault(); Touch(); } } }
     public bool IsPro { get => _letterhead == "pro"; set { if (value) Letterhead = "pro"; } }
@@ -195,7 +196,9 @@ public sealed class QuotationsViewModel : ObservableObject
     public string ChatInput { get => _chatInput; set { Set(ref _chatInput, value ?? ""); CommandManager.InvalidateRequerySuggested(); } }
     public bool ChatBusy { get => _chatBusy; private set { Set(ref _chatBusy, value); CommandManager.InvalidateRequerySuggested(); } }
     public bool IsPreview { get => _isPreview; set { if (Set(ref _isPreview, value)) { OnPropertyChanged(nameof(IsAssistant)); OnPropertyChanged(nameof(ShowModelPicker)); } } }
-    public bool IsAssistant { get => !_isPreview; set { if (value) IsPreview = false; } }
+    /// <summary>v0.6.1: the floating assistant chat is open (the preview stays visible behind it).</summary>
+    public bool IsAssistant { get => !_isPreview; set => IsPreview = !value; }
+    public bool HasModelChoice => AgentModels.Count > 1;
 
     // v0.6: the model the assistant uses (the Admin chooses which are available)
     public ObservableCollection<string> AgentModels { get; } = new();
@@ -219,7 +222,7 @@ public sealed class QuotationsViewModel : ObservableObject
             }
         }
         catch (CloudException) { }
-        OnPropertyChanged(nameof(SelectedModel)); OnPropertyChanged(nameof(ShowModelPicker));
+        OnPropertyChanged(nameof(SelectedModel)); OnPropertyChanged(nameof(ShowModelPicker)); OnPropertyChanged(nameof(HasModelChoice));
     }
 
     public string SubtotalText => QuoteRenderer.Money(Lines.Sum(l => Math.Round(l.Qty * l.Unit, 2)));
@@ -227,7 +230,7 @@ public sealed class QuotationsViewModel : ObservableObject
     public string Status { get => _status; set => Set(ref _status, value ?? ""); }
     public bool IsBusy { get => _busy; private set { Set(ref _busy, value); CommandManager.InvalidateRequerySuggested(); } }
     public bool IsDirty => _dirty;
-    public string HeaderText => _id == null ? "New quotation" : $"Quotation {_quoteNo}";
+    public string HeaderText => _id == null ? (_quoteNo.Length > 0 ? $"New quotation  {_quoteNo}" : "New quotation") : $"Quotation {_quoteNo}";
     public string OwnerText => _row == null ? "" : $"Made by {_row.CreatedByName} · saved {_row.UpdatedAt.ToLocalTime():dd MMM yyyy HH:mm}";
     /// <summary>Only the person who made it (or the Admin) changes a quotation; others use Copy.</summary>
     public bool IsMine => _row == null || AppSession.IsAdmin || _row.CreatedBy == AppSession.User?.Id;
@@ -251,6 +254,7 @@ public sealed class QuotationsViewModel : ObservableObject
     public ICommand OpenCommand { get; }
     public ICommand PickCustomerCommand { get; }
     public ICommand EditCommand { get; }
+    public ICommand ClearCommand { get; }
 
     private void Touch()
     {
@@ -368,6 +372,30 @@ public sealed class QuotationsViewModel : ObservableObject
                                MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
     }
 
+    /// <summary>v0.6.1 Clear: every field emptied. A new (not saved) quotation keeps its number; a saved one starts a new quotation.</summary>
+    public async Task ClearAsync()
+    {
+        if (_id != null) { await NewAsync(); return; }
+        if (!ConfirmDiscard()) return;
+        var no = _quoteNo;
+        Fill(null);
+        _loading = true; QuoteNo = no; _loading = false;
+        _dirty = false;
+        Status = "Cleared - fill it in, or ask the assistant to build it.";
+    }
+
+    private int _openSeq;
+
+    /// <summary>v0.6.1: the Quotations section always starts with a new, empty quotation (unsaved changes are asked about).</summary>
+    public async Task EnterAsync()
+    {
+        var seq = _openSeq;
+        await LoadAsync();
+        if (seq != _openSeq) return;                         // a quotation was opened meanwhile (search)
+        if (_id == null && !_dirty && _quoteNo.Length > 0) return;   // already a fresh one
+        await NewAsync();
+    }
+
     public async Task NewAsync()
     {
         if (!ConfirmDiscard()) return;
@@ -382,6 +410,7 @@ public sealed class QuotationsViewModel : ObservableObject
 
     public async Task OpenAsync(string id)
     {
+        _openSeq++;
         if (id == _id) return;
         if (!ConfirmDiscard()) { _selected = List.FirstOrDefault(r => r.Id == _id); OnPropertyChanged(nameof(Selected)); return; }
         IsBusy = true;

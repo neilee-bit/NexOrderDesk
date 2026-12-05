@@ -44,7 +44,7 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel()
     {
         Settings = SettingsService.Instance;
-        _cloud = new CloudActions(RefreshAsync, o => RemoveTab(o), SuggestNumberAsync);
+        _cloud = new CloudActions(RefreshAsync, o => RemoveTab(o), SuggestNumberAsync, Duplicate);
         // v0.2 fix (duplicate tabs): the view follows the collection by itself. Calling Refresh() inside CollectionChanged
         // rebuilt the view before the view handled the same Add, so every new / opened order appeared as two tabs.
         TabsView = new ListCollectionView(Tabs) { Filter = o => o is OrderViewModel t && t.IsMarketingSheet == _marketingLayout };
@@ -148,7 +148,7 @@ public partial class MainViewModel : ObservableObject
                 OnPropertyChanged(nameof(IsProgressSection)); OnPropertyChanged(nameof(IsSheetsSection)); OnPropertyChanged(nameof(IsFinanceSection));
                 OnPropertyChanged(nameof(IsPaymentsSection)); OnPropertyChanged(nameof(IsHomeSection)); OnPropertyChanged(nameof(IsQuotesSection));
                 Payments.IsVisible = value == AppSection.Payments;
-                if (value == AppSection.Quotes) _ = Quotes.LoadAsync();
+                if (value == AppSection.Quotes) _ = Quotes.EnterAsync();          // v0.6.1: always a new quotation
                 if (value == AppSection.Home) _ = LoadHomeAsync();
                 if (value == AppSection.Finance) _ = RefreshAsync(quiet: true);
                 if (value == AppSection.Payments) _ = Payments.LoadAsync();
@@ -616,6 +616,25 @@ public partial class MainViewModel : ObservableObject
 
     internal static string AdditionalNote(string number) => $"Additional quantity for #{number}";
 
+    /// <summary>v0.6.1 Duplicate: a copy of an open sheet (any state) with the same details and pictures, the size
+    /// quantities empty, no order number - it becomes a separate order.</summary>
+    public void Duplicate(OrderViewModel src)
+    {
+        var images = new Dictionary<string, System.Windows.Media.ImageSource>();
+        var dto = src.CaptureSheet(img => { var k = "dup" + images.Count; images[k] = img; return k; });
+        ClearQuantities(dto);
+        Section = AppSection.Sheets; ShowApproved = false;
+        var o = MakeOrder(src.Type, 0);
+        if (src.IsMarketingSheet || _marketingLayout) { o.Mode = SheetMode.Marketing; o.OrderNumber = ""; }
+        o.ApplySheet(dto, images, includeHeader: false);
+        o.OrderName = src.OrderName; o.Customer = src.Customer; o.CustomerNumber = src.CustomerNumber;
+        if (src.Coordinator.Length > 0) o.Coordinator = PickCoordinator(src.Coordinator);
+        o.SetEditable(true);
+        Tabs.Add(o); SelectedTab = o;
+        if (!o.IsMarketingSheet && AppSession.IsOnline && AppSession.CanUseClerk) _ = SuggestNumberAsync(o);
+        o.ShowStatus("Duplicate: same details and pictures - enter the sizes (change the colour or logo if needed).", 10);
+    }
+
     /// <summary>Clears every size and flag quantity (the sizes stay ticked), and the header order number.</summary>
     internal static void ClearQuantities(SheetDto dto)
     {
@@ -791,6 +810,7 @@ public partial class MainViewModel : ObservableObject
                 foreach (var m in Mine) if (_paySums.TryGetValue(m.Id, out var ps)) m.Pay = ps;
                 Replace(MineDrafts, Mine.Where(m => m.Row.Status == "draft").Select(m => m));
                 Replace(MineSubmitted, Mine.Where(m => m.Row.Status != "draft").Select(m => m));
+                UpdateDeclineNotices();                                            // v0.6.1
                 OnPropertyChanged(nameof(DraftCount)); OnPropertyChanged(nameof(SubmittedCount)); OnPropertyChanged(nameof(MyDeclinedCount));
                 foreach (var e in unread.Where(e => _toasted.Add(e.Id)))
                 {
@@ -821,6 +841,7 @@ public partial class MainViewModel : ObservableObject
             }
             if (_showApproved && _recordsMode == "declined" && _tick % 3 == 0) await LoadDeclinedAsync();
             if (_tick % 3 == 1) _ = Tasks.LoadAsync(quiet: true);                  // v0.6: new tasks for my section
+            if (_section == AppSection.Home) _ = RefreshQuoteAsync();             // v0.6.1: new line each part of the day
             foreach (var n in new[] { nameof(IncomingCount), nameof(ApprovedCount), nameof(MineUnread), nameof(HasIncoming), nameof(HasMine),
                          nameof(FinanceCount), nameof(HasFinanceQueue) })
                 OnPropertyChanged(n);

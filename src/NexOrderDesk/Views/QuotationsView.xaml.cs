@@ -9,7 +9,7 @@ using NexOrderDesk.Services;
 using NexOrderDesk.ViewModels;
 namespace NexOrderDesk.Views;
 
-/// <summary>v0.5 Quotations section: live A4 preview on the letterhead, PDF / picture export, assistant chat.</summary>
+/// <summary>v0.5 Quotations section: live A4 preview on the letterhead (v0.6.1: zoom, floating assistant), PDF / picture export.</summary>
 public partial class QuotationsView : UserControl
 {
     private QuotationsViewModel? _vm;
@@ -22,7 +22,28 @@ public partial class QuotationsView : UserControl
         DataContextChanged += (_, _) => Wire();
         LetterheadStore.Changed += () => Dispatcher.BeginInvoke(new Action(() => _ = RebuildAsync()));
         Loaded += (_, _) => _ = RebuildAsync();
+        PreviewScroll.SizeChanged += (_, _) => ApplyZoom();
     }
+
+    // ---------------------------------------------------------------- v0.6.1 preview zoom (100 % = page width)
+    private double _zoom = 1.0;
+    private void ApplyZoom()
+    {
+        var w = PreviewScroll.ViewportWidth > 0 ? PreviewScroll.ViewportWidth : PreviewScroll.ActualWidth;
+        Pages.Width = Math.Max(200, (w - 24) * _zoom);
+        ZoomText.Text = $"{_zoom * 100:0}%";
+    }
+    private void OnZoomIn(object sender, RoutedEventArgs e) { _zoom = Math.Min(2.5, _zoom + 0.25); ApplyZoom(); }
+    private void OnZoomOut(object sender, RoutedEventArgs e) { _zoom = Math.Max(0.5, _zoom - 0.25); ApplyZoom(); }
+
+    // ---------------------------------------------------------------- v0.6.1 floating assistant
+    private void OnToggleChat(object sender, RoutedEventArgs e)
+    {
+        if (_vm == null) return;
+        _vm.IsAssistant = !_vm.IsAssistant;
+        if (_vm.IsAssistant) Dispatcher.BeginInvoke(new Action(() => ChatBox.Focus()), System.Windows.Threading.DispatcherPriority.Input);
+    }
+    private void OnCloseChat(object sender, RoutedEventArgs e) { if (_vm != null) _vm.IsAssistant = false; }
 
     private void Wire()
     {
@@ -52,13 +73,14 @@ public partial class QuotationsView : UserControl
         foreach (var p in _pages)
         {
             // the page element itself is kept for export: the preview shows a picture of it
-            var bmp = QuoteRenderer.Render(p, 140);
+            var bmp = QuoteRenderer.Render(p, 170);
             Pages.Children.Add(new Border
             {
                 Background = Brushes.White, Margin = new Thickness(0, 0, 0, 12), Effect = (System.Windows.Media.Effects.Effect)FindResource("SoftShadow"),
                 Child = new Image { Source = bmp, Stretch = Stretch.Uniform },
             });
         }
+        ApplyZoom();
     }
 
     private async Task<List<FrameworkElement>?> PagesForExportAsync()

@@ -59,8 +59,8 @@
             <UniformGrid Columns="4" Margin="0,16,0,14">
               <StackPanel><TextBlock Text="Orders" FontSize="11.5" Foreground="{DynamicResource ShellMuted}"/><TextBlock Text="{Binding OrderCount}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/></StackPanel>
               <StackPanel Visibility="{Binding CanSeeMoney, Converter={StaticResource BoolToVis}}"><TextBlock Text="Total" FontSize="11.5" Foreground="{DynamicResource ShellMuted}"/><TextBlock Text="{Binding TotalText}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/></StackPanel>
-              <StackPanel Visibility="{Binding CanSeeMoney, Converter={StaticResource BoolToVis}}"><TextBlock Text="Paid" FontSize="11.5" Foreground="{DynamicResource ShellMuted}"/><TextBlock Text="{Binding PaidText}" FontSize="18" FontWeight="SemiBold" Foreground="#3FB950"/></StackPanel>
-              <StackPanel Visibility="{Binding CanSeeMoney, Converter={StaticResource BoolToVis}}"><TextBlock Text="Outstanding" FontSize="11.5" Foreground="{DynamicResource ShellMuted}"/><TextBlock Text="{Binding BalanceText}" FontSize="18" FontWeight="SemiBold" Foreground="#FF7B72"/></StackPanel>
+              <StackPanel Visibility="{Binding CanSeeMoney, Converter={StaticResource BoolToVis}}"><TextBlock Text="Paid" FontSize="11.5" Foreground="{DynamicResource ShellMuted}"/><TextBlock Text="{Binding PaidText}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource ShellGreen}"/></StackPanel>
+              <StackPanel Visibility="{Binding CanSeeMoney, Converter={StaticResource BoolToVis}}"><TextBlock Text="Outstanding" FontSize="11.5" Foreground="{DynamicResource ShellMuted}"/><TextBlock Text="{Binding BalanceText}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource ShellRed}"/></StackPanel>
             </UniformGrid>
             <TextBlock Text="Order history" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" Margin="0,0,0,8"/>
           </StackPanel>
@@ -80,14 +80,17 @@
                       <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0" Visibility="{Binding DataContext.CanSeeMoney, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="{Binding TotalText}" FontSize="12" Foreground="{DynamicResource ShellMuted}" Width="100" TextAlignment="Right"/>
                         <TextBlock Text="{Binding BalanceText}" FontSize="12" FontWeight="SemiBold" Width="110" TextAlignment="Right">
-                          <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="#3FB950"/>
-                            <Style.Triggers><DataTrigger Binding="{Binding HasBalance}" Value="True"><Setter Property="Foreground" Value="#FF7B72"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                          <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource ShellGreen}"/>
+                            <Style.Triggers><DataTrigger Binding="{Binding HasBalance}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ShellRed}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
                         </TextBlock>
                       </StackPanel>
                       <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource LinkButton}" Content="Payments" FontSize="11.5" Margin="0,0,10,0" Command="{Binding DataContext.PayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                 Visibility="{Binding DataContext.CanSeeMoney, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
                         <Button Style="{StaticResource LinkButton}" Content="View" FontSize="11.5" FontWeight="SemiBold" Foreground="#2DD4BF" Command="{Binding DataContext.OpenOrderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                        <Button Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE74D;" Content="" Margin="10,0,0,0" ToolTip="Delete this order (Admin)" Foreground="{DynamicResource ShellRed}"
+                                Command="{Binding DataContext.DeleteOrderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                Visibility="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
                       </StackPanel>
                     </Grid>
                   </Border>

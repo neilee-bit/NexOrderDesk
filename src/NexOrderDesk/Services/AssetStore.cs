@@ -91,6 +91,23 @@ public static class AssetStore
         })).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// v0.6.1: pictures everyone needs wherever they work (letterheads) are also kept online, not only on the company
+    /// server, so PromoSys outside the company still has them.
+    /// </summary>
+    public static async Task UploadToCloudAsync(IEnumerable<string> hashes)
+    {
+        foreach (var hash in hashes.Distinct().Where(h => h.Length >= 8))
+        {
+            var p = CachePath(hash);
+            if (!File.Exists(p)) continue;
+            var bytes = await File.ReadAllBytesAsync(p).ConfigureAwait(false);
+            bool png = bytes.Length > 4 && bytes[0] == 0x89 && bytes[1] == 0x50;
+            try { await CloudClient.Instance.UploadAsync(Bucket, RemotePath(hash), bytes, png ? "image/png" : "image/jpeg", upsert: true).ConfigureAwait(false); }
+            catch (CloudException ex) when (ex.Message.Contains("exists", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("Duplicate", StringComparison.OrdinalIgnoreCase)) { }
+        }
+    }
+
     /// <summary>Loads pictures by hash: this PC's cache first, then the company server, then online (4 at once).
     /// Missing pictures are left out. Call from the UI thread (decoding needs it).</summary>
     public static async Task<Dictionary<string, ImageSource>> LoadAsync(IEnumerable<string> hashes)

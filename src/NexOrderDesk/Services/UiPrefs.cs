@@ -19,6 +19,12 @@ public sealed class UiPrefs
     public string SignedInUser { get; set; } = "";
     public Dictionary<string, Signature> Signatures { get; set; } = new();
     public string AgentModel { get; set; } = "";
+    /// <summary>v0.6.1: declined orders whose message was marked as noticed ("orderId@declined time").</summary>
+    public HashSet<string> NoticedDeclines { get; set; } = new();
+    /// <summary>v0.6.1: animations - "off", "subtle" or "full".</summary>
+    public string Animations { get; set; } = "full";
+    /// <summary>v0.6.1: the greeting / quote of this part of the day (morning, afternoon, evening, night).</summary>
+    public string QuoteSlot { get; set; } = "";
 
     public sealed class Signature
     {

@@ -18,8 +18,13 @@ public sealed class CloudActions : ICloudActions
     private readonly Func<OrderViewModel, Task>? _suggestNumber;
     private static PromoApi Api => PromoApi.Instance;
 
-    public CloudActions(Func<Task> refresh, Action<OrderViewModel> closeTab, Func<OrderViewModel, Task>? suggestNumber = null)
-    { _refresh = refresh; _closeTab = closeTab; _suggestNumber = suggestNumber; }
+    private readonly Action<OrderViewModel>? _duplicate;
+
+    public CloudActions(Func<Task> refresh, Action<OrderViewModel> closeTab, Func<OrderViewModel, Task>? suggestNumber = null, Action<OrderViewModel>? duplicate = null)
+    { _refresh = refresh; _closeTab = closeTab; _suggestNumber = suggestNumber; _duplicate = duplicate; }
+
+    /// <summary>v0.6.1: Duplicate (same details, empty sizes) - done by the main window.</summary>
+    public void Duplicate(OrderViewModel o) => _duplicate?.Invoke(o);
 
     private static void Fail(OrderViewModel o, string what, Exception ex)
     {

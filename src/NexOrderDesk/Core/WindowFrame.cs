@@ -23,9 +23,16 @@ public static class WindowFrame
     private static readonly List<WeakReference<Window>> Windows = new();
 
     /// <summary>Wraps the window's content under a thin title bar (title, minimise / maximise / close as the window allows).</summary>
+    private static bool IsShellBrush(Brush? b) =>
+        b != null && new[] { "ShellBg", "ShellPanel", "ShellCard", "ShellSide", "ShellBar" }
+            .Any(k => ReferenceEquals(Application.Current?.TryFindResource(k), b));
+
     public static void Attach(Window w)
     {
         if (w.Content is not UIElement content || w.WindowStyle == WindowStyle.None) return;
+        // v0.6.1: shell windows (theme background) get the theme text colour, so no text is left black in night mode
+        if (w.ReadLocalValue(Control.ForegroundProperty) == DependencyProperty.UnsetValue && IsShellBrush(w.Background))
+            w.SetResourceReference(Control.ForegroundProperty, "ShellText");
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(CaptionHeight) });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });

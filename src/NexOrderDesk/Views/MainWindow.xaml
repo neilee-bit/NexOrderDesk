@@ -3,7 +3,7 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="{x:Static h:AppInfo.Title}" Icon="/Assets/app.ico" Width="1440" Height="900" MinWidth="1000" MinHeight="620"
         Background="{DynamicResource ShellBg}" FontFamily="Segoe UI Variable Text, Segoe UI" WindowStartupLocation="CenterScreen"
-        UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" PreviewKeyDown="OnPreviewKeyDown" Loaded="OnLoaded" Closing="OnClosing">
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" PreviewKeyDown="OnPreviewKeyDown" Loaded="OnLoaded" Closing="OnClosing" Foreground="{DynamicResource ShellText}">
   <!-- v0.6 shell: own thin frame (no Windows frame), side bar, rounded main panel with search, bell and the profile ring -->
   <Grid>
     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -276,6 +276,35 @@
       </Border>
 
       <!-- notifications (approved / declined / sync / tasks) -->
+      <!-- v0.6.1: declined orders - Marketing marks the message as noticed or goes back to edit the order -->
+      <ItemsControl Grid.Row="1" ItemsSource="{Binding DeclineNotices}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,64,0,0" Width="560" Panel.ZIndex="55"
+                    Visibility="{Binding HasDeclineNotices, Converter={StaticResource BoolToVis}}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellRed}" BorderThickness="1,1,1,1" CornerRadius="12" Margin="0,0,0,8"
+                    Padding="16,12" Effect="{StaticResource SoftShadow}" h:Ui.FadeIn="True">
+              <DockPanel>
+                <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="17" Background="{DynamicResource ShellRedTint}" VerticalAlignment="Top" Margin="0,0,12,0">
+                  <TextBlock Text="&#xE783;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Foreground="{DynamicResource ShellRed}"
+                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                  <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE73E;" Content="Mark as noticed" Padding="12,5" Margin="0,0,8,0"
+                          Command="{Binding DataContext.NoticeDeclineCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                  <Button Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE70F;" Content="Edit the order" Padding="14,5"
+                          Command="{Binding DataContext.EditDeclinedCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap"/>
+                  <TextBlock FontSize="12" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,0">
+                    <Run Text="Reason: " FontWeight="SemiBold" Foreground="{DynamicResource ShellRed}"/><Run Text="{Binding Reason, Mode=OneWay}"/>
+                  </TextBlock>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
       <ItemsControl Grid.Row="1" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,32,32" Width="340" Panel.ZIndex="50">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:ToastItem}">

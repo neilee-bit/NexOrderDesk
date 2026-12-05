@@ -1,6 +1,6 @@
 <UserControl x:Class="NexOrderDesk.Views.Sections.PaysSheetView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:s="clr-namespace:NexOrderDesk.Views.Sections" xmlns:vm="clr-namespace:NexOrderDesk.ViewModels"
-             AllowDrop="True" PreviewDragOver="OnDragOver" PreviewDrop="OnDrop">
+             AllowDrop="True" PreviewDragOver="OnDragOver" PreviewDrop="OnDrop" Foreground="#1E1E1E">
   <!-- v0.4 PAYS (was "Advance"): FRONT = order details + size groups + unit prices / totals, v0.5: one page - the old "Payment Sheet" back side is gone
        (payment slips live in Payments; files attached before v0.5 are listed under Order Details). Light like the order sheets; never printed and never part of the production PDF. -->
   <UserControl.Resources>

@@ -1,5 +1,5 @@
 <UserControl x:Class="NexOrderDesk.Views.Sections.OrderSheetView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:NexOrderDesk.Views.Sections" xmlns:m="clr-namespace:NexOrderDesk.Models" xmlns:h="clr-namespace:NexOrderDesk.Core"
-             h:OutputMode.IsActive="{Binding IsEditable, Converter={StaticResource InvBool}}">
+             h:OutputMode.IsActive="{Binding IsEditable, Converter={StaticResource InvBool}}" Foreground="#1E1E1E">
   <Grid>
     <Grid.RowDefinitions>
       <!-- 2.9: small button row; on the printed sheet / PDF it is removed completely so the order gets the space -->

@@ -19,7 +19,7 @@
                 <DataTemplate>
                   <StackPanel Margin="0,0,0,9">
                     <TextBlock Text="{Binding Key}" Style="{StaticResource ShellLabel}"/>
-                    <TextBlock Text="{Binding Value}" FontSize="12.5" Foreground="#E8E8E8" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Value}" FontSize="12.5" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap"/>
                   </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -34,7 +34,7 @@
                           ToolTip="{Binding Name}">
                     <StackPanel>
                       <TextBlock Text="{Binding FileName}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                      <TextBlock FontSize="10.5" Foreground="#A8A8A8"><Run Text="{Binding Kind, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding SizeText, Mode=OneWay}"/></TextBlock>
+                      <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}"><Run Text="{Binding Kind, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding SizeText, Mode=OneWay}"/></TextBlock>
                     </StackPanel>
                   </Button>
                 </DataTemplate>

@@ -20,6 +20,7 @@ public static class LetterheadStore
     private static readonly Dictionary<string, ImageSource> _images = new();
     public static LetterheadSettings Settings => _settings;
     public static event Action? Changed;
+    private static bool _cloudChecked;
 
     public static async Task LoadAsync(bool force = false)
     {
@@ -30,6 +31,13 @@ public static class LetterheadStore
             _loaded = DateTime.UtcNow;
             await LoadImagesAsync();
             Changed?.Invoke();
+            // v0.6.1: letterheads saved before v0.6.1 may only be on the company server - the Admin's PC puts them online once
+            if (AppSession.IsAdmin && !_cloudChecked)
+            {
+                _cloudChecked = true;
+                try { await AssetStore.UploadToCloudAsync(new[] { _settings.Pro.Image, _settings.Iro.Image }.Where(h => _images.ContainsKey(h))); }
+                catch (CloudException) { _cloudChecked = false; }
+            }
         }
         catch (CloudException) { }
     }
@@ -55,7 +63,9 @@ public static class LetterheadStore
     public static async Task SaveAsync(LetterheadSettings s)
     {
         s.Pro.ClampArea(); s.Iro.ClampArea();
-        await AssetStore.UploadAsync(new[] { s.Pro.Image, s.Iro.Image }.Where(h => h.Length >= 8));
+        var images = new[] { s.Pro.Image, s.Iro.Image }.Where(h => h.Length >= 8).ToList();
+        await AssetStore.UploadAsync(images);
+        await AssetStore.UploadToCloudAsync(images);          // v0.6.1: online too (PromoSys used outside the company)
         await PromoApi.Instance.SaveSettingAsync(Key, s);
         _settings = s; _loaded = DateTime.UtcNow;
         Changed?.Invoke();

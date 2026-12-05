@@ -72,7 +72,7 @@ public sealed class OrderRow
         "id,order_number,order_name,customer,customer_number,coordinator,delivery_date,order_type_id,order_type_name,layout," +
         "status,origin,submit_count,created_by,created_by_name,submitted_at,approved_at,approved_by_name,declined_at,decline_reason," +
         "current_stage,production_status,completed_at,pdf_path,activity_at,created_at,updated_at,workflow_key,workflow_stages," +
-        "finance_status,finance_by_name,finance_at,finance_note,preview";
+        "finance_status,finance_by_name,finance_at,finance_note,preview,print_methods";
 
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("order_number")] public string OrderNumber { get; set; } = "";
@@ -109,6 +109,10 @@ public sealed class OrderRow
     [JsonPropertyName("workflow_stages")] public List<string>? WorkflowStages { get; set; }
     /// <summary>v0.3: not_required, pending (waiting for Finance Checking), approved (FIN. OK), rejected.</summary>
     [JsonPropertyName("finance_status")] public string FinanceStatus { get; set; } = "not_required";
+    /// <summary>v0.6.1: the printing methods of the sheet, lower case ("sublimation (full) | embroidery").</summary>
+    [JsonPropertyName("print_methods")] public string PrintMethods { get; set; } = "";
+    /// <summary>v0.6.1: any printing method with "sublimation" in its name.</summary>
+    [JsonIgnore] public bool IsSublimation => PrintMethods.Contains("sublimation", StringComparison.OrdinalIgnoreCase);
     [JsonPropertyName("finance_by_name")] public string FinanceByName { get; set; } = "";
     [JsonPropertyName("finance_at")] public DateTimeOffset? FinanceAt { get; set; }
     [JsonPropertyName("finance_note")] public string FinanceNote { get; set; } = "";

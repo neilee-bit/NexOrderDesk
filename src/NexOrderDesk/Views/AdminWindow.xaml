@@ -46,14 +46,14 @@
                       <Run Text="{Binding DepartmentLabel, Mode=OneWay}"/>
                     </TextBlock>
                   </StackPanel>
-                  <Border Background="#3A1F1F" CornerRadius="3" Padding="4,0" Margin="6,0" VerticalAlignment="Center" HorizontalAlignment="Left">
+                  <Border Background="{DynamicResource ShellRedTint}" CornerRadius="3" Padding="4,0" Margin="6,0" VerticalAlignment="Center" HorizontalAlignment="Left">
                     <Border.Style>
                       <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Collapsed"/>
                         <Style.Triggers><DataTrigger Binding="{Binding Active}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
                       </Style>
                     </Border.Style>
-                    <TextBlock Text="OFF" FontSize="8.5" FontWeight="Bold" Foreground="#FF8A8D"/>
+                    <TextBlock Text="OFF" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource ShellRed}"/>
                   </Border>
                 </DockPanel>
               </DataTemplate>
@@ -302,22 +302,22 @@
             <Button Style="{StaticResource BrandButton}" Content="Save for every PC" Padding="14,7" Command="{Binding SaveStorageCommand}"/>
             <Button Style="{StaticResource ShellButton}" Content="Server status page" Margin="10,0,0,0" Padding="12,7" Command="{Binding OpenServerFolderCommand}"/>
           </StackPanel>
-          <TextBlock Text="{Binding StorageStatus}" FontSize="12" Foreground="#D6D6D6" TextWrapping="Wrap" Margin="0,10,0,0"/>
+          <TextBlock Text="{Binding StorageStatus}" FontSize="12" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap" Margin="0,10,0,0"/>
 
           <Border Height="1" Background="{DynamicResource ShellLine}" Margin="0,18,0,14"/>
           <DockPanel>
             <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE72C;" Content="Refresh" Command="{Binding UsageCommand}"/>
             <TextBlock Text="Online free plan (Supabase &quot;PromoSys Demo&quot;)" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
           </DockPanel>
-          <TextBlock Text="{Binding UsageText}" FontSize="12" Foreground="#D6D6D6" TextWrapping="Wrap" Margin="0,6,0,8"/>
+          <TextBlock Text="{Binding UsageText}" FontSize="12" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap" Margin="0,6,0,8"/>
           <WrapPanel>
             <Button Style="{StaticResource ShellButton}" Content="Name order folders" Padding="12,7" Margin="0,0,10,6" Command="{Binding NameFoldersCommand}"
                     ToolTip="Gives every order its own folder on the server: Orders\yyyy-MM\'number - customer - order name - coordinator' (PDFs, attachments, Order details.txt)"/>
             <Button Style="{StaticResource ShellButton}" Content="Move online files to the server" Padding="12,7" Margin="0,0,10,6" Command="{Binding MoveOnlineFilesCommand}"
                     ToolTip="Copies PDFs, pictures and attachments that are online (older versions / server was off) to the company server and removes them online"/>
-            <TextBlock Text="Archive completed orders older than" Foreground="#D6D6D6" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,6"/>
+            <TextBlock Text="Archive completed orders older than" Foreground="{DynamicResource ShellText}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,6"/>
             <TextBox Style="{StaticResource ShellTextBox}" Width="44" Height="30" Margin="0,0,6,6" Text="{Binding ArchiveMonths, UpdateSourceTrigger=PropertyChanged}" HorizontalContentAlignment="Center"/>
-            <TextBlock Text="months" Foreground="#D6D6D6" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,6"/>
+            <TextBlock Text="months" Foreground="{DynamicResource ShellText}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,6"/>
             <Button Style="{StaticResource ShellButton}" Content="Archive" Padding="12,7" Margin="0,0,0,6" Command="{Binding ArchiveOldCommand}"
                     ToolTip="Their full sheets are kept on the company server only; online they keep the light details (progress, search)"/>
           </WrapPanel>
@@ -326,7 +326,7 @@
           <TextBlock Text="Order history and backups" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
           <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,10"
                      Text="Every approved order is also archived on the server with its full sheet, and can be searched by order number, order name, customer or customer no. in Order Progress and under Approved / Declined → History - fast even with thousands of orders. Once a day the first Order Clerk / Admin PC saves a backup of all online order data on the server, and the server copies everything to its backup disk every night."/>
-          <TextBlock Text="{Binding ArchiveText}" FontSize="12" Foreground="#D6D6D6" Margin="0,0,0,8"/>
+          <TextBlock Text="{Binding ArchiveText}" FontSize="12" Foreground="{DynamicResource ShellText}" Margin="0,0,0,8"/>
           <StackPanel Orientation="Horizontal">
             <Button Style="{StaticResource ShellButton}" Content="Back up now" Padding="12,7" Command="{Binding BackupNowCommand}"/>
             <Button Style="{StaticResource ShellButton}" Content="Import old order PDFs…" Margin="10,0,0,0" Padding="12,7" Command="{Binding ImportOldPdfsCommand}"
@@ -347,7 +347,7 @@
           <Button Style="{StaticResource ShellButton}" Content="Import an options file and publish…" Margin="10,0,0,0" Padding="12,7" Command="{Binding ImportAndPublishCommand}"
                   ToolTip="A file made with 'Export options' (also from NexOrderDesk 2.x)"/>
         </StackPanel>
-        <TextBlock Text="{Binding OptionsStatus}" FontSize="12" Foreground="#D6D6D6" TextWrapping="Wrap" Margin="0,12,0,0"/>
+        <TextBlock Text="{Binding OptionsStatus}" FontSize="12" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap" Margin="0,12,0,0"/>
       </StackPanel>
     </Border>
 
@@ -355,7 +355,7 @@
     <DockPanel Grid.Row="2" Margin="0,12,0,0">
       <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Close" MinWidth="80" IsCancel="True" Click="OnClose"/>
       <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="Refresh" Margin="0,0,8,0" Command="{Binding RefreshCommand}"/>
-      <TextBlock Text="{Binding Message}" Foreground="#D6D6D6" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap"/>
+      <TextBlock Text="{Binding Message}" Foreground="{DynamicResource ShellText}" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap"/>
     </DockPanel>
   </Grid>
 </Window>

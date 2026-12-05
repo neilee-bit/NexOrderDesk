@@ -453,6 +453,8 @@ public static partial class SelfTest
                     w = new Window { Width = 1400, Height = 900, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Left = -4000, Top = -4000, ShowActivated = false, Content = make() };
                     w.Show(); Pump();
                     Check($"v0.6 view opens: {name} ({(dark ? "night" : "day")})", ((FrameworkElement)w.Content).ActualWidth > 100, "");
+                    var bad = ContrastIssues((FrameworkElement)w.Content);
+                    Check($"v0.6.1 readable text: {name} ({(dark ? "night" : "day")})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
                 }
                 catch (Exception ex) { Fail($"v0.6 view: {name} - {ex.GetType().Name}: {ex.Message}"); }
                 finally { w?.Close(); }
@@ -498,13 +500,19 @@ public static partial class SelfTest
             var root = (FrameworkElement)main.Content;
             Check("main window: new shell (side bar, search, sections)", root.ActualWidth > 500 && Texts(root).Any(t => t.Contains("Dashboard", StringComparison.OrdinalIgnoreCase)),
                   string.Join(" | ", Texts(root).Take(30)));
-            foreach (var sec in Enum.GetValues<AppSection>())
+            foreach (var dark in new[] { true, false })
             {
-                Mark("section " + sec);
-                vm.Section = sec; Pump();
+                ShellTheme.Apply(dark); Pump();
+                foreach (var sec in Enum.GetValues<AppSection>())
+                {
+                    Mark("section " + sec + (dark ? " (night)" : " (day)"));
+                    vm.Section = sec; Pump();
+                    if (vm.Section != sec) continue;
+                    var bad = ContrastIssues(root);
+                    Check($"v0.6.1 readable text: {sec} ({(dark ? "night" : "day")})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
+                }
             }
-            Mark("day mode"); ShellTheme.Apply(false); Pump();
-            Mark("night mode"); ShellTheme.Apply(true); Pump();
+            ShellTheme.Apply(true); Pump();
             Check("main window: every section opens, night and day", true, "");
             vm.Stop();
         }
@@ -518,5 +526,36 @@ public static partial class SelfTest
                 main.Close();
             }
         }
+    }
+
+    /// <summary>v0.6.1: texts whose colour is too close to the colour behind them (e.g. black text in night mode).</summary>
+    internal static List<string> ContrastIssues(FrameworkElement root)
+    {
+        static double Lum(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0;
+        static Color? Behind(DependencyObject d)
+        {
+            for (var p = VisualTreeHelper.GetParent(d); p != null; p = VisualTreeHelper.GetParent(p))
+            {
+                System.Windows.Media.Brush? b = p switch
+                {
+                    System.Windows.Controls.Border x => x.Background,
+                    System.Windows.Controls.Panel x => x.Background,
+                    System.Windows.Controls.Control x => x.Background,
+                    _ => null
+                };
+                if (b is System.Windows.Media.SolidColorBrush sb && sb.Color.A > 200 && sb.Opacity > 0.8) return sb.Color;
+                if (b is System.Windows.Media.GradientBrush or System.Windows.Media.ImageBrush) return null;    // cannot judge
+            }
+            return null;
+        }
+        var list = new List<string>();
+        foreach (var tb in FindAll<System.Windows.Controls.TextBlock>(root))
+        {
+            if (!tb.IsVisible || tb.ActualWidth < 1 || string.IsNullOrWhiteSpace(tb.Text) || tb.Opacity < 0.5) continue;
+            if (tb.Foreground is not System.Windows.Media.SolidColorBrush fg || fg.Color.A < 150) continue;
+            if (Behind(tb) is not { } bg) continue;
+            if (Math.Abs(Lum(fg.Color) - Lum(bg)) < 0.22) list.Add($"'{tb.Text.Trim()[..Math.Min(24, tb.Text.Trim().Length)]}' {fg.Color} on {bg}");
+        }
+        return list;
     }
 }

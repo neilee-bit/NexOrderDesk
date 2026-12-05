@@ -205,7 +205,7 @@ public sealed class PromoApi
         Client.RpcAsync<List<OutstandingRow>>("outstanding_customers", A(), ct);
     /// <summary>Orders of a customer without money (everyone who may see the orders).</summary>
     public Task<List<OrderRow>> OrdersOfCustomerAsync(string customer, CancellationToken ct = default) =>
-        Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=neq.draft&customer=ilike.{Q(customer.Trim().Replace("*", ""))}&order=created_at.desc&limit=300", ct);
+        Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=not.in.(draft,declined)&customer=ilike.{Q(customer.Trim().Replace("*", ""))}&order=created_at.desc&limit=300", ct);
     /// <summary>Approved / submitted orders in a period (orders shortcut, products, calendar).</summary>
     public Task<List<OrderRow>> OrdersSinceAsync(DateTimeOffset since, int limit = 2000, CancellationToken ct = default) =>
         Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=neq.draft&created_at=gte.{Q(since.UtcDateTime.ToString("O"))}&order=created_at.desc&limit={limit}", ct);
@@ -345,6 +345,10 @@ public sealed class PromoApi
     /// <summary>The next order number in the format of the last one (never one that is used already); "" when not allowed.</summary>
     public async Task<string> NextOrderNumberAsync(CancellationToken ct = default) =>
         (await Client.RpcAsync<string?>("next_order_number", new Dictionary<string, object?>(), ct).ConfigureAwait(false)) ?? "";
+
+    /// <summary>v0.6.1: Finance / Owners / Admin change the invoice number of a payment.</summary>
+    public Task<PaymentRow> SetPaymentInvoiceAsync(string paymentId, string reference, CancellationToken ct = default) =>
+        Client.RpcAsync<PaymentRow>("set_payment_invoice", new Dictionary<string, object?> { ["p_id"] = paymentId, ["p_reference"] = reference }, ct);
 
     /// <summary>v0.5: the next invoice number after the last one used on a payment ("" when none was used yet).</summary>
     public async Task<string> NextInvoiceNoAsync(CancellationToken ct = default)
