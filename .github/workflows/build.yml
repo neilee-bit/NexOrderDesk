@@ -145,6 +145,15 @@ jobs:
           if ($p.ExitCode -ne 0) { Write-Host "::error title=Self-test failed (exit $($p.ExitCode))::$body"; exit 1 }
           Write-Host "::notice title=Self-test passed::$body"
 
+      - name: Performance numbers
+        if: always()
+        shell: pwsh
+        run: |
+          $f = Join-Path $env:TEMP 'selftest.txt'
+          if (Test-Path $f) { Get-Content $f | Where-Object { $_ -like 'PERF*' } | ForEach-Object { Write-Host $_ } }
+          $os = Get-CimInstance Win32_OperatingSystem; $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+          Write-Host ("PERF  build PC: " + $os.Caption + ", " + $cpu.Name + ", " + [math]::Round($os.TotalVisibleMemorySize / 1MB, 1) + " GB RAM")
+
       - name: UI pictures (day and night, every section, sign-in)
         if: always()
         shell: pwsh

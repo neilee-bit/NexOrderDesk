@@ -14,6 +14,14 @@ namespace NexOrderDesk.Views;
 public partial class WhatsAppView : UserControl
 {
     public const string Address = "https://web.whatsapp.com/";
+
+    /// <summary>v0.6.3 a light, single browser for WhatsApp: one page process (no spare or extra site processes), no back/forward
+    /// page cache, no extensions, sync, translation, shopping or background updates, a small disk cache.</summary>
+    public const string LightArguments =
+        "--disable-background-networking --disable-component-update --disable-sync --disable-extensions --no-first-run " +
+        "--disable-default-apps --disable-site-isolation-trials --renderer-process-limit=1 --disk-cache-size=67108864 " +
+        "--disable-features=msSmartScreenProtection,AutofillServerCommunication,msEdgeShopping,msWebOOUI,msPdfOOUI,Translate," +
+        "SpareRendererForSitePerProcess,BackForwardCache,MediaRouter,OptimizationHints,InterestFeedContentSuggestions";
     private Microsoft.Web.WebView2.Wpf.WebView2? _web;
     private string? _forUser;
     private bool _starting;
@@ -55,11 +63,7 @@ public partial class WhatsAppView : UserControl
             Directory.CreateDirectory(dir);
             // v0.6.3 a light, single browser for WhatsApp: one page process (no spare or extra site processes), no back/forward
             // page cache, no extensions, sync, translation, shopping or background updates, a small disk cache
-            var options = new CoreWebView2EnvironmentOptions(
-                "--disable-background-networking --disable-component-update --disable-sync --disable-extensions --no-first-run " +
-                "--disable-default-apps --disable-site-isolation-trials --renderer-process-limit=1 --disk-cache-size=67108864 " +
-                "--disable-features=msSmartScreenProtection,AutofillServerCommunication,msEdgeShopping,msWebOOUI,msPdfOOUI,Translate," +
-                "SpareRendererForSitePerProcess,BackForwardCache,MediaRouter,OptimizationHints,InterestFeedContentSuggestions");
+            var options = new CoreWebView2EnvironmentOptions(LightArguments);
             var env = await CoreWebView2Environment.CreateAsync(null, dir, options);
             var web = new Microsoft.Web.WebView2.Wpf.WebView2();
             Host.Child = web;

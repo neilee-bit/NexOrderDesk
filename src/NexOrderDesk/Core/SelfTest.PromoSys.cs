@@ -550,6 +550,144 @@ public static partial class SelfTest
         }
     }
 
+    /// <summary>
+    /// v0.6.4 performance numbers (printed as PERF lines by the test build): opening the main window, memory after opening and
+    /// after switching through all sections many times, how long each section switch takes (first time / again), processor
+    /// use while idle, and the Active orders list with 600 orders. Measured on the build PC - the numbers are for comparing
+    /// versions, not the speed of an office PC.
+    /// </summary>
+    private static void PromoPerformance()
+    {
+        static void Perf(string line) { Log.AppendLine("PERF  " + line); Flush(); }
+        static double Mb(long b) => Math.Round(b / 1048576.0, 1);
+        static void Settle(int ms)
+        {
+            var until = DateTime.Now.AddMilliseconds(ms);
+            while (DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(15); }
+        }
+        var proc = System.Diagnostics.Process.GetCurrentProcess();
+        Views.MainWindow? main = null;
+        try
+        {
+            ShellTheme.Apply(true);
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            proc.Refresh();
+            long ws0 = proc.WorkingSet64, pv0 = proc.PrivateMemorySize64;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            main = new Views.MainWindow { Left = -4000, Top = -4000, Width = 1280, Height = 800, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
+            main.Show(); Pump();
+            long open = sw.ElapsedMilliseconds;
+            Settle(1500);
+            proc.Refresh();
+            Perf($"open main window: {open} ms; memory +{Mb(proc.WorkingSet64 - ws0)} MB working set, +{Mb(proc.PrivateMemorySize64 - pv0)} MB private");
+            var vm = (MainViewModel)main.DataContext;
+            var sections = Enum.GetValues<AppSection>().Where(sec => { vm.Section = sec; Pump(); return vm.Section == sec; }).ToList();
+            vm.Section = AppSection.Home; Pump();
+
+            // each section: the first visit and a later one
+            var first = new List<string>(); var again = new List<string>();
+            foreach (var sec in sections)
+            {
+                vm.Section = AppSection.Home; Pump();
+                sw.Restart(); vm.Section = sec; Pump(); first.Add($"{sec} {sw.ElapsedMilliseconds}");
+            }
+            foreach (var sec in sections)
+            {
+                vm.Section = AppSection.Home; Pump();
+                sw.Restart(); vm.Section = sec; Pump(); again.Add($"{sec} {sw.ElapsedMilliseconds}");
+            }
+            Perf("section switch, first time (ms): " + string.Join(", ", first));
+            Perf("section switch, again (ms): " + string.Join(", ", again));
+
+            // memory after switching through every section 20 times
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); proc.Refresh();
+            long wsA = proc.WorkingSet64, pvA = proc.PrivateMemorySize64;
+            sw.Restart();
+            for (int round = 0; round < 20; round++) foreach (var sec in sections) { vm.Section = sec; Pump(); }
+            long loop = sw.ElapsedMilliseconds;
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); proc.Refresh();
+            Perf($"20 rounds through {sections.Count} sections: {loop} ms ({(sections.Count > 0 ? loop / (20.0 * sections.Count) : 0):0.0} ms per switch); " +
+                 $"memory change {Mb(proc.WorkingSet64 - wsA):+0.0;-0.0} MB working set, {Mb(proc.PrivateMemorySize64 - pvA):+0.0;-0.0} MB private; now {Mb(proc.WorkingSet64)} MB");
+
+            // idle: processor time while nothing happens (5 s)
+            vm.Section = AppSection.Home; Settle(800);
+            var cpu0 = proc.TotalProcessorTime; var t0 = DateTime.UtcNow;
+            Settle(5000);
+            proc.Refresh();
+            double cpu = (proc.TotalProcessorTime - cpu0).TotalMilliseconds / (DateTime.UtcNow - t0).TotalMilliseconds / Environment.ProcessorCount * 100;
+            Perf($"idle processor: {cpu:0.00} % of the PC ({Environment.ProcessorCount} cores), {(proc.TotalProcessorTime - cpu0).TotalMilliseconds:0} ms in 5 s");
+
+            // Active orders with 600 orders: building the list and searching
+            var rows = Enumerable.Range(1, 600).Select(i => new OrderRow
+            {
+                Id = "perf-" + i, OrderNumber = (5000 + i).ToString(), OrderName = "Perf order " + i, Customer = "Customer " + (i % 37),
+                Status = "approved", ProductionStatus = i % 9 == 0 ? "completed" : "in_production",
+                CurrentStage = i % 9 == 0 ? null : Workflow.AllKeys[1 + i % (Workflow.AllKeys.Count - 1)],
+                ApprovedAt = DateTimeOffset.Now.AddHours(-i), UpdatedAt = DateTimeOffset.Now.AddMinutes(-i),
+                DeliveryDateText = DateTime.Today.AddDays(i % 20 - 5).ToString("yyyy-MM-dd"),
+            }).ToList();
+            var pr = new ProgressViewModel();
+            sw.Restart(); pr.Update(rows); long build = sw.ElapsedMilliseconds;
+            sw.Restart(); pr.SearchText = "Customer 3"; Pump(); long search = sw.ElapsedMilliseconds;
+            sw.Restart(); pr.Update(rows); long same = sw.ElapsedMilliseconds;
+            Perf($"active orders, 600 orders: build {build} ms, search {search} ms, refresh without changes {same} ms ({pr.Items.Count} shown after search)");
+            vm.Stop();
+
+            // WhatsApp Web page (the QR code page) in the built-in browser: standard settings vs the light PromoSys settings
+            foreach (var (name, args) in new[] { ("standard browser settings", ""), ("PromoSys light settings", Views.WhatsAppView.LightArguments) })
+                Perf("WhatsApp Web page, " + name + ": " + MeasureWebView(args));
+        }
+        catch (Exception ex) { Perf("failed: " + ex.GetType().Name + ": " + ex.Message); }
+        finally
+        {
+            if (main != null)
+            {
+                typeof(Views.MainWindow).GetField("_signingOut", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.SetValue(main, true);
+                main.Close();
+            }
+        }
+    }
+
+    /// <summary>Opens web.whatsapp.com in a WebView2 with these browser arguments and adds up the memory of its browser processes after 15 s.</summary>
+    private static string MeasureWebView(string args)
+    {
+        Window? w = null;
+        try
+        {
+            static HashSet<int> Pids() => System.Diagnostics.Process.GetProcessesByName("msedgewebview2").Select(p => p.Id).ToHashSet();
+            var before = Pids();
+            var dir = Path.Combine(Path.GetTempPath(), "PromoSysPerfWeb_" + Guid.NewGuid().ToString("N")[..8]);
+            var web = new Microsoft.Web.WebView2.Wpf.WebView2();
+            w = new Window { Left = -4000, Top = -4000, Width = 1100, Height = 760, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual, Content = web };
+            w.Show(); Pump();
+            var env = Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, dir,
+                new Microsoft.Web.WebView2.Core.CoreWebView2EnvironmentOptions(args));
+            var t0 = DateTime.Now;
+            while (!env.IsCompleted && DateTime.Now - t0 < TimeSpan.FromSeconds(20)) { Pump(); System.Threading.Thread.Sleep(20); }
+            if (!env.IsCompletedSuccessfully) return "browser did not start";
+            var init = web.EnsureCoreWebView2Async(env.Result);
+            while (!init.IsCompleted && DateTime.Now - t0 < TimeSpan.FromSeconds(30)) { Pump(); System.Threading.Thread.Sleep(20); }
+            if (!init.IsCompletedSuccessfully) return "browser did not start";
+            web.CoreWebView2.Navigate(Views.WhatsAppView.Address);
+            var until = DateTime.Now.AddSeconds(15);
+            while (DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(30); }
+            long ws = 0, pv = 0; int n = 0;
+            foreach (var p in System.Diagnostics.Process.GetProcessesByName("msedgewebview2"))
+            {
+                if (before.Contains(p.Id)) continue;
+                try { ws += p.WorkingSet64; pv += p.PrivateMemorySize64; n++; } catch { }
+            }
+            return $"{n} processes, {ws / 1048576.0:0} MB working set, {pv / 1048576.0:0} MB private";
+        }
+        catch (Exception ex) { return "failed: " + ex.GetType().Name + ": " + ex.Message; }
+        finally
+        {
+            w?.Close();
+            var until = DateTime.Now.AddSeconds(2);
+            while (DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(30); }
+        }
+    }
+
     /// <summary>v0.6.2: a picture of a window for the build (CI keeps them as "PromoSys-ui-shots") to look at day and night.</summary>
     private static void UiShot(FrameworkElement root, string name)
     {
