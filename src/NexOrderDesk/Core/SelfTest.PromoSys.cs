@@ -629,11 +629,25 @@ public static partial class SelfTest
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); proc.Refresh();
             Perf($"20 rounds through {sections.Count} sections: {loop} ms ({(sections.Count > 0 ? loop / (20.0 * sections.Count) : 0):0.0} ms per switch); " +
                  $"memory change {Mb(proc.WorkingSet64 - wsA):+0.0;-0.0} MB working set, {Mb(proc.PrivateMemorySize64 - pvA):+0.0;-0.0} MB private; now {Mb(proc.WorkingSet64)} MB");
-            // 20 more: memory that keeps growing would be a leak, memory that stays is a cache
-            for (int round = 0; round < 20; round++) foreach (var sec in sections) { vm.Section = sec; Quiet(); }
-            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); proc.Refresh();
-            Perf($"20 more rounds: memory change {Mb(proc.WorkingSet64 - wsA):+0.0;-0.0} MB working set, {Mb(proc.PrivateMemorySize64 - pvA):+0.0;-0.0} MB private since the first 20 began; " +
-                 $"managed objects {Mb(GC.GetTotalMemory(true))} MB");
+            // more rounds in different settings: memory that keeps growing would be a leak, memory that stays is a cache
+            void Rounds(string what)
+            {
+                GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); proc.Refresh();
+                long w0 = proc.WorkingSet64, p0 = proc.PrivateMemorySize64, m0 = GC.GetTotalMemory(true);
+                for (int round = 0; round < 20; round++) foreach (var sec in sections) { vm.Section = sec; Quiet(); }
+                GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); proc.Refresh();
+                Perf($"20 more rounds ({what}): {Mb(proc.WorkingSet64 - w0):+0.0;-0.0} MB working set, {Mb(proc.PrivateMemorySize64 - p0):+0.0;-0.0} MB private, " +
+                     $"{Mb(GC.GetTotalMemory(true) - m0):+0.0;-0.0} MB managed objects");
+            }
+            Rounds("as set up");
+            Rounds("as set up, again");
+            var keepAnim = Motion.Enabled; Motion.Enabled = false;
+            Rounds("animations off");
+            Motion.Enabled = keepAnim;
+            var keepLite = LiteMode.On; LiteMode.Set(false);
+            Rounds("Lite mode off");
+            LiteMode.Set(keepLite);
+            Rounds("Lite mode on");
 
             // typing on the order sheet: 60 changes of the notes and the order name, each drawn on screen
             if (sections.Contains(AppSection.Sheets) && vm.SelectedTab is { } sheet)

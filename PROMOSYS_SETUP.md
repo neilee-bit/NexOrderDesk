@@ -214,3 +214,11 @@ the sections that will be used (no printing method ticked = the workflow is kept
   **In Embroidery** (between Fabric & Cutting and Sewing & Bundling, only for orders with an embroidery printing method),
   the workflow "T-Shirt / Jacket" renamed **GMT**. People who could mark Fabric & Cutting or Sewing done can also mark
   In Embroidery done; change it per person in Admin → Users.
+
+## 14. New in v0.6.4
+
+- No database change.
+- **Lite mode** is on for every PC by default (My profile → Lite mode). Turn it off only on fast PCs.
+- **WhatsApp in a browser** (optional, per person): My profile → WhatsApp opens in → Edge / Chrome / Brave. The browser gets its own
+  PromoSys profile per person (`%LocalAppData%\PromoSys\WhatsApp\<user>\<browser>`), so it is linked once with the QR code like the
+  built-in one. Automatic (inside PromoSys) stays the recommended choice.
