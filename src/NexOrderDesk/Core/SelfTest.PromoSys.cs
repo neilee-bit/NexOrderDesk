@@ -648,6 +648,17 @@ public static partial class SelfTest
             Rounds("Lite mode off");
             LiteMode.Set(keepLite);
             Rounds("Lite mode on");
+            // which section keeps memory: 40 times Home → section → Home each
+            var per = new List<string>();
+            foreach (var sec in sections.Where(x => x != AppSection.Home))
+            {
+                GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                long m0 = GC.GetTotalMemory(true);
+                for (int k = 0; k < 40; k++) { vm.Section = sec; Quiet(); vm.Section = AppSection.Home; Quiet(); }
+                GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                per.Add($"{sec} {(GC.GetTotalMemory(true) - m0) / 1024.0:+0;-0} KB");
+            }
+            Perf("managed memory kept after 40 visits, per section: " + string.Join(", ", per));
 
             // typing on the order sheet: 60 changes of the notes and the order name, each drawn on screen
             if (sections.Contains(AppSection.Sheets) && vm.SelectedTab is { } sheet)
