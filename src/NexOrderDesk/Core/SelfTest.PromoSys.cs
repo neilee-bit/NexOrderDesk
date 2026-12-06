@@ -559,11 +559,26 @@ public static partial class SelfTest
     private static void PromoPerformance()
     {
         static void Perf(string line) { Log.AppendLine("PERF  " + line); Flush(); }
+        // waits for layout and drawing like Pump, without writing to the test log (that would be measured too)
+        static void Quiet()
+        {
+            var d = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+            d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+        // really idle: the app runs (timers, drawing) but the test does nothing
+        static void Idle(int ms)
+        {
+            var frame = new System.Windows.Threading.DispatcherFrame();
+            var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+            t.Tick += (_, _) => { t.Stop(); frame.Continue = false; };
+            t.Start();
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+        }
         static double Mb(long b) => Math.Round(b / 1048576.0, 1);
         static void Settle(int ms)
         {
-            var until = DateTime.Now.AddMilliseconds(ms);
-            while (DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(15); }
+            Idle(ms); Quiet();
         }
         var proc = System.Diagnostics.Process.GetCurrentProcess();
         Views.MainWindow? main = null;
@@ -581,26 +596,26 @@ public static partial class SelfTest
             long ws0 = proc.WorkingSet64, pv0 = proc.PrivateMemorySize64;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             main = new Views.MainWindow { Left = -4000, Top = -4000, Width = 1280, Height = 800, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
-            main.Show(); Pump();
+            main.Show(); Quiet();
             long open = sw.ElapsedMilliseconds;
             Settle(1500);
             proc.Refresh();
             Perf($"open main window: {open} ms; memory +{Mb(proc.WorkingSet64 - ws0)} MB working set, +{Mb(proc.PrivateMemorySize64 - pv0)} MB private");
             var vm = (MainViewModel)main.DataContext;
             var sections = Enum.GetValues<AppSection>().Where(sec => { vm.Section = sec; Pump(); return vm.Section == sec; }).ToList();
-            vm.Section = AppSection.Home; Pump();
+            vm.Section = AppSection.Home; Quiet();
 
             // each section: the first visit and a later one
             var first = new List<string>(); var again = new List<string>();
             foreach (var sec in sections)
             {
-                vm.Section = AppSection.Home; Pump();
-                sw.Restart(); vm.Section = sec; Pump(); first.Add($"{sec} {sw.ElapsedMilliseconds}");
+                vm.Section = AppSection.Home; Quiet();
+                sw.Restart(); vm.Section = sec; Quiet(); first.Add($"{sec} {sw.ElapsedMilliseconds}");
             }
             foreach (var sec in sections)
             {
-                vm.Section = AppSection.Home; Pump();
-                sw.Restart(); vm.Section = sec; Pump(); again.Add($"{sec} {sw.ElapsedMilliseconds}");
+                vm.Section = AppSection.Home; Quiet();
+                sw.Restart(); vm.Section = sec; Quiet(); again.Add($"{sec} {sw.ElapsedMilliseconds}");
             }
             Perf("section switch, first time (ms): " + string.Join(", ", first));
             Perf("section switch, again (ms): " + string.Join(", ", again));
@@ -609,18 +624,23 @@ public static partial class SelfTest
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); proc.Refresh();
             long wsA = proc.WorkingSet64, pvA = proc.PrivateMemorySize64;
             sw.Restart();
-            for (int round = 0; round < 20; round++) foreach (var sec in sections) { vm.Section = sec; Pump(); }
+            for (int round = 0; round < 20; round++) foreach (var sec in sections) { vm.Section = sec; Quiet(); }
             long loop = sw.ElapsedMilliseconds;
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); proc.Refresh();
             Perf($"20 rounds through {sections.Count} sections: {loop} ms ({(sections.Count > 0 ? loop / (20.0 * sections.Count) : 0):0.0} ms per switch); " +
                  $"memory change {Mb(proc.WorkingSet64 - wsA):+0.0;-0.0} MB working set, {Mb(proc.PrivateMemorySize64 - pvA):+0.0;-0.0} MB private; now {Mb(proc.WorkingSet64)} MB");
+            // 20 more: memory that keeps growing would be a leak, memory that stays is a cache
+            for (int round = 0; round < 20; round++) foreach (var sec in sections) { vm.Section = sec; Quiet(); }
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); proc.Refresh();
+            Perf($"20 more rounds: memory change {Mb(proc.WorkingSet64 - wsA):+0.0;-0.0} MB working set, {Mb(proc.PrivateMemorySize64 - pvA):+0.0;-0.0} MB private since the first 20 began; " +
+                 $"managed objects {Mb(GC.GetTotalMemory(true))} MB");
 
             // typing on the order sheet: 60 changes of the notes and the order name, each drawn on screen
             if (sections.Contains(AppSection.Sheets) && vm.SelectedTab is { } sheet)
             {
                 vm.Section = AppSection.Sheets; Settle(600);
                 var c0 = proc.TotalProcessorTime; sw.Restart();
-                for (int k = 0; k < 60; k++) { sheet.Notes = "Perf note " + new string('x', k); sheet.OrderName = "Perf " + k; Pump(); }
+                for (int k = 0; k < 60; k++) { sheet.Notes = "Perf note " + new string('x', k); sheet.OrderName = "Perf " + k; Quiet(); }
                 Settle(300);
                 Perf($"order sheet typing, 60 changes: {sw.ElapsedMilliseconds} ms, {(proc.TotalProcessorTime - c0).TotalMilliseconds:0} ms processor time " +
                      $"(graphics tier {System.Windows.Media.RenderCapability.Tier >> 16})");
@@ -630,10 +650,10 @@ public static partial class SelfTest
             // idle: processor time while nothing happens (5 s)
             vm.Section = AppSection.Home; Settle(800);
             var cpu0 = proc.TotalProcessorTime; var t0 = DateTime.UtcNow;
-            Settle(5000);
+            Idle(10000);
             proc.Refresh();
             double cpu = (proc.TotalProcessorTime - cpu0).TotalMilliseconds / (DateTime.UtcNow - t0).TotalMilliseconds / Environment.ProcessorCount * 100;
-            Perf($"idle processor: {cpu:0.00} % of the PC ({Environment.ProcessorCount} cores), {(proc.TotalProcessorTime - cpu0).TotalMilliseconds:0} ms in 5 s");
+            Perf($"idle processor: {cpu:0.00} % of the PC ({Environment.ProcessorCount} cores), {(proc.TotalProcessorTime - cpu0).TotalMilliseconds:0} ms in 10 s");
 
             // Active orders with 600 orders: building the list and searching
             var rows = Enumerable.Range(1, 600).Select(i => new OrderRow
@@ -819,12 +839,15 @@ public static partial class SelfTest
         Check("v0.6.1 WhatsApp unread count", MainViewModel.UnreadFromTitle("(3) WhatsApp") == 3 && MainViewModel.UnreadFromTitle("WhatsApp") == 0 && MainViewModel.UnreadFromTitle(null) == 0, "");
 
         // ---- animation level (My profile)
-        var keepStyle = Motion.Style; var keepOn = Motion.Enabled;
+        var keepStyle = Motion.Style; var keepOn = Motion.Enabled; var keepLite = UiPrefs.Instance.LiteMode;
+        UiPrefs.Instance.LiteMode = false;
         Motion.Style = "nonsense"; bool simpleDefault = Motion.Style == Motion.Simple;
         Motion.Style = Motion.Showcase; bool show = Motion.Current == Motion.Showcase;
         Motion.Enabled = false; bool off = Motion.Current == "off" && Motion.Off;
-        Motion.Enabled = keepOn; Motion.Style = keepStyle;
+        Motion.Enabled = true; UiPrefs.Instance.LiteMode = true; bool liteSimple = Motion.Current == Motion.Simple && Motion.Style == Motion.Showcase;
+        Motion.Enabled = keepOn; Motion.Style = keepStyle; UiPrefs.Instance.LiteMode = keepLite;
         Check("v0.6.2 animation styles: simple (default) / flow / showcase, off per PC", simpleDefault && show && off && Motion.Style == keepStyle, keepStyle);
+        Check("v0.6.4 Lite mode (default): the simple style whatever the Admin picked", liteSimple && new UiPrefs().LiteMode, "");
 
         // ---- the sign-in window: fits the screen, the fox runs - also the second time (after a sign-out)
         for (int round = 1; round <= 2; round++)
