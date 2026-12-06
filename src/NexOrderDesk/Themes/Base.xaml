@@ -378,35 +378,47 @@
     <Setter Property="Template"><Setter.Value>
       <ControlTemplate TargetType="Button">
         <Border x:Name="Bd" Width="16" Height="16" CornerRadius="8" Background="Transparent" Margin="8,0,0,0">
-          <TextBlock Text="&#x2715;" FontSize="8" Foreground="#CFCFCF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <TextBlock Text="&#x2715;" FontSize="8" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
-        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#66FFFFFF"/></Trigger></ControlTemplate.Triggers>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellPressed}"/></Trigger></ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <!-- v0.6.3 order sheet tabs: fully rounded, with the order type colour as a small rounded bar (no square-cornered top line);
+       colours follow day / night -->
   <Style x:Key="TabItemStyle" TargetType="ListBoxItem">
-    <Setter Property="Foreground" Value="#CFCFCF"/>
+    <Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/>
     <Setter Property="Template"><Setter.Value>
       <ControlTemplate TargetType="ListBoxItem">
-        <Border x:Name="Bd" Background="#383838" CornerRadius="7,7,0,0" Margin="0,0,3,0" Padding="9,5,5,5"
-                BorderBrush="{Binding AccentBrush}" BorderThickness="0,3,0,0" Cursor="Hand">
-          <StackPanel Orientation="Horizontal">
-            <Viewbox Width="14" Height="14" Margin="0,0,6,0"><Grid><Path Data="{Binding Icon}" Fill="{Binding AccentBrush}" Visibility="{Binding NoIconImage, Converter={StaticResource BoolToVis}}"/>
-              <Image Source="{Binding IconImage}" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding HasIconImage, Converter={StaticResource BoolToVis}}"/></Grid></Viewbox>
-            <TextBlock Text="{Binding TabTitle}" Foreground="{TemplateBinding Foreground}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <!-- PromoSys: REVIEW (Order Clerk checking a Marketing order) -->
-            <Border Background="#55FFC914" CornerRadius="3" Padding="4,0" Margin="5,0,0,0" VerticalAlignment="Center"
-                    Visibility="{Binding IsClerkReview, Converter={StaticResource BoolToVis}}">
-              <TextBlock Text="{Binding ModeBadge}" FontSize="8.5" FontWeight="Bold" Foreground="White"/>
-            </Border>
-            <Button Style="{StaticResource CloseTabButton}" CommandParameter="{Binding}"
-                    Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-          </StackPanel>
-        </Border>
+        <Grid Margin="0,0,4,0" Cursor="Hand">
+          <Border x:Name="Bd" Background="{DynamicResource ShellRaised}" CornerRadius="9" Padding="9,6,5,7"
+                  BorderBrush="Transparent" BorderThickness="1">
+            <StackPanel Orientation="Horizontal">
+              <Viewbox Width="14" Height="14" Margin="0,0,6,0"><Grid><Path Data="{Binding Icon}" Fill="{Binding AccentBrush}" Visibility="{Binding NoIconImage, Converter={StaticResource BoolToVis}}"/>
+                <Image Source="{Binding IconImage}" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding HasIconImage, Converter={StaticResource BoolToVis}}"/></Grid></Viewbox>
+              <TextBlock Text="{Binding TabTitle}" Foreground="{TemplateBinding Foreground}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <!-- PromoSys: REVIEW (Order Clerk checking a Marketing order) -->
+              <Border Background="#55FFC914" CornerRadius="3" Padding="4,0" Margin="5,0,0,0" VerticalAlignment="Center"
+                      Visibility="{Binding IsClerkReview, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding ModeBadge}" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+              </Border>
+              <Button Style="{StaticResource CloseTabButton}" CommandParameter="{Binding}"
+                      Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            </StackPanel>
+          </Border>
+          <!-- the order type colour -->
+          <Border x:Name="Accent" Height="3" CornerRadius="1.5" Background="{Binding AccentBrush}" VerticalAlignment="Bottom"
+                  Margin="12,0,12,2" Opacity="0.45" IsHitTestVisible="False"/>
+        </Grid>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#454545"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellCardHover}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+          </Trigger>
           <Trigger Property="IsSelected" Value="True">
-            <Setter TargetName="Bd" Property="Background" Value="#2B2B2B"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellCard}"/>
+            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ShellLine}"/>
+            <Setter TargetName="Accent" Property="Opacity" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
           </Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
