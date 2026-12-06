@@ -262,7 +262,7 @@
             </ToggleButton>
             <Popup IsOpen="{Binding IsChecked, ElementName=AddToggle, Mode=TwoWay}" PlacementTarget="{Binding ElementName=AddToggle}"
                    Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
-              <Border Background="White" CornerRadius="8" Padding="4" Margin="0,4,10,10" Effect="{StaticResource SoftShadow}" MinWidth="190">
+              <Border Background="White" CornerRadius="8" Padding="4" Margin="0,4,10,10" Effect="{DynamicResource SoftShadow}" MinWidth="190">
                 <StackPanel>
                   <TextBlock Text="NEW ORDER — choose type" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" Margin="12,6,0,4"/>
                   <ItemsControl ItemsSource="{Binding OrderTypes}">

@@ -82,7 +82,7 @@
         <Popup IsOpen="{Binding IsChecked, ElementName=PocketToggle, Mode=TwoWay}" PlacementTarget="{Binding ElementName=PocketToggle}"
                Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
           <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6" Margin="0,2,6,8"
-                  MinWidth="{Binding ActualWidth, ElementName=PocketToggle}" Effect="{StaticResource SoftShadow}">
+                  MinWidth="{Binding ActualWidth, ElementName=PocketToggle}" Effect="{DynamicResource SoftShadow}">
             <StackPanel>
               <ItemsControl ItemsSource="{Binding Pockets}" Margin="4">
                 <ItemsControl.ItemTemplate>

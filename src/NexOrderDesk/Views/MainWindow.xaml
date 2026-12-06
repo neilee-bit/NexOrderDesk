@@ -151,7 +151,7 @@
                 <Popup IsOpen="{Binding NoticesOpen}" StaysOpen="False" PlacementTarget="{Binding ElementName=BellButton}" Placement="Bottom" HorizontalOffset="-300"
                        AllowsTransparency="True" PopupAnimation="Fade">
                   <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="12" Width="340" MaxHeight="440"
-                          Margin="0,6,10,10" Padding="12" Effect="{StaticResource SoftShadow}">
+                          Margin="0,6,10,10" Padding="12" Effect="{DynamicResource SoftShadow}">
                     <DockPanel>
                       <TextBlock DockPanel.Dock="Top" Text="Notifications" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}" Margin="2,0,0,8"/>
                       <TextBlock DockPanel.Dock="Top" Text="Nothing new." FontSize="11.5" Foreground="{DynamicResource ShellMuted}" Margin="2,0,0,4"
@@ -226,7 +226,7 @@
               </Border>
               <Popup IsOpen="{Binding SearchOpen}" StaysOpen="False" PlacementTarget="{Binding ElementName=SearchBox}" Placement="Bottom" AllowsTransparency="True" PopupAnimation="Fade">
                 <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="12" Width="430" MaxHeight="420"
-                        Margin="0,8,10,10" Padding="6" Effect="{StaticResource SoftShadow}">
+                        Margin="0,8,10,10" Padding="6" Effect="{DynamicResource SoftShadow}">
                   <Grid>
                     <ListBox ItemsSource="{Binding SearchHits}" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                       <ListBox.ItemContainerStyle>
@@ -266,18 +266,37 @@
           </DockPanel>
 
           <!-- ============================ sections ============================ -->
+          <!-- v0.6.4 sections are built the first time they are opened (LazyHost), then kept -->
           <Grid Grid.Row="1" x:Name="Sections">
             <v:HomeView Visibility="{Binding IsHomeSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
-            <v:QuotationsView DataContext="{Binding Quotes}" Visibility="{Binding DataContext.IsQuotesSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
-            <v:ProgressView Visibility="{Binding IsProgressSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <h:LazyHost Visibility="{Binding IsQuotesSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
+              <h:LazyHost.View><DataTemplate><v:QuotationsView DataContext="{Binding Quotes}"/></DataTemplate></h:LazyHost.View>
+            </h:LazyHost>
+            <h:LazyHost Visibility="{Binding IsProgressSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
+              <h:LazyHost.View><DataTemplate><v:ProgressView/></DataTemplate></h:LazyHost.View>
+            </h:LazyHost>
             <v:SheetsView x:Name="SheetsPane" Visibility="{Binding IsSheetsSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
-            <v:FinanceView Visibility="{Binding IsFinanceSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
-            <v:PaymentsView DataContext="{Binding Payments}" Visibility="{Binding DataContext.IsPaymentsSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
-            <v:ReportsView DataContext="{Binding Reports}" Visibility="{Binding DataContext.IsReportsSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
-            <v:TasksView DataContext="{Binding Tasks}" Visibility="{Binding DataContext.IsTasksSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
-            <v:CalendarView DataContext="{Binding Calendar}" Visibility="{Binding DataContext.IsCalendarSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
-            <v:CustomersView DataContext="{Binding CustomersPage}" Visibility="{Binding DataContext.IsCustomersSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
-            <v:ProductsView DataContext="{Binding Products}" Visibility="{Binding DataContext.IsProductsSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True"/>
+            <h:LazyHost Visibility="{Binding IsFinanceSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
+              <h:LazyHost.View><DataTemplate><v:FinanceView/></DataTemplate></h:LazyHost.View>
+            </h:LazyHost>
+            <h:LazyHost Visibility="{Binding IsPaymentsSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
+              <h:LazyHost.View><DataTemplate><v:PaymentsView DataContext="{Binding Payments}"/></DataTemplate></h:LazyHost.View>
+            </h:LazyHost>
+            <h:LazyHost Visibility="{Binding IsReportsSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
+              <h:LazyHost.View><DataTemplate><v:ReportsView DataContext="{Binding Reports}"/></DataTemplate></h:LazyHost.View>
+            </h:LazyHost>
+            <h:LazyHost Visibility="{Binding IsTasksSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
+              <h:LazyHost.View><DataTemplate><v:TasksView DataContext="{Binding Tasks}"/></DataTemplate></h:LazyHost.View>
+            </h:LazyHost>
+            <h:LazyHost Visibility="{Binding IsCalendarSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
+              <h:LazyHost.View><DataTemplate><v:CalendarView DataContext="{Binding Calendar}"/></DataTemplate></h:LazyHost.View>
+            </h:LazyHost>
+            <h:LazyHost Visibility="{Binding IsCustomersSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
+              <h:LazyHost.View><DataTemplate><v:CustomersView DataContext="{Binding CustomersPage}"/></DataTemplate></h:LazyHost.View>
+            </h:LazyHost>
+            <h:LazyHost Visibility="{Binding IsProductsSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
+              <h:LazyHost.View><DataTemplate><v:ProductsView DataContext="{Binding Products}"/></DataTemplate></h:LazyHost.View>
+            </h:LazyHost>
             <v:WhatsAppView x:Name="WaPane" Visibility="{Binding IsWhatsAppSection, Converter={StaticResource BoolToVis}}"/>
             <!-- v0.6.2 Showcase animation: a short shimmer skeleton before the cards come in -->
             <Grid x:Name="SkeletonPane" Visibility="Collapsed" IsHitTestVisible="False" Margin="30,4,26,22" Panel.ZIndex="20" Background="{DynamicResource ShellPanel}">
@@ -311,7 +330,7 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate>
             <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellRed}" BorderThickness="1,1,1,1" CornerRadius="12" Margin="0,0,0,8"
-                    Padding="16,12" Effect="{StaticResource SoftShadow}" h:Ui.FadeIn="True">
+                    Padding="16,12" Effect="{DynamicResource SoftShadow}" h:Ui.FadeIn="True">
               <DockPanel>
                 <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="17" Background="{DynamicResource ShellRedTint}" VerticalAlignment="Top" Margin="0,0,12,0">
                   <TextBlock Text="&#xE783;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Foreground="{DynamicResource ShellRed}"
@@ -337,7 +356,7 @@
       <ItemsControl Grid.Row="1" ItemsSource="{Binding Toasts}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,32,32" Width="340" Panel.ZIndex="50">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:ToastItem}">
-            <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="11" Margin="0,8,0,0" Effect="{StaticResource SoftShadow}"
+            <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="11" Margin="0,8,0,0" Effect="{DynamicResource SoftShadow}"
                     h:Ui.FadeIn="True">
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="4"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

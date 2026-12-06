@@ -34,6 +34,14 @@
       </Border>
       <TextBlock x:Name="AnimStyleText" FontSize="11" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
     </DockPanel>
+    <!-- v0.6.4 Lite mode (default) and where WhatsApp opens -->
+    <CheckBox x:Name="LiteBox" Style="{StaticResource ShellCheck}" Margin="0,10,0,0" Content="Lite mode - faster on older PCs (recommended)" Click="OnLite"
+              ToolTip="Simple short animations, no shadows under cards and buttons. Switch it off only on fast PCs (the full animation style the Admin picked, shadows)."/>
+    <DockPanel x:Name="WaRow" Margin="0,10,0,0">
+      <TextBlock Text="WhatsApp opens in" FontSize="12.5" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+      <ComboBox x:Name="WaBrowser" Style="{StaticResource ShellCombo}" Width="260" Height="30" HorizontalAlignment="Left" DisplayMemberPath="Value" SelectedValuePath="Key"
+                SelectionChanged="OnWaBrowser" ToolTip="Automatic: inside PromoSys (recommended). A browser: WhatsApp in that browser's own window, with its own login."/>
+    </DockPanel>
     <CheckBox x:Name="RememberBox" Style="{StaticResource ShellCheck}" Margin="0,8,0,0" Content="Keep me signed in on this PC"
               Click="OnRemember" ToolTip="PromoSys opens without asking for the code until you sign out (the code itself is never saved)"/>
     <TextBlock x:Name="StatusText" FontSize="11.5" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap" Margin="0,8,0,0"/>

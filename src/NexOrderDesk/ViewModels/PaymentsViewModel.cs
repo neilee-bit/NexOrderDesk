@@ -77,8 +77,12 @@ public sealed class PaymentsViewModel : ObservableObject
         RefreshCommand = new RelayCommand(async _ => await LoadAsync());
         OpenCommand = new RelayCommand(p => Open(p));
         TabCommand = new RelayCommand(p => { if (p is string t) Tab = t; });
-        Views.PaymentsWindow.PaymentsChanged += id => { if (IsVisible) _ = LoadAsync(); };
+        _changed = id => { if (IsVisible) _ = LoadAsync(); };
+        Views.PaymentsWindow.PaymentsChanged += _changed;
     }
+    private readonly Action<string> _changed;
+    /// <summary>v0.6.4 sign-out: no more updates (and nothing keeps this page in memory).</summary>
+    public void Detach() { Views.PaymentsWindow.PaymentsChanged -= _changed; _searchTimer.Stop(); }
 
     public bool IsVisible { get; set; }
     public ObservableCollection<PayOrderItem> Pending { get; } = new();

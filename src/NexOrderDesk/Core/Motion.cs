@@ -50,8 +50,17 @@ public static class Motion
     }
 
     public static bool Off => !Enabled;
+
+    /// <summary>
+    /// v0.6.4 Lite mode (on by default, My profile): the simple style whatever the Admin picked, no shadows under cards and
+    /// buttons, and animations drawn at 30 frames a second - for older office PCs (4 GB, Core i3 / i5 4th gen).
+    /// </summary>
+    public static bool Lite => UiPrefs.Instance.LiteMode;
+
+    /// <summary>The style that is actually used on this PC (Simple in Lite mode).</summary>
+    public static string Effective => Lite ? Simple : Style;
     /// <summary>The style in use right now ("off" when switched off).</summary>
-    public static string Current => Enabled ? Style : "off";
+    public static string Current => Enabled ? Effective : "off";
 
     public static string StyleName(string s) => s switch { Flow => "Flow", Showcase => "Showcase", _ => "Simple" };
 
@@ -89,7 +98,7 @@ public static class Motion
     /// <summary>Slide in from the left (side bar icons after the sign-in, Flow and Showcase).</summary>
     public static void SlideIn(UIElement e, int delay)
     {
-        if (Off || Style == Simple) return;
+        if (Off || Effective == Simple) return;
         FadeFromZero(e, delay, 200);
         Translate(e)?.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-12, 0, D(300)) { BeginTime = T(delay), EasingFunction = Out });
     }
@@ -103,8 +112,8 @@ public static class Motion
         switch (Current)
         {
             case "off": return;
-            case Simple:     // exactly like v0.6.0
-                Rise(section, 0, 10, 240);
+            case Simple:     // like v0.6.0 (Lite mode: shorter, 150 ms)
+                if (Lite) Rise(section, 0, 6, 150); else Rise(section, 0, 10, 240);
                 return;
             case Flow:
                 Rise(section, 0, 0, 300, dx: 18);
@@ -121,7 +130,7 @@ public static class Motion
     /// <summary>The cards (ShellCard surfaces) of a view, in reading order, come in one after the other and lift under the mouse.</summary>
     public static void Stagger(FrameworkElement root, int baseDelay = 40, int step = 40, double dy = 14, int max = 24)
     {
-        if (Off || Style == Simple || !root.IsVisible) return;
+        if (Off || Effective == Simple || !root.IsVisible) return;
         if (Application.Current?.TryFindResource("ShellCard") is not SolidColorBrush card) return;
         var cards = new List<FrameworkElement>();
         void Walk(DependencyObject d, int depth)
@@ -158,13 +167,13 @@ public static class Motion
     {
         if ((bool)e.GetValue(HoverOnProperty)) return;
         e.SetValue(HoverOnProperty, true);
-        e.MouseEnter += (_, _) => Lift(e, Style == Showcase ? -5 : -2);
+        e.MouseEnter += (_, _) => Lift(e, Effective == Showcase ? -5 : -2);
         e.MouseLeave += (_, _) => Lift(e, 0);
     }
 
     private static void Lift(FrameworkElement e, double y)
     {
-        if (Off || Style == Simple) y = 0;
+        if (Off || Effective == Simple) y = 0;
         if (Translate(e) is not { } t) return;
         t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(y, D(y == 0 ? 150 : 200)) { EasingFunction = Out });
     }
@@ -202,17 +211,17 @@ public static class Motion
 
     private static void Grow(FrameworkElement fe)
     {
-        if (Off || Style == Simple || !fe.IsVisible) return;
+        if (Off || Effective == Simple || !fe.IsVisible) return;
         if (fe.RenderTransform is not ScaleTransform s || s.IsFrozen) { s = new ScaleTransform(1, 1); fe.RenderTransform = s; }
         fe.RenderTransformOrigin = new Point(0, 0.5);
-        s.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0, 1, D(300)) { BeginTime = T(Style == Showcase ? 300 : 100), EasingFunction = Out });
+        s.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0, 1, D(300)) { BeginTime = T(Effective == Showcase ? 300 : 100), EasingFunction = Out });
     }
 
     // ------------------------------------------------------------------ logo reveal after the sign-in (Showcase only, about one second)
     public static void Reveal(Grid overlay, FrameworkElement logo, FrameworkElement target, Action done)
     {
         void Finish() { overlay.Visibility = Visibility.Collapsed; overlay.Clip = null; done(); }
-        if (Off || Style != Showcase) { Finish(); return; }
+        if (Off || Effective != Showcase) { Finish(); return; }
         overlay.Visibility = Visibility.Visible;
         overlay.UpdateLayout();
         var group = new TransformGroup();

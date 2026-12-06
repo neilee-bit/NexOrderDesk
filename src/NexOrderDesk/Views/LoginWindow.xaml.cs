@@ -130,6 +130,7 @@ public partial class LoginWindow : Window
             run.KeyFrames.Add(new System.Windows.Media.Animation.DiscreteObjectKeyFrame(_foxFrames[i], TimeSpan.FromMilliseconds(FrameMs * i)));
         run.Freeze();
         Fox.Source = _foxFrames[0];
+        if (Core.LiteMode.On) Fox.Effect = null;      // v0.6.4 Lite: the glow would be drawn again for every picture of the run
         Fox.BeginAnimation(System.Windows.Controls.Image.SourceProperty, run);
 
         // v0.6.3 the dots are the ground: they slide to the left under the fox, as fast as its feet move.

@@ -44,6 +44,25 @@ public static class ImageLoader
     {
         try
         {
+            // v0.6.4 big photos (phone pictures, 4000-6000 px) are scaled down while they are read, so the full-size picture
+            // (up to 100 MB in memory) is never made; the result is the same 3000 px picture as before
+            int w = 0, h = 0;
+            using (var peek = new MemoryStream(bytes))
+            {
+                var head = BitmapDecoder.Create(peek, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.None);
+                if (head.Frames.Count > 0) { w = head.Frames[0].PixelWidth; h = head.Frames[0].PixelHeight; }
+            }
+            if (Math.Max(w, h) > MaxSide)
+            {
+                var img = new BitmapImage();
+                img.BeginInit();
+                img.CacheOption = BitmapCacheOption.OnLoad;
+                img.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
+                if (w >= h) img.DecodePixelWidth = MaxSide; else img.DecodePixelHeight = MaxSide;
+                img.StreamSource = new MemoryStream(bytes);
+                img.EndInit();
+                return Finish(img);
+            }
             using var ms = new MemoryStream(bytes);
             var dec = BitmapDecoder.Create(ms, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             return Finish(dec.Frames[0]);

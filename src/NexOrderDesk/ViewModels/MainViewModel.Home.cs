@@ -84,7 +84,8 @@ public partial class MainViewModel
     private async Task LoadHomeStatsAsync()
     {
         await RefreshQuoteAsync();
-        if (!AppSession.IsOnline) return;
+        // v0.6.4: the Home numbers (31 days of orders, quotations, reports, products) load at most every 2 minutes, not on every visit
+        if (!AppSession.IsOnline || !Stale("home", 120)) return;
         try
         {
             // v0.6.3: declined orders are not counted (Orders shortcut, calendar, overview)
@@ -94,8 +95,8 @@ public partial class MainViewModel
             OrdersWeek = _recentOrders.Count(r => When(r) >= DateTime.Today.AddDays(-6));
             OrdersMonth = _recentOrders.Count(r => When(r) >= DateTime.Today.AddDays(-30));
             if (CanSeeQuotes) QuotesMonth = (await PromoApi.Instance.QuotationsAsync("", 300)).Count(x => x.CreatedAt.LocalDateTime >= new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1));
-            if (CanSeeReports && !Reports.IsBusy) _ = Reports.LoadAsync();
-            if (CanSeeProducts) _ = Products.LoadAsync();
+            if (CanSeeReports && !Reports.IsBusy && Stale("reports", 90)) _ = Reports.LoadAsync();
+            if (CanSeeProducts && Stale("products", 120)) _ = Products.LoadAsync();
             _ = Tasks.LoadAsync(quiet: true);
             Calendar.Rebuild();
             OnPropertyChanged(nameof(ActiveOrders));
@@ -125,13 +126,14 @@ public partial class MainViewModel
         foreach (var n in new[] { nameof(Greeting), nameof(WelcomeText), nameof(TodayText), nameof(MyDeclinedCount) }) OnPropertyChanged(n);
         _ = LoadHomeStatsAsync();
         if (!AppSession.IsOnline) { if (QuickLinks.Count == 0) SetLinks(DefaultLinks); return; }
+        if (CanSeePayments && !Payments.IsVisible && Stale("payments-home", 60)) _ = Payments.LoadAsync();
+        if (QuickLinks.Count > 0 && !Stale("links", 600)) return;          // v0.6.4: the links rarely change
         try
         {
             var links = await PromoApi.Instance.SettingAsync<List<QuickLink>>(LinksKey);
             SetLinks(links ?? DefaultLinks.ToList());
         }
         catch (CloudException) { if (QuickLinks.Count == 0) SetLinks(DefaultLinks); }
-        if (CanSeePayments && !Payments.IsVisible) _ = Payments.LoadAsync();
     }
 
     private void SetLinks(IEnumerable<QuickLink> links)

@@ -31,7 +31,7 @@
   <Style x:Key="Card" TargetType="Border">
     <Setter Property="Background" Value="White"/>
     <Setter Property="CornerRadius" Value="9"/>
-    <Setter Property="Effect" Value="{StaticResource SoftShadow}"/>
+    <Setter Property="Effect" Value="{DynamicResource SoftShadow}"/>
   </Style>
 
   <!-- Order-information field: dark header strip + value area -->
@@ -41,7 +41,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="HeaderedContentControl">
           <Border CornerRadius="7" BorderThickness="1.5" BorderBrush="{DynamicResource AccentBrush}"
-                  Background="{TemplateBinding Background}" Effect="{StaticResource SoftShadow}">
+                  Background="{TemplateBinding Background}" Effect="{DynamicResource SoftShadow}">
             <Grid>
               <Grid.RowDefinitions><RowDefinition Height="17"/><RowDefinition Height="*"/></Grid.RowDefinitions>
               <Border Background="{StaticResource DarkHeaderBrush}" CornerRadius="5.5,5.5,0,0">
@@ -134,7 +134,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="ToggleButton">
           <Border x:Name="Bd" CornerRadius="10" Background="#F6F6F6" BorderBrush="#DCDCDC" BorderThickness="1"
-                  Effect="{StaticResource SoftShadow}">
+                  Effect="{DynamicResource SoftShadow}">
             <!-- 2.9: long text shrinks to fit the button instead of being cut off -->
             <Viewbox StretchDirection="DownOnly" Margin="5,1">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -169,7 +169,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Border x:Name="Bd" CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="#E0E0E0"
-                  BorderThickness="1" Effect="{StaticResource SoftShadow}" Padding="{TemplateBinding Padding}">
+                  BorderThickness="1" Effect="{DynamicResource SoftShadow}" Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                               RecognizesAccessKey="True" TextElement.FontFamily="Segoe UI"/>
           </Border>
@@ -338,7 +338,7 @@
             <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True"
                    Focusable="False" PopupAnimation="Fade">
               <Border MinWidth="{TemplateBinding ActualWidth}" Background="White" BorderBrush="{StaticResource LineBrush}"
-                      BorderThickness="1" CornerRadius="6" Margin="0,2,6,8" Effect="{StaticResource SoftShadow}">
+                      BorderThickness="1" CornerRadius="6" Margin="0,2,6,8" Effect="{DynamicResource SoftShadow}">
                 <Border.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}"/></Border.Resources>
                 <StackPanel>
                   <ScrollViewer MaxHeight="190" CanContentScroll="False" HorizontalScrollBarVisibility="Disabled"><ItemsPresenter/></ScrollViewer>

@@ -46,6 +46,7 @@ public partial class ProfileWindow : Window
         Fact("Connection", ViewModels.MainViewModel.ConnectionText);           // v0.6: the sync details live here now
         NightBox.IsChecked = Core.ShellTheme.IsDark;
         ShowAnimationLevel();
+        ShowLiteAndWhatsApp();
         RememberBox.IsChecked = LoginStore.HasSaved;
         // v0.6: only the Admin and the Owners may stay signed in; others are signed out after 12 hours
         if (!LoginStore.MayStaySignedIn(me))
@@ -103,7 +104,40 @@ public partial class ProfileWindow : Window
     private void ShowAnimationLevel()
     {
         AnimOn.IsChecked = Core.Motion.Enabled; AnimOff.IsChecked = !Core.Motion.Enabled;
-        AnimStyleText.Text = "Style: " + Core.Motion.StyleName(Core.Motion.Style) + " (the Admin picks it for everyone)";
+        AnimStyleText.Text = Core.Motion.Lite
+            ? "Style: Simple (Lite mode)"
+            : "Style: " + Core.Motion.StyleName(Core.Motion.Style) + " (the Admin picks it for everyone)";
+    }
+
+    // ---------------------------------------------------------------- v0.6.4 Lite mode, WhatsApp browser
+    private bool _showingWa;
+
+    private void ShowLiteAndWhatsApp()
+    {
+        LiteBox.IsChecked = Core.LiteMode.On;
+        _showingWa = true;
+        var items = new List<KeyValuePair<string, string>> { new(WhatsAppBrowsers.Auto, "Automatic - inside PromoSys (recommended)") };
+        items.AddRange(WhatsAppBrowsers.Installed.Select(b => new KeyValuePair<string, string>(b.Key, b.Name + " - its own window")));
+        WaBrowser.ItemsSource = items;
+        var key = UiPrefs.Instance.WhatsAppBrowser;
+        WaBrowser.SelectedValue = items.Any(i => i.Key == key) ? key : WhatsAppBrowsers.Auto;
+        _showingWa = false;
+        // only when the Admin switched WhatsApp on
+        WaRow.Visibility = Application.Current?.MainWindow?.DataContext is ViewModels.MainViewModel { CanSeeWhatsApp: true } ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnLite(object sender, RoutedEventArgs e)
+    {
+        Core.LiteMode.Set(LiteBox.IsChecked == true);
+        ShowAnimationLevel();
+    }
+
+    private void OnWaBrowser(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_showingWa || WaBrowser.SelectedValue is not string key || key == UiPrefs.Instance.WhatsAppBrowser) return;
+        UiPrefs.Instance.WhatsAppBrowser = key; UiPrefs.Instance.Save();
+        // close the one in use; WhatsApp opens in the new place the next time it is opened
+        if (Application.Current?.MainWindow is Views.MainWindow mw) mw.ResetWhatsApp();
     }
 
     private void OnNight(object sender, RoutedEventArgs e)

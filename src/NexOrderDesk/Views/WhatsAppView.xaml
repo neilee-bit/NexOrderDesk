@@ -7,6 +7,8 @@
                  TextWrapping="Wrap" MaxWidth="460" TextAlignment="Center"/>
       <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellFaint}" Margin="0,8,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="460" TextAlignment="Center"
                  Text="Link once with the QR code (WhatsApp on your phone → Linked devices). After that it connects by itself on this PC. F5 reloads."/>
+      <Button x:Name="ShowExternal" Style="{StaticResource ShellButton}" Content="Show WhatsApp" Padding="16,7" Margin="0,16,0,0" HorizontalAlignment="Center"
+              Visibility="Collapsed" Click="OnShowExternal"/>
     </StackPanel>
     <Border x:Name="Host" CornerRadius="12" ClipToBounds="True"/>
   </Grid>

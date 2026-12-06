@@ -8,7 +8,7 @@
     <Popup x:Name="DropPopup" PlacementTarget="{Binding ElementName=Box}" Placement="Bottom" StaysOpen="True" AllowsTransparency="True"
            Focusable="False" PopupAnimation="Fade">
       <Border Background="White" BorderBrush="#E2E4E8" BorderThickness="1" CornerRadius="7" Margin="0,3,8,8" MinWidth="200"
-              Effect="{StaticResource SoftShadow}">
+              Effect="{DynamicResource SoftShadow}">
         <!-- slim scroll bar, smooth (pixel) scrolling -->
         <Border.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}"/></Border.Resources>
         <StackPanel>

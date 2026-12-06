@@ -113,7 +113,7 @@
         <Popup IsOpen="{Binding IsChecked, ElementName=JPocketToggle, Mode=TwoWay}" PlacementTarget="{Binding ElementName=JPocketToggle}"
                Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
           <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6" Margin="0,2,6,8"
-                  MinWidth="{Binding ActualWidth, ElementName=JPocketToggle}" Effect="{StaticResource SoftShadow}">
+                  MinWidth="{Binding ActualWidth, ElementName=JPocketToggle}" Effect="{DynamicResource SoftShadow}">
             <StackPanel>
               <ItemsControl ItemsSource="{Binding JacketPockets}" Margin="4">
                 <ItemsControl.ItemTemplate>

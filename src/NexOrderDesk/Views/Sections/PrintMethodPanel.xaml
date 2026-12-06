@@ -71,7 +71,7 @@
               <Popup PlacementTarget="{Binding ElementName=MoreButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
                      IsOpen="{Binding IsOpen, Mode=TwoWay}" PopupAnimation="Fade">
                 <Border Background="White" BorderBrush="#E2E4E8" BorderThickness="1" CornerRadius="9" Padding="8" Margin="0,3,10,10"
-                        Effect="{StaticResource SoftShadow}" MinWidth="220" MaxWidth="420">
+                        Effect="{DynamicResource SoftShadow}" MinWidth="220" MaxWidth="420">
                   <StackPanel>
                     <TextBlock Text="MORE PRINT TYPES - select up to 2 in total" FontSize="9" FontWeight="Bold" Foreground="#8A8F98" Margin="2,0,0,6"/>
                     <ItemsControl ItemsSource="{Binding Items}">

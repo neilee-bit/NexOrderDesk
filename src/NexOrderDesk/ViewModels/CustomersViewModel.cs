@@ -55,8 +55,12 @@ public sealed class CustomersViewModel : ObservableObject
             await DeleteOrder(i.Row);
             await LoadOrdersAsync();
         }, _ => AppSession.IsAdmin);
-        CustomerStore.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(Fill);
+        _changed = () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(Fill);
+        CustomerStore.Changed += _changed;
     }
+    private readonly Action _changed;
+    /// <summary>v0.6.4 sign-out: no more updates (and nothing keeps this page in memory).</summary>
+    public void Detach() => CustomerStore.Changed -= _changed;
 
     public Action<OrderRow>? OpenOrder { get; set; }
     /// <summary>v0.6.1: the Admin deletes an order from the customer's history (asks first).</summary>

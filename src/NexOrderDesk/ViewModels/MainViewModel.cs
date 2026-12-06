@@ -67,7 +67,8 @@ public partial class MainViewModel : ObservableObject
         RefreshCommand = new RelayCommand(async _ => await RefreshAsync());
         DismissToastCommand = new RelayCommand(p => { if (p is ToastItem t) Toasts.Remove(t); });
 
-        FileStore.Fallback += msg => Application.Current?.Dispatcher.InvokeAsync(() => Toast("Company server", msg, StatusBrushes.Amber));
+        _fallback = msg => Application.Current?.Dispatcher.InvokeAsync(() => Toast("Company server", msg, StatusBrushes.Amber));
+        FileStore.Fallback += _fallback;
         Progress.OpenDetail = OpenDetail;
         Progress.OpenView = row => _ = ViewOrderAsync(row);                // v0.6: the software sheet, not the PDF
         WireV06();
@@ -150,8 +151,8 @@ public partial class MainViewModel : ObservableObject
                 Payments.IsVisible = value == AppSection.Payments;
                 if (value == AppSection.Quotes) _ = Quotes.EnterAsync();          // v0.6.1: always a new quotation
                 if (value == AppSection.Home) _ = LoadHomeAsync();
-                if (value == AppSection.Finance) _ = RefreshAsync(quiet: true);
-                if (value == AppSection.Payments) _ = Payments.LoadAsync();
+                if (value == AppSection.Finance && DateTime.UtcNow - _lastSync > TimeSpan.FromSeconds(8)) _ = RefreshAsync(quiet: true);   // v0.6.4 not twice in a row
+                if (value == AppSection.Payments && Stale("payments", 20)) _ = Payments.LoadAsync();     // v0.6.4: not again within 20 s
                 OnSectionShown(value);
             }
         }
@@ -741,6 +742,7 @@ public partial class MainViewModel : ObservableObject
         if (!AppSession.IsOnline || AppSession.User is not { } me) return;
         if (_syncing) { _again = true; return; }          // an action happened during a refresh: refresh once more afterwards
         _syncing = true; _again = false;
+        _lastSync = DateTime.UtcNow;
         try
         {
             var api = PromoApi.Instance;
@@ -991,7 +993,18 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Stops the background sync (sign out / window closed).</summary>
-    public void Stop() => _timer.Stop();
+    public void Stop()
+    {
+        _timer.Stop();
+        // v0.6.4: let go of everything this session holds (after a sign-out the old window, its sheets and lists were kept in
+        // memory by these app-wide events, and timers kept running)
+        _sessionTimer?.Stop(); _topSearchTimer?.Stop(); _searchTimer?.Stop();
+        if (_fallback != null) FileStore.Fallback -= _fallback;
+        if (_themeChanged != null) ShellTheme.Changed -= _themeChanged;
+        CustomersPage.Detach(); Payments.Detach();
+        foreach (var t in Toasts.ToList()) Toasts.Remove(t);
+    }
+    private Action<string>? _fallback;
 
     public bool HasUnsavedSheets => Tabs.Any(t => t.IsEditable && (t.IsMarketingSheet || t.CloudId == null));
 

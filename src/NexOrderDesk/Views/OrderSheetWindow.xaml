@@ -21,7 +21,7 @@
       </DockPanel>
     </Border>
     <Viewbox Grid.Row="1" Stretch="Uniform" Margin="16">
-      <Border Width="840" Height="{Binding SheetHeight}" CornerRadius="4" Background="{DynamicResource SheetBrush}" Effect="{StaticResource SoftShadow}">
+      <Border Width="840" Height="{Binding SheetHeight}" CornerRadius="4" Background="{DynamicResource SheetBrush}" Effect="{DynamicResource SoftShadow}">
         <s:OrderSheetView/>
       </Border>
     </Viewbox>

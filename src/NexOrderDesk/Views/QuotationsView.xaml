@@ -277,7 +277,7 @@
         <!-- v0.6.1: the AI assistant floats over the preview (round button, like chat on websites) -->
         <Border x:Name="ChatPanel" Width="390" Height="540" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,78"
                 Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="16" Padding="12"
-                Effect="{StaticResource SoftShadow}" Visibility="{Binding IsAssistant, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
+                Effect="{DynamicResource SoftShadow}" Visibility="{Binding IsAssistant, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
           <DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
               <Button DockPanel.Dock="Right" Style="{StaticResource TopIconButton}" Content="&#xE711;" Width="28" Height="28" ToolTip="Close" Click="OnCloseChat"/>
@@ -346,7 +346,7 @@
                 <Ellipse x:Name="Glow" Fill="{DynamicResource Brand}" Opacity="0.25" RenderTransformOrigin="0.5,0.5">
                   <Ellipse.RenderTransform><ScaleTransform x:Name="GlowScale" ScaleX="1" ScaleY="1"/></Ellipse.RenderTransform>
                 </Ellipse>
-                <Ellipse x:Name="Disc" Fill="{DynamicResource Brand}" Margin="4" Effect="{StaticResource SoftShadow}"/>
+                <Ellipse x:Name="Disc" Fill="{DynamicResource Brand}" Margin="4" Effect="{DynamicResource SoftShadow}"/>
                 <TextBlock x:Name="Glyph" Text="&#xE99A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="#111"
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
               </Grid>

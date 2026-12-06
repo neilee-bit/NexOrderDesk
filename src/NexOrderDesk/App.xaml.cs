@@ -15,6 +15,7 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        NexOrderDesk.Core.LiteMode.ApplyAtStart();           // v0.6.4 Lite mode (default): before any animation exists
         // PromoSys.exe --selftest <result file>   (used by the GitHub test build; no window opens)
         int i = Array.FindIndex(e.Args, a => a.Equals("--selftest", StringComparison.OrdinalIgnoreCase));
         if (i >= 0)
@@ -24,10 +25,12 @@ public partial class App : Application
             base.OnStartup(e);
             var file = i + 1 < e.Args.Length ? e.Args[i + 1] : Path.Combine(Path.GetTempPath(), "PromoSys_selftest.txt");
             try { File.WriteAllText(file, "started\n"); } catch { }
+            NexOrderDesk.Core.LiteMode.ApplyEffects();
             Dispatcher.BeginInvoke(new Action(() => Shutdown(NexOrderDesk.Core.SelfTest.Run(file))), DispatcherPriority.Loaded);
             return;
         }
         base.OnStartup(e);
+        NexOrderDesk.Core.LiteMode.ApplyEffects();                                                // v0.6.4 no shadows in Lite mode
         NexOrderDesk.Core.ShellTheme.Apply(NexOrderDesk.Services.UiPrefs.Instance.NightMode);   // v0.6 day / night
         ShutdownMode = ShutdownMode.OnExplicitShutdown;    // sign-in window first, the app ends when the main window closes
         NexOrderDesk.Services.CentralSync.LoadCache();     // v0.2: the company server folder is known even before signing in

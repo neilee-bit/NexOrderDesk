@@ -36,10 +36,30 @@ public partial class WhatsAppView : UserControl
             // v0.6.2: while another section is open WhatsApp keeps its connection with as little memory as possible
             try { if (_web?.CoreWebView2 != null) _web.CoreWebView2.MemoryUsageTargetLevel = shown ? CoreWebView2MemoryUsageTargetLevel.Normal : CoreWebView2MemoryUsageTargetLevel.Low; }
             catch { /* older runtime */ }
-            if (shown) await StartAsync();
+            if (shown) await OpenAsync();
         };
         PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.F5) { OnReload(this, new RoutedEventArgs()); e.Handled = true; } };
     }
+
+    /// <summary>v0.6.4 opens WhatsApp where this person wants it: inside PromoSys (Automatic) or in their browser's own window.</summary>
+    public async Task OpenAsync()
+    {
+        if (Services.WhatsAppBrowsers.Chosen is { } b)
+        {
+            if (_web != null) Shutdown();                 // only one WhatsApp: the built-in one closes
+            Host.Visibility = Visibility.Collapsed;
+            Placeholder.Visibility = Visibility.Visible;
+            ShowExternal.Visibility = Visibility.Visible;
+            PlaceholderText.Text = Services.WhatsAppBrowsers.Open(b, AppSession.User?.Id ?? "");
+            return;
+        }
+        Services.WhatsAppBrowsers.Stop();
+        ShowExternal.Visibility = Visibility.Collapsed;
+        Host.Visibility = Visibility.Visible;
+        await StartAsync();
+    }
+
+    private async void OnShowExternal(object sender, RoutedEventArgs e) => await OpenAsync();
 
     /// <summary>This person's WhatsApp profile folder on this PC.</summary>
     public static string ProfileDir(string userId)
@@ -127,6 +147,7 @@ public partial class WhatsAppView : UserControl
     /// </summary>
     public void Shutdown()
     {
+        Services.WhatsAppBrowsers.Stop();            // v0.6.4 the browser window too, when that is where it opened
         int pid = _browserPid;
         _browserPid = 0;
         Close();

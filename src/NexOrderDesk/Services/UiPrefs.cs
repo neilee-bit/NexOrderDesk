@@ -25,6 +25,10 @@ public sealed class UiPrefs
     public string Animations { get; set; } = "on";
     /// <summary>v0.6.2: the company animation style the Admin picked (simple / flow / showcase), remembered for the next start.</summary>
     public string AnimStyle { get; set; } = "simple";
+    /// <summary>v0.6.4 Lite mode (default on): simple animations, no shadows, 30 fps - for older PCs.</summary>
+    public bool LiteMode { get; set; } = true;
+    /// <summary>v0.6.4 where WhatsApp opens: "auto" (inside PromoSys), "edge", "chrome" or "brave" (its own app window).</summary>
+    public string WhatsAppBrowser { get; set; } = "auto";
     /// <summary>v0.6.1: the greeting / quote of this part of the day (morning, afternoon, evening, night).</summary>
     public string QuoteSlot { get; set; } = "";
     /// <summary>v0.6.1: people who opened WhatsApp Web here (it then connects in the background after the sign-in).</summary>

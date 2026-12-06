@@ -20,8 +20,10 @@ public partial class QuotationsView : UserControl
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Wire();
-        LetterheadStore.Changed += () => Dispatcher.BeginInvoke(new Action(() => _ = RebuildAsync()));
-        Loaded += (_, _) => _ = RebuildAsync();
+        // v0.6.4: listens only while it is on screen (a closed window is not kept in memory)
+        Action letterheads = () => Dispatcher.BeginInvoke(new Action(() => _ = RebuildAsync()));
+        Loaded += (_, _) => { LetterheadStore.Changed -= letterheads; LetterheadStore.Changed += letterheads; _ = RebuildAsync(); };
+        Unloaded += (_, _) => LetterheadStore.Changed -= letterheads;
         PreviewScroll.SizeChanged += (_, _) => ApplyZoom();
     }
 

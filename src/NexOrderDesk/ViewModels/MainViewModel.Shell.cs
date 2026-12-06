@@ -26,6 +26,7 @@ public partial class MainViewModel
     private string _conn = "offline", _search = "";
     private int _unseenNotices;
     private DispatcherTimer? _topSearchTimer, _sessionTimer;
+    private Action? _themeChanged;
     private ICommand? _toggleSideCmd, _themeCmd, _openHitCmd, _noticesCmd;
 
     /// <summary>The sync details (shown in the profile, not in the bar any more).</summary>
@@ -85,7 +86,8 @@ public partial class MainViewModel
             Calendar.Rebuild();
             OnPropertyChanged(nameof(ActiveOrders)); OnPropertyChanged(nameof(DeliveringToday)); OnPropertyChanged(nameof(DeliveringTodayCount));
         };
-        ShellTheme.Changed += () => { OnPropertyChanged(nameof(IsNight)); OnPropertyChanged(nameof(ThemeGlyph)); };
+        _themeChanged = () => { OnPropertyChanged(nameof(IsNight)); OnPropertyChanged(nameof(ThemeGlyph)); };
+        ShellTheme.Changed += _themeChanged;
     }
 
     /// <summary>The Home "Active orders" rows: the most urgent orders in production.</summary>
@@ -102,14 +104,47 @@ public partial class MainViewModel
     {
         foreach (var n in new[] { nameof(IsCustomersSection), nameof(IsReportsSection), nameof(IsTasksSection), nameof(IsCalendarSection), nameof(IsProductsSection), nameof(IsWhatsAppSection), nameof(SectionTitle) })
             OnPropertyChanged(n);
+        // v0.6.4: switching back to a section shows what it already has; its data is loaded again only when it is a little old
+        // (the sections that change often are kept up to date by the background sync anyway)
         switch (s)
         {
-            case AppSection.Reports: _ = Reports.LoadAsync(); break;
-            case AppSection.Tasks: _ = Tasks.LoadAsync(); break;
-            case AppSection.Calendar: _ = Calendar.LoadAsync(); break;
-            case AppSection.Customers: _ = CustomersPage.LoadAsync(); break;
-            case AppSection.Products: _ = Products.LoadAsync(); break;
+            case AppSection.Reports: if (Stale("reports", 90)) _ = Reports.LoadAsync(); break;
+            case AppSection.Tasks: if (Stale("tasks", 30)) _ = Tasks.LoadAsync(); break;
+            case AppSection.Calendar: if (Stale("calendar", 120)) _ = Calendar.LoadAsync(); break;
+            case AppSection.Customers: if (Stale("customers", 120)) _ = CustomersPage.LoadAsync(); break;
+            case AppSection.Products: if (Stale("products", 120)) _ = Products.LoadAsync(); break;
         }
+    }
+
+    // ------------------------------------------------------------------ v0.6.4 no repeated loading
+    private readonly Dictionary<string, DateTime> _loadedAt = new();
+
+    /// <summary>True (and remembered as "loading now") when <paramref name="key"/> was not loaded in the last <paramref name="seconds"/>.</summary>
+    internal bool Stale(string key, int seconds)
+    {
+        var now = DateTime.UtcNow;
+        if (_loadedAt.TryGetValue(key, out var at) && now - at < TimeSpan.FromSeconds(seconds)) return false;
+        _loadedAt[key] = now;
+        return true;
+    }
+
+    /// <summary>Something changed the data (e.g. a payment was added): the next visit loads it again.</summary>
+    internal void MarkStale(params string[] keys) { foreach (var k in keys) _loadedAt.Remove(k); }
+
+    // ------------------------------------------------------------------ v0.6.4 background sync pace
+    private DateTime _lastSync = DateTime.MinValue;
+    private bool _active = true, _minimised;
+
+    /// <summary>
+    /// The window tells how it is used: in front = every 10 s, behind other programs (Photoshop, Illustrator...) = every 30 s,
+    /// minimised = every 60 s. Coming back to the front syncs at once when the last sync is older than 10 s.
+    /// </summary>
+    public void SetPace(bool active, bool minimised)
+    {
+        _active = active; _minimised = minimised;
+        var every = minimised ? TimeSpan.FromSeconds(60) : active ? TimeSpan.FromSeconds(10) : TimeSpan.FromSeconds(30);
+        if (_timer.Interval != every) _timer.Interval = every;
+        if (active && !minimised && AppSession.IsOnline && DateTime.UtcNow - _lastSync > TimeSpan.FromSeconds(10)) _ = RefreshAsync(quiet: true);
     }
 
     private AppSection CheckSection(AppSection value) => value switch

@@ -32,7 +32,7 @@ public partial class MainWindow : Window
         if (!Motion.Off && !SelfTest.IsRunning)
         {
             // Showcase: logo reveal; Flow: the side bar icons come in; Simple: nothing extra (like v0.6.0)
-            if (Motion.Style == Motion.Showcase) Splash.Visibility = Visibility.Visible;
+            if (Motion.Effective == Motion.Showcase) Splash.Visibility = Visibility.Visible;
             ContentRendered += (_, _) => StartReveal();
         }
         Closed += (_, _) => { if (Motion.Skeleton == SkeletonPane) Motion.Skeleton = null; };
@@ -41,7 +41,18 @@ public partial class MainWindow : Window
         // v0.6.3: switched off by the Admin, signing out or closing = WhatsApp's browser ends; minimised = least memory
         _vm.WhatsAppDisabled += () => Dispatcher.BeginInvoke(new Action(() => WaPane.Shutdown()));
         Closed += (_, _) => WaPane.Shutdown();
-        StateChanged += (_, _) => WaPane.Minimised(WindowState == WindowState.Minimized);
+        StateChanged += (_, _) => { WaPane.Minimised(WindowState == WindowState.Minimized); _vm.SetPace(IsActive, WindowState == WindowState.Minimized); };
+        // v0.6.4: the background sync slows down while PromoSys is behind other programs or minimised
+        Activated += (_, _) => _vm.SetPace(true, WindowState == WindowState.Minimized);
+        Deactivated += (_, _) => _vm.SetPace(false, WindowState == WindowState.Minimized);
+    }
+
+    /// <summary>v0.6.4 the person picked another place for WhatsApp: close the current one (it opens in the new place next time,
+    /// or right away when WhatsApp is the open section).</summary>
+    public void ResetWhatsApp()
+    {
+        WaPane.Shutdown();
+        if (_vm.IsWhatsAppSection) _ = WaPane.OpenAsync();
     }
 
     private void WhatsAppMode(bool on)
