@@ -54,7 +54,7 @@
                       </Border>
                       <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellCardHover}"/></Trigger>
-                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brand}"/></Trigger>
+                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger>
                       </ControlTemplate.Triggers>
                     </ControlTemplate>
                   </Setter.Value>
@@ -281,7 +281,7 @@
           <DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
               <Button DockPanel.Dock="Right" Style="{StaticResource TopIconButton}" Content="&#xE711;" Width="28" Height="28" ToolTip="Close" Click="OnCloseChat"/>
-              <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="15" Background="{StaticResource Brand}" Margin="0,0,8,0">
+              <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="15" Background="{DynamicResource Brand}" Margin="0,0,8,0">
                 <TextBlock Text="&#xE99A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Foreground="#111" HorizontalAlignment="Center" VerticalAlignment="Center"/>
               </Border>
               <StackPanel VerticalAlignment="Center">
@@ -343,10 +343,10 @@
           <Button.Template>
             <ControlTemplate TargetType="Button">
               <Grid>
-                <Ellipse x:Name="Glow" Fill="{StaticResource Brand}" Opacity="0.25" RenderTransformOrigin="0.5,0.5">
+                <Ellipse x:Name="Glow" Fill="{DynamicResource Brand}" Opacity="0.25" RenderTransformOrigin="0.5,0.5">
                   <Ellipse.RenderTransform><ScaleTransform x:Name="GlowScale" ScaleX="1" ScaleY="1"/></Ellipse.RenderTransform>
                 </Ellipse>
-                <Ellipse x:Name="Disc" Fill="{StaticResource Brand}" Margin="4" Effect="{StaticResource SoftShadow}"/>
+                <Ellipse x:Name="Disc" Fill="{DynamicResource Brand}" Margin="4" Effect="{StaticResource SoftShadow}"/>
                 <TextBlock x:Name="Glyph" Text="&#xE99A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="#111"
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
               </Grid>

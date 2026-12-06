@@ -104,10 +104,9 @@ public partial class LoginWindow : Window
         Width = Math.Round(w); Height = Math.Round(h);
     }
 
-    // ---------------------------------------------------------------- the running fox and the five dots
+    // ---------------------------------------------------------------- the running fox on its line of dots
     private static BitmapImage[]? _foxFrames;
     private const int FrameMs = 55;       // v0.6.2 faster run
-    private const int DotMs = 160;
 
     private void StartFox()
     {
@@ -133,25 +132,31 @@ public partial class LoginWindow : Window
         Fox.Source = _foxFrames[0];
         Fox.BeginAnimation(System.Windows.Controls.Image.SourceProperty, run);
 
-        // the dots light up one after the other (like a loading bar), brightest at the front
-        const int steps = 6;
-        for (int i = 0; i < Dots.Children.Count; i++)
+        // v0.6.3 the dots are the ground: they slide to the left under the fox, as fast as its feet move.
+        // The track repeats every DotGap pixels, so one short slide repeated forever looks like an endless line.
+        DotRow.Children.Clear();
+        int count = (int)(DotRow.Width / DotGap) + 3;
+        for (int i = 0; i < count; i++)
         {
-            if (Dots.Children[i] is not System.Windows.Shapes.Ellipse e) continue;
-            var anim = new System.Windows.Media.Animation.ColorAnimationUsingKeyFrames
-            {
-                Duration = TimeSpan.FromMilliseconds(DotMs * steps),
-                RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
-            };
-            for (int k = 0; k < steps; k++)
-                anim.KeyFrames.Add(new System.Windows.Media.Animation.DiscreteColorKeyFrame(i > k ? DotOff : i == k ? DotOn : DotMid, TimeSpan.FromMilliseconds(DotMs * k)));
-            anim.Freeze();
-            var brush = new SolidColorBrush(DotOff);
-            e.Fill = brush;
-            brush.BeginAnimation(SolidColorBrush.ColorProperty, anim);
+            var dot = new System.Windows.Shapes.Ellipse { Width = DotSize, Height = DotSize, Fill = DotBrush };
+            System.Windows.Controls.Canvas.SetLeft(dot, i * DotGap + (DotGap - DotSize) / 2);
+            System.Windows.Controls.Canvas.SetTop(dot, (DotRow.Height - DotSize) / 2);
+            DotRow.Children.Add(dot);
         }
+        var slide = new TranslateTransform();
+        DotRow.RenderTransform = slide;
+        var ground = new System.Windows.Media.Animation.DoubleAnimation(0, -DotGap, TimeSpan.FromMilliseconds(DotGap / GroundSpeed * 1000))
+        {
+            RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
+        };
+        ground.Freeze();
+        slide.BeginAnimation(TranslateTransform.XProperty, ground);
     }
-    private static readonly Color DotOff = Color.FromRgb(0x1D, 0x4A, 0x1A), DotMid = Color.FromRgb(0x2E, 0x9E, 0x25), DotOn = Color.FromRgb(0x6C, 0xFF, 0x5A);
+    private const double DotGap = 20, DotSize = 7;
+    /// <summary>Pixels per second: one stride of the fox (9 pictures) covers about 70 px of ground.</summary>
+    private const double GroundSpeed = 70 * 1000.0 / (FrameMs * 9);
+    private static readonly Brush DotBrush = MakeDot();
+    private static Brush MakeDot() { var b = new SolidColorBrush(Color.FromRgb(0x6C, 0xFF, 0x5A)); b.Freeze(); return b; }
 
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);

@@ -202,7 +202,7 @@ public sealed class ProgressItem
         }
     }
     private readonly int _count, _pos;
-    /// <summary>Cut and Print, Print and Press, T-Shirt / Jacket ... ("" for orders from before workflows).</summary>
+    /// <summary>Cut and Print, Print and Press, GMT ... ("" for orders from before workflows).</summary>
     public string WorkflowName { get; }
     public OrderRow Row { get; }
     public string Id => Row.Id;

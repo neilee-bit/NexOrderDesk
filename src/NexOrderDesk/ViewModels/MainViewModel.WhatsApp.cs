@@ -56,5 +56,9 @@ public partial class MainViewModel
         _waEnabled = on;
         OnPropertyChanged(nameof(CanSeeWhatsApp)); OnPropertyChanged(nameof(HasWhatsAppUnread));
         if (!on && _section == AppSection.WhatsApp) Section = AppSection.Home;
+        if (!on) { WhatsAppUnread = 0; WhatsAppDisabled?.Invoke(); }     // v0.6.3: stop it completely
     }
+
+    /// <summary>v0.6.3 the Admin switched WhatsApp off: the window closes its browser and processes.</summary>
+    public event Action? WhatsAppDisabled;
 }

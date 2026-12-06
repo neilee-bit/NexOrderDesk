@@ -25,7 +25,7 @@
           </TextBlock>
           <DockPanel Margin="15,2,0,0">
             <Border DockPanel.Dock="Right" Background="{DynamicResource ShellAmberTint}" CornerRadius="3" Padding="5,0" Visibility="{Binding IsResubmitted, Converter={StaticResource BoolToVis}}">
-              <TextBlock Text="CORRECTED" FontSize="8.5" FontWeight="Bold" Foreground="{StaticResource Brand}"/>
+              <TextBlock Text="CORRECTED" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource Brand}"/>
             </Border>
             <TextBlock Text="{Binding DeliveryText}" FontSize="11" Foreground="{DynamicResource ShellMuted}"/>
           </DockPanel>

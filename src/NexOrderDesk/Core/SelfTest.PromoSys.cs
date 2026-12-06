@@ -308,7 +308,7 @@ public static partial class SelfTest
     /// <summary>v0.3: the printing methods decide the sections (Sublimation = all, DTF = design but no printing / pressing, others = none of the three).</summary>
     private static void PromoPrintKinds()
     {
-        var full = Workflow.Stages.Select(x => x.Key).ToList();
+        var full = Workflow.AllKeys.ToList();
         var fullDef = new WorkflowDef { Key = "full", Name = "Full", Stages = full };
         Check("print kind: sublimation", Workflow.KindOf(new[] { "Sublimation", "DTF" }) == Workflow.PrintKind.Sublimation, "");
         Check("print kind: DTF", Workflow.KindOf(new[] { "DTF Print" }) == Workflow.PrintKind.Dtf && Workflow.KindOf(new[] { "dtf" }) == Workflow.PrintKind.Dtf, "");
@@ -323,6 +323,14 @@ public static partial class SelfTest
         var other = Workflow.StagesFor(fullDef, new[] { "Screen Print" });
         Check("stages: other methods skip design, printing and pressing", !other.Contains("design") && !other.Contains("printing") && !other.Contains("sublimation_pressing")
               && other[0] == "order_received" && other[^1] == "final_approval", string.Join(",", other));
+        // v0.6.3 embroidery is done outside: In Embroidery right before the Sewing Line, only for embroidery orders
+        var emb = Workflow.StagesFor(fullDef, new[] { "Full Sublimation", "Embroidery" });
+        int ie = emb.IndexOf(Workflow.InEmbroidery);
+        Check("v0.6.3 stages: embroidery adds In Embroidery between Fabric & Cutting and Sewing", ie > 0 && emb[ie + 1] == Workflow.Sewing
+              && emb.IndexOf(Workflow.FabricCutting) < ie && emb.Count(x => x == Workflow.InEmbroidery) == 1, string.Join(",", emb));
+        Check("v0.6.3 stages: no embroidery, no In Embroidery", !sub.Contains(Workflow.InEmbroidery) && !full.Contains(Workflow.InEmbroidery)
+              && !Workflow.StagesFor(new WorkflowDef { Key = "dtf", Stages = new() { "order_received", "design", "final_approval" } }, new[] { "Embroidery" }).Contains(Workflow.InEmbroidery), "");
+        Check("v0.6.3 Sewing & Bundling shows as Sewing Line", Workflow.ShortNameOf(Workflow.Sewing) == "Sewing Line" && Workflow.ShortNameOf(Workflow.InEmbroidery) == "In Embroidery", "");
     }
 
     private static void PromoWorkflow()
@@ -343,7 +351,7 @@ public static partial class SelfTest
         var stages = Workflow.Stages.Select(x => new StageDef { Key = x.Key, Name = x.Name, Seq = x.Seq, Skippable = x.Skippable }).ToList();
         Workflow.LoadCatalog(stages, new[]
         {
-            new WorkflowDef { Key = "full", Name = "T-Shirt / Jacket", Stages = Workflow.Stages.Select(x => x.Key).ToList(), OrderTypes = new() { "tshirt" }, Sort = 10 },
+            new WorkflowDef { Key = "full", Name = "GMT", Stages = Workflow.AllKeys.ToList(), OrderTypes = new() { "tshirt" }, Sort = 10 },
             new WorkflowDef { Key = "cut_print", Name = "Cut and Print", OrderTypes = new() { "cutprint" }, CompleteWithStage = "sublimation_pressing", Sort = 20,
                               Stages = new() { "order_received", "design", "printing", "fabric_cutting", "sublimation_pressing", "final_approval" } },
             new WorkflowDef { Key = "print_press", Name = "Print and Press", OrderTypes = new() { "printpress" }, CompleteWithStage = "sublimation_pressing", Sort = 30,
@@ -515,6 +523,17 @@ public static partial class SelfTest
                     UiShot(root, (dark ? "night_" : "day_") + sec);
                 }
             }
+            // v0.6.3 day → night with the water ripple: the picture layer is there during the switch and gone afterwards
+            ShellTheme.Apply(false); vm.Section = AppSection.Tasks; Pump();
+            var grid = (System.Windows.Controls.Grid)main.Content;
+            int layers = grid.Children.Count;
+            ThemeRipple.Switch(true, main); Pump();
+            bool during = Motion.Off || grid.Children.Count == layers + 1;
+            UiShot(root, "ripple_mid");
+            var until = DateTime.Now.AddMilliseconds(1500);
+            while (DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(20); }
+            Check("v0.6.3 day/night water ripple: smooth switch, nothing left behind", ShellTheme.IsDark && during && grid.Children.Count == layers,
+                  $"dark={ShellTheme.IsDark} during={during} layers {layers} → {grid.Children.Count}");
             ShellTheme.Apply(true); Pump();
             Check("main window: every section opens, night and day", true, "");
             vm.Stop();

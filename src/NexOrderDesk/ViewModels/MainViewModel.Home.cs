@@ -87,7 +87,8 @@ public partial class MainViewModel
         if (!AppSession.IsOnline) return;
         try
         {
-            _recentOrders = await PromoApi.Instance.OrdersSinceAsync(DateTimeOffset.Now.AddDays(-31), 2000);
+            // v0.6.3: declined orders are not counted (Orders shortcut, calendar, overview)
+            _recentOrders = (await PromoApi.Instance.OrdersSinceAsync(DateTimeOffset.Now.AddDays(-31), 2000)).Where(r => r.Status != "declined").ToList();
             DateTime When(OrderRow r) => (r.SubmittedAt ?? r.CreatedAt).LocalDateTime;
             OrdersToday = _recentOrders.Count(r => When(r).Date == DateTime.Today);
             OrdersWeek = _recentOrders.Count(r => When(r) >= DateTime.Today.AddDays(-6));

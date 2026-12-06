@@ -9,8 +9,8 @@
     <TextBox x:Name="InputBox" Style="{StaticResource ShellTextBox}" MinHeight="34" Visibility="Collapsed"/>
 
     <!-- access code display -->
-    <Border x:Name="CodePanel" Background="{DynamicResource ShellBg}" BorderBrush="{StaticResource Brand}" BorderThickness="1.5" CornerRadius="8" Padding="12,14" Visibility="Collapsed">
-      <TextBlock x:Name="CodeText" FontFamily="Consolas" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Brand}" HorizontalAlignment="Center"/>
+    <Border x:Name="CodePanel" Background="{DynamicResource ShellBg}" BorderBrush="{DynamicResource Brand}" BorderThickness="1.5" CornerRadius="8" Padding="12,14" Visibility="Collapsed">
+      <TextBlock x:Name="CodeText" FontFamily="Consolas" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource Brand}" HorizontalAlignment="Center"/>
     </Border>
     <TextBlock x:Name="CodeNote" Visibility="Collapsed" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,8,0,0"
                Text="Give this code to the user. For safety it is shown only now - if it is lost, use 'New access code'."/>

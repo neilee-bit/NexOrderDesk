@@ -47,7 +47,8 @@ public partial class ApproveWindow : Window
         FinalText.Text = method + Workflow.KindText(kind) + ".  " +
             (!string.IsNullOrEmpty(wf.CompleteWithStage) && stages.Contains(wf.CompleteWithStage)
                 ? $"The order is completed when {Workflow.NameOf(wf.CompleteWithStage)} marks it done (that is its final approval)."
-                : "The order is completed by the final approval (anyone the Admin gave the Final Approval permission).");
+                : "The order is completed by the final approval (anyone the Admin gave the Final Approval permission).")
+            + (stages.Contains(Workflow.InEmbroidery) ? "  Embroidery is done outside: In Embroidery comes after Fabric & Cutting, then the Sewing Line." : "");
     }
 
     private void OnOk(object sender, RoutedEventArgs e) => DialogResult = true;

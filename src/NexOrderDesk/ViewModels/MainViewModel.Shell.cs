@@ -43,7 +43,7 @@ public partial class MainViewModel
     public bool IsNight
     {
         get => ShellTheme.IsDark;
-        set { ShellTheme.Apply(value); UiPrefs.Instance.NightMode = value; UiPrefs.Instance.Save(); OnPropertyChanged(); OnPropertyChanged(nameof(ThemeGlyph)); }
+        set { ThemeRipple.Switch(value, System.Windows.Application.Current?.MainWindow); UiPrefs.Instance.NightMode = value; UiPrefs.Instance.Save(); OnPropertyChanged(); OnPropertyChanged(nameof(ThemeGlyph)); }
     }
     public string ThemeGlyph => ShellTheme.IsDark ? "" : "";     // sun in the night mode, moon in the day mode
     public ICommand ToggleThemeCommand => _themeCmd ??= new RelayCommand(_ => IsNight = !IsNight);

@@ -73,22 +73,35 @@
           </Rectangle>
         </Grid>
 
-        <!-- the running fox (small loop) and the five dots -->
-        <Grid Width="200" Height="86" Margin="0,22,0,0" HorizontalAlignment="Center">
-          <Ellipse Width="170" Height="16" VerticalAlignment="Bottom" Margin="0,0,0,-2">
-            <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#8839E52C" Offset="0"/><GradientStop Color="#0039E52C" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+        <!-- v0.6.3 the fox runs on a line of dots: the dots slide to the left under its feet at the speed of its steps;
+             the dot under the fox glows, the ones beside it are fainter and the far ones fade away -->
+        <Grid Width="220" Height="100" Margin="0,22,0,0" HorizontalAlignment="Center">
+          <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="14"/></Grid.RowDefinitions>
+          <Ellipse Grid.RowSpan="2" Width="120" Height="22" VerticalAlignment="Bottom" Margin="0,0,0,-4">
+            <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#6639E52C" Offset="0"/><GradientStop Color="#0039E52C" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
           </Ellipse>
-          <Image x:Name="Fox" Width="190" VerticalAlignment="Bottom" Margin="0,0,0,4" RenderOptions.BitmapScalingMode="HighQuality">
+          <Image x:Name="Fox" Width="190" VerticalAlignment="Bottom" Margin="0,0,0,1" RenderOptions.BitmapScalingMode="HighQuality">
             <Image.Effect><DropShadowEffect Color="#39E52C" BlurRadius="18" ShadowDepth="0" Opacity="0.5"/></Image.Effect>
           </Image>
+          <Grid Grid.Row="1" x:Name="DotTrack" ClipToBounds="True" VerticalAlignment="Center" Height="14">
+            <Grid.OpacityMask>
+              <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                <GradientStop Color="#00000000" Offset="0"/>
+                <GradientStop Color="#18000000" Offset="0.2"/>
+                <GradientStop Color="#55000000" Offset="0.36"/>
+                <GradientStop Color="#FF000000" Offset="0.5"/>
+                <GradientStop Color="#55000000" Offset="0.64"/>
+                <GradientStop Color="#18000000" Offset="0.8"/>
+                <GradientStop Color="#00000000" Offset="1"/>
+              </LinearGradientBrush>
+            </Grid.OpacityMask>
+            <Canvas x:Name="DotRow" Width="220" Height="14" HorizontalAlignment="Left"/>
+          </Grid>
+          <!-- the glow of the middle dot -->
+          <Ellipse Grid.Row="1" Width="26" Height="26" Margin="0,-6" IsHitTestVisible="False">
+            <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#7739E52C" Offset="0"/><GradientStop Color="#0039E52C" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+          </Ellipse>
         </Grid>
-        <StackPanel x:Name="Dots" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
-          <Ellipse Width="11" Height="11" Margin="6,0" Fill="#1D5A18"/>
-          <Ellipse Width="11" Height="11" Margin="6,0" Fill="#1D5A18"/>
-          <Ellipse Width="11" Height="11" Margin="6,0" Fill="#1D5A18"/>
-          <Ellipse Width="11" Height="11" Margin="6,0" Fill="#1D5A18"/>
-          <Ellipse Width="11" Height="11" Margin="6,0" Fill="#1D5A18"/>
-        </StackPanel>
 
         <!-- Login -->
         <Grid Margin="40,30,40,0">

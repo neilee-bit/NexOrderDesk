@@ -6,7 +6,7 @@ public enum OrderHealth { OnTrack, DueSoon, Delayed, AwaitingFinal, Completed }
 
 /// <summary>
 /// The production workflow rules (the same rules as the database function complete_stage):
-///  * every order follows its own workflow (list of stages, chosen at approval by order type, e.g. T-Shirt / Jacket,
+///  * every order follows its own workflow (list of stages, chosen at approval by order type, e.g. GMT (garment),
 ///    Cut and Print, Print and Press - Admin can change them and add stages)
 ///  * stages are done in the workflow's order; a skippable stage (Fabric Preparation &amp; Cutting) is completed
 ///    automatically when a later stage is done
@@ -18,7 +18,7 @@ public static class Workflow
 {
     public const string ProductionManagerDept = "production_manager";
     public const string OrderReceived = "order_received", Design = "design", Printing = "printing", FabricCutting = "fabric_cutting",
-        Pressing = "sublimation_pressing", Sewing = "sewing_bundling", QcPacking = "qc_packing", FinalApproval = "final_approval";
+        Pressing = "sublimation_pressing", InEmbroidery = "in_embroidery", Sewing = "sewing_bundling", QcPacking = "qc_packing", FinalApproval = "final_approval";
 
     private static readonly StageInfo[] BuiltIn =
     {
@@ -27,9 +27,10 @@ public static class Workflow
         new(Printing, "Paper Printing", "Printing", 3, false),
         new(FabricCutting, "Fabric Preparation & Cutting", "Fabric & Cutting", 4, true),
         new(Pressing, "Sublimation Pressing", "Pressing", 5, false),
-        new(Sewing, "Sewing & Bundling", "Sewing", 6, false),
-        new(QcPacking, "QC & Packing", "QC & Packing", 7, false),
-        new(FinalApproval, "Final Approval", "Final OK", 8, false),
+        new(InEmbroidery, "In Embroidery", "In Embroidery", 6, false),      // v0.6.3 embroidery done outside (embroidery orders only)
+        new(Sewing, "Sewing & Bundling", "Sewing Line", 7, false),
+        new(QcPacking, "QC & Packing", "QC & Packing", 8, false),
+        new(FinalApproval, "Final Approval", "Final OK", 9, false),
     };
 
     /// <summary>All stages (from the server after sign-in; built-in list offline).</summary>
@@ -39,7 +40,7 @@ public static class Workflow
     public static IReadOnlyList<WorkflowDef> Workflows { get; private set; } = Array.Empty<WorkflowDef>();
 
     /// <summary>Sections the Production Manager usually does (department preset only - Admin can change everything).</summary>
-    public static IReadOnlyList<string> ProductionManagerStages { get; } = new[] { FabricCutting, Sewing, QcPacking, FinalApproval };
+    public static IReadOnlyList<string> ProductionManagerStages { get; } = new[] { FabricCutting, InEmbroidery, Sewing, QcPacking, FinalApproval };
 
     /// <summary>Loads the server's stages and workflows (called after sign-in).</summary>
     public static void LoadCatalog(IEnumerable<StageDef> stages, IEnumerable<WorkflowDef> workflows)
@@ -63,13 +64,13 @@ public static class Workflow
 
     public static WorkflowDef? FindWorkflow(string? key) => Workflows.FirstOrDefault(w => w.Key == key);
 
-    /// <summary>The workflow an order type uses automatically (T-Shirt / Jacket when none matches).</summary>
+    /// <summary>The workflow an order type uses automatically (GMT when none matches).</summary>
     public static WorkflowDef? ForOrderType(string? orderTypeId) =>
         Workflows.Where(w => w.Active).FirstOrDefault(w => orderTypeId != null && w.OrderTypes.Contains(orderTypeId))
         ?? Workflows.FirstOrDefault(w => w.Key == "full") ?? Workflows.FirstOrDefault();
 
     /// <summary>All stage keys in the default order (orders approved before workflows existed).</summary>
-    public static IReadOnlyList<string> AllKeys => Stages.Select(s => s.Key).ToList();
+    public static IReadOnlyList<string> AllKeys => Stages.Select(s => s.Key).Where(k => k != InEmbroidery).ToList();   // In Embroidery: embroidery orders only
 
     /// <summary>Stages done for an order in production: everything before its current stage in its own workflow.</summary>
     public static HashSet<string> DoneFromCurrent(string? currentStage, string productionStatus, IReadOnlyList<string>? stages = null)
@@ -223,6 +224,7 @@ public static class Workflow
             _ => Array.Empty<string>()
         };
         stages = stages.Where(s => !drop.Contains(s)).ToList();
+        stages = WithEmbroidery(stages, printMethods);
         if (!stages.Contains(OrderReceived)) stages.Insert(0, OrderReceived);
         if (stages[0] != OrderReceived) { stages.Remove(OrderReceived); stages.Insert(0, OrderReceived); }
         if (!stages.Contains(FinalApproval)) stages.Add(FinalApproval);
@@ -230,6 +232,18 @@ public static class Workflow
         return stages;
     }
 
+    /// <summary>v0.6.3: embroidery is done outside - an order with an embroidery method gets "In Embroidery" right before
+    /// Sewing &amp; Bundling (after Fabric &amp; Cutting). Same rule as the database (_with_embroidery).</summary>
+    public static List<string> WithEmbroidery(IEnumerable<string> stages, IEnumerable<string>? printMethods)
+    {
+        var list = stages.ToList();
+        bool emb = printMethods?.Any(m => m.Contains("embroid", StringComparison.OrdinalIgnoreCase)) == true;
+        int sew = list.IndexOf(Sewing);
+        if (emb && sew >= 0 && !list.Contains(InEmbroidery)) list.Insert(sew, InEmbroidery);
+        return list;
+    }
+
+    /// <summary>What the printing method means for the production sections.</summary>
     public static string KindText(PrintKind k) => k switch
     {
         PrintKind.Sublimation => "Sublimation: all sections",

@@ -345,7 +345,7 @@ public sealed partial class AdminViewModel
     private async Task DeleteWorkflowAsync()
     {
         if (_wf == null || _wf.Key.Length == 0) return;
-        if (MessageBox.Show(ActiveWindow(), $"Delete the workflow \"{_wf.Name}\"?\n\nOrders already in production keep their stages. Its order types use the T-Shirt / Jacket workflow from now on.",
+        if (MessageBox.Show(ActiveWindow(), $"Delete the workflow \"{_wf.Name}\"?\n\nOrders already in production keep their stages. Its order types use the GMT workflow from now on.",
                 "Delete workflow", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         IsBusy = true;
         try

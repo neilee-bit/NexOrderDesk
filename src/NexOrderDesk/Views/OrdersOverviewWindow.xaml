@@ -28,7 +28,6 @@
         <RadioButton Style="{StaticResource FilterChip}" GroupName="OvF" Content="In production" Checked="OnFilter" Tag="production"/>
         <RadioButton Style="{StaticResource FilterChip}" GroupName="OvF" Content="Waiting" Checked="OnFilter" Tag="waiting"/>
         <RadioButton Style="{StaticResource FilterChip}" GroupName="OvF" Content="Completed" Checked="OnFilter" Tag="completed"/>
-        <RadioButton Style="{StaticResource FilterChip}" GroupName="OvF" Content="Declined" Checked="OnFilter" Tag="declined"/>
         <TextBlock Text="{Binding CountText}" FontSize="11" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
       </StackPanel>
     </DockPanel>
@@ -44,7 +43,7 @@
                 <Border x:Name="Bd" Background="{DynamicResource ShellCard}" CornerRadius="9" Padding="14,8" BorderThickness="1" BorderBrush="Transparent"><ContentPresenter/></Border>
                 <ControlTemplate.Triggers>
                   <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellCardHover}"/></Trigger>
-                  <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brand}"/></Trigger>
+                  <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger>
                 </ControlTemplate.Triggers>
               </ControlTemplate>
             </Setter.Value>

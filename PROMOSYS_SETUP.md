@@ -207,3 +207,10 @@ the sections that will be used (no printing method ticked = the workflow is kept
 - **Animation style for everyone**: Admin → Company server & backups → Animations (Simple, Flow or Showcase). Each PC picks it up
   within a minute; people can switch animations off for themselves in My profile.
 - **WhatsApp** fills the panel; log out of WhatsApp from its own menu (⋮ → Log out). F5 reloads it.
+
+## 13. New in v0.6.3
+
+- Database upgrade `cloud/supabase/migrations/0009_v063.sql` (already applied to "PromoSys Demo"): the section
+  **In Embroidery** (between Fabric & Cutting and Sewing & Bundling, only for orders with an embroidery printing method),
+  the workflow "T-Shirt / Jacket" renamed **GMT**. People who could mark Fabric & Cutting or Sewing done can also mark
+  In Embroidery done; change it per person in Admin → Users.

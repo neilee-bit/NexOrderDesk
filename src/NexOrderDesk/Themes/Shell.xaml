@@ -59,7 +59,7 @@
             <Border x:Name="Bd" CornerRadius="6" Padding="12,6" Margin="0,0,0,4">
               <ContentPresenter VerticalAlignment="Center"/>
             </Border>
-            <Border x:Name="Bar" Height="2.5" VerticalAlignment="Bottom" Margin="10,0" CornerRadius="1.5" Background="{StaticResource Brand}" Visibility="Hidden"/>
+            <Border x:Name="Bar" Height="2.5" VerticalAlignment="Bottom" Margin="10,0" CornerRadius="1.5" Background="{DynamicResource Brand}" Visibility="Hidden"/>
           </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellCardHover}"/></Trigger>
@@ -88,7 +88,7 @@
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellRaised}"/></Trigger>
             <Trigger Property="IsChecked" Value="True">
-              <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brand}"/>
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brand}"/>
               <Setter Property="Foreground" Value="{StaticResource OnBrand}"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
@@ -119,7 +119,7 @@
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellRaised}"/></Trigger>
             <Trigger Property="IsChecked" Value="True">
-              <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brand}"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/>
               <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
             </Trigger>
           </ControlTemplate.Triggers>
@@ -157,7 +157,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Bd" Background="{StaticResource Brand}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+          <Border x:Name="Bd" Background="{DynamicResource Brand}" CornerRadius="6" Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
@@ -242,7 +242,7 @@
             <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brand}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -265,7 +265,7 @@
             <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Stretch"/>
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brand}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger>
             <Trigger Property="IsReadOnly" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellInput}"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
           </ControlTemplate.Triggers>
@@ -330,7 +330,7 @@
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellCardHover}"/></Trigger>
             <Trigger Property="IsSelected" Value="True">
               <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellCardHover}"/>
-              <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brand}"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -382,7 +382,7 @@
         <ControlTemplate TargetType="RadioButton">
           <Border x:Name="Bd" Background="Transparent" CornerRadius="9" Padding="12,0">
             <Grid>
-              <Border x:Name="Mark" Width="3" Height="18" CornerRadius="1.5" Background="{StaticResource Brand}" HorizontalAlignment="Left" Margin="-12,0,0,0" Visibility="Hidden"/>
+              <Border x:Name="Mark" Width="3" Height="18" CornerRadius="1.5" Background="{DynamicResource Brand}" HorizontalAlignment="Left" Margin="-12,0,0,0" Visibility="Hidden"/>
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="17" Width="22" VerticalAlignment="Center" TextAlignment="Center"/>
                 <ContentPresenter x:Name="Label" Margin="13,0,0,0" VerticalAlignment="Center"/>

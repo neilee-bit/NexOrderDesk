@@ -17,6 +17,7 @@ public partial class WhatsAppView : UserControl
     private Microsoft.Web.WebView2.Wpf.WebView2? _web;
     private string? _forUser;
     private bool _starting;
+    private int _browserPid;
 
     public WhatsAppView()
     {
@@ -52,10 +53,13 @@ public partial class WhatsAppView : UserControl
             Placeholder.Visibility = Visibility.Visible;
             var dir = ProfileDir(uid);
             Directory.CreateDirectory(dir);
-            // v0.6.2 lighter browser: no extensions, sync, background downloads or extra renderer processes
+            // v0.6.3 a light, single browser for WhatsApp: one page process (no spare or extra site processes), no back/forward
+            // page cache, no extensions, sync, translation, shopping or background updates, a small disk cache
             var options = new CoreWebView2EnvironmentOptions(
                 "--disable-background-networking --disable-component-update --disable-sync --disable-extensions --no-first-run " +
-                "--renderer-process-limit=2 --disable-features=msSmartScreenProtection,AutofillServerCommunication,msEdgeShopping,msWebOOUI,msPdfOOUI,Translate");
+                "--disable-default-apps --disable-site-isolation-trials --renderer-process-limit=1 --disk-cache-size=67108864 " +
+                "--disable-features=msSmartScreenProtection,AutofillServerCommunication,msEdgeShopping,msWebOOUI,msPdfOOUI,Translate," +
+                "SpareRendererForSitePerProcess,BackForwardCache,MediaRouter,OptimizationHints,InterestFeedContentSuggestions");
             var env = await CoreWebView2Environment.CreateAsync(null, dir, options);
             var web = new Microsoft.Web.WebView2.Wpf.WebView2();
             Host.Child = web;
@@ -74,6 +78,15 @@ public partial class WhatsAppView : UserControl
                 catch { /* no browser */ }
             };
             core.DocumentTitleChanged += (_, _) => { if (DataContext is MainViewModel vm) vm.WhatsAppUnread = MainViewModel.UnreadFromTitle(core.DocumentTitle); };
+            // the page process ended (out of memory, update...): load it once more instead of a dead panel
+            core.ProcessFailed += (_, e) =>
+            {
+                if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) { Dispatcher.BeginInvoke(new Action(() => { Close(); if (IsVisible) _ = StartAsync(); })); return; }
+                if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+                    Dispatcher.BeginInvoke(new Action(() => { try { _web?.CoreWebView2?.Reload(); } catch { } }));
+            };
+            _browserPid = (int)core.BrowserProcessId;
+            if (!IsVisible) core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
             core.NavigationCompleted += (_, e) =>
             {
                 Placeholder.Visibility = e.IsSuccess ? Visibility.Collapsed : Visibility.Visible;
@@ -101,6 +114,39 @@ public partial class WhatsAppView : UserControl
         Host.Child = null;
         try { _web.Dispose(); } catch { /* already gone */ }
         _web = null; _forUser = null;
+    }
+
+    /// <summary>
+    /// v0.6.3 the Admin switched WhatsApp off, or PromoSys signs out / closes: the browser is closed and its processes end,
+    /// so nothing of WhatsApp keeps running or holds memory. (Normally they end by themselves within a moment; if one is still
+    /// there after a few seconds it is ended.) It opens again only when someone opens WhatsApp.
+    /// </summary>
+    public void Shutdown()
+    {
+        int pid = _browserPid;
+        _browserPid = 0;
+        Close();
+        Placeholder.Visibility = Visibility.Visible;
+        PlaceholderText.Text = "Opening WhatsApp Web…";
+        if (DataContext is MainViewModel vm) vm.WhatsAppUnread = 0;
+        if (pid <= 0) return;
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(4000);
+            try
+            {
+                using var p = Process.GetProcessById(pid);
+                if (!p.HasExited && p.ProcessName.Contains("msedgewebview2", StringComparison.OrdinalIgnoreCase)) p.Kill(entireProcessTree: true);
+            }
+            catch { /* already ended */ }
+        });
+    }
+
+    /// <summary>The PromoSys window is minimised: WhatsApp keeps its connection with as little memory as possible.</summary>
+    public void Minimised(bool minimised)
+    {
+        try { if (_web?.CoreWebView2 != null) _web.CoreWebView2.MemoryUsageTargetLevel = minimised || !IsVisible ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal; }
+        catch { /* older runtime */ }
     }
 
     private async void OnReload(object sender, RoutedEventArgs e)

@@ -50,7 +50,7 @@
                          Visibility="{Binding CanSeeSheets, Converter={StaticResource BoolToVis}}" ToolTip="Order sheets">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Orders"/>
-                <Border Background="{StaticResource Brand}" CornerRadius="8" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                <Border Background="{DynamicResource Brand}" CornerRadius="8" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center"
                         Visibility="{Binding HasIncoming, Converter={StaticResource BoolToVis}}">
                   <TextBlock Text="{Binding IncomingCount}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource OnBrand}"/>
                 </Border>
@@ -135,7 +135,7 @@
               <Button x:Name="UpdatePill" Visibility="Collapsed" Click="OnUpdatePill" Cursor="Hand" Margin="0,0,10,0" ToolTip="See what's new and install the update">
                 <Button.Template>
                   <ControlTemplate TargetType="Button">
-                    <Border Background="{StaticResource Brand}" CornerRadius="12" Padding="11,4">
+                    <Border Background="{DynamicResource Brand}" CornerRadius="12" Padding="11,4">
                       <ContentPresenter TextElement.FontSize="11" TextElement.FontWeight="Bold" TextElement.Foreground="{StaticResource OnBrand}"/>
                     </Border>
                   </ControlTemplate>
@@ -189,7 +189,7 @@
                       <Grid Width="40" Height="40">
                         <Ellipse Stroke="{Binding RingBrush}" StrokeThickness="2"/>
                         <Grid Margin="4">
-                          <Ellipse Fill="{StaticResource BrandSoft}"/>
+                          <Ellipse Fill="{DynamicResource BrandSoft}"/>
                           <TextBlock Text="{Binding UserInitials}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrandText}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                      Visibility="{Binding NoAvatar, Converter={StaticResource BoolToVis}}"/>
                           <Ellipse Visibility="{Binding HasAvatar, Converter={StaticResource BoolToVis}}">

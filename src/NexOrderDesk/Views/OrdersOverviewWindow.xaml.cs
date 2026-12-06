@@ -71,7 +71,8 @@ public partial class OrdersOverviewWindow : Window
 
         public void Load(IEnumerable<OrderRow> rows, bool canCopy)
         {
-            _all = rows.Where(r => r.Status != "draft").OrderByDescending(r => r.CreatedAt).Select(r => new OverviewItem(r, canCopy)).ToList();
+            // v0.6.3: declined orders are not part of the orders
+            _all = rows.Where(r => r.Status is not ("draft" or "declined")).OrderByDescending(r => r.CreatedAt).Select(r => new OverviewItem(r, canCopy)).ToList();
             Fill();
             foreach (var n in new[] { nameof(Today), nameof(Week), nameof(InProduction), nameof(Waiting), nameof(Overdue) }) OnPropertyChanged(n);
         }

@@ -85,7 +85,7 @@
       </Button>
       <Button Style="{StaticResource Kpi}" Command="{Binding FilterCommand}" CommandParameter="awaiting" Click="OnShowAll">
         <StackPanel>
-          <StackPanel Orientation="Horizontal"><Ellipse Width="8" Height="8" Fill="{StaticResource Brand}" VerticalAlignment="Center" Margin="0,2,8,0"/>
+          <StackPanel Orientation="Horizontal"><Ellipse Width="8" Height="8" Fill="{DynamicResource Brand}" VerticalAlignment="Center" Margin="0,2,8,0"/>
             <TextBlock Text="{Binding AwaitingCount}" Style="{StaticResource KpiNumber}"/></StackPanel>
           <TextBlock Text="Waiting for final OK" Style="{StaticResource KpiLabel}"/>
         </StackPanel>
@@ -114,7 +114,7 @@
         <RadioButton Style="{StaticResource FilterChip}" GroupName="ProgressFilter" Content="Final OK" IsChecked="{Binding FilterAwaiting, Mode=TwoWay}"/>
         <RadioButton Style="{StaticResource FilterChip}" GroupName="ProgressFilter" IsChecked="{Binding FilterMine, Mode=TwoWay}"
                      Visibility="{Binding ShowMineFilter, Converter={StaticResource BoolToVis}}" ToolTip="Orders waiting for one of your sections">
-          <TextBlock><Run Text="My sections "/><Run Text="{Binding MineCount, Mode=OneWay}" FontWeight="Bold" Foreground="{StaticResource Brand}"/></TextBlock>
+          <TextBlock><Run Text="My sections "/><Run Text="{Binding MineCount, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource Brand}"/></TextBlock>
         </RadioButton>
       </StackPanel>
     </DockPanel>
@@ -219,7 +219,7 @@
                     <Button Style="{StaticResource BrandButton}" Padding="8,4" Content="View" FontSize="10.5"
                             Command="{Binding DataContext.ViewCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ProgressView}}}" CommandParameter="{Binding}"/>
                   </StackPanel>
-                  <TextBlock Text="{Binding OrderNumberText}" FontSize="14" FontWeight="ExtraBold" Foreground="{StaticResource Brand}" Width="90" VerticalAlignment="Center"/>
+                  <TextBlock Text="{Binding OrderNumberText}" FontSize="14" FontWeight="ExtraBold" Foreground="{DynamicResource Brand}" Width="90" VerticalAlignment="Center"/>
                   <StackPanel VerticalAlignment="Center">
                     <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis">
                       <Run Text="{Binding Row.OrderName, Mode=OneWay}"/><Run Text="   "/><Run Text="{Binding SourceText, Mode=OneWay}" FontSize="9" Foreground="{DynamicResource ShellMuted}"/>

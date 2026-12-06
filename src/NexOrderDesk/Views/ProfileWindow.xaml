@@ -4,8 +4,8 @@
   <StackPanel Margin="22,20,22,18">
     <StackPanel Orientation="Horizontal">
       <Grid Width="84" Height="84">
-        <Ellipse Fill="{StaticResource BrandSoft}"/>
-        <TextBlock x:Name="Initials" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Brand}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <Ellipse Fill="{DynamicResource BrandSoft}"/>
+        <TextBlock x:Name="Initials" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource Brand}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         <Ellipse x:Name="Picture" Visibility="Collapsed"/>
       </Grid>
       <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">

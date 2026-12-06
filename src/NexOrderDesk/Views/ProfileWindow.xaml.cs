@@ -108,7 +108,7 @@ public partial class ProfileWindow : Window
 
     private void OnNight(object sender, RoutedEventArgs e)
     {
-        Core.ShellTheme.Apply(NightBox.IsChecked == true);
+        Core.ThemeRipple.Switch(NightBox.IsChecked == true, Application.Current?.MainWindow);   // v0.6.3 the water ripple
         UiPrefs.Instance.NightMode = Core.ShellTheme.IsDark; UiPrefs.Instance.Save();
     }
 

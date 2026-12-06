@@ -12,7 +12,7 @@
         </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel x:Name="Details">
-            <TextBlock x:Name="NumberText" FontSize="26" FontWeight="ExtraBold" Foreground="{StaticResource Brand}"/>
+            <TextBlock x:Name="NumberText" FontSize="26" FontWeight="ExtraBold" Foreground="{DynamicResource Brand}"/>
             <TextBlock x:Name="NameText" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap" Margin="0,2,0,12"/>
             <ItemsControl x:Name="Facts">
               <ItemsControl.ItemTemplate>

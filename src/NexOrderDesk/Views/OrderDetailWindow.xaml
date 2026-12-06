@@ -25,7 +25,7 @@
       <StackPanel>
         <TextBlock FontSize="12" Foreground="{DynamicResource ShellMuted}" Text="ORDER"/>
         <StackPanel Orientation="Horizontal">
-          <TextBlock Text="{Binding OrderNumber, StringFormat='#{0}'}" FontSize="28" FontWeight="ExtraBold" Foreground="{StaticResource Brand}"/>
+          <TextBlock Text="{Binding OrderNumber, StringFormat='#{0}'}" FontSize="28" FontWeight="ExtraBold" Foreground="{DynamicResource Brand}"/>
           <TextBlock Text="{Binding OrderName}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Bottom" Margin="14,0,0,5"
                      TextTrimming="CharacterEllipsis" MaxWidth="460"/>
         </StackPanel>
@@ -46,7 +46,7 @@
         </UniformGrid>
         <Grid Height="6" Margin="0,0,0,10">
           <Border Background="{DynamicResource SegPending}" CornerRadius="3"/>
-          <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" Maximum="100" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brand}"/>
+          <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" Maximum="100" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Brand}"/>
         </Grid>
       </StackPanel>
     </Border>
@@ -68,7 +68,7 @@
                       <Setter Property="BorderBrush" Value="{DynamicResource ShellLine}"/>
                       <Style.Triggers>
                         <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                          <Setter Property="BorderBrush" Value="{StaticResource Brand}"/>
+                          <Setter Property="BorderBrush" Value="{DynamicResource Brand}"/>
                           <Setter Property="Background" Value="#2A2614"/>
                         </DataTrigger>
                       </Style.Triggers>
@@ -86,7 +86,7 @@
                             <DataTrigger Binding="{Binding IsDone}" Value="True">
                               <Setter Property="Background" Value="{StaticResource BrandDone}"/><Setter Property="BorderBrush" Value="{StaticResource BrandDone}"/>
                             </DataTrigger>
-                            <DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Brand}"/></DataTrigger>
+                            <DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Brand}"/></DataTrigger>
                           </Style.Triggers>
                         </Style>
                       </Border.Style>

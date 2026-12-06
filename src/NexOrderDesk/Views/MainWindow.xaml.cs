@@ -38,6 +38,10 @@ public partial class MainWindow : Window
         Closed += (_, _) => { if (Motion.Skeleton == SkeletonPane) Motion.Skeleton = null; };
         // v0.6.2: WhatsApp gets the whole panel (no top bar); it starts the first time it is opened, then stays connected
         _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.IsWhatsAppSection)) WhatsAppMode(_vm.IsWhatsAppSection); };
+        // v0.6.3: switched off by the Admin, signing out or closing = WhatsApp's browser ends; minimised = least memory
+        _vm.WhatsAppDisabled += () => Dispatcher.BeginInvoke(new Action(() => WaPane.Shutdown()));
+        Closed += (_, _) => WaPane.Shutdown();
+        StateChanged += (_, _) => WaPane.Minimised(WindowState == WindowState.Minimized);
     }
 
     private void WhatsAppMode(bool on)
