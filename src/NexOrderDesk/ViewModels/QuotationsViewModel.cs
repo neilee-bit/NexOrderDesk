@@ -386,6 +386,7 @@ public sealed class QuotationsViewModel : ObservableObject
 
     /// <summary>v0.6.1: the Quotations section always starts with a new, empty quotation (unsaved changes are asked about).</summary>
     private DateTime _enteredAt = DateTime.MinValue;
+    private bool _fresh;
 
     public async Task EnterAsync()
     {
@@ -393,7 +394,8 @@ public sealed class QuotationsViewModel : ObservableObject
         // v0.6.4: the list, letterheads and AI models are loaded again only when the last load is older than a minute
         if (DateTime.UtcNow - _enteredAt > TimeSpan.FromSeconds(60)) { _enteredAt = DateTime.UtcNow; await LoadAsync(); }
         if (seq != _openSeq) return;                         // a quotation was opened meanwhile (search)
-        if (_id == null && !_dirty && _quoteNo.Length > 0) return;   // already a fresh one
+        // already a fresh one (v0.6.4: also without a number, e.g. offline - it is not built again on every visit)
+        if (_id == null && !_dirty && (_quoteNo.Length > 0 || _fresh)) return;
         await NewAsync();
     }
 
@@ -405,7 +407,7 @@ public sealed class QuotationsViewModel : ObservableObject
         try { if (AppSession.IsOnline) { _loading = true; QuoteNo = await PromoApi.Instance.NextQuoteNoAsync(); } }
         catch (CloudException) { }
         finally { _loading = false; }
-        _dirty = false;
+        _dirty = false; _fresh = true;
         Status = "New quotation: fill it in, or ask the assistant to build it.";
     }
 
