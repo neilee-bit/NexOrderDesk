@@ -19,7 +19,7 @@ public partial class WhatsAppView : UserControl
     /// page cache, no extensions, sync, translation, shopping or background updates, a small disk cache.</summary>
     public const string LightArguments =
         "--disable-background-networking --disable-component-update --disable-sync --disable-extensions --no-first-run " +
-        "--disable-default-apps --disable-site-isolation-trials --renderer-process-limit=1 --disk-cache-size=67108864 " +
+        "--disable-default-apps --renderer-process-limit=1 --disk-cache-size=67108864 " +
         "--disable-features=msSmartScreenProtection,AutofillServerCommunication,msEdgeShopping,msWebOOUI,msPdfOOUI,Translate," +
         "SpareRendererForSitePerProcess,BackForwardCache,MediaRouter,OptimizationHints,InterestFeedContentSuggestions";
     private Microsoft.Web.WebView2.Wpf.WebView2? _web;

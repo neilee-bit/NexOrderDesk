@@ -385,10 +385,13 @@ public sealed class QuotationsViewModel : ObservableObject
     private int _openSeq;
 
     /// <summary>v0.6.1: the Quotations section always starts with a new, empty quotation (unsaved changes are asked about).</summary>
+    private DateTime _enteredAt = DateTime.MinValue;
+
     public async Task EnterAsync()
     {
         var seq = _openSeq;
-        await LoadAsync();
+        // v0.6.4: the list, letterheads and AI models are loaded again only when the last load is older than a minute
+        if (DateTime.UtcNow - _enteredAt > TimeSpan.FromSeconds(60)) { _enteredAt = DateTime.UtcNow; await LoadAsync(); }
         if (seq != _openSeq) return;                         // a quotation was opened meanwhile (search)
         if (_id == null && !_dirty && _quoteNo.Length > 0) return;   // already a fresh one
         await NewAsync();

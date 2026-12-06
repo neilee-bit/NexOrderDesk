@@ -26,14 +26,24 @@ public partial class NotesPanel : UserControl
     {
         _queued = false;
         if (Box.ActualHeight <= 0 || Box.ActualWidth <= 0) return;
-        double fs = MaxFont;
-        Box.FontSize = fs;
+        // v0.6.4: start from the size it has now (typing used to reset to 13 and shrink again step by step - up to 11 layouts
+        // for every key); usually the text still fits and nothing needs to be measured again
+        double fs = Box.FontSize;
         Box.UpdateLayout();
-        while (Box.ExtentHeight > Box.ViewportHeight + 0.5 && fs > MinFont)
+        bool Over() => Box.ExtentHeight > Box.ViewportHeight + 0.5;
+        if (Over())
         {
-            fs -= 0.5;
-            Box.FontSize = fs;
-            Box.UpdateLayout();
+            while (Over() && fs > MinFont) { fs -= 0.5; Box.FontSize = fs; Box.UpdateLayout(); }
+        }
+        else
+        {
+            // text was removed: grow back while it still fits
+            while (fs < MaxFont)
+            {
+                Box.FontSize = fs + 0.5; Box.UpdateLayout();
+                if (Over()) { Box.FontSize = fs; Box.UpdateLayout(); break; }
+                fs += 0.5;
+            }
         }
         if (!Box.IsKeyboardFocused) Box.ScrollToHome();
     }

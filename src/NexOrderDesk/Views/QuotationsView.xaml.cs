@@ -78,7 +78,7 @@ public partial class QuotationsView : UserControl
             var bmp = QuoteRenderer.Render(p, 170);
             Pages.Children.Add(new Border
             {
-                Background = Brushes.White, Margin = new Thickness(0, 0, 0, 12), Effect = (System.Windows.Media.Effects.Effect)FindResource("SoftShadow"),
+                Background = Brushes.White, Margin = new Thickness(0, 0, 0, 12), Effect = TryFindResource("SoftShadow") as System.Windows.Media.Effects.Effect,
                 Child = new Image { Source = bmp, Stretch = Stretch.Uniform },
             });
         }

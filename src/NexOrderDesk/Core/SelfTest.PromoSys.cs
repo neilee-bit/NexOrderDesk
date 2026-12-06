@@ -698,13 +698,23 @@ public static partial class SelfTest
             web.CoreWebView2.Navigate(Views.WhatsAppView.Address);
             var until = DateTime.Now.AddSeconds(15);
             while (DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(30); }
-            long ws = 0, pv = 0; int n = 0;
-            foreach (var p in System.Diagnostics.Process.GetProcessesByName("msedgewebview2"))
+            string Measure()
             {
-                if (before.Contains(p.Id)) continue;
-                try { ws += p.WorkingSet64; pv += p.PrivateMemorySize64; n++; } catch { }
+                long ws = 0, pv = 0; int n = 0;
+                foreach (var p in System.Diagnostics.Process.GetProcessesByName("msedgewebview2"))
+                {
+                    if (before.Contains(p.Id)) continue;
+                    try { ws += p.WorkingSet64; pv += p.PrivateMemorySize64; n++; } catch { }
+                }
+                return $"{n} processes, {ws / 1048576.0:0} MB working set, {pv / 1048576.0:0} MB private";
             }
-            return $"{n} processes, {ws / 1048576.0:0} MB working set, {pv / 1048576.0:0} MB private";
+            var open = Measure();
+            // like PromoSys does while another section is open: hidden, memory target "low"
+            web.Visibility = Visibility.Collapsed;
+            web.CoreWebView2.MemoryUsageTargetLevel = Microsoft.Web.WebView2.Core.CoreWebView2MemoryUsageTargetLevel.Low;
+            var later = DateTime.Now.AddSeconds(10);
+            while (DateTime.Now < later) { Pump(); System.Threading.Thread.Sleep(30); }
+            return open + "; while another section is open: " + Measure();
         }
         catch (Exception ex) { return "failed: " + ex.GetType().Name + ": " + ex.Message; }
         finally
