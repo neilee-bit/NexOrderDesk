@@ -130,7 +130,7 @@ public sealed class OrderRow
     [JsonIgnore] public bool WaitsForFinance => Status == "submitted" && FinanceStatus == "pending";
     /// <summary>The full sheet was moved to the company server archive (old completed order).</summary>
     [JsonIgnore] public bool SheetArchived => Sheet is { ValueKind: System.Text.Json.JsonValueKind.Object } sh && sh.TryGetProperty("archived", out _);
-    [JsonIgnore] public IReadOnlyList<string> Stages => WorkflowStages is { Count: > 0 } w ? w : Workflow.Stages.Select(s => s.Key).ToList();
+    [JsonIgnore] public IReadOnlyList<string> Stages => WorkflowStages is { Count: > 0 } w ? w : Workflow.AllKeys;      // v0.6.3: In Embroidery only when the order has it
 }
 
 public sealed class OrderFinance
