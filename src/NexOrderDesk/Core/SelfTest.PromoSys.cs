@@ -567,6 +567,12 @@ public static partial class SelfTest
         }
         var proc = System.Diagnostics.Process.GetCurrentProcess();
         Views.MainWindow? main = null;
+        // an Admin (offline: nothing is loaded from the internet) so every section can be opened and measured
+        AppSession.SignedIn(new Profile
+        {
+            Id = "perf-admin", DisplayName = "Perf Admin", Department = "admin", IsAdmin = true, CanViewSheets = true, CanFinanceCheck = true,
+            StagePermissions = Workflow.AllKeys.ToList(), Active = true,
+        });
         try
         {
             ShellTheme.Apply(true);
@@ -609,6 +615,18 @@ public static partial class SelfTest
             Perf($"20 rounds through {sections.Count} sections: {loop} ms ({(sections.Count > 0 ? loop / (20.0 * sections.Count) : 0):0.0} ms per switch); " +
                  $"memory change {Mb(proc.WorkingSet64 - wsA):+0.0;-0.0} MB working set, {Mb(proc.PrivateMemorySize64 - pvA):+0.0;-0.0} MB private; now {Mb(proc.WorkingSet64)} MB");
 
+            // typing on the order sheet: 60 changes of the notes and the order name, each drawn on screen
+            if (sections.Contains(AppSection.Sheets) && vm.SelectedTab is { } sheet)
+            {
+                vm.Section = AppSection.Sheets; Settle(600);
+                var c0 = proc.TotalProcessorTime; sw.Restart();
+                for (int k = 0; k < 60; k++) { sheet.Notes = "Perf note " + new string('x', k); sheet.OrderName = "Perf " + k; Pump(); }
+                Settle(300);
+                Perf($"order sheet typing, 60 changes: {sw.ElapsedMilliseconds} ms, {(proc.TotalProcessorTime - c0).TotalMilliseconds:0} ms processor time " +
+                     $"(graphics tier {System.Windows.Media.RenderCapability.Tier >> 16})");
+                sheet.Notes = ""; sheet.OrderName = "";
+            }
+
             // idle: processor time while nothing happens (5 s)
             vm.Section = AppSection.Home; Settle(800);
             var cpu0 = proc.TotalProcessorTime; var t0 = DateTime.UtcNow;
@@ -631,6 +649,14 @@ public static partial class SelfTest
             sw.Restart(); pr.SearchText = "Customer 3"; Pump(); long search = sw.ElapsedMilliseconds;
             sw.Restart(); pr.Update(rows); long same = sw.ElapsedMilliseconds;
             Perf($"active orders, 600 orders: build {build} ms, search {search} ms, refresh without changes {same} ms ({pr.Items.Count} shown after search)");
+            // pictures of every section, day and night (as the Admin sees them)
+            var root2 = (FrameworkElement)main.Content;
+            foreach (var dark in new[] { false, true })
+            {
+                ShellTheme.Apply(dark); Pump();
+                foreach (var sec in sections) { vm.Section = sec; Pump(); UiShot(root2, (dark ? "admin_night_" : "admin_day_") + sec); }
+            }
+            ShellTheme.Apply(true); Pump();
             vm.Stop();
 
             // WhatsApp Web page (the QR code page) in the built-in browser: standard settings vs the light PromoSys settings
@@ -645,6 +671,7 @@ public static partial class SelfTest
                 typeof(Views.MainWindow).GetField("_signingOut", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.SetValue(main, true);
                 main.Close();
             }
+            try { AppSession.SignOut(); } catch { /* offline */ }
         }
     }
 
