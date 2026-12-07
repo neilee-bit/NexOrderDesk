@@ -240,3 +240,14 @@ the sections that will be used (no printing method ticked = the workflow is kept
   `customer_invoices`, and the first Admin / Owner / Finance PC each day writes `backups\customers.json` (all customers with
   their invoices). The server's nightly backup copies both to the second disk.
 
+## 16. New in v0.6.6 - billing-system reports in Customers
+
+- Database: run `cloud/supabase/migrations/0012_billing_import.sql` (after 0011). It adds `import_billing_report` (Admin / Owners /
+  Finance; updates customers and `customer_invoices` from a report PDF read in the app, in one transaction) and the log
+  `billing_imports`.
+- Customers → Customer History / Total Outstanding show `customer_invoices` like the billing system's printed reports; Update from
+  PDF reads a *Customer History Report* or *Total Outstanding Report* PDF (pdfium text with positions, columns found from the
+  headings). The History report brings phones, deductions / additions and final amounts; the Outstanding report brings product line,
+  invoice date and due date - each keeps what only the other has.
+- The company server copy `backups\customers.json` is written daily and right after each update from PDF.
+

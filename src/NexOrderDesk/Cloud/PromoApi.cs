@@ -152,9 +152,38 @@ public sealed class PromoApi
         var r = new Dictionary<string, JsonElement>();
         // customers (and, for the Admin / Owners / Finance, their billing-system invoices) are kept on the company server too
         foreach (var t in new[] { "orders", "order_finance", "stage_events", "order_events", "documents", "profiles", "departments", "stages", "workflows", "app_settings",
-                                  "customers", "customer_invoices" })
-            r[t] = await Client.GetAsync<JsonElement>($"{t}?select=*&limit=100000", ct).ConfigureAwait(false);
+                                  "customers", "customer_invoices", "billing_imports" })
+        {
+            try { r[t] = await AllRowsAsync(t, ct).ConfigureAwait(false); }
+            catch (CloudException) when (t is "customer_invoices" or "billing_imports") { /* not for this user / not there yet */ }
+        }
         return r;
+    }
+
+    // the key of each table, for reading it a page at a time in a fixed order
+    private static readonly Dictionary<string, string> TableKeys = new()
+    {
+        ["app_settings"] = "key", ["departments"] = "key", ["stages"] = "key", ["workflows"] = "key", ["order_finance"] = "order_id",
+        ["customer_invoices"] = "invoice_no",
+    };
+    /// <summary>
+    /// Every row of a table: the cloud gives at most 1,000 rows per request, so bigger tables are read 1,000 at a time
+    /// (in key order, so no row is missed or read twice).
+    /// </summary>
+    public async Task<JsonElement> AllRowsAsync(string table, CancellationToken ct = default)
+    {
+        const int page = 1000;
+        var key = TableKeys.GetValueOrDefault(table, "id");
+        var all = new List<JsonElement>();
+        for (int offset = 0; ; offset += page)
+        {
+            var part = await Client.GetAsync<JsonElement>($"{table}?select=*&order={key}.asc&offset={offset}&limit={page}", ct).ConfigureAwait(false);
+            if (part.ValueKind != JsonValueKind.Array) break;
+            int n = 0;
+            foreach (var e in part.EnumerateArray()) { all.Add(e.Clone()); n++; }
+            if (n < page || offset > 2_000_000) break;
+        }
+        return JsonSerializer.SerializeToElement(all);
     }
 
     // ------------------------------------------------------------------ catalog (stages, workflows) and central settings
@@ -208,11 +237,40 @@ public sealed class PromoApi
     public Task<List<CustomerInvoiceRow>> CustomerInvoicesAsync(string customerId, CancellationToken ct = default) =>
         Client.GetAsync<List<CustomerInvoiceRow>>($"customer_invoices?select=*&customer_id=eq.{Uri.EscapeDataString(customerId)}&order=invoice_no.desc&limit=2000", ct);
     /// <summary>Customers and all billing-system invoices, for the copy on the company server.</summary>
-    public async Task<Dictionary<string, JsonElement>> CustomersBackupAsync(CancellationToken ct = default) => new()
+    public async Task<Dictionary<string, JsonElement>> CustomersBackupAsync(CancellationToken ct = default)
     {
-        ["customers"] = await Client.GetAsync<JsonElement>("customers?select=*&order=name.asc&limit=100000", ct).ConfigureAwait(false),
-        ["customer_invoices"] = await Client.GetAsync<JsonElement>("customer_invoices?select=*&order=invoice_no.asc&limit=100000", ct).ConfigureAwait(false),
-    };
+        var r = new Dictionary<string, JsonElement>
+        {
+            ["customers"] = await AllRowsAsync("customers", ct).ConfigureAwait(false),
+            ["customer_invoices"] = await AllRowsAsync("customer_invoices", ct).ConfigureAwait(false),
+        };
+        try { r["billing_imports"] = await AllRowsAsync("billing_imports", ct).ConfigureAwait(false); } catch (CloudException) { }
+        return r;
+    }
+
+    private const string InvoiceCols = "invoice_no,customer_id,customer,phone,product_line,invoice_date,due_date,amount,paid,adjustments,final_amount,outstanding";
+    /// <summary>Every billing-system invoice (Customer History / Total Outstanding reports), 1,000 at a time - Admin / Owners / Finance.</summary>
+    public async Task<List<CustomerInvoiceRow>> AllInvoicesAsync(CancellationToken ct = default)
+    {
+        const int page = 1000;
+        var all = new List<CustomerInvoiceRow>();
+        for (int offset = 0; ; offset += page)
+        {
+            var part = await Client.GetAsync<List<CustomerInvoiceRow>>($"customer_invoices?select={InvoiceCols}&order=invoice_no.asc&offset={offset}&limit={page}", ct).ConfigureAwait(false);
+            all.AddRange(part);
+            if (part.Count < page || offset > 2_000_000) break;
+        }
+        return all;
+    }
+
+    /// <summary>Updates the customers and invoices from a report PDF read in the app (one transaction).</summary>
+    public Task<BillingImportResult> ImportBillingReportAsync(string kind, IEnumerable<object> rows, string file, string generatedOn, CancellationToken ct = default) =>
+        Client.RpcAsync<BillingImportResult>("import_billing_report",
+            A(("p_kind", kind), ("p_rows", rows.ToList()), ("p_file", file), ("p_generated", generatedOn)), ct);
+
+    /// <summary>The last report updates (newest first).</summary>
+    public Task<List<BillingImportRow>> BillingImportsAsync(int limit = 10, CancellationToken ct = default) =>
+        Client.GetAsync<List<BillingImportRow>>($"billing_imports?select=*&order=imported_at.desc,id.desc&limit={limit}", ct);
     public Task<List<OutstandingRow>> OutstandingAsync(CancellationToken ct = default) =>
         Client.RpcAsync<List<OutstandingRow>>("outstanding_customers", A(), ct);
     /// <summary>Orders of a customer without money (everyone who may see the orders).</summary>

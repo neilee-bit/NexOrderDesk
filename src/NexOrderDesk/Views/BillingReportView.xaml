@@ -1,0 +1,174 @@
+<UserControl x:Class="NexOrderDesk.Views.BillingReportView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:h="clr-namespace:NexOrderDesk.Core">
+  <!-- Customers → Customer History Report / Total Outstanding Report: the billing-system invoices laid out like the printed
+       reports (same columns, same number and date style), with search, filters, sorting, totals, Excel and Update from PDF -->
+  <UserControl.Resources>
+    <Style x:Key="ReportHead" TargetType="DataGridColumnHeader">
+      <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="ContentTemplate">
+        <Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></Setter.Value>
+      </Setter>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="DataGridColumnHeader">
+            <Grid>
+              <Border x:Name="Bd" Background="{DynamicResource ShellCardHover}" BorderBrush="{DynamicResource ShellMuted}" BorderThickness="0,0,0,1.5" Padding="8,7,8,6">
+                <DockPanel>
+                  <TextBlock x:Name="Arrow" DockPanel.Dock="Right" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Margin="4,0,0,0"
+                             VerticalAlignment="Center" Foreground="{DynamicResource BrandText}" Text="&#xE74A;" Visibility="Collapsed"/>
+                  <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Bottom"/>
+                </DockPanel>
+              </Border>
+              <Thumb x:Name="PART_RightHeaderGripper" HorizontalAlignment="Right" Width="6" Cursor="SizeWE" Opacity="0"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger>
+              <Trigger Property="SortDirection" Value="Ascending"><Setter TargetName="Arrow" Property="Visibility" Value="Visible"/></Trigger>
+              <Trigger Property="SortDirection" Value="Descending"><Setter TargetName="Arrow" Property="Visibility" Value="Visible"/><Setter TargetName="Arrow" Property="Text" Value="&#xE74B;"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="ReportHeadRight" TargetType="DataGridColumnHeader" BasedOn="{StaticResource ReportHead}">
+      <Setter Property="HorizontalContentAlignment" Value="Right"/>
+      <Setter Property="ContentTemplate">
+        <Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Right"/></DataTemplate></Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="ReportRow" TargetType="DataGridRow">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+      <Style.Triggers>
+        <Trigger Property="ItemsControl.AlternationIndex" Value="1"><Setter Property="Background" Value="{DynamicResource ShellPanel}"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource ShellHover}"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource ShellSelect}"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="ReportCell" TargetType="DataGridCell">
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="DataGridCell">
+            <Border Background="Transparent" Padding="8,5,8,5"><ContentPresenter VerticalAlignment="Top"/></Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="{DynamicResource ShellText}"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="CellText" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="CellNum" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="TextAlignment" Value="Right"/>
+      <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+    </Style>
+    <Style x:Key="CellOutstanding" TargetType="TextBlock" BasedOn="{StaticResource CellNum}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding HasOutstanding}" Value="True">
+          <Setter Property="Foreground" Value="{DynamicResource ShellRed}"/><Setter Property="FontWeight" Value="SemiBold"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="CellDue" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsOverdue}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ShellRed}"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+
+  <DockPanel Margin="30,0,26,18">
+    <!-- title, last update, Update from PDF / Export to Excel -->
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+        <Button Style="{StaticResource IconButton}" h:Ui.Icon="&#xE72C;" Command="{Binding RefreshCommand}" ToolTip="Load the invoices again" Margin="0,0,8,0" VerticalAlignment="Center"/>
+        <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8E5;" Content="Update from PDF…" Padding="12,6" Margin="0,0,8,0" Command="{Binding ImportCommand}"
+                Visibility="{Binding CanUpdate, Converter={StaticResource BoolToVis}}"
+                ToolTip="Read a newer Customer History Report or Total Outstanding Report (PDF) of the billing system: new invoices and customers are added, changed ones updated - in the cloud and on the company server"/>
+        <Button Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE896;" Content="Export to Excel" Padding="12,6" Command="{Binding ExportCommand}"
+                ToolTip="Save the report as it is shown (filters, order) as an Excel workbook"/>
+      </StackPanel>
+      <StackPanel Margin="0,0,12,0">
+        <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Text="{Binding LastUpdateText}" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+      </StackPanel>
+    </DockPanel>
+
+    <!-- search, filters, sort -->
+    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+      <TextBox Style="{StaticResource ShellTextBox}" Width="230" Height="32" Margin="0,0,8,6" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}"
+               ToolTip="Search customer name, contact number or invoice number" AutomationProperties.Name="Search the report"/>
+      <ComboBox Style="{StaticResource ShellCombo}" Width="180" Height="32" Margin="0,0,8,6" ItemsSource="{Binding Shows}" SelectedItem="{Binding Show}" ToolTip="Which invoices"/>
+      <ComboBox Style="{StaticResource ShellCombo}" Width="150" Height="32" Margin="0,0,8,6" ItemsSource="{Binding ProductLines}" SelectedItem="{Binding ProductLine}"
+                Visibility="{Binding IsOutstanding, Converter={StaticResource BoolToVis}}" ToolTip="Product line"/>
+      <ComboBox Style="{StaticResource ShellCombo}" Width="150" Height="32" Margin="0,0,8,6" ItemsSource="{Binding Periods}" SelectedItem="{Binding Period}"
+                Visibility="{Binding IsOutstanding, Converter={StaticResource BoolToVis}}" ToolTip="Invoice date"/>
+      <StackPanel Orientation="Horizontal" Margin="0,0,14,6">
+        <TextBlock Text="Sort by" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="2,0,6,0"/>
+        <ComboBox Style="{StaticResource ShellCombo}" Width="180" Height="32" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort}" AutomationProperties.Name="Sort by"/>
+        <Button Style="{StaticResource IconButton}" Content="{Binding DirectionText}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="4,0,0,0" VerticalAlignment="Center"
+                Command="{Binding ToggleDirectionCommand}" ToolTip="{Binding DirectionTip}" AutomationProperties.Name="Change the order"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,6" VerticalAlignment="Center">
+        <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ByCustomer}" AutomationProperties.Name="One line per customer"/>
+        <TextBlock Text="One line per customer" FontSize="12" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+      </StackPanel>
+    </WrapPanel>
+
+    <!-- totals of what is shown -->
+    <WrapPanel DockPanel.Dock="Top" Margin="2,0,0,8">
+      <TextBlock Text="{Binding CountText}" FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="0,0,18,2"/>
+      <TextBlock FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="0,0,18,2"><Run Text="{Binding AmountLabel, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding TotalAmountText, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/></TextBlock>
+      <TextBlock FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="0,0,18,2"><Run Text="{Binding PaidLabel, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding TotalPaidText, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource ShellGreen}"/></TextBlock>
+      <TextBlock FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="0,0,0,2"><Run Text="Outstanding"/><Run Text="  "/><Run Text="{Binding TotalOutstandingText, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource ShellRed}"/></TextBlock>
+    </WrapPanel>
+
+    <!-- footer: like the printed report -->
+    <DockPanel DockPanel.Dock="Bottom" Margin="2,8,0,0">
+      <TextBlock DockPanel.Dock="Left" Text="{Binding GeneratedText}" FontSize="10.5" FontStyle="Italic" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Top" Margin="0,0,16,0"/>
+      <TextBlock Text="{Binding Status}" FontSize="11.5" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap" TextAlignment="Right"/>
+    </DockPanel>
+
+    <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="10" Padding="0,0,0,2">
+      <Grid>
+        <DataGrid x:Name="Table" ItemsSource="{Binding Lines}" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
+                  HeadersVisibility="Column" RowHeaderWidth="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource ShellLine}"
+                  Background="Transparent" RowBackground="Transparent" AlternatingRowBackground="Transparent" BorderThickness="0" AlternationCount="2"
+                  CanUserReorderColumns="False" CanUserResizeRows="False" CanUserSortColumns="True" CanUserAddRows="False" CanUserDeleteRows="False"
+                  EnableRowVirtualization="True" EnableColumnVirtualization="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                  VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                  ColumnHeaderStyle="{StaticResource ReportHead}" RowStyle="{StaticResource ReportRow}" CellStyle="{StaticResource ReportCell}"
+                  Foreground="{DynamicResource ShellText}" FontSize="12" Margin="1,1,1,0"
+                  ToolTip="Double-click a line to open the customer">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:Name="ColCustomer" Header="Customer Name" Binding="{Binding Customer}" SortMemberPath="customer" Width="2*" MinWidth="150" ElementStyle="{StaticResource CellText}"/>
+            <DataGridTextColumn x:Name="ColPhone" Header="Contact Number" Binding="{Binding Phone}" SortMemberPath="phone" Width="112" ElementStyle="{StaticResource CellNum}" HeaderStyle="{StaticResource ReportHeadRight}"/>
+            <DataGridTextColumn x:Name="ColLine" Header="Product Line" Binding="{Binding ProductLine}" SortMemberPath="line" Width="92" ElementStyle="{StaticResource CellText}"/>
+            <DataGridTextColumn x:Name="ColInvoice" Header="Invoice No" Binding="{Binding InvoiceNo}" SortMemberPath="invoice" Width="104" ElementStyle="{StaticResource CellNum}" HeaderStyle="{StaticResource ReportHeadRight}"/>
+            <DataGridTextColumn x:Name="ColDate" Header="Invoice Date" Binding="{Binding InvoiceDateText}" SortMemberPath="date" Width="92" ElementStyle="{StaticResource CellText}"/>
+            <DataGridTextColumn x:Name="ColAmount" Header="Invoice Amount" Binding="{Binding AmountText}" SortMemberPath="amount" Width="112" ElementStyle="{StaticResource CellNum}" HeaderStyle="{StaticResource ReportHeadRight}"/>
+            <DataGridTextColumn x:Name="ColPaid" Header="Paid Amount" Binding="{Binding PaidText}" SortMemberPath="paid" Width="108" ElementStyle="{StaticResource CellNum}" HeaderStyle="{StaticResource ReportHeadRight}"/>
+            <DataGridTextColumn x:Name="ColAdjust" Header="Deductions / Additions" Binding="{Binding AdjustmentsText}" SortMemberPath="adjust" Width="104" ElementStyle="{StaticResource CellNum}" HeaderStyle="{StaticResource ReportHeadRight}"/>
+            <DataGridTextColumn x:Name="ColFinal" Header="Final Amount" Binding="{Binding FinalText}" SortMemberPath="final" Width="112" ElementStyle="{StaticResource CellNum}" HeaderStyle="{StaticResource ReportHeadRight}"/>
+            <DataGridTextColumn x:Name="ColOutstanding" Header="Outstanding" Binding="{Binding OutstandingText}" SortMemberPath="outstanding" Width="112" ElementStyle="{StaticResource CellOutstanding}" HeaderStyle="{StaticResource ReportHeadRight}"/>
+            <DataGridTextColumn x:Name="ColDue" Header="Due Date" Binding="{Binding DueDateText}" SortMemberPath="due" Width="92" ElementStyle="{StaticResource CellDue}"/>
+          </DataGrid.Columns>
+        </DataGrid>
+        <TextBlock Text="No invoices match." FontSize="13" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
+        <TextBlock Text="Loading the invoices…" FontSize="13" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{Binding ShowLoading, Converter={StaticResource BoolToVis}}"/>
+      </Grid>
+    </Border>
+  </DockPanel>
+</UserControl>

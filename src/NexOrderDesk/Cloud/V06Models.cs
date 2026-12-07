@@ -133,3 +133,29 @@ public sealed class CustomerInvoiceRow
     [JsonIgnore] public bool HasOutstanding => Outstanding > 0;
 }
 
+/// <summary>What an update from a report PDF changed.</summary>
+public sealed class BillingImportResult
+{
+    [JsonPropertyName("rows")] public int Rows { get; set; }
+    [JsonPropertyName("added")] public int Added { get; set; }
+    [JsonPropertyName("updated")] public int Updated { get; set; }
+    [JsonPropertyName("unchanged")] public int Unchanged { get; set; }
+    [JsonPropertyName("new_customers")] public int NewCustomers { get; set; }
+    [JsonPropertyName("phones_added")] public int PhonesAdded { get; set; }
+}
+
+/// <summary>A past update from a report PDF (billing_imports).</summary>
+public sealed class BillingImportRow
+{
+    [JsonPropertyName("id")] public long Id { get; set; }
+    [JsonPropertyName("kind")] public string Kind { get; set; } = "";
+    [JsonPropertyName("file_name")] public string FileName { get; set; } = "";
+    [JsonPropertyName("generated_on")] public string GeneratedOn { get; set; } = "";
+    [JsonPropertyName("rows")] public int Rows { get; set; }
+    [JsonPropertyName("added")] public int Added { get; set; }
+    [JsonPropertyName("updated")] public int Updated { get; set; }
+    [JsonPropertyName("new_customers")] public int NewCustomers { get; set; }
+    [JsonPropertyName("imported_by_name")] public string ImportedBy { get; set; } = "";
+    [JsonPropertyName("imported_at")] public DateTimeOffset ImportedAt { get; set; }
+    [JsonIgnore] public string KindName => Kind == "outstanding" ? "Total Outstanding Report" : "Customer History Report";
+}

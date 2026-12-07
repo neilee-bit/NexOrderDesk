@@ -78,6 +78,26 @@ public sealed class CustomersViewModel : ObservableObject
     public string InvoiceOutstandingText => Cloud.Money.Rs(Invoices.Sum(i => i.Outstanding));
     public bool InvoiceHasOutstanding => Invoices.Sum(i => i.Outstanding) > 0;
     public bool CanSeeMoney => AppSession.User is { Active: true } u && (u.IsAdmin || u.Department == "owner" || u.CanFinanceCheck);
+
+    // ---------------------------------------------------------------- v0.6.6 tabs: Customers | Customer History | Total Outstanding
+    private int _tab;
+    private BillingReportViewModel? _report;
+    /// <summary>The billing-system reports (made when first shown).</summary>
+    public BillingReportViewModel Report => _report ??= new BillingReportViewModel { OpenCustomer = name => { SetTab(0); Select(name); } };
+    public bool IsListTab { get => _tab == 0; set { if (value) SetTab(0); } }
+    public bool IsHistoryTab { get => _tab == 1; set { if (value) SetTab(1); } }
+    public bool IsOutstandingTab { get => _tab == 2; set { if (value) SetTab(2); } }
+    public bool IsReportTab => _tab != 0;
+    public void SetTab(int tab)
+    {
+        if (tab != 0 && !CanSeeMoney) tab = 0;
+        if (_tab == tab) return;
+        _tab = tab;
+        foreach (var n in new[] { nameof(IsListTab), nameof(IsHistoryTab), nameof(IsOutstandingTab), nameof(IsReportTab) }) OnPropertyChanged(n);
+        if (tab == 0) return;
+        Report.Mode = tab == 1 ? BillingReportViewModel.ReportMode.History : BillingReportViewModel.ReportMode.Outstanding;
+        _ = Report.LoadAsync();
+    }
     public string Search { get => _search; set { if (Set(ref _search, value ?? "")) Fill(); } }
     public string Status { get => _status; set => Set(ref _status, value ?? ""); }
     public bool IsBusy { get => _busy; private set => Set(ref _busy, value); }

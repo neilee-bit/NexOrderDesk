@@ -300,12 +300,12 @@ public static class OrderArchive
     }
 
     /// <summary>
-    /// Once a day: the registered customers with their billing-system invoices as backups\customers.json on the company server
+    /// Once a day (and right after an update from a report PDF): the registered customers with their billing-system invoices as backups\customers.json on the company server
     /// (or in the shared folder), replaced with today's copy. Written by the first PC of the day whose user may see the invoices
     /// (Admin, Owners, Finance), so the copy always holds the invoices too. The server's nightly backup to the second disk keeps
     /// the copies of the days before.
     /// </summary>
-    public static async Task<string?> DailyCustomersBackupAsync()
+    public static async Task<string?> DailyCustomersBackupAsync(bool force = false)
     {
         if (!Available || !AppSession.IsOnline || AppSession.User is not { Active: true } u || !(u.IsAdmin || u.Department == "owner" || u.CanFinanceCheck)) return null;
         const string name = "customers.json";
@@ -314,7 +314,7 @@ public static class OrderArchive
             if (FileStore.Server is { } srv)
             {
                 var have = await srv.BackupsAsync().ConfigureAwait(false);
-                if (have.Any(b => b.TryGetProperty("name", out var nm) && nm.GetString() == name
+                if (!force && have.Any(b => b.TryGetProperty("name", out var nm) && nm.GetString() == name
                                   && b.TryGetProperty("time", out var tm) && tm.TryGetDateTime(out var t) && t.Date == DateTime.Today)) return null;
                 var data = await PromoApi.Instance.CustomersBackupAsync().ConfigureAwait(false);
                 await srv.PutBackupAsync(name, JsonSerializer.Serialize(new { made_at = DateTimeOffset.Now, made_by = AppSession.UserName, data })).ConfigureAwait(false);
@@ -322,7 +322,7 @@ public static class OrderArchive
             }
             var dir = Path.Combine(FileStore.Root, "backups");
             var path = Path.Combine(dir, name);
-            if (File.Exists(path) && File.GetLastWriteTime(path).Date == DateTime.Today) return null;
+            if (!force && File.Exists(path) && File.GetLastWriteTime(path).Date == DateTime.Today) return null;
             var local = await PromoApi.Instance.CustomersBackupAsync().ConfigureAwait(false);
             await Task.Run(() =>
             {
