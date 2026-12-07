@@ -45,6 +45,31 @@
       </Button>
     </DataTemplate>
 
+    <!-- v0.6.10 "Finance first": approved by the Order Clerk, waiting for FIN. OK -->
+    <DataTemplate x:Key="HeldItem" DataType="{x:Type vm:CloudOrderItem}">
+      <Button Style="{StaticResource RowButton}" Margin="0,0,0,6" Command="{Binding DataContext.OpenCloudOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
+              ToolTip="Open the order - printing and production start after FIN. OK" h:AdminMenu.DeleteOrder="True">
+        <StackPanel Margin="10,8,10,9">
+          <DockPanel>
+            <Border DockPanel.Dock="Right" Background="{DynamicResource Brand}" CornerRadius="4" Padding="6,0" VerticalAlignment="Center">
+              <TextBlock Text="{Binding OrderNumberText}" FontSize="10.5" FontWeight="ExtraBold" Foreground="#111111"/>
+            </Border>
+            <Ellipse Width="8" Height="8" Fill="{Binding TypeBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+            <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+          <TextBlock Text="{Binding Row.Customer}" FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="15,2,0,0" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="{Binding HoldText}" FontSize="10.5" Margin="15,3,0,0" TextWrapping="Wrap">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource ShellAmber}"/>
+                <Style.Triggers><DataTrigger Binding="{Binding HoldRejected}" Value="True"><Setter Property="Foreground" Value="{StaticResource StatusRed}"/></DataTrigger></Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+        </StackPanel>
+      </Button>
+    </DataTemplate>
+
     <!-- Marketing: own order with its status (and the Order Clerk's message when declined) -->
     <DataTemplate x:Key="MineItem" DataType="{x:Type vm:CloudOrderItem}">
       <Button Style="{StaticResource RowButton}" Margin="0,0,0,6" Command="{Binding DataContext.OpenCloudOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
@@ -187,6 +212,17 @@
                              ToolTip="Sent by Marketing - Finance checks the prices and payments first. You can open them to look; Approve comes after FIN. OK."/>
                 </DockPanel>
                 <ItemsControl ItemsSource="{Binding IncomingAtFinance}" ItemTemplate="{StaticResource IncomingItem}" Opacity="0.72"/>
+              </StackPanel>
+              <!-- v0.6.10 approved by the Order Clerk, waiting for FIN. OK -->
+              <StackPanel Visibility="{Binding HasWaitingFinance, Converter={StaticResource BoolToVis}}" Margin="0,12,0,0">
+                <DockPanel Margin="4,0,4,6">
+                  <Border Background="{DynamicResource ShellAmberTint}" CornerRadius="7" Padding="6,0" Margin="7,0,0,0" DockPanel.Dock="Right">
+                    <TextBlock Text="{Binding WaitingFinanceCount}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource ShellAmber}"/>
+                  </Border>
+                  <TextBlock Text="APPROVED - WAITING FOR FINANCE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellAmber}" VerticalAlignment="Center"
+                             ToolTip="You approved these orders. Finance checks the price and advance first - then you get a notification, Print opens and the order goes to Active orders."/>
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding WaitingFinance}" ItemTemplate="{StaticResource HeldItem}"/>
               </StackPanel>
             </StackPanel>
             <!-- Marketing (v0.4): Submitted Orders / Draft Orders -->

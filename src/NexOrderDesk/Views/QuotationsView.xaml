@@ -297,7 +297,8 @@
                        ToolTip="Enter sends, Shift+Enter makes a new line"/>
             </DockPanel>
             <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
-              <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Clear chat" FontSize="10.5" Command="{Binding ClearChatCommand}"/>
+              <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="New chat" FontSize="10.5" Command="{Binding ClearChatCommand}"
+                      ToolTip="Start the chat again - the assistant only sees the quotation as it is now (New quotation clears everything)"/>
               <TextBlock FontSize="9.5" Foreground="{DynamicResource ShellFaint}" TextWrapping="Wrap" VerticalAlignment="Center"
                          Text="English, Sinhala or Singlish. Say &quot;remember …&quot; to teach it a price."/>
             </DockPanel>

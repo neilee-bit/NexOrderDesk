@@ -44,6 +44,7 @@ public static partial class SelfTest
             Step("promosys v0.6.6: billing reports (PDF, report page, Excel)"); PromoBillingReports();
             Step("promosys v0.6.7: payments window (verify / reject icons, Finance adds payments)"); PromoPaymentsV067();
             Step("promosys v0.6.9: payment terms, ageing, statement, Order Progress cards"); PromoV069();
+            Step("promosys v0.6.10: Finance first, PAYS in Payments, cloud copies"); PromoV0610(s);
             Step("coordinator / T-shirt"); Coordinator(s, SheetLayout.Tops);
             Step("coordinator / jacket"); Coordinator(s, SheetLayout.Jacket);
             Step("print-pdf / T-shirt"); PrintPdfVisibility(s, SheetLayout.Tops);

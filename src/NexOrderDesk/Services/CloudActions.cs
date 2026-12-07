@@ -217,11 +217,14 @@ public sealed class CloudActions : ICloudActions
             var json = sheet.ToJson();
             var row = await Api.ApproveAsync(o.CloudId, header, json, pdfPath, fileName);
             o.CloudStatus = row.Status; o.CloudUpdatedAt = row.UpdatedAt; o.OrderDate = row.ApprovedAt ?? DateTimeOffset.Now;
+            o.FinanceStatus = row.FinanceStatus; o.FinanceHold = row.FinanceHold;
             o.SetEditable(false);
             Remember(o);
             if (o.Customer.Trim().Length > 0) _ = CustomerStore.RegisterQuietlyAsync(o.Customer, o.CustomerNumber);
             _ = OrderArchive.SaveAsync(header, row.Id, json, pdfPath, fileName, o.OrderDate.Value);
-            o.ShowStatus($"✔  Order #{row.OrderNumber} approved - in production, Marketing notified. Share the confirmation with the customer below.", 10);
+            o.ShowStatus(row.FinanceHold
+                ? $"✔  Order #{row.OrderNumber} approved - it waits for Finance (price / advance). Printing and production start after FIN. OK; you get a notification."
+                : $"✔  Order #{row.OrderNumber} approved - in production, Marketing notified. Share the confirmation with the customer below.", 12);
             await RefreshQuietly(_refresh);
         }
         catch (CloudException ex) when (IsNumberTaken(ex) && _suggestNumber != null)
@@ -320,7 +323,7 @@ public sealed class CloudActions : ICloudActions
         {
             if (o.FinanceEditable) await SavePricingAsync(o);       // v0.6.5 the unit prices Finance typed
             var row = await Api.FinanceReviewAsync(o.CloudId, ok, note, inProduction ? null : o.CloudUpdatedAt);
-            o.CloudStatus = row.Status; o.FinanceStatus = row.FinanceStatus; o.FinanceOk = row.FinanceOk; o.DeclineReason = row.DeclineReason;
+            o.CloudStatus = row.Status; o.FinanceStatus = row.FinanceStatus; o.FinanceOk = row.FinanceOk; o.DeclineReason = row.DeclineReason; o.FinanceHold = row.FinanceHold;
             o.CloudUpdatedAt = row.UpdatedAt;
             o.ShowStatus(ok ? (inProduction ? "✔  FIN. OK" : "✔  FIN. OK - the order is now with the Order Clerk")
                             : (inProduction ? "Note sent to the Order Clerk" : "Rejected - Marketing has been told the reason"), 8);

@@ -106,7 +106,7 @@ public sealed class QuotationsViewModel : ObservableObject
         RemoveLineCommand = new RelayCommand(p => { if (p is QuoteLine l) Lines.Remove(l); }, _ => CanEdit);
         MoveUpCommand = new RelayCommand(p => { if (p is QuoteLine l && Lines.IndexOf(l) is > 0 and var i) Lines.Move(i, i - 1); }, _ => CanEdit);
         SendCommand = new RelayCommand(async _ => await SendChatAsync(), _ => !_chatBusy && _chatInput.Trim().Length > 0 && CanEdit);
-        ClearChatCommand = new RelayCommand(_ => { Chat.Clear(); Touch(); }, _ => Chat.Count > 0 && CanEdit);
+        ClearChatCommand = new RelayCommand(_ => { Chat.Clear(); Touch(); Status = "New chat - the assistant only sees the quotation as it is now."; }, _ => Chat.Count > 0 && CanEdit);
         OpenCommand = new RelayCommand(async p => { if (p is QuotationRow r) await OpenAsync(r.Id); });
         EditCommand = new RelayCommand(async _ => await EditAsync(), _ => !_busy && _id != null && _locked);
         PickCustomerCommand = new RelayCommand(_ => Views.CustomersWindow.Show(Application.Current.MainWindow, c =>
@@ -166,7 +166,7 @@ public sealed class QuotationsViewModel : ObservableObject
         {
             if (!Set(ref _customer, value ?? "")) return;
             FillFromRegister(); Touch();
-            if (!_loading && CustomerStore.Find(_customer) != null) _ = ContinueCustomerChatAsync();
+            // v0.6.10 a new quotation never brings back an older quotation's chat or details
         }
     }
     public string Phone { get => _phone; set { if (Set(ref _phone, value ?? "")) Touch(); } }
@@ -590,54 +590,17 @@ public sealed class QuotationsViewModel : ObservableObject
     }
 
     // ------------------------------------------------------------------ v0.6: the assistant knows the customer
-    private string _ctxFor = "";
-    private object? _ctx;
-
-    /// <summary>The registered customer (phone, address), their recent quotations and orders - so the assistant can continue with them.</summary>
-    private async Task<object?> CustomerContextAsync(string name)
-    {
-        name = name.Trim();
-        if (name.Length < 2 || !AppSession.IsOnline) return null;
-        if (_ctxFor.Equals(name, StringComparison.OrdinalIgnoreCase)) return _ctx;
-        object? ctx = null;
-        try
-        {
-            var reg = CustomerStore.Find(name);
-            var quotes = (await PromoApi.Instance.QuotationsAsync(name, 8)).Where(r => r.Id != _id)
-                .Select(r => new { r.QuoteNo, date = r.QuoteDateText, r.Title, r.Total }).Take(6).ToList();
-            List<object> orders = new();
-            try
-            {
-                orders = (await PromoApi.Instance.OrdersOfCustomerAsync(name)).Take(8)
-                    .Select(o => (object)new { number = o.OrderNumber, name = o.OrderName, type = o.OrderTypeName, status = o.Status, date = o.CreatedAt.ToString("yyyy-MM-dd") }).ToList();
-            }
-            catch (CloudException) { }
-            ctx = new { name = reg?.Name ?? name, phone = reg?.Phone ?? "", address = reg?.Address ?? "", registered = reg != null, quotations = quotes, orders };
-        }
-        catch (CloudException) { }
-        _ctxFor = name; _ctx = ctx;
-        return ctx;
-    }
 
     /// <summary>
-    /// v0.6: a new quotation for a customer who already has quotations continues the assistant chat of the latest one
-    /// (only while this quotation's chat is still empty).
+    /// The registered customer's phone and address only. v0.6.10: earlier quotations and orders are no longer sent, so the
+    /// assistant never brings old items or prices into a new quotation.
     /// </summary>
-    public async Task ContinueCustomerChatAsync()
+    private Task<object?> CustomerContextAsync(string name)
     {
-        var name = _customer.Trim();
-        if (_id != null || Chat.Count > 0 || name.Length < 3 || !AppSession.IsOnline) return;
-        try
-        {
-            var last = (await PromoApi.Instance.QuotationsAsync(name, 5)).FirstOrDefault(r => r.Customer.Equals(name, StringComparison.OrdinalIgnoreCase));
-            if (last == null || Chat.Count > 0 || _id != null) return;
-            var full = await PromoApi.Instance.QuotationAsync(last.Id);
-            if (full == null || full.Chat.Count == 0 || Chat.Count > 0) return;
-            foreach (var m in full.Chat.TakeLast(12)) Chat.Add(new ChatBubble(m));
-            Chat.Add(new ChatBubble(new ChatMsg { Role = "assistant", Content = $"Continuing with {full.Customer} from quotation {full.QuoteNo}. What should this new quotation have?" }));
-            OnPropertyChanged(nameof(HasChat));
-        }
-        catch (CloudException) { }
+        name = name.Trim();
+        if (name.Length < 2) return Task.FromResult<object?>(null);
+        var reg = CustomerStore.Find(name);
+        return Task.FromResult<object?>(reg == null ? null : new { name = reg.Name, phone = reg.Phone, address = reg.Address, registered = true });
     }
 
     // ------------------------------------------------------------------ export

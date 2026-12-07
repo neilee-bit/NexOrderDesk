@@ -100,17 +100,22 @@ public static partial class SelfTest
                                  ShowActivated = false, ShowInTaskbar = false };
                 w.Show(); Pump();
                 var tag = dark ? "night" : "day";
-                var trackers = FindAll<StageTracker>(view).Where(IsShown).ToList();
+                var trackers = FindAll<SegmentBar>(view).Where(IsShown).ToList();
                 Check($"v0.6.9 progress grid ({tag}): a card with a tracker for every ongoing order", trackers.Count == host.Progress.Items.Count && trackers.Count >= 5, $"{trackers.Count} / {host.Progress.Items.Count}");
+                // v0.6.10 ONE bar per card (no second percent bar), no section names under it
+                Check($"v0.6.10 progress grid ({tag}): one bar per card, no percent bar", !FindAll<ProgressBar>(view).Any(IsShown), $"{FindAll<ProgressBar>(view).Count(IsShown)} progress bars");
+                var bar0 = trackers.FirstOrDefault(t => (t.DataContext as ProgressItem)?.Id == "v069-0");
+                Check($"v0.6.10 progress grid ({tag}): the bar fills the sections done and half of the current one",
+                      bar0 != null && bar0.Counts.Done == 1 && bar0.Counts.Current == 1 && bar0.Counts.Total >= 3, bar0 == null ? "-" : bar0.Counts.ToString());
+                var done5 = trackers.FirstOrDefault(t => (t.DataContext as ProgressItem)?.Id == "v069-5");
+                Check($"v0.6.10 progress grid ({tag}): a completed order is one full bar", done5 == null || done5.Counts.Done == done5.Counts.Total, done5?.Counts.ToString() ?? "(not shown)");
                 var chips = FindAll<Button>(view).Where(b => IsShown(b) && b.DataContext is ProgressItem && FindAll<TextBlock>(b).Any(t => t.Text is "Isuru" or "From the customer")).ToList();
                 Check($"v0.6.9 progress grid ({tag}): designer shown on the cards", chips.Count >= 2, $"{chips.Count}");
-                var bars = FindAll<ProgressBar>(view).Where(IsShown).ToList();
-                Check($"v0.6.9 progress grid ({tag}): progress bar on every card", bars.Count == trackers.Count, $"{bars.Count}");
                 var bad = ContrastIssues(view);
                 Check($"v0.6.9 progress grid readable ({tag})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
                 UiShot(view, "progress_grid_" + tag);
                 host.Progress.IsList = true; Pump();
-                Check($"v0.6.9 progress list ({tag}): lines again, cards hidden", !FindAll<StageTracker>(view).Any(IsShown) && FindAll<ListBox>(view).Any(IsShown), "");
+                Check($"v0.6.9 progress list ({tag}): lines again, cards hidden", !FindAll<SegmentBar>(view).Any(IsShown) && FindAll<ListBox>(view).Any(IsShown), "");
                 UiShot(view, "progress_list_" + tag);
                 host.Progress.IsGrid = true; Pump();
                 w.Close(); w = null;

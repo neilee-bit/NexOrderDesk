@@ -22,6 +22,8 @@ public static class AssetStore
 
     public static string CacheDir => Path.Combine(AppInfo.DataDir, "cache", "assets");
     private static string CachePath(string hash) => Path.Combine(CacheDir, hash);
+    /// <summary>v0.6.10 the small cloud copy of a picture (outside the company).</summary>
+    private static string SmallPath(string hash) => Path.Combine(CacheDir, hash + ".small");
     private static string RemotePath(string hash) => $"{hash[..2]}/{hash}";
 
     /// <summary>Hash of a picture (encodes it once and keeps the bytes in the local cache). Must run on the UI thread.</summary>
@@ -136,11 +138,23 @@ public static class AssetStore
     {
         try { if (File.Exists(CachePath(hash))) return await File.ReadAllBytesAsync(CachePath(hash)).ConfigureAwait(false); } catch { }
         // company storage first (PromoSys Server / shared folder, also this PC's outbox), then online (older orders)
-        byte[]? bytes = await FileStore.TryLoadCompanyAsync(Bucket, RemotePath(hash)).ConfigureAwait(false);
+        byte[]? bytes = FileStore.UseServer && FileStore.ServerOnline == false ? null
+                        : await FileStore.TryLoadCompanyAsync(Bucket, RemotePath(hash)).ConfigureAwait(false);
         if (bytes == null)
         {
             try { bytes = await CloudClient.Instance.DownloadAsync(Bucket, RemotePath(hash)).ConfigureAwait(false); }
-            catch (CloudException) { return null; }
+            catch (CloudException)
+            {
+                // v0.6.10 outside the company: the small cloud copy (kept 90 days), cached apart from the full picture
+                var small = SmallPath(hash);
+                try { if (File.Exists(small)) return await File.ReadAllBytesAsync(small).ConfigureAwait(false); } catch { }
+                var copy = await CloudMirror.TryDownloadAsync(Bucket, RemotePath(hash)).ConfigureAwait(false);
+                if (copy == null && FileStore.UseServer && FileStore.ServerOnline == false)
+                    copy = await FileStore.TryLoadCompanyAsync(Bucket, RemotePath(hash)).ConfigureAwait(false);   // the server may be back
+                if (copy == null) return null;
+                try { Directory.CreateDirectory(CacheDir); await File.WriteAllBytesAsync(small, copy).ConfigureAwait(false); } catch { }
+                return copy;
+            }
         }
         lock (Gate) Uploaded.Add(hash);
         try { Directory.CreateDirectory(CacheDir); await File.WriteAllBytesAsync(CachePath(hash), bytes).ConfigureAwait(false); } catch { }

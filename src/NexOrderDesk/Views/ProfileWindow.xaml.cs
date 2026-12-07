@@ -16,6 +16,8 @@ public partial class ProfileWindow : Window
         _changed = changed;
         InitializeComponent();
         NexOrderDesk.Core.WindowFrame.Attach(this);
+        // v0.6.10 compact: never more than 560 px high (less on small screens) - the page scrolls inside
+        Height = Math.Min(560, Math.Max(380, SystemParameters.WorkArea.Height - 120));
         var me = AppSession.User!;
         NameText.Text = me.DisplayName;
         DeptText.Text = department + (me.IsAdmin ? " · Admin" : "") + (me.IsSectionLeader ? " · Section leader" : "");
@@ -23,7 +25,7 @@ public partial class ProfileWindow : Window
         void Fact(string k, string v, Brush? dot = null)
         {
             var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-            var key = new TextBlock { Text = k, FontSize = 11.5, Width = 118 };
+            var key = new TextBlock { Text = k, FontSize = 11.5, Width = 104 };
             key.SetResourceReference(TextBlock.ForegroundProperty, "ShellMuted");
             row.Children.Add(key);
             if (dot != null) row.Children.Add(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = dot, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });

@@ -110,10 +110,16 @@ public sealed class CloudOrderItem : ObservableObject
         "submitted" when Row.FinanceStatus == "pending" => "At Finance",
         "submitted" when Row.FinanceOk => "FIN. OK",
         "submitted" => Row.IsResubmitted ? "Re-submitted" : "Submitted",
+        "approved" when Row.FinanceHold => "Waiting for Finance",
         "approved" => "Approved",
         "declined" => "Declined",
         _ => "Draft"
     };
+    /// <summary>v0.6.10 the Order Clerk's "Waiting for Finance" list: Finance's answer (at Finance / correct it).</summary>
+    public string HoldText => Row.FinanceStatus == "rejected"
+        ? "Finance: " + (Row.FinanceNote.Length > 0 ? Row.FinanceNote : "correct the price / advance") + " - open the order, correct it and save"
+        : "At Finance - printing and production start after FIN. OK";
+    public bool HoldRejected => Row.FinanceStatus == "rejected";
     public Brush StatusBrush => Row.Status switch
     {
         "approved" => StatusBrushes.Green,
@@ -139,6 +145,7 @@ public sealed class CloudOrderItem : ObservableObject
             "declined" => "Declined: " + (Row.DeclineReason.Length > 0 ? Row.DeclineReason : "-"),
             "submitted" => Row.IsResubmitted ? "Re-submitted" : "Waiting for the Order Clerk",
             "draft" => "Draft",
+            _ when Row.FinanceHold => Row.FinanceStatus == "rejected" ? "Finance: correct the price / advance" : "Waiting for Finance",
             _ => Row.IsCompleted ? "Completed" : Workflow.NameOf(Row.CurrentStage)
         };
     public bool HasPdf => !string.IsNullOrEmpty(Row.PdfPath);
@@ -225,6 +232,9 @@ public sealed class ProgressItem : ObservableObject
     public string TrackerText => Row.IsCompleted ? "Completed - every section is done"
         : Row.ProductionStatus == "awaiting_final" ? "Waiting for the final OK"
         : $"Now at {CurrentStageFull}  ·  {_done} of {_count} done";
+    /// <summary>v0.6.10 the card: where the order is now (once, above the one bar) and how far.</summary>
+    public string StageNow => Row.IsCompleted ? "Completed" : Row.ProductionStatus == "awaiting_final" ? "Waiting for the final OK" : CurrentStageFull;
+    public string StepTip => Row.IsCompleted ? "Every section is done" : $"Section {_pos} of {_count} - {_done} done";
     public bool HasDesignStage { get; }
     public bool HasWorkflowName => WorkflowName.Length > 0;
     public string Designer => Row.Designer;
@@ -254,6 +264,8 @@ public sealed class ProgressItem : ObservableObject
     public IReadOnlyList<StageSegment> Segments { get; }
     public OrderHealth Health { get; }
     public string HealthText => Workflow.HealthText(Health);
+    /// <summary>v0.6.10 the card's last line for people whose section it is not: since when it is in production / when it was done.</summary>
+    public string HealthNote => Row.IsCompleted ? "Completed " + TimeText.Ago(Row.CompletedAt) : "Approved " + TimeText.Ago(Row.ApprovedAt);
     public Brush HealthBrush => Health switch
     {
         OrderHealth.Delayed => StatusBrushes.Red,

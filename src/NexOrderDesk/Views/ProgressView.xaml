@@ -28,20 +28,6 @@
       <Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/>
       <Setter Property="Margin" Value="0,1,0,0"/>
     </Style>
-    <!-- v0.6.9 thin progress bar (cards) -->
-    <Style x:Key="TrackBar" TargetType="ProgressBar">
-      <Setter Property="Height" Value="5"/><Setter Property="Minimum" Value="0"/><Setter Property="Maximum" Value="100"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="ProgressBar">
-            <Grid>
-              <Border x:Name="PART_Track" CornerRadius="3" Background="{DynamicResource SegPending}"/>
-              <Border x:Name="PART_Indicator" CornerRadius="3" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}"/>
-            </Grid>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
     <!-- v0.6.9 designer chip (click: choose / add a designer) -->
     <Style x:Key="DesignerChip" TargetType="Button">
       <Setter Property="Cursor" Value="Hand"/><Setter Property="Focusable" Value="False"/>
@@ -269,7 +255,7 @@
               </Button.Template>
               <StackPanel>
                 <!-- picture with the order number and the status -->
-                <Grid Height="138">
+                <Grid Height="132">
                   <Border CornerRadius="12,12,0,0" Background="{DynamicResource ShellRaised}" ClipToBounds="True">
                     <Grid>
                       <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasPreview, Converter={StaticResource InvBoolToVis}}">
@@ -293,24 +279,22 @@
                     <TextBlock Text="{Binding WorkflowName}" FontSize="9.5" FontWeight="SemiBold" Foreground="White"/>
                   </Border>
                 </Grid>
-                <StackPanel Margin="12,9,12,11">
-                  <TextBlock Text="{Binding OrderName}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
-                    <Run Text="{Binding Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding CustomerNumber, Mode=OneWay}" Foreground="{DynamicResource ShellFaint}"/>
-                  </TextBlock>
-                  <!-- where the order is now + bar -->
-                  <DockPanel Margin="0,9,0,4">
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding PercentText}" FontSize="11" FontWeight="ExtraBold" Foreground="{DynamicResource ShellText}"/>
-                    <TextBlock Text="{Binding TrackerText}" FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis" ToolTip="{Binding TrackerText}"/>
+                <StackPanel Margin="14,11,14,13">
+                  <TextBlock Text="{Binding OrderName}" FontSize="13.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding OrderName}"/>
+                  <TextBlock Text="{Binding Customer}" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                  <!-- v0.6.10 where it is now, then ONE bar made of the sections (no names under it) -->
+                  <DockPanel Margin="0,12,0,6">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding StepText}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource ShellMuted}" ToolTip="{Binding StepTip}"/>
+                    <TextBlock Text="{Binding StageNow}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding TrackerText}"/>
                   </DockPanel>
-                  <ProgressBar Style="{StaticResource TrackBar}" Value="{Binding Percent, Mode=OneWay}" Foreground="{Binding BarBrush}"/>
-                  <local:StageTracker Segments="{Binding Segments}" Completed="{Binding Row.IsCompleted}" Margin="0,9,0,0"/>
+                  <local:SegmentBar Segments="{Binding Segments}" Completed="{Binding Row.IsCompleted}" Fill="{Binding BarBrush}"/>
+                  <Border Height="1" Background="{DynamicResource ShellLine}" Margin="0,12,0,10"/>
                   <!-- delivery + designer -->
-                  <DockPanel Margin="0,10,0,0">
+                  <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource DesignerChip}" Click="OnDesigner" ToolTip="{Binding DesignerTip}" VerticalAlignment="Center"
                             Visibility="{Binding ShowDesigner, Converter={StaticResource BoolToVis}}"/>
-                    <TextBlock VerticalAlignment="Center" FontSize="10.5">
-                      <Run Text="&#xE787;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource ShellFaint}"/><Run Text=" "/><Run Text="{Binding DeliveryText, Mode=OneWay}" FontWeight="SemiBold"/><Run Text=" "/><Run Text="{Binding DeliveryDay, Mode=OneWay}" Foreground="{DynamicResource ShellFaint}"/>
+                    <TextBlock VerticalAlignment="Center" FontSize="11" ToolTip="Delivery date">
+                      <Run Text="&#xE787;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource ShellFaint}"/><Run Text="  "/><Run Text="{Binding DeliveryText, Mode=OneWay}" FontWeight="SemiBold"/><Run Text=" "/><Run Text="{Binding DeliveryDay, Mode=OneWay}" Foreground="{DynamicResource ShellFaint}"/>
                       <TextBlock.Style>
                         <Style TargetType="TextBlock">
                           <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
@@ -321,14 +305,19 @@
                   </DockPanel>
                   <!-- the user's section, PDF, View -->
                   <DockPanel Margin="0,10,0,0">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Padding="7,4" Content="View" FontSize="10.5" Margin="4,0,0,0"
+                    <Button DockPanel.Dock="Right" Style="{StaticResource RowIconButton}" Background="Transparent" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"
+                            Foreground="{DynamicResource ShellText}" Content="&#xE7B3;" FontSize="12" Margin="6,0,0,0"
                             Command="{Binding DataContext.Progress.ViewCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ProgressView}}}" CommandParameter="{Binding}"
-                            ToolTip="View the order as the software sheet"/>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Padding="7,4" Content="PDF" FontSize="10.5" Margin="4,0,0,0"
-                            Command="{Binding DataContext.Progress.OpenPdfCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ProgressView}}}" CommandParameter="{Binding}" ToolTip="Open PDF"/>
-                    <Button Style="{StaticResource BrandButton}" Content="{Binding ActionText}" Padding="8,4" FontSize="11" HorizontalAlignment="Stretch"
+                            ToolTip="View the order as the software sheet" AutomationProperties.Name="View order"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource RowIconButton}" Background="Transparent" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"
+                            Foreground="{DynamicResource ShellText}" Content="&#xEA90;" FontSize="12" Margin="6,0,0,0"
+                            Command="{Binding DataContext.Progress.OpenPdfCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ProgressView}}}" CommandParameter="{Binding}"
+                            ToolTip="Open the order PDF" AutomationProperties.Name="Open PDF"/>
+                    <Button Style="{StaticResource BrandButton}" Content="{Binding ActionText}" Padding="8,5" FontSize="11" HorizontalAlignment="Stretch"
                             Command="{Binding DataContext.Progress.DoneCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ProgressView}}}" CommandParameter="{Binding}"
                             Visibility="{Binding CanAct, Converter={StaticResource BoolToVis}}" ToolTip="Mark your section as done - the order moves to the next section"/>
+                    <TextBlock Text="{Binding HealthNote}" FontSize="10.5" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               Visibility="{Binding CanAct, Converter={StaticResource InvBoolToVis}}"/>
                   </DockPanel>
                 </StackPanel>
               </StackPanel>

@@ -89,7 +89,14 @@
           <Border Style="{StaticResource FieldValue}">
             <StackPanel>
               <TextBlock Text="{Binding Customer}" FontSize="11" FontWeight="SemiBold" Foreground="#1E1E1E" TextWrapping="Wrap"/>
-              <TextBlock Text="{Binding CustomerNumber}" FontSize="10" Foreground="#6B7280"/>
+              <DockPanel>
+                <!-- v0.6.10 Finance adds / corrects the number here (it is not on the front side for Finance) -->
+                <Button DockPanel.Dock="Right" Command="{Binding FinanceNumberCommand}" Cursor="Hand" Focusable="False" Padding="0" Background="Transparent" BorderThickness="0"
+                        Visibility="{Binding CanFinanceSetNumber, Converter={StaticResource BoolToVis}}" ToolTip="Add or correct the customer's phone number">
+                  <TextBlock Text="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="#2563EB" Margin="4,0,0,0"/>
+                </Button>
+                <TextBlock Text="{Binding CustomerNumber}" FontSize="10" Foreground="#6B7280"/>
+              </DockPanel>
               <!-- v0.6.9 no phone number: a red box, so it is added before the order goes on -->
               <Border BorderBrush="#DC2626" BorderThickness="1.5" CornerRadius="4" Padding="6,2" Margin="0,3,0,0" Background="#FEF2F2" HorizontalAlignment="Left"
                       ToolTip="The customer's phone number was not added to the order - ask the Order Clerk / Marketing to add it (Finance can add it with the edit button)">

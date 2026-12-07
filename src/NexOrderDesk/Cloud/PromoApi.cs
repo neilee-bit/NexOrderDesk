@@ -114,6 +114,10 @@ public sealed class PromoApi
     public async Task<OrderRow?> OrderAsync(string id, CancellationToken ct = default) =>
         (await Client.GetAsync<List<OrderRow>>($"orders?select=*&id=eq.{Q(id)}", ct).ConfigureAwait(false)).FirstOrDefault();
 
+    /// <summary>v0.6.10 an order without its sheet (quick: lists, the PAYS side of the Payments window).</summary>
+    public async Task<OrderRow?> OrderHeaderAsync(string id, CancellationToken ct = default) =>
+        (await Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&id=eq.{Q(id)}", ct).ConfigureAwait(false)).FirstOrDefault();
+
     public async Task<OrderRow?> FindApprovedByNumberAsync(string number, CancellationToken ct = default) =>
         (await Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=eq.approved&order_number=ilike.{Q(number.Trim())}&limit=1", ct)
             .ConfigureAwait(false)).FirstOrDefault();
@@ -465,6 +469,14 @@ public sealed class PromoApi
         }, ct);
 
     /// <summary>Payment terms of one order: "" (as the customer), advance, credit (pay after the job), sample.</summary>
+    /// <summary>v0.6.10 the Admin switches "Finance first" on / off; returns how many waiting orders were released (off).</summary>
+    public Task<int> SetFinanceFirstAsync(bool on, CancellationToken ct = default) =>
+        Client.RpcAsync<int>("set_finance_first", new Dictionary<string, object?> { ["p_on"] = on }, ct);
+
+    /// <summary>v0.6.10 once a day: the cloud copies (mirror/...) older than 90 days, for this PC to delete (empty when done today).</summary>
+    public Task<List<MirrorObject>> MirrorExpiredAsync(CancellationToken ct = default) =>
+        Client.RpcAsync<List<MirrorObject>>("mirror_expired", new Dictionary<string, object?> { ["p_limit"] = 1000 }, ct);
+
     /// <summary>v0.6.9 the designer of an order ("" clears it).</summary>
     public Task<JsonElement> SetOrderDesignerAsync(string orderId, string designer, CancellationToken ct = default) =>
         Client.RpcAsync<JsonElement>("set_order_designer", new Dictionary<string, object?> { ["p_order"] = orderId, ["p_designer"] = designer }, ct);
@@ -506,6 +518,10 @@ public sealed class PromoApi
         var list = string.Join(",", invoiceNos.Take(300).Select(n => "\"" + n.Replace("\"", "") + "\""));
         return Client.GetAsync<List<InvoiceChangeRow>>($"invoice_changes?select=*&invoice_no=in.({Uri.EscapeDataString(list)})&order=at.desc&limit={limit}", ct);
     }
+
+    /// <summary>v0.6.10 Finance adds / corrects the customer's phone number of an order (PAYS).</summary>
+    public Task<OrderRow> FinanceSetCustomerNumberAsync(string orderId, string number, CancellationToken ct = default) =>
+        Client.RpcAsync<OrderRow>("finance_set_customer_number", new Dictionary<string, object?> { ["p_order"] = orderId, ["p_number"] = number }, ct);
 
     public Task<OrderRow> FinanceUpdateOrderAsync(string id, OrderHeader header, JsonElement sheet, string? pdfPath, string? fileName, CancellationToken ct = default) =>
         Client.RpcAsync<OrderRow>("finance_update_order", new Dictionary<string, object?>

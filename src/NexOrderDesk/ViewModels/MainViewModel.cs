@@ -226,6 +226,16 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>v0.6.10 closes the order Finance has open (asks first while it is being edited).</summary>
+    public ICommand CloseFinanceOrderCommand => _closeFinCmd ??= new RelayCommand(_ =>
+    {
+        if (FinanceOrder is not { } o) return;
+        if (o.FinanceEditing && MessageBox.Show(Application.Current.MainWindow, "Close this order? Your changes to it are not saved.", AppInfo.ProductName,
+                MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        FinanceOrder = null;
+    });
+    private ICommand? _closeFinCmd;
+
     private Task OpenFinanceOrderAsync(CloudOrderItem item) => OpenFinanceOrderByIdAsync(item.Id, true);
 
     /// <summary>
@@ -350,6 +360,10 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<CloudOrderItem> Incoming { get; } = new();
     /// <summary>v0.5 Order Clerk: Marketing orders still at Finance ("Pending (Finance)") - visible, not to approve yet.</summary>
     public ObservableCollection<CloudOrderItem> IncomingAtFinance { get; } = new();
+    /// <summary>v0.6.10 "Finance first": orders the Order Clerk approved that wait for FIN. OK (not printed / in production yet).</summary>
+    public ObservableCollection<CloudOrderItem> WaitingFinance { get; } = new();
+    public bool HasWaitingFinance => WaitingFinance.Count > 0;
+    public int WaitingFinanceCount => WaitingFinance.Count;
     public bool HasIncomingAtFinance => IncomingAtFinance.Count > 0;
     public int AtFinanceCount => IncomingAtFinance.Count;
     public ObservableCollection<CloudOrderItem> Mine { get; } = new();
@@ -621,7 +635,7 @@ public partial class MainViewModel : ObservableObject
         if (mode == SheetMode.ClerkReview && row.Status == "submitted" && o.OrderNumber.Trim().Length == 0)
             await SuggestNumberAsync(o);
         o.CloudStatus = row.Status; o.DeclineReason = row.DeclineReason;
-        o.FinanceStatus = row.FinanceStatus; o.FinanceOk = row.FinanceOk;
+        o.FinanceStatus = row.FinanceStatus; o.FinanceOk = row.FinanceOk; o.FinanceHold = row.FinanceHold;
         o.CloudUpdatedAt = row.UpdatedAt; o.OrderDate = row.ApprovedAt;
         bool editable = mode switch
         {
@@ -822,7 +836,21 @@ public partial class MainViewModel : ObservableObject
                 if (changed.Count > 0) _approvedStamp = changed.Max(r => r.UpdatedAt);
                 else _approvedStamp ??= DateTimeOffset.UtcNow.AddMinutes(-1);
                 var approved = _approvedCache.Values.OrderByDescending(r => r.ApprovedAt).ToList();
-                Progress.Update(approved);
+                // v0.6.10 "Finance first": orders waiting for FIN. OK are not in Active orders / Order Progress yet
+                // v0.6.10 cloud copies: old ones out (90 days) and the preview pictures of recent orders in - once a day
+                if (_tick == 4 || _tick % 8640 == 4)
+                    _ = Task.Run(async () => { await CloudMirror.CleanUpAsync(); await CloudMirror.BackfillPreviewsAsync(approved); });
+                Progress.Update(approved.Where(r => !r.FinanceHold).ToList());
+                Replace(WaitingFinance, approved.Where(r => r.FinanceHold).OrderBy(r => r.ApprovedAt).Select(r => new CloudOrderItem(r)));
+                OnPropertyChanged(nameof(HasWaitingFinance)); OnPropertyChanged(nameof(WaitingFinanceCount));
+                // open sheets: FIN. OK given (or Finance asked for a correction) meanwhile
+                foreach (var t in Tabs.Where(t => t.CloudId != null && t.CloudStatus == "approved"))
+                    if (_approvedCache.TryGetValue(t.CloudId!, out var ar) && (ar.FinanceHold != t.FinanceHold || ar.FinanceStatus != t.FinanceStatus))
+                    {
+                        t.FinanceHold = ar.FinanceHold;
+                        if (!t.ShowFinanceTools) t.FinanceStatus = ar.FinanceStatus;
+                        if (!ar.FinanceHold && ar.FinanceOk) t.ShowStatus("✔  FIN. OK - the order is in production. You can print it now.", 10);
+                    }
                 Replace(Approved, approved.Select(r => new CloudOrderItem(r)));
                 if (_recordsMode == "approved") FilterApproved();
             }
@@ -856,6 +884,9 @@ public partial class MainViewModel : ObservableObject
                 int left = await FileStore.FlushOutboxAsync();
                 if (left == 0) Toast("Company server", "All waiting files were sent to the company server.", StatusBrushes.Green);
             }
+            // v0.6.10 personal notifications for everyone else (Order Clerk: FIN. OK / Finance notes; Printing + Design: new
+            // sublimation orders): shown once, then marked read. Old ones (from before this version) are only marked read.
+            if (!AppSession.CanUseMarketing && _tick % 2 == 0) await PersonalNotificationsAsync(me);
             if (AppSession.CanUseMarketing)
             {
                 var unread = await api.UnreadAsync(me.Id);
@@ -1002,6 +1033,31 @@ public partial class MainViewModel : ObservableObject
     {
         var p = await PromoApi.Instance.MyProfileAsync(me.Id);
         if (p == null || !p.Active) { _timer.Stop(); SessionEnded?.Invoke(this, "Your account was switched off by the Admin."); }
+    }
+
+    private async Task PersonalNotificationsAsync(Profile me)
+    {
+        try
+        {
+            var unread = await PromoApi.Instance.UnreadAsync(me.Id);
+            if (unread.Count == 0) return;
+            foreach (var e in unread.Where(e => _toasted.Add(e.Id) && e.CreatedAt > DateTimeOffset.UtcNow.AddDays(-2)))
+            {
+                var (title, accent, section) = e.Kind switch
+                {
+                    "new_sublimation" => ("New sublimation order", StatusBrushes.Purple, AppSection.Progress),
+                    "finance_released" => ("FIN. OK - ready to print", StatusBrushes.Green, AppSection.Sheets),
+                    "finance_note" => ("Finance - please correct the order", StatusBrushes.Red, AppSection.Sheets),
+                    "declined" => ("Order declined", StatusBrushes.Red, AppSection.Sheets),
+                    "completed" => ("Order completed", StatusBrushes.Green, AppSection.Progress),
+                    _ => (e.KindText, StatusBrushes.Blue, AppSection.Progress)
+                };
+                Toast(title, e.Message, accent);
+                DesktopNotify?.Invoke(title, e.Message, accent, section);
+            }
+            await PromoApi.Instance.MarkReadAsync(unread.Select(e => e.Id));
+        }
+        catch (CloudException) { /* next time */ }
     }
 
     private async Task MarkReadAsync(string orderId)

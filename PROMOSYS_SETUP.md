@@ -280,3 +280,19 @@ the sections that will be used (no printing method ticked = the workflow is kept
   the change log (`invoice_changes`) is kept.
 - `0016`: `orders.designer`, company setting `designers` (default Isuru, Nadeeja, From the customer), `set_order_designer` and
   `add_designer` for the Admin, the Owners, the Order Clerk and the Design section (department or design stage permission).
+
+## 20. New in v0.6.10 - Finance first, cloud copies, Finance customer number
+
+- Database: run `cloud/supabase/migrations/0017_v0610.sql`, and deploy the updated `cloud/supabase/functions/quote-agent`.
+- **Finance first** (company setting `finance_first`, `{"Enabled": true}` after the update): an order the Order Clerk approves
+  while its Finance check is pending gets `orders.finance_hold = true` - not printed, not in Active orders / Order Progress,
+  and `stage_events` refuses every section except "order received". FIN. OK (`finance_review`) clears the hold and notifies the
+  Order Clerk (`order_events.kind = 'finance_released'`). `set_finance_first(p_on)` (Admin) switches it; off releases waiting orders.
+  A rejected order the Order Clerk corrects goes back to `pending`.
+- New sublimation orders (print method "sublimation", Cut & Print / Print & Press workflows, or a sublimation pressing section)
+  notify every active user of the Printing and Design sections (`kind = 'new_sublimation'`).
+- `finance_set_customer_number(p_order, p_number)`: Finance / Admin add or correct the customer's phone number.
+- **Cloud copies**: files saved on the company server in `sheet-assets` (pictures) and `attachments` (slips) also get a small
+  copy online under `mirror/<same path>` (pictures 640 px JPEG 60, slips 1400 px JPEG 70, PDF slips up to 1.5 MB). PCs that
+  cannot reach the server read it. `mirror_expired()` gives the first PC each day the copies older than 90 days to delete
+  (storage policy `storage_mirror_delete`).

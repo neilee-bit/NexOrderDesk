@@ -239,6 +239,7 @@ public static class FileStore
             try
             {
                 await WriteCompanyAsync(bucket, relPath, data, contentType).ConfigureAwait(false);
+                _ = CloudMirror.UploadAsync(bucket, relPath, data);          // v0.6.10 small copy for online-only PCs (90 days)
                 return LanPrefix + bucket + "/" + relPath;
             }
             catch (CloudException ex) when (ex.IsOffline)
@@ -251,6 +252,7 @@ public static class FileStore
                 else
                 {
                     ToOutbox(bucket, relPath, data);
+                    _ = CloudMirror.UploadAsync(bucket, relPath, data);      // others see the small copy meanwhile
                     Fallback?.Invoke($"The company server was not reachable - the file waits on this PC and is sent automatically ({OutboxCount} waiting).");
                     return LanPrefix + bucket + "/" + relPath;
                 }
@@ -315,8 +317,30 @@ public static class FileStore
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        var data = await LoadUncachedAsync(bucket, reference).ConfigureAwait(false);
+        // v0.6.10 a company file on a PC that cannot reach the company server: the small cloud copy (kept 90 days)
+        if (IsLan(reference) && (!UseCompany || UseServer && ServerOnline == false) && await MirrorAsync(bucket, reference).ConfigureAwait(false) is { } early)
+            return early;
+        byte[] data;
+        try { data = await LoadUncachedAsync(bucket, reference).ConfigureAwait(false); }
+        catch (CloudException) when (IsLan(reference))
+        {
+            if (await MirrorAsync(bucket, reference).ConfigureAwait(false) is { } copy) return copy;
+            throw;
+        }
         ToCache(cached, data);
+        return data;
+    }
+
+    /// <summary>The small cloud copy of a company file (cached apart from the full file, so the full one is still read when the
+    /// company server is reachable again).</summary>
+    private static async Task<byte[]?> MirrorAsync(string bucket, string reference)
+    {
+        var (b, rel) = SplitLan(reference, bucket);
+        var cached = CachePath(b, CloudMirror.Prefix + rel);
+        try { if (File.Exists(cached)) return await File.ReadAllBytesAsync(cached).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        var data = await CloudMirror.TryDownloadAsync(b, rel).ConfigureAwait(false);
+        if (data != null) ToCache(cached, data);
         return data;
     }
 

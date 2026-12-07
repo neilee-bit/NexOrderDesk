@@ -261,7 +261,9 @@ public static partial class SelfTest
         var live = Host(o);
         Pump();
         var texts = Texts(live);
-        Check("finance: marketing header (customer no shown, no order number)", o.UsesMarketingHeader && IsShown(Find<FrameworkElement>(live, "CustomerNoBox")) && !o.ShowOrderNumberCard, "");
+        // v0.6.10 Finance: the order number on the front, the customer number only on the PAYS side
+        Check("finance: front shows the order number, not the customer no.", o.UsesMarketingHeader && !IsShown(Find<FrameworkElement>(live, "CustomerNoBox"))
+              && o.ShowOrderNumberCard && o.OrderNumberLocked && !o.ShowCustomerNoHint, "");
         Check("finance: FIN. OK and Reject shown", o.ShowFinanceTools && texts.Any(t => t.Contains("FIN. OK")) && texts.Any(t => t.Contains("Reject")), string.Join(" | ", texts.Take(12)));
         Check("finance: read only (no submit, no print, sheet locked)", !o.ShowSubmitEdit && !o.ShowPrintPdf && !o.IsEditable, "");
         Check("finance: price and advance visible", o.ShowFinance, "");
@@ -850,6 +852,7 @@ public static partial class SelfTest
                 Check("v0.6.5 profile: screen preview with 4 corners and a 1-5 count bar", corners.Count == 4 && counts.Count == 5
                       && corners.Count(c => c.IsChecked == true) == 1 && counts.Count(c => c.IsChecked == true) == 1, $"{corners.Count} corners, {counts.Count} counts");
                 Check("v0.6.5 profile: never taller than the screen (scrolls)", pw.ActualHeight <= pwa.Height + 1, $"{pw.ActualHeight:0} / {pwa.Height:0}");
+                Check("v0.6.10 profile: compact window (at most 440 x 560)", pw.ActualWidth <= 441 && pw.ActualHeight <= 561, $"{pw.ActualWidth:0} x {pw.ActualHeight:0}");
                 var bad = ContrastIssues((FrameworkElement)pw.Content);
                 Check($"v0.6.5 profile readable ({(dark ? "night" : "day")})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
                 UiShot((FrameworkElement)pw.Content, "profile_" + (dark ? "night" : "day"));

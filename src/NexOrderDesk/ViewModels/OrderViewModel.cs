@@ -135,6 +135,7 @@ public partial class OrderViewModel : ObservableObject
 
     private bool CanOutput()
     {
+        if (PrintWaitsForFinance) { ShowStatus("Waiting for Finance - Print and PDF open after FIN. OK (you get a notification)", 6); return false; }
         if (!IsEditable) return true;
         ShowStatus("Submit the order first - Print and PDF are available for submitted orders", 5);
         return false;

@@ -72,7 +72,7 @@ public sealed class OrderRow
         "id,order_number,order_name,customer,customer_number,coordinator,delivery_date,order_type_id,order_type_name,layout," +
         "status,origin,submit_count,created_by,created_by_name,submitted_at,approved_at,approved_by_name,declined_at,decline_reason," +
         "current_stage,production_status,completed_at,pdf_path,activity_at,created_at,updated_at,workflow_key,workflow_stages," +
-        "finance_status,finance_by_name,finance_at,finance_note,preview,print_methods,designer";
+        "finance_status,finance_by_name,finance_at,finance_note,preview,print_methods,designer,finance_hold";
 
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("order_number")] public string OrderNumber { get; set; } = "";
@@ -116,6 +116,8 @@ public sealed class OrderRow
     [JsonPropertyName("finance_by_name")] public string FinanceByName { get; set; } = "";
     [JsonPropertyName("finance_at")] public DateTimeOffset? FinanceAt { get; set; }
     [JsonPropertyName("finance_note")] public string FinanceNote { get; set; } = "";
+    /// <summary>v0.6.10 "Finance first": approved by the Order Clerk, waiting for FIN. OK - not printed, not in production yet.</summary>
+    [JsonPropertyName("finance_hold")] public bool FinanceHold { get; set; }
     /// <summary>v0.4: hash of the first picture on the sheet (payment cards).</summary>
     [JsonPropertyName("preview")] public string Preview { get; set; } = "";
     /// <summary>v0.6.9 the designer of the order (Isuru, Nadeeja, "From the customer", ...; "" = not chosen).</summary>
@@ -184,6 +186,10 @@ public sealed class OrderEvent
         "stage_done" => "Section done",
         "stage_undone" => "Section undone",
         "completed" => "Completed",
+        "new_sublimation" => "New sublimation order",
+        "finance_released" => "FIN. OK - ready to print",
+        "finance_ok" => "FIN. OK",
+        "finance_note" => "Finance note",
         _ => Kind
     };
     [JsonIgnore] public string WhenText => CreatedAt.ToLocalTime().ToString("dd MMM yyyy  HH:mm");
@@ -243,4 +249,17 @@ public sealed class AppSetting
     [JsonPropertyName("version")] public int Version { get; set; }
     [JsonPropertyName("updated_at")] public DateTimeOffset UpdatedAt { get; set; }
     [JsonPropertyName("updated_by_name")] public string UpdatedByName { get; set; } = "";
+}
+
+/// <summary>v0.6.10 company setting "finance_first" (Admin): Order Clerk orders wait for FIN. OK before printing / production.</summary>
+public sealed class FinanceFirstSetting
+{
+    [JsonPropertyName("Enabled")] public bool Enabled { get; set; } = true;
+}
+
+/// <summary>v0.6.10 a cloud copy older than 90 days.</summary>
+public sealed class MirrorObject
+{
+    [JsonPropertyName("bucket")] public string Bucket { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
 }

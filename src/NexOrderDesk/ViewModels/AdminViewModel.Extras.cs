@@ -150,6 +150,30 @@ public sealed partial class AdminViewModel
     public ICommand ImportAndPublishCommand { get; private set; } = null!;
 
     // ---- v0.6.1 testing features (company settings)
+    // ---- v0.6.10 "Finance first" (company setting, ON after the update)
+    private bool _financeFirst = true, _ffLoaded;
+    /// <summary>Order Clerk orders wait for FIN. OK: no printing, not in Active orders / Order Progress until Finance says OK.</summary>
+    public bool FinanceFirst
+    {
+        get => _financeFirst;
+        set { if (Set(ref _financeFirst, value) && _ffLoaded) _ = SaveFinanceFirstAsync(value); }
+    }
+    private async Task SaveFinanceFirstAsync(bool on)
+    {
+        try
+        {
+            int released = await PromoApi.Instance.SetFinanceFirstAsync(on);
+            Message = on ? "Finance first is on: orders the Order Clerk approves wait for FIN. OK before printing and production."
+                         : "Finance first is off: approved orders go straight to production (Finance still checks them)."
+                           + (released > 0 ? $" {released} waiting order(s) were released to production." : "");
+        }
+        catch (Exception ex)
+        {
+            Message = "Could not save: " + ex.Message;
+            _ffLoaded = false; FinanceFirst = !on; _ffLoaded = true;
+        }
+    }
+
     private bool _waWeb, _waLoaded;
     /// <summary>WhatsApp Web inside PromoSys for everyone (still testing). Saved right away.</summary>
     public bool WhatsAppWeb
@@ -190,6 +214,9 @@ public sealed partial class AdminViewModel
         catch { /* offline */ }
         try { if ((await PromoApi.Instance.SettingAsync<AnimationSetting>("animations"))?.Style is { } st && Core.Motion.Styles.Contains(st)) _animStyle = st; }
         catch { /* offline */ }
+        try { _financeFirst = (await PromoApi.Instance.SettingAsync<FinanceFirstSetting>("finance_first"))?.Enabled ?? true; }
+        catch { /* offline */ }
+        _ffLoaded = true; OnPropertyChanged(nameof(FinanceFirst));
         _waLoaded = true; _animLoaded = true;
         OnPropertyChanged(nameof(WhatsAppWeb)); OnPropertyChanged(nameof(AnimationStyleIndex));
     }

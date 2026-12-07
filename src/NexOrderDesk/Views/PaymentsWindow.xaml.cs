@@ -40,6 +40,19 @@ public sealed class PaymentLine : ObservableObject
     public bool CanEdit => AppSession.IsAdmin || AppSession.CanFinance || (Row.CreatedBy == AppSession.User?.Id && Row.IsPending);
 }
 
+/// <summary>v0.6.10 one price line on the PAYS side of the Payments window.</summary>
+public sealed class PaysLine
+{
+    public PaysLine(PriceLineDto l) { Label = l.Label.Length > 0 ? l.Label : l.Key; Qty = l.Qty; Unit = l.Unit; }
+    public string Label { get; }
+    public int Qty { get; }
+    public decimal Unit { get; }
+    public decimal Amount => Qty * Unit;
+    public string QtyText => Qty.ToString("N0");
+    public string UnitText => Money.Text(Unit);
+    public string AmountText => Money.Text(Amount);
+}
+
 /// <summary>A slip chosen for the new payment (file or pasted picture).</summary>
 public sealed class SlipItem
 {
@@ -78,15 +91,14 @@ public partial class PaymentsWindow : Window
         DateBox.SelectedDate = DateTime.Today;
         SlipList.ItemsSource = _slips;
         // v0.6.7 Finance adds payments and slips too (and confirms them at once)
-        bool canAdd = AppSession.IsAdmin || AppSession.CanUseClerk || AppSession.CanUseMarketing || AppSession.CanFinance;
-        EntryCard.Visibility = canAdd ? Visibility.Visible : Visibility.Collapsed;
+        EntryCard.Visibility = CanAdd ? Visibility.Visible : Visibility.Collapsed;
         VerifyNowRow.Visibility = AppSession.CanFinance ? Visibility.Visible : Visibility.Collapsed;
         VerifyNowBox.IsChecked = AppSession.CanFinance;
         ShowSubmitText();
         // v0.6.9 payment terms of the order, and the way to its PAYS
         TermsBox.ItemsSource = TermChoices;
         TermsPanel.Visibility = Core.PayMenu.CanSetTerms ? Visibility.Visible : Visibility.Collapsed;
-        OrderPaysButton.Visibility = order == null && Core.PayMenu.OpenOrder != null ? Visibility.Visible : Visibility.Collapsed;
+        OrderPaysButton.Visibility = Visibility.Collapsed;          // v0.6.10 the PAYS switch replaces it (the pane can open the sheet)
         if (!SelfTest.IsRunning) Loaded += async (_, _) => { await ReloadAsync(); await SuggestInvoiceAsync(); AmountBox.Focus(); };
     }
 
@@ -112,6 +124,89 @@ public partial class PaymentsWindow : Window
             AfterChange();
         }
         catch (CloudException ex) { MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    // ------------------------------------------------------------------ v0.6.10 Payments | PAYS
+    private bool _paysLoaded;
+    private OrderRow? _paysRow;
+
+    private async void OnSide(object sender, RoutedEventArgs e)
+    {
+        if (PaysPane == null) return;                              // while the window is being built
+        bool pays = ShowPaysSide.IsChecked == true;
+        PaysPane.Visibility = pays ? Visibility.Visible : Visibility.Collapsed;
+        EntryCard.Visibility = !pays && CanAdd ? Visibility.Visible : Visibility.Collapsed;
+        HistoryCard.Visibility = pays ? Visibility.Collapsed : Visibility.Visible;
+        if (pays && !_paysLoaded && !SelfTest.IsRunning) await LoadPaysAsync();
+    }
+
+    private static bool CanAdd => AppSession.IsAdmin || AppSession.CanUseClerk || AppSession.CanUseMarketing || AppSession.CanFinance;
+
+    /// <summary>The order's details and prices from the order record and its PAYS (no order sheet is loaded).</summary>
+    private async Task LoadPaysAsync()
+    {
+        PaysBusy.Visibility = Visibility.Visible;
+        try
+        {
+            var rowTask = PromoApi.Instance.OrderHeaderAsync(_orderId);
+            var finTask = PromoApi.Instance.FinanceAsync(_orderId);
+            await Task.WhenAll(rowTask, finTask);
+            if (rowTask.Result is { } row) ShowPays(row, finTask.Result);
+            _paysLoaded = true;
+        }
+        catch (CloudException ex) { MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+        finally { PaysBusy.Visibility = Visibility.Collapsed; }
+    }
+
+    /// <summary>Fills the PAYS side (also used by the self-test).</summary>
+    internal void ShowPays(OrderRow row, OrderFinance? fin)
+    {
+        _paysRow = row;
+        PaysNumber.Text = row.OrderNumber.Length > 0 ? "#" + row.OrderNumber : "no number yet";
+        PaysName.Text = row.OrderName.Length > 0 ? row.OrderName : "—";
+        PaysCustomer.Text = row.Customer.Length > 0 ? row.Customer : "—";
+        ShowPhone(row.CustomerNumber);
+        PaysNumberEdit.Visibility = AppSession.CanFinance ? Visibility.Visible : Visibility.Collapsed;
+        PaysCoordinator.Text = row.Coordinator.Length > 0 ? row.Coordinator : row.CreatedByName;
+        PaysDelivery.Text = row.DeliveryDate is { } d ? d.ToString("dd MMM yyyy") : "not set";
+        PaysType.Text = row.OrderTypeName.Length > 0 ? row.OrderTypeName : "—";
+        PaysOpenSheet.Visibility = Core.PayMenu.OpenOrder != null && _order == null ? Visibility.Visible : Visibility.Collapsed;
+
+        var pricing = PricingDto.FromJson(fin?.Pricing);
+        var lines = pricing.Lines.Where(l => l.Qty != 0 || l.Unit != 0).Select(l => new PaysLine(l)).ToList();
+        PaysLines.ItemsSource = lines;
+        PaysNoPrices.Visibility = lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var sub = lines.Sum(l => l.Amount);
+        PaysSubtotal.Text = Money.Text(sub);
+        PaysDiscount.Text = pricing.Discount != 0 ? "- " + Money.Text(pricing.Discount) : "—";
+        PaysExtra.Text = pricing.Extra != 0 ? Money.Text(pricing.Extra) : "—";
+        var total = fin?.Total is > 0 ? fin.Total : sub - pricing.Discount + pricing.Extra;
+        PaysTotal.Text = Money.Text(total);
+        var paid = fin?.Paid ?? 0;
+        bool full = total > 0 && paid >= total;
+        PaysBalanceLabel.Text = full ? "Paid" : $"Paid {Money.Text(paid)}  ·  balance";
+        PaysBalance.Text = full ? "FULL PAYMENT COMPLETED" : Money.Text(Math.Max(0, total - paid));
+        PaysBalance.Foreground = full ? new SolidColorBrush(Color.FromRgb(0x15, 0x80, 0x3D)) : new SolidColorBrush(Color.FromRgb(0xB4, 0x23, 0x18));
+    }
+
+    private void ShowPhone(string number)
+    {
+        PaysPhone.Text = number.Trim().Length > 0 ? number.Trim() : "";
+        PaysPhone.Visibility = number.Trim().Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PaysPhoneMissing.Visibility = number.Trim().Length > 0 ? Visibility.Collapsed : Visibility.Visible;
+        PaysNumberEdit.Content = number.Trim().Length > 0 ? "Change" : "Add";
+    }
+
+    /// <summary>Finance adds / corrects the customer's phone number.</summary>
+    private void OnPaysNumber(object sender, RoutedEventArgs e)
+    {
+        if (_paysRow is not { } row) return;
+        var n = CustomerNumberDialog.Ask(this, _orderId, row.OrderNumber, row.Customer, row.CustomerNumber);
+        if (n == null) return;
+        row.CustomerNumber = n;
+        ShowPhone(n);
+        if (_order != null) _order.CustomerNumber = n;
+        AfterChange();
     }
 
     private void OnOrderPays(object sender, RoutedEventArgs e)

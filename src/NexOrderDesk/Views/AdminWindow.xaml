@@ -334,6 +334,19 @@
           </StackPanel>
 
           <Border Height="1" Background="{DynamicResource ShellLine}" Margin="0,18,0,14"/>
+          <!-- v0.6.10 -->
+          <TextBlock Text="Order flow" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+          <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,8"
+                     Text="Applies to every PC within a minute."/>
+          <CheckBox Style="{StaticResource ShellCheck}" IsChecked="{Binding FinanceFirst, Mode=TwoWay}"
+                    Content="Finance first: an order the Order Clerk approves waits for FIN. OK - no printing, not in Active orders / Order Progress until Finance checks the price and advance. The Order Clerk gets a notification when it is released."/>
+          <TextBlock FontSize="11" Foreground="{DynamicResource ShellFaint}" TextWrapping="Wrap" Margin="26,4,0,0"
+                     Text="Switching it off releases the waiting orders to production. New sublimation orders always notify the Printing and Design sections."/>
+          <TextBlock Text="Cloud copies" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}" Margin="0,14,0,0"/>
+          <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                     Text="Pictures and payment slips are kept in full quality on the company server. A small copy of each is also kept online for 90 days, so PromoSys outside the company (online only) still shows order pictures and slips. Older online copies are removed automatically once a day; the server copies are never removed."/>
+
+          <Border Height="1" Background="{DynamicResource ShellLine}" Margin="0,18,0,14"/>
           <TextBlock Text="Animations" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
           <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,8"
                      Text="One animation style for every PromoSys. Anyone can still switch animations off on their own PC (My profile → Animations)."/>

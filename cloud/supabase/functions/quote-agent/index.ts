@@ -1,4 +1,4 @@
-// PromoSys - quotation assistant (Supabase Edge Function "quote-agent")  v0.6
+// PromoSys - quotation assistant (Supabase Edge Function "quote-agent")  v0.6.10
 //
 // The app sends the conversation, the current quotation and (when known) the customer; this function adds the company
 // knowledge (Admin → Quotations → AI agent), the assistant memory (prices / facts the team taught it) and calls the
@@ -59,8 +59,13 @@ MEMORY: when the staff teaches you something to keep for future quotations (a pr
 "remember" / "mathaka thiyaganna", add a short, self-contained line to "remember", e.g. "Wet look 160GSM full sublimation T-shirt: Rs 1150 each (100+ pcs)".
 Only things that stay true; nothing about one quotation only.
 
-CUSTOMER: when customer details are given (registered phone / address, earlier quotations and orders), use them: fill the customer name,
-phone and address, and continue naturally with what they ordered before when it helps.
+CUSTOMER: when registered customer details are given (phone / address), use them to fill the customer name, phone and address.
+
+NEW QUOTATION EVERY TIME (v0.6.10): build ONLY from the "Current quotation" JSON and what the staff writes in THIS chat.
+- If the current quotation has no items, it is a new, empty quotation: start it fresh. Do not add items, quantities, specs,
+  titles or prices from earlier quotations, earlier chats, the format example or the memory unless the staff asks for them here.
+- The memory and the company knowledge are only for looking up prices / product facts the staff mentions.
+- Keep the quotation format: title, salutation, intro, items with specs, prices, terms (notes) exactly as the current quotation has them.
 
 ALWAYS answer with ONE JSON object and nothing else:
 {"reply": "<short answer>",
@@ -216,9 +221,8 @@ Deno.serve(async (req) => {
     const messages = [
       { role: "system", content: `${RULES}\n\n=== COMPANY KNOWLEDGE (prices, products, terms) ===\n${(cfg.knowledge ?? "").slice(0, 30000)}\n=== END ===` },
       { role: "system", content: `=== ASSISTANT MEMORY (taught by the team; newest first) ===\n${memory || "(empty)"}\n=== END ===` },
-      { role: "user", content: EXAMPLE_USER },
-      { role: "assistant", content: EXAMPLE_ANSWER },
-      { role: "system", content: "The example above is only to show the format. Now the real conversation starts." },
+      // v0.6.10 the worked example is a format reference only (no longer a chat turn the model could carry on)
+      { role: "system", content: `FORMAT EXAMPLE ONLY - not this customer, never reuse its items or prices.\nStaff wrote: ${EXAMPLE_USER}\nYou answered: ${EXAMPLE_ANSWER}\n=== END OF EXAMPLE ===` },
       { role: "system", content: `Current quotation (JSON): ${quote}\n${customer ? `Customer details (from PromoSys): ${customer}\n` : ""}Staff member: ${me.display_name}. Today: ${new Date().toISOString().slice(0, 10)}.` },
       ...history.filter((m: any) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
                 .map((m: any) => ({ role: m.role, content: String(m.content).slice(0, 4000) })),

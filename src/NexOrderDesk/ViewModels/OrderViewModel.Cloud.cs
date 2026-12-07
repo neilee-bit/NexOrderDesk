@@ -85,10 +85,14 @@ public partial class OrderViewModel
     public bool IsFinanceReview => _mode == SheetMode.FinanceReview;
     /// <summary>v0.3: Marketing and Finance Checking see Delivery · Order Name · Customer · Customer No. · Coordinator.</summary>
     public bool UsesMarketingHeader => IsMarketingSheet || IsFinanceReview;
-    public GridLength NumberColumnWidth => UsesMarketingHeader ? new GridLength(0) : new GridLength(0.95, GridUnitType.Star);
-    public GridLength CustomerNoColumnWidth => UsesMarketingHeader ? new GridLength(1.0, GridUnitType.Star) : new GridLength(0);
-    public bool ShowOrderNumberCard => !UsesMarketingHeader;
-    public bool ShowCustomerNoCard => UsesMarketingHeader;
+    // v0.6.10 Finance: the order number on the front (read-only) and no customer no. there - Finance adds / corrects the
+    // customer number on the PAYS side
+    public GridLength NumberColumnWidth => IsMarketingSheet ? new GridLength(0) : new GridLength(0.95, GridUnitType.Star);
+    public GridLength CustomerNoColumnWidth => IsMarketingSheet ? new GridLength(1.0, GridUnitType.Star) : new GridLength(0);
+    public bool ShowOrderNumberCard => !IsMarketingSheet;
+    public bool ShowCustomerNoCard => IsMarketingSheet;
+    /// <summary>v0.6.10 Finance adds or corrects the customer's phone number on the PAYS side.</summary>
+    public bool CanFinanceSetNumber => IsFinanceReview && CloudId != null && AppSession.CanFinance;
     /// <summary>Order Clerk: the customer no. tiny at the top of the customer box (it replaces the "Last order" hint).</summary>
     public bool ShowCustomerNoHint => !UsesMarketingHeader && _customerNumber.Trim().Length > 0;
     public bool ShowLastOrder => !UsesMarketingHeader && !ShowCustomerNoHint;
@@ -96,6 +100,11 @@ public partial class OrderViewModel
     public bool FinanceOk { get => _financeOk; set { if (Set(ref _financeOk, value)) RaiseCloudUi(); } }
     private bool _financeOk;
     public string FinanceStatus { get => _financeStatus; set { if (Set(ref _financeStatus, value ?? "")) RaiseCloudUi(); } }
+    /// <summary>v0.6.10 "Finance first": approved, waiting for FIN. OK - the Order Clerk cannot print it yet.</summary>
+    public bool FinanceHold { get => _financeHold; set { if (Set(ref _financeHold, value)) RaiseCloudUi(); } }
+    private bool _financeHold;
+    /// <summary>Print / PDF wait for FIN. OK (Finance and the Admin can still print).</summary>
+    public bool PrintWaitsForFinance => _financeHold && _cloudStatus == "approved" && !AppSession.CanFinance && AppSession.User?.IsAdmin != true;
     private string _financeStatus = "";
     // v0.6.5: also the orders the Order Clerk adds (already in production) wait for Finance
     public bool ShowFinanceTools => IsFinanceReview && _cloudStatus is ("submitted" or "approved") && _financeStatus == "pending" && !_financeEditing;
@@ -113,6 +122,16 @@ public partial class OrderViewModel
         if (IsAdvanceSide) IsAdvanceSide = false;
         ShowStatus("Finance: correct the details on the sheet, then press Save (the person who added the order is told)", 12);
     }, _ => CanFinanceEdit && !IsCloudBusy);
+    /// <summary>v0.6.10 Finance adds / corrects the customer's phone number (PAYS side).</summary>
+    public ICommand FinanceNumberCommand => _finNumCmd ??= new RelayCommand(_ =>
+    {
+        if (CloudId is not { } id) return;
+        var n = Views.CustomerNumberDialog.Ask(null, id, OrderNumber.Trim(), Customer.Trim(), CustomerNumber);
+        if (n == null) return;
+        CustomerNumber = n;
+        ShowStatus(n.Length > 0 ? $"✔  Customer number {n} saved" : "Customer number removed", 6);
+    }, _ => CanFinanceSetNumber);
+    private ICommand? _finNumCmd;
     public ICommand FinanceSaveCommand => _finSaveCmd ??= new RelayCommand(_ => { if (Cloud != null) _ = Cloud.FinanceSaveOrderAsync(this); },
         _ => _financeEditing && !IsCloudBusy && Cloud != null);
     public ICommand FinanceCancelCommand => _finCancelCmd ??= new RelayCommand(_ =>
@@ -185,7 +204,7 @@ public partial class OrderViewModel
     public bool ShowSubmitEdit => !ShowReviewTools && !IsFinanceReview && !AwaitingFinance;
     /// <summary>v0.5: a Marketing order the Order Clerk can already see, but Finance has not checked yet (no Approve).</summary>
     public bool AwaitingFinance => IsClerkReview && _cloudStatus == "submitted" && _financeStatus == "pending";
-    public bool ShowPrintPdf => !IsEditable && !UsesMarketingHeader;
+    public bool ShowPrintPdf => !IsEditable && !UsesMarketingHeader && !PrintWaitsForFinance;
     public bool ShowFinance => IsMarketingSheet || IsFinanceReview || (IsClerkReview && _hasFinance) || IsClerkOwnOnline;
     /// <summary>Who can type unit prices: Marketing while editing their order; v0.6.5 Finance (checking any order) and the Order Clerk on their own orders.</summary>
     public bool FinanceEditable => (IsMarketingSheet && IsEditable) || (IsFinanceReview && AppSession.CanFinance) || IsClerkOwnOnline;
@@ -239,10 +258,10 @@ public partial class OrderViewModel
         foreach (var n in new[] { nameof(IsMarketingSheet), nameof(IsClerkReview), nameof(ShowHeaderBar), nameof(ShowMarketingBar),
                      nameof(ShowReviewTools), nameof(ShowSubmitEdit), nameof(ShowPrintPdf), nameof(ShowFinance), nameof(FinanceEditable),
                      nameof(FinanceReadOnly), nameof(MarketingStatusText), nameof(MarketingStatusBrush), nameof(IsDeclined), nameof(DeclinedText), nameof(TabTitle),
-                     nameof(ModeBadge), nameof(HasModeBadge), nameof(SubmittedByText), nameof(ShowShareConfirmation), nameof(OrderNumberLocked),
+                     nameof(ModeBadge), nameof(HasModeBadge), nameof(SubmittedByText), nameof(ShowShareConfirmation), nameof(OrderNumberLocked), nameof(CanFinanceSetNumber),
                      nameof(IsFinanceReview), nameof(UsesMarketingHeader), nameof(NumberColumnWidth), nameof(CustomerNoColumnWidth),
                      nameof(ShowOrderNumberCard), nameof(ShowCustomerNoCard), nameof(ShowCustomerNoHint), nameof(ShowLastOrder),
-                     nameof(ShowFinanceTools), nameof(FinanceOk), nameof(FinanceStatus), nameof(CanUsePayments), nameof(ShowSaveDraft),
+                     nameof(ShowFinanceTools), nameof(FinanceOk), nameof(FinanceStatus), nameof(FinanceHold), nameof(PrintWaitsForFinance), nameof(CanUsePayments), nameof(ShowSaveDraft),
                      nameof(ShowDeclineBanner), nameof(DeclinedByText), nameof(AwaitingFinance), nameof(CanFinanceEdit), nameof(FinanceEditing) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();
