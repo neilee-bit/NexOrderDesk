@@ -72,6 +72,18 @@
                 <TextBlock FontSize="12.5" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,0" TextWrapping="Wrap"><Run Text="&#xE707;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/><Run Text="  "/><Run Text="{Binding AddressText, Mode=OneWay}"/></TextBlock>
               </StackPanel>
             </DockPanel>
+            <!-- v0.6.9 payment terms (Finance sets them: advance, or pays after the job with days and a credit limit) -->
+            <Border Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="12,7" Margin="0,12,0,0" Visibility="{Binding CanSeeMoney, Converter={StaticResource BoolToVis}}">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Change…" Padding="10,3" Command="{Binding TermsCommand}" VerticalAlignment="Center"
+                        ToolTip="Advance before production, or pays after the job (dealers) with days to pay and a credit limit"/>
+                <TextBlock Text="&#xE8F1;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource BrandText}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="PAYMENT TERMS" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource ShellFaint}"/>
+                  <TextBlock Text="{Binding TermsText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
             <UniformGrid Columns="4" Margin="0,16,0,14">
               <StackPanel><TextBlock Text="Orders" FontSize="11.5" Foreground="{DynamicResource ShellMuted}"/><TextBlock Text="{Binding OrderCount}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/></StackPanel>
               <StackPanel Visibility="{Binding CanSeeMoney, Converter={StaticResource BoolToVis}}"><TextBlock Text="Total" FontSize="11.5" Foreground="{DynamicResource ShellMuted}"/><TextBlock Text="{Binding TotalText}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/></StackPanel>
@@ -119,6 +131,8 @@
             <!-- invoices from the billing system (Customer History Report import): Admin / Owners / Finance -->
             <StackPanel Visibility="{Binding HasInvoices, Converter={StaticResource BoolToVis}}" Margin="0,14,0,0">
               <DockPanel Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE9F9;" Content="Statement" Padding="10,4" Margin="12,0,0,0" VerticalAlignment="Center"
+                        Command="{Binding StatementCommand}" ToolTip="The customer statement as an Excel workbook: every invoice, paid, outstanding, age"/>
                 <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
                   <TextBlock Text="Outstanding" FontSize="11" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Right"/>
                   <TextBlock Text="{Binding InvoiceOutstandingText}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Right">
@@ -136,7 +150,7 @@
                   <DataTemplate DataType="{x:Type c:CustomerInvoiceRow}">
                     <Border Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="14,8" Margin="0,0,0,5">
                       <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding NumberText}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                           <TextBlock FontSize="12" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"><Run Text="{Binding AmountText, Mode=OneWay}"/><Run Text="   paid " Foreground="{DynamicResource ShellMuted}"/><Run Text="{Binding PaidText, Mode=OneWay}"/></TextBlock>
@@ -146,11 +160,35 @@
                           <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource ShellGreen}"/>
                             <Style.Triggers><DataTrigger Binding="{Binding HasOutstanding}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ShellRed}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
                         </TextBlock>
+                        <!-- v0.6.9 Finance: receive a payment / correct the invoice -->
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+                          <Button Style="{StaticResource RowIconButton}" Background="#15803D" Content="&#xE8C7;" FontSize="12" CommandParameter="{Binding}"
+                                  Command="{Binding DataContext.ReceiveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  Visibility="{Binding HasOutstanding, Converter={StaticResource BoolToVis}}" ToolTip="Receive a payment for this invoice" AutomationProperties.Name="Receive payment"/>
+                          <Button Style="{StaticResource RowIconButton}" Background="Transparent" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" Margin="0"
+                                  Foreground="{DynamicResource ShellText}" Content="&#xE70F;" FontSize="12" CommandParameter="{Binding}"
+                                  Command="{Binding DataContext.EditInvoiceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  ToolTip="Edit this invoice: amounts, outstanding, product line, dates" AutomationProperties.Name="Edit invoice"/>
+                        </StackPanel>
                       </Grid>
                     </Border>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <!-- v0.6.9 payments received and corrections (who, when, why) -->
+              <StackPanel Margin="0,10,0,0" Visibility="{Binding HasInvoiceChanges, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Received and corrected in PromoSys" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" Margin="0,0,0,6"/>
+                <ItemsControl ItemsSource="{Binding InvoiceChanges}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type c:InvoiceChangeRow}">
+                      <DockPanel Margin="0,0,0,4">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding InvoiceNo}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" Width="86"/>
+                        <TextBlock FontSize="11" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap"><Run Text="{Binding WhatText, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding ByText, Mode=OneWay}" Foreground="{DynamicResource ShellMuted}"/></TextBlock>
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
             </StackPanel>
            </StackPanel>
           </ScrollViewer>

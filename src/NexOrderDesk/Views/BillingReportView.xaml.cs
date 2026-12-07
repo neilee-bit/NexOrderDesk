@@ -16,6 +16,8 @@ public partial class BillingReportView : UserControl
         DataContextChanged += (_, _) => Attach(DataContext as BillingReportViewModel);
         Table.Sorting += OnSorting;
         Table.MouseDoubleClick += OnDoubleClick;
+        Table.ContextMenu = new ContextMenu();
+        Table.ContextMenuOpening += OnMenu;
         Unloaded += (_, _) => Attach(null);
         Loaded += (_, _) => Attach(DataContext as BillingReportViewModel);
     }
@@ -60,6 +62,34 @@ public partial class BillingReportView : UserControl
     {
         e.Handled = true;                      // the view model sorts (amounts as numbers, invoice numbers in order)
         _vm?.SortByColumn(e.Column.SortMemberPath);
+    }
+
+    /// <summary>v0.6.9 right-click a line: open the customer, receive payment, edit the invoice, the customer statement.</summary>
+    private void OnMenu(object sender, ContextMenuEventArgs e)
+    {
+        if (_vm == null || e.OriginalSource is not DependencyObject d || ItemsControl.ContainerFromElement(Table, d) is not DataGridRow { Item: BillingLine line })
+        { e.Handled = true; return; }
+        Table.SelectedItem = line;
+        var m = new ContextMenu();
+        MenuItem Item(string header, string icon, Action click, bool enabled = true)
+        {
+            var i = new MenuItem { Header = header, IsEnabled = enabled,
+                Icon = new TextBlock { Text = icon, FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 13 } };
+            i.Click += (_, _) => click();
+            return i;
+        }
+        var vm = _vm;
+        m.Items.Add(Item("Open customer", "\uE77B", () => vm.OpenCustomerCommand.Execute(line)));
+        if (vm.CanUpdate && line.Source != null)
+        {
+            m.Items.Add(new Separator());
+            m.Items.Add(Item($"Receive payment…   (outstanding {line.OutstandingText})", "\uE8C7", () => _ = vm.ReceivePaymentAsync(line), line.Outstanding > 0));
+            m.Items.Add(Item("Edit invoice / outstanding…", "\uE70F", () => _ = vm.EditInvoiceAsync(line)));
+        }
+        m.Items.Add(new Separator());
+        m.Items.Add(Item("Customer statement (Excel)…", "\uE9F9", () => vm.Statement(line)));
+        m.Items.Add(Item("Copy invoice number", "\uE8C8", () => { try { Clipboard.SetText(line.InvoiceNo); } catch { } }, line.Source != null));
+        Table.ContextMenu = m;
     }
 
     private void OnDoubleClick(object sender, MouseButtonEventArgs e)

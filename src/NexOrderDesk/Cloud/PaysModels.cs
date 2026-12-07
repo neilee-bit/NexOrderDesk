@@ -59,6 +59,8 @@ public sealed class PaymentRow
 
     [JsonIgnore] public DateTime? PaidOn => DateTime.TryParseExact(PaidOnText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
     [JsonIgnore] public bool IsFull => Kind == "full";
+    /// <summary>v0.6.9 a sample (free or a token payment).</summary>
+    [JsonIgnore] public bool IsSample => Kind == "sample";
     [JsonIgnore] public bool IsPending => Status == "pending";
     [JsonIgnore] public bool IsApproved => Status == "approved";
     [JsonIgnore] public bool IsRejected => Status == "rejected";
@@ -94,6 +96,19 @@ public sealed class PayOrderRow
     [JsonIgnore] public bool HasAdv => AdvState.Length > 0;
     [JsonIgnore] public bool HasFull => FullState.Length > 0;
     [JsonPropertyName("waiting")] public int Waiting { get; set; }
+    /// <summary>v0.6.9 payment terms in force: advance, credit (pay after the job), sample; set for this order or from the customer.</summary>
+    [JsonPropertyName("terms")] public string Terms { get; set; } = "advance";
+    [JsonPropertyName("terms_set")] public bool TermsSet { get; set; }
+    [JsonPropertyName("credit_days")] public int CreditDays { get; set; } = 30;
+    [JsonPropertyName("credit_limit")] public decimal CreditLimit { get; set; }
+    /// <summary>Pay after the job: when the balance is due (job done or delivery + credit days).</summary>
+    [JsonPropertyName("due_date")] public string? DueDateText { get; set; }
+    [JsonIgnore] public DateTime? DueDate => DateTime.TryParse(DueDateText, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d.Date : null;
+    [JsonIgnore] public bool IsCredit => Terms == "credit";
+    [JsonIgnore] public bool IsSampleOrder => Terms == "sample";
+    /// <summary>Rs 1.00 or less: really a sample (suggested, not changed by itself).</summary>
+    [JsonIgnore] public bool LooksLikeSample => !IsSampleOrder && ((Total > 0 && Total <= 1) || (Paid + Pending > 0 && Paid + Pending <= 1));
+    [JsonIgnore] public bool IsOverdue => IsCredit && Balance > 0 && DueDate is { } d && d < DateTime.Today;
 
     [JsonIgnore] public decimal Balance => Math.Max(0, Total - Paid);
     [JsonIgnore] public DateTime? DeliveryDate =>
@@ -109,6 +124,12 @@ public sealed class CustomerRow
     [JsonPropertyName("address")] public string Address { get; set; } = "";
     [JsonPropertyName("created_by")] public string? CreatedBy { get; set; }
     [JsonPropertyName("created_by_name")] public string CreatedByName { get; set; } = "";
+    /// <summary>v0.6.9 payment terms: advance (default) or credit = pays after the job (dealers); days to pay; credit limit (0 = none).</summary>
+    [JsonPropertyName("pay_terms")] public string PayTerms { get; set; } = "advance";
+    [JsonPropertyName("credit_days")] public int CreditDays { get; set; } = 30;
+    [JsonPropertyName("credit_limit")] public decimal CreditLimit { get; set; }
+    [JsonIgnore] public bool IsCredit => PayTerms == "credit";
+    [JsonIgnore] public string TermsText => IsCredit ? $"Pays after the job · {CreditDays} days" + (CreditLimit > 0 ? $" · limit Rs {Money.Text(CreditLimit)}" : "") : "Advance";
     [JsonIgnore] public string AddressOneLine => string.Join(", ", Address.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     [JsonIgnore] public bool HasAddress => Address.Trim().Length > 0;
     public override string ToString() => Name;

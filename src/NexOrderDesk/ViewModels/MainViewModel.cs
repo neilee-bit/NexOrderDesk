@@ -78,6 +78,9 @@ public partial class MainViewModel : ObservableObject
         ShowSheetsCommand = new RelayCommand(_ => { Section = AppSection.Sheets; ShowApproved = false; }, _ => CanSeeSheets);
         SetLayoutCommand = new RelayCommand(p => IsMarketingLayout = p as string == "marketing", _ => CanSwitchLayout);
         OpenCloudOrderCommand = new RelayCommand(async p => { if (p is CloudOrderItem i) await OpenCloudOrderAsync(i); });
+        PayMenu.OpenOrder = OpenOrderByIdAsync;                          // v0.6.9 right-click in Payment Management, Payments window
+        OrderViewModel.ReopenRequested -= OnReopenRequested;
+        OrderViewModel.ReopenRequested += OnReopenRequested;            // v0.6.9 Finance cancelled its changes: load the order again
         ShowApprovedCommand = new RelayCommand(_ => { Section = AppSection.Sheets; ShowApproved = !ShowApproved; }, _ => CanSeeRecords);
         OpenDocumentCommand = new RelayCommand(async p => { if (p is CloudOrderItem i) await OpenPdfAsync(i); });
         OpenProgressDetailCommand = new RelayCommand(p => { if (p is CloudOrderItem i) OpenDetail(i.Row); });
@@ -223,21 +226,55 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private async Task OpenFinanceOrderAsync(CloudOrderItem item)
+    private Task OpenFinanceOrderAsync(CloudOrderItem item) => OpenFinanceOrderByIdAsync(item.Id, true);
+
+    /// <summary>
+    /// v0.6.9 from Payment Management (right-click) and the Payments window: open an order - Finance in Finance Checking
+    /// (on its PAYS side, or the sheet), everyone else in Order Sheets.
+    /// </summary>
+    public async Task OpenOrderByIdAsync(string id, bool pays)
     {
-        if (FinanceOrder?.CloudId == item.Id) return;
-        if (!_opening.Add(item.Id)) return;
+        if (string.IsNullOrEmpty(id)) return;
+        if (CanSeeFinance)
+        {
+            Section = AppSection.Finance;
+            if (FinanceOrder?.CloudId == id) { FinanceOrder.IsAdvanceSide = pays; return; }
+            await OpenFinanceOrderByIdAsync(id, pays);
+            return;
+        }
+        try
+        {
+            var row = await PromoApi.Instance.OrderAsync(id);
+            if (row == null) return;
+            await OpenCloudOrderAsync(new CloudOrderItem(row));
+            if (pays && SelectedTab is { } t && t.CloudId == id && t.ShowFinance) t.IsAdvanceSide = true;
+        }
+        catch (CloudException ex) { MessageBox.Show(Application.Current.MainWindow, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private async void OnReopenRequested(OrderViewModel o)
+    {
+        if (o != FinanceOrder || o.CloudId is not { } id) return;
+        var pays = o.IsAdvanceSide;
+        FinanceOrder = null;
+        await OpenFinanceOrderByIdAsync(id, pays);
+    }
+
+    private async Task OpenFinanceOrderByIdAsync(string id, bool pays)
+    {
+        if (FinanceOrder?.CloudId == id) return;
+        if (!_opening.Add(id)) return;
         Mouse.OverrideCursor = Cursors.AppStarting;
         try
         {
-            var o = await LoadOrderAsync(item.Id, SheetMode.FinanceReview);
+            var o = await LoadOrderAsync(id, SheetMode.FinanceReview);
             if (o == null) return;
             o.SetEditable(false);
-            o.IsAdvanceSide = true;                                       // Finance starts on the price / advance side
+            o.IsAdvanceSide = pays;                                       // Finance starts on the price / advance side
             FinanceOrder = o;
         }
         catch (CloudException ex) { MessageBox.Show(Application.Current.MainWindow, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
-        finally { _opening.Remove(item.Id); Mouse.OverrideCursor = null; }
+        finally { _opening.Remove(id); Mouse.OverrideCursor = null; }
     }
 
     // ---------------------------------------------------------------- v0.3 Admin: delete a complete order (right-click)

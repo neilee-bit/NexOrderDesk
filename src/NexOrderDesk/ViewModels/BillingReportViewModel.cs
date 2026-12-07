@@ -24,6 +24,11 @@ public sealed class BillingLine
     public decimal Outstanding { get; init; }
     public int Invoices { get; init; } = 1;
     public string? CustomerId { get; init; }
+    /// <summary>v0.6.9 the invoice behind the line (null for a line per customer).</summary>
+    public CustomerInvoiceRow? Source { get; init; }
+    /// <summary>Days since the invoice date (age of what is owed); null without a date.</summary>
+    public int? AgeDays => InvoiceDate is { } d ? Math.Max(0, (int)(DateTime.Today - d).TotalDays) : null;
+    public string AgeBucket => AgeDays switch { null => "nodate", <= 30 => "0-30", <= 60 => "31-60", <= 90 => "61-90", _ => "90+" };
 
     // as in the reports: 4500.00, 12/1/2026
     public string AmountText => Amount.ToString("0.00", Inv);
@@ -42,7 +47,7 @@ public sealed class BillingLine
     {
         Customer = r.Customer, Phone = r.Phone, InvoiceNo = r.InvoiceNo, ProductLine = r.ProductLine,
         InvoiceDate = Day(r.InvoiceDate), DueDate = Day(r.DueDate), Amount = r.Amount, Paid = r.Paid, Adjustments = r.Adjustments,
-        Final = r.FinalAmount, Outstanding = r.Outstanding, CustomerId = r.CustomerId,
+        Final = r.FinalAmount, Outstanding = r.Outstanding, CustomerId = r.CustomerId, Source = r,
     };
     private static DateTime? Day(string? s) =>
         DateTime.TryParse(s, Inv, DateTimeStyles.AssumeLocal, out var d) ? d.Date : null;
@@ -117,6 +122,17 @@ public sealed class BillingReportViewModel : ObservableObject
     };
     public IReadOnlyList<Choice> Sorts => IsHistory ? HistorySorts : OutstandingSorts;
     public IReadOnlyList<Choice> ProductLines => LineChoices;
+    private static readonly IReadOnlyList<Choice> AgeChoices = new[]
+    {
+        new Choice("", "Any age"), new Choice("0-30", "0 - 30 days"), new Choice("31-60", "31 - 60 days"), new Choice("61-90", "61 - 90 days"),
+        new Choice("90+", "Over 90 days"), new Choice("nodate", "No invoice date"),
+    };
+    public IReadOnlyList<Choice> Ages => AgeChoices;
+    private Choice _age = AgeChoices[0];
+    /// <summary>v0.6.9 the age of what is owed (days since the invoice date).</summary>
+    public Choice Age { get => _age; set { if (value != null && Set(ref _age, value)) Apply(); } }
+    /// <summary>Outstanding by age, of the invoices shown (before the age filter): 0-30, 31-60, 61-90, 90+, no date.</summary>
+    public IReadOnlyList<AgeingBucket> Ageing { get; private set; } = Array.Empty<AgeingBucket>();
     public IReadOnlyList<Choice> Periods => PeriodChoices;
 
     private static readonly IReadOnlyList<Choice> LineChoices = new[] { new Choice("", "All product lines"), new Choice("GMT", "GMT"), new Choice("Subli", "Subli"), new Choice("EMB", "EMB") };
@@ -183,6 +199,31 @@ public sealed class BillingReportViewModel : ObservableObject
     public ICommand ImportCommand { get; }
     public ICommand ToggleDirectionCommand { get; }
     public ICommand OpenCustomerCommand { get; }
+    public ICommand AgeCommand => _ageCmd ??= new RelayCommand(p => { if (p is AgeingBucket b) Age = Age.Key == b.Choice.Key ? AgeChoices[0] : b.Choice; });
+    private ICommand? _ageCmd;
+
+    // ---------------------------------------------------------------- v0.6.9 Finance tools on a line
+    /// <summary>Receive a payment for the invoice of a line.</summary>
+    public async Task ReceivePaymentAsync(BillingLine l)
+    {
+        if (l.Source is not { } inv || !CanUpdate) return;
+        if (InvoiceTools.ReceivePayment(Application.Current?.MainWindow, inv)) { await LoadAsync(force: true); Status = $"✔ Payment received for invoice {inv.InvoiceNo.TrimStart('0')}"; }
+    }
+    /// <summary>Correct the invoice of a line.</summary>
+    public async Task EditInvoiceAsync(BillingLine l)
+    {
+        if (l.Source is not { } inv || !CanUpdate) return;
+        if (InvoiceTools.Edit(Application.Current?.MainWindow, inv)) { await LoadAsync(force: true); Status = $"✔ Invoice {inv.InvoiceNo.TrimStart('0')} corrected"; }
+    }
+    /// <summary>The statement of the customer of a line (every invoice) as Excel.</summary>
+    public void Statement(BillingLine l)
+    {
+        var key = l.Customer.ToLowerInvariant();
+        var invoices = _all.Where(i => i.Customer.ToLowerInvariant() == key).ToList();
+        var c = CustomerStore.Find(l.Customer);
+        try { InvoiceTools.Statement(Application.Current?.MainWindow, l.Customer, c?.Phone ?? l.Phone, c?.TermsText ?? "", invoices); }
+        catch (Exception ex) { Status = "The statement could not be saved: " + ex.Message; }
+    }
 
     // ---------------------------------------------------------------- loading
     /// <summary>Loads the invoices (again only when older than 2 minutes, or when asked).</summary>
@@ -241,7 +282,15 @@ public sealed class BillingReportViewModel : ObservableObject
         if (words.Length > 0)
             q = q.Where(l => words.All(w => $"{l.Customer} {l.Phone} {l.InvoiceNo} {l.InvoiceNo.TrimStart('0')} {l.ProductLine}".ToLowerInvariant().Contains(w)));
 
-        var list = q.ToList();
+        var invoices = q.ToList();
+        Ageing = AgeChoices.Skip(1).Select(a =>
+        {
+            var inBucket = invoices.Where(l => l.Outstanding > 0 && l.AgeBucket == a.Key).ToList();
+            return new AgeingBucket(a, Money.Rs(inBucket.Sum(l => l.Outstanding)), inBucket.Count, a.Key == "90+" || a.Key == "61-90");
+        }).ToList();
+        OnPropertyChanged(nameof(Ageing));
+        if (_age.Key.Length > 0) invoices = invoices.Where(l => l.AgeBucket == _age.Key && l.Outstanding > 0).ToList();
+        var list = invoices;
         if (_byCustomer)
             list = list.GroupBy(l => l.Customer.ToLowerInvariant()).Select(g => new BillingLine
             {
@@ -285,6 +334,7 @@ public sealed class BillingReportViewModel : ObservableObject
         if (_show.Key != "all") filters.Add(_show.Text);
         if (IsOutstanding && _productLine.Key.Length > 0) filters.Add(_productLine.Text);
         if (IsOutstanding && _period.Key.Length > 0) filters.Add(_period.Text);
+        if (_age.Key.Length > 0) filters.Add("age " + _age.Text);
         if (_search.Length > 0) filters.Add($"search \"{_search}\"");
         if (_byCustomer) filters.Add("one line per customer");
         var sub = GeneratedText + "   ·   sorted by " + _sort.Text.ToLowerInvariant() + (_descending ? " (biggest first)" : "")
@@ -404,3 +454,11 @@ public sealed class BillingReportViewModel : ObservableObject
     }
     private static DateTime? BillingLineDay(string? s) => DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d.Date : null;
 }
+
+/// <summary>v0.6.9 one age group of what is owed (clicking it shows only those invoices).</summary>
+public sealed record AgeingBucket(Choice Choice, string AmountText, int Count, bool Old)
+{
+    public string Label => Choice.Key == "nodate" ? "No date" : Choice.Key + " days";
+    public string CountText => Count == 1 ? "1 invoice" : $"{Count} invoices";
+}
+

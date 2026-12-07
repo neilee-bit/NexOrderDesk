@@ -96,6 +96,7 @@ public sealed class CloudOrderItem : ObservableObject
     public string DeliveryText => Row.DeliveryDate is { } d ? "Delivery " + d.ToString("dd MMM") : "Delivery not set";
     public bool HasDelivery => Row.DeliveryDate.HasValue;
     public string OrderNumberText => Row.OrderNumber.Length > 0 ? "#" + Row.OrderNumber : "";
+    public bool HasOrderNumber => Row.OrderNumber.Length > 0;
     public string Title => Row.OrderName.Length > 0 ? Row.OrderName : TypeName + " order";
     public string WhenText => TimeText.Ago(Row.Status switch
     {
@@ -182,7 +183,7 @@ public sealed class CloudOrderItem : ObservableObject
 public sealed record StageSegment(string Name, bool Done, bool Current);
 
 /// <summary>One order on the Order Progress dashboard.</summary>
-public sealed class ProgressItem
+public sealed class ProgressItem : ObservableObject
 {
     public ProgressItem(OrderRow row, Profile? me, DateTime today)
     {
@@ -194,6 +195,8 @@ public sealed class ProgressItem
         Segments = stages.Select(k => new StageSegment(Workflow.ShortNameOf(k), done.Contains(k), k == row.CurrentStage && !row.IsCompleted)).ToList();
         _count = stages.Count;
         _pos = row.IsCompleted ? stages.Count : Math.Max(1, stages.ToList().IndexOf(row.CurrentStage ?? "") + 1);
+        _done = row.IsCompleted ? stages.Count : stages.Count(done.Contains);
+        HasDesignStage = stages.Contains("design");
         WorkflowName = Workflow.FindWorkflow(row.WorkflowKey)?.Name ?? "";
         if (me != null)
         {
@@ -201,7 +204,40 @@ public sealed class ProgressItem
             ActionStage = act.FirstOrDefault();
         }
     }
-    private readonly int _count, _pos;
+    private readonly int _count, _pos, _done;
+    private ImageSource? _preview;
+
+    // ---- v0.6.9 picture cards (like an online order tracker) and the designer
+    /// <summary>The order's first picture (cached on this PC by AssetStore).</summary>
+    public ImageSource? Preview { get => _preview; set { if (Set(ref _preview, value)) OnPropertyChanged(nameof(HasPreview)); } }
+    public bool HasPreview => _preview != null;
+    /// <summary>0-100: the share of the sections that are done.</summary>
+    public double Percent => _count == 0 ? 0 : Math.Round(100.0 * _done / _count);
+    public string PercentText => $"{Percent:0}%";
+    /// <summary>The progress bar: green when completed, red when delayed, amber when due soon, otherwise gold.</summary>
+    public Brush BarBrush => Health switch
+    {
+        OrderHealth.Completed => StatusBrushes.Green,
+        OrderHealth.Delayed => StatusBrushes.Red,
+        OrderHealth.DueSoon => StatusBrushes.Amber,
+        _ => StatusBrushes.Yellow
+    };
+    public string TrackerText => Row.IsCompleted ? "Completed - every section is done"
+        : Row.ProductionStatus == "awaiting_final" ? "Waiting for the final OK"
+        : $"Now at {CurrentStageFull}  ·  {_done} of {_count} done";
+    public bool HasDesignStage { get; }
+    public bool HasWorkflowName => WorkflowName.Length > 0;
+    public string Designer => Row.Designer;
+    public bool HasDesigner => Row.Designer.Length > 0;
+    public bool CanSetDesigner => DesignerMenu.CanSet;
+    /// <summary>The designer chip shows when a designer is set, or when this user may choose one for an order with a design section.</summary>
+    public bool ShowDesigner => HasDesigner || (CanSetDesigner && HasDesignStage);
+    public string DesignerText => HasDesigner ? Row.Designer : "Choose designer";
+    public string DesignerTip => CanSetDesigner ? "Designer of this order - click to choose or add a designer" : "Designer of this order";
+    public void DesignerChanged()
+    {
+        foreach (var n in new[] { nameof(Designer), nameof(HasDesigner), nameof(ShowDesigner), nameof(DesignerText) }) OnPropertyChanged(n);
+    }
     /// <summary>Cut and Print, Print and Press, GMT ... ("" for orders from before workflows).</summary>
     public string WorkflowName { get; }
     public OrderRow Row { get; }

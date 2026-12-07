@@ -1,8 +1,8 @@
 <UserControl x:Class="NexOrderDesk.Views.Sections.ActionBar" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:h="clr-namespace:NexOrderDesk.Core" xmlns:s="clr-namespace:NexOrderDesk.Views.Sections" xmlns:m="clr-namespace:NexOrderDesk.Models">
-  <!-- 2.9: smaller buttons (24 high, 10.5 pt) so the sheet keeps more space -->
-  <Grid Height="24">
+  <!-- 2.9: smaller buttons (24 high, 10.5 pt) so the sheet keeps more space; v0.6.9 smaller again (22 high, 10 pt, narrower) -->
+  <Grid Height="22">
     <!-- v0.2 Marketing: the order's status (and the Order Clerk's reason when declined) at the left of the buttons -->
-    <Border HorizontalAlignment="Left" Height="24" CornerRadius="9" Background="#F3F4F6" Padding="9,0" Margin="10,0,0,0" MaxWidth="330"
+    <Border HorizontalAlignment="Left" Height="22" CornerRadius="9" Background="#F3F4F6" Padding="9,0" Margin="10,0,0,0" MaxWidth="330"
             Visibility="{Binding ShowMarketingBar, Converter={StaticResource BoolToVis}}">
       <StackPanel Orientation="Horizontal">
         <Ellipse Width="8" Height="8" Fill="{Binding MarketingStatusBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -14,51 +14,65 @@
     </Border>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
       <!-- v0.4: PAYS (prices per size group, payment sheet, payments) - the price box is no longer on the sheet -->
-      <Button FontSize="10.5" Style="{StaticResource ActionButton}" Padding="8,0" MinWidth="86" Margin="0,0,6,0" Content="{Binding AdvanceText}"
+      <Button FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="56" Margin="0,0,6,0" Content="{Binding AdvanceText}"
               Command="{Binding AdvanceCommand}" Visibility="{Binding ShowFinance, Converter={StaticResource BoolToVis}}"
               ToolTip="PAYS: unit prices per size group, totals, the payment sheet and the payments (advance / full)"/>
 
-      <Button FontSize="10.5" Style="{StaticResource ActionButton}" Padding="8,0" MinWidth="104" Margin="0,0,6,0" Content="{Binding FlipText}"
+      <Button FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="84" Margin="0,0,6,0" Content="{Binding FlipText}"
               Command="{Binding FlipCommand}" ToolTip="Flip the sheet to its other side"/>
       <!-- Print / PDF appear only once the order is submitted (hidden while creating or editing, and in the Marketing layout) -->
-      <Button x:Name="PrintButton" FontSize="10.5" Style="{StaticResource ActionButton}" Padding="8,0" MinWidth="70" Margin="0,0,6,0" h:Ui.Icon="&#xE749;" Content="Print" Command="{Binding PrintCommand}"
+      <Button x:Name="PrintButton" FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="56" Margin="0,0,6,0" h:Ui.Icon="&#xE749;" Content="Print" Command="{Binding PrintCommand}"
               Visibility="{Binding ShowPrintPdf, Converter={StaticResource BoolToVis}}"
               ToolTip="Print with preview: single A4, two copies, double-sided, A5 or half A4 (Ctrl+P)"/>
-      <Button x:Name="PdfButton" FontSize="10.5" Style="{StaticResource ActionButton}" Padding="8,0" MinWidth="70" Margin="0,0,6,0" h:Ui.Icon="&#xE8A5;" Content="PDF" Command="{Binding PdfCommand}"
+      <Button x:Name="PdfButton" FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="56" Margin="0,0,6,0" h:Ui.Icon="&#xE8A5;" Content="PDF" Command="{Binding PdfCommand}"
               Visibility="{Binding ShowPrintPdf, Converter={StaticResource BoolToVis}}"
               ToolTip="Save as PDF with the same layouts and an A4 preview"/>
-      <!-- v0.6.1: Duplicate - same details, empty sizes (another colour / logo of the same order) -->
-      <!-- v0.6.5 a small icon button (the text is in the tooltip) -->
-      <Button FontSize="11" Style="{StaticResource ActionButton}" Padding="0" Width="28" MinWidth="0" Margin="0,0,6,0" Content="&#xE8C8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Command="{Binding DuplicateCommand}"
-              Visibility="{Binding ShowDuplicate, Converter={StaticResource BoolToVis}}"
-              ToolTip="Duplicate: a new sheet with the same details and pictures, the size quantities empty - for another colour or logo of the same order"/>
+      <!-- v0.6.1: Duplicate - same details, empty sizes (another colour / logo of the same order)
+           v0.6.9 an icon with a short word, so it says what it does: "Copy as new" -->
+      <Button FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="0" Margin="0,0,6,0" h:Ui.Icon="&#xE8C8;" Content="Copy as new"
+              Command="{Binding DuplicateCommand}" Visibility="{Binding ShowDuplicate, Converter={StaticResource BoolToVis}}"
+              AutomationProperties.Name="Duplicate order"
+              ToolTip="Duplicate this order: a NEW order sheet with the same customer, details, materials and pictures - the size quantities are empty. For another colour or logo of the same customer."/>
       <!-- v0.4 Marketing: keep the order online without sending it (Draft Orders) -->
-      <Button FontSize="10.5" Style="{StaticResource ActionButton}" Padding="8,0" MinWidth="92" Margin="0,0,6,0" h:Ui.Icon="&#xE74E;" Content="Save draft"
+      <Button FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="76" Margin="0,0,6,0" h:Ui.Icon="&#xE74E;" Content="Save draft"
               Command="{Binding SaveDraftCommand}" Visibility="{Binding ShowSaveDraft, Converter={StaticResource BoolToVis}}"
               ToolTip="Save the order online without sending it - it stays in Draft Orders"/>
       <StackPanel Orientation="Horizontal" Visibility="{Binding ShowSubmitEdit, Converter={StaticResource BoolToVis}}">
-        <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Padding="8,0" MinWidth="82" Margin="0,0,6,0" h:Ui.Icon="&#xE73E;" Content="Submit"
+        <Button FontSize="10" Style="{StaticResource PrimaryButton}" Padding="7,0" MinWidth="70" Margin="0,0,6,0" h:Ui.Icon="&#xE73E;" Content="Submit"
                 Command="{Binding SubmitCommand}" ToolTip="Lock the sheet and submit it (Marketing: Finance checks it first, then the Order Clerk)"/>
-        <Button FontSize="10.5" Style="{StaticResource ActionButton}" Padding="8,0" MinWidth="66" h:Ui.Icon="&#xE70F;" Content="Edit"
+        <Button FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="54" h:Ui.Icon="&#xE70F;" Content="Edit"
                 Command="{Binding EditCommand}" ToolTip="Unlock the sheet for editing"/>
       </StackPanel>
-      <!-- v0.2 Order Clerk: after Submit / Approve, share the order confirmation with the customer -->
-      <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Padding="8,0" MinWidth="178" Margin="0,0,6,0" h:Ui.Icon="&#xE72D;" Content="{Binding ShareConfirmationText}"
+      <!-- v0.2 Order Clerk: after Submit / Approve, share the order confirmation with the customer
+           v0.6.9 a share icon only (the words are in the tooltip) -->
+      <Button FontSize="12" Style="{StaticResource PrimaryButton}" Padding="0" Width="30" MinWidth="0" Margin="0,0,6,0" Content="&#xE72D;"
+              FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" AutomationProperties.Name="Share order confirmation"
               Command="{Binding ShareConfirmationCommand}" Visibility="{Binding ShowShareConfirmation, Converter={StaticResource BoolToVis}}"
-              ToolTip="Copies the order confirmation message for the customer (WhatsApp, SMS, e-mail) and shows it as a picture too"/>
+              ToolTip="{Binding ShareConfirmationTip}"/>
       <!-- PromoSys Order Clerk: review of a Marketing order -->
       <StackPanel Orientation="Horizontal" Visibility="{Binding ShowReviewTools, Converter={StaticResource BoolToVis}}">
-        <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Padding="8,0" MinWidth="92" Margin="0,0,6,0" h:Ui.Icon="&#xE73E;" Content="Approve"
+        <Button FontSize="10" Style="{StaticResource PrimaryButton}" Padding="7,0" MinWidth="76" Margin="0,0,6,0" h:Ui.Icon="&#xE73E;" Content="Approve"
                 Command="{Binding ApproveCommand}" ToolTip="Approve: the order goes into production, its PDF is saved to Documents and Marketing is notified"/>
-        <Button FontSize="10.5" Style="{StaticResource ActionButton}" Padding="8,0" MinWidth="82" Foreground="#C62828" h:Ui.Icon="&#xE711;" Content="Decline"
+        <Button FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="66" Foreground="#C62828" h:Ui.Icon="&#xE711;" Content="Decline"
                 Command="{Binding DeclineCommand}" ToolTip="Decline with a written reason - Marketing corrects and submits again"/>
+      </StackPanel>
+      <!-- v0.6.9 Finance: correct the order details (small pencil), then save or cancel -->
+      <Button FontSize="12" Style="{StaticResource ActionButton}" Padding="0" Width="28" MinWidth="0" Margin="0,0,6,0" Content="&#xE70F;"
+              FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Command="{Binding FinanceEditCommand}" AutomationProperties.Name="Edit order details"
+              Visibility="{Binding CanFinanceEdit, Converter={StaticResource BoolToVis}}"
+              ToolTip="Edit the order details (customer, phone number, delivery, sizes, sheet) - Finance"/>
+      <StackPanel Orientation="Horizontal" Visibility="{Binding FinanceEditing, Converter={StaticResource BoolToVis}}">
+        <Button FontSize="10" Style="{StaticResource PrimaryButton}" Padding="7,0" MinWidth="70" Margin="0,0,6,0" h:Ui.Icon="&#xE74E;" Content="Save"
+                Command="{Binding FinanceSaveCommand}" ToolTip="Save the corrected details (a new PDF for orders in production; the person who added the order is told)"/>
+        <Button FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="60" Margin="0,0,6,0" h:Ui.Icon="&#xE711;" Content="Cancel"
+                Command="{Binding FinanceCancelCommand}" ToolTip="Forget the changes"/>
       </StackPanel>
       <!-- v0.3 Finance Checking: payment check only (nothing can be changed) -->
       <StackPanel Orientation="Horizontal" Visibility="{Binding ShowFinanceTools, Converter={StaticResource BoolToVis}}">
-        <Button FontSize="10.5" Style="{StaticResource PrimaryButton}" Padding="8,0" MinWidth="140" Margin="0,0,6,0" Background="#1E8E3E" Foreground="White"
+        <Button FontSize="10" Style="{StaticResource PrimaryButton}" Padding="7,0" MinWidth="118" Margin="0,0,6,0" Background="#1E8E3E" Foreground="White"
                 h:Ui.Icon="&#xE73E;" Content="FIN. OK - Approve" Command="{Binding FinanceOkCommand}"
                 ToolTip="PAYS prices, advance and payment slips are correct: the order goes to the Order Clerk (marked FIN. OK); its advance payments are verified with it"/>
-        <Button FontSize="10.5" Style="{StaticResource ActionButton}" Padding="8,0" MinWidth="82" Foreground="#C62828" h:Ui.Icon="&#xE711;" Content="Reject"
+        <Button FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="66" Foreground="#C62828" h:Ui.Icon="&#xE711;" Content="Reject"
                 Command="{Binding FinanceRejectCommand}" ToolTip="Send it back to Marketing with the reason (wrong prices / advance / payment)"/>
       </StackPanel>
     </StackPanel>

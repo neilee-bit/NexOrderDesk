@@ -72,7 +72,7 @@ public sealed class OrderRow
         "id,order_number,order_name,customer,customer_number,coordinator,delivery_date,order_type_id,order_type_name,layout," +
         "status,origin,submit_count,created_by,created_by_name,submitted_at,approved_at,approved_by_name,declined_at,decline_reason," +
         "current_stage,production_status,completed_at,pdf_path,activity_at,created_at,updated_at,workflow_key,workflow_stages," +
-        "finance_status,finance_by_name,finance_at,finance_note,preview,print_methods";
+        "finance_status,finance_by_name,finance_at,finance_note,preview,print_methods,designer";
 
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("order_number")] public string OrderNumber { get; set; } = "";
@@ -118,6 +118,8 @@ public sealed class OrderRow
     [JsonPropertyName("finance_note")] public string FinanceNote { get; set; } = "";
     /// <summary>v0.4: hash of the first picture on the sheet (payment cards).</summary>
     [JsonPropertyName("preview")] public string Preview { get; set; } = "";
+    /// <summary>v0.6.9 the designer of the order (Isuru, Nadeeja, "From the customer", ...; "" = not chosen).</summary>
+    [JsonPropertyName("designer")] public string Designer { get; set; } = "";
     /// <summary>Only filled when the full order is loaded (select=*).</summary>
     [JsonPropertyName("sheet")] public System.Text.Json.JsonElement? Sheet { get; set; }
 
@@ -145,6 +147,9 @@ public sealed class OrderFinance
     [JsonPropertyName("pending")] public decimal Pending { get; set; }
     [JsonPropertyName("pay_status")] public string PayStatus { get; set; } = "unpaid";
     [JsonPropertyName("full_paid_at")] public DateTimeOffset? FullPaidAt { get; set; }
+    /// <summary>v0.6.9 payment terms set for this order ("" = as the customer): advance, credit, sample.</summary>
+    [JsonPropertyName("terms")] public string Terms { get; set; } = "";
+    [JsonPropertyName("terms_by_name")] public string TermsByName { get; set; } = "";
 }
 
 public sealed class StageEvent

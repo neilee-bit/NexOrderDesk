@@ -457,7 +457,63 @@ public sealed class PromoApi
             ? f.Deserialize<List<AttachmentInfo>>(CloudClient.Json) ?? new() : new();
     }
 
-    /// <summary>"pending" (balance left) or "completed" (FULL PAYMENT COMPLETED).</summary>
+    // ---------------------------------------------------------------- v0.6.9 Finance: edit payments, payment terms, billing invoices, order corrections
+    public Task<PaymentRow> UpdatePaymentAsync(string paymentId, decimal amount, DateTime paidOn, string kind, string reference, string note, CancellationToken ct = default) =>
+        Client.RpcAsync<PaymentRow>("update_payment", new Dictionary<string, object?>
+        {
+            ["p_id"] = paymentId, ["p_amount"] = amount, ["p_paid_on"] = paidOn.ToString("yyyy-MM-dd"), ["p_kind"] = kind, ["p_reference"] = reference, ["p_note"] = note,
+        }, ct);
+
+    /// <summary>Payment terms of one order: "" (as the customer), advance, credit (pay after the job), sample.</summary>
+    /// <summary>v0.6.9 the designer of an order ("" clears it).</summary>
+    public Task<JsonElement> SetOrderDesignerAsync(string orderId, string designer, CancellationToken ct = default) =>
+        Client.RpcAsync<JsonElement>("set_order_designer", new Dictionary<string, object?> { ["p_order"] = orderId, ["p_designer"] = designer }, ct);
+
+    /// <summary>v0.6.9 adds a designer to the company list; returns the whole list.</summary>
+    public Task<List<string>> AddDesignerAsync(string name, CancellationToken ct = default) =>
+        Client.RpcAsync<List<string>>("add_designer", new Dictionary<string, object?> { ["p_name"] = name }, ct);
+
+    public Task<JsonElement> SetOrderTermsAsync(string orderId, string terms, CancellationToken ct = default) =>
+        Client.RpcAsync<JsonElement>("set_order_terms", new Dictionary<string, object?> { ["p_order"] = orderId, ["p_terms"] = terms }, ct);
+
+    public Task<CustomerRow> SetCustomerTermsAsync(string customerId, string terms, int days, decimal limit, CancellationToken ct = default) =>
+        Client.RpcAsync<CustomerRow>("set_customer_terms", new Dictionary<string, object?>
+        {
+            ["p_customer"] = customerId, ["p_terms"] = terms, ["p_days"] = days, ["p_limit"] = limit,
+        }, ct);
+
+    public Task<CustomerInvoiceRow> ReceiveInvoicePaymentAsync(string invoiceNo, decimal amount, DateTime paidOn, string note, CancellationToken ct = default) =>
+        Client.RpcAsync<CustomerInvoiceRow>("receive_invoice_payment", new Dictionary<string, object?>
+        {
+            ["p_invoice"] = invoiceNo, ["p_amount"] = amount, ["p_paid_on"] = paidOn.ToString("yyyy-MM-dd"), ["p_note"] = note,
+        }, ct);
+
+    public Task<CustomerInvoiceRow> EditInvoiceAsync(string invoiceNo, decimal amount, decimal paid, decimal adjustments, decimal outstanding,
+        string productLine, DateTime? invoiceDate, DateTime? dueDate, string note, CancellationToken ct = default) =>
+        Client.RpcAsync<CustomerInvoiceRow>("edit_invoice", new Dictionary<string, object?>
+        {
+            ["p_invoice"] = invoiceNo, ["p_amount"] = amount, ["p_paid"] = paid, ["p_adjustments"] = adjustments, ["p_outstanding"] = outstanding,
+            ["p_product_line"] = productLine, ["p_invoice_date"] = invoiceDate?.ToString("yyyy-MM-dd"), ["p_due_date"] = dueDate?.ToString("yyyy-MM-dd"), ["p_note"] = note,
+        }, ct);
+
+    /// <summary>Payments received and corrections of billing-system invoices (newest first).</summary>
+    public Task<List<InvoiceChangeRow>> InvoiceChangesAsync(string? invoiceNo = null, int limit = 200, CancellationToken ct = default) =>
+        Client.GetAsync<List<InvoiceChangeRow>>($"invoice_changes?select=*{(invoiceNo != null ? "&invoice_no=eq." + Q(invoiceNo) : "")}&order=at.desc&limit={limit}", ct);
+
+    /// <summary>The changes of some invoices (a customer's), newest first.</summary>
+    public Task<List<InvoiceChangeRow>> InvoiceChangesForAsync(IEnumerable<string> invoiceNos, int limit = 60, CancellationToken ct = default)
+    {
+        var list = string.Join(",", invoiceNos.Take(300).Select(n => "\"" + n.Replace("\"", "") + "\""));
+        return Client.GetAsync<List<InvoiceChangeRow>>($"invoice_changes?select=*&invoice_no=in.({Uri.EscapeDataString(list)})&order=at.desc&limit={limit}", ct);
+    }
+
+    public Task<OrderRow> FinanceUpdateOrderAsync(string id, OrderHeader header, JsonElement sheet, string? pdfPath, string? fileName, CancellationToken ct = default) =>
+        Client.RpcAsync<OrderRow>("finance_update_order", new Dictionary<string, object?>
+        {
+            ["p_id"] = id, ["p_order"] = header.ToJson(), ["p_sheet"] = sheet, ["p_pdf_path"] = pdfPath, ["p_file_name"] = fileName,
+        }, ct);
+
+    /// <summary>"pending" (advance terms, balance left), "credit" (pay after the job), "samples" or "completed" (FULL PAYMENT COMPLETED).</summary>
     public Task<List<PayOrderRow>> PaymentOrdersAsync(string view, string search = "", int limit = 300, CancellationToken ct = default) =>
         Client.RpcAsync<List<PayOrderRow>>("payment_orders", new Dictionary<string, object?> { ["p_view"] = view, ["p_search"] = search, ["p_limit"] = limit }, ct);
 
@@ -471,8 +527,20 @@ public sealed class PromoApi
     public Task<List<OrderFinance>> PaySummariesAsync(IEnumerable<string> orderIds, CancellationToken ct = default) =>
         Client.GetAsync<List<OrderFinance>>($"order_finance?select=order_id,total,paid,pending,pay_status,full_paid_at&order_id=in.({string.Join(",", orderIds.Select(Q))})", ct);
 
-    public Task<List<CustomerRow>> CustomersAsync(CancellationToken ct = default) =>
-        Client.GetAsync<List<CustomerRow>>("customers?select=id,name,phone,address,created_by,created_by_name&order=name.asc&limit=5000", ct);
+    /// <summary>Every registered customer (1,000 at a time - the cloud gives at most 1,000 rows per request), with the payment terms.</summary>
+    public async Task<List<CustomerRow>> CustomersAsync(CancellationToken ct = default)
+    {
+        const int page = 1000;
+        var all = new List<CustomerRow>();
+        for (int offset = 0; ; offset += page)
+        {
+            var part = await Client.GetAsync<List<CustomerRow>>(
+                $"customers?select=id,name,phone,address,created_by,created_by_name,pay_terms,credit_days,credit_limit&order=name.asc,id.asc&offset={offset}&limit={page}", ct).ConfigureAwait(false);
+            all.AddRange(part);
+            if (part.Count < page || offset > 200_000) break;
+        }
+        return all;
+    }
 
     /// <summary>v0.5: register (id null; an existing name only gets its empty phone / address filled) or edit (Admin or who added it).</summary>
     public Task<CustomerRow> SaveCustomerAsync(string? id, string name, string phone, string address, CancellationToken ct = default) =>

@@ -25,6 +25,41 @@ public sealed class ProgressViewModel : ObservableObject
         OpenPdfCommand = new RelayCommand(async p => { if (RowOf(p) is { } r) await OpenRowPdfAsync(r); });
         _archiveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _archiveTimer.Tick += async (_, _) => { _archiveTimer.Stop(); await SearchArchiveAsync(); };
+        DesignerMenu.Changed += (id, _) => { foreach (var i in Items.Where(i => i.Id == id)) i.DesignerChanged(); };
+        _isGrid = Services.UiPrefs.Instance.ProgressGrid;
+    }
+
+    // ---- v0.6.9 picture cards (grid) or lines (list), remembered on this PC
+    private bool _isGrid;
+    private readonly Dictionary<string, System.Windows.Media.ImageSource> _previews = new();
+    public bool IsGrid
+    {
+        get => _isGrid;
+        set
+        {
+            if (!Set(ref _isGrid, value)) return;
+            OnPropertyChanged(nameof(IsList));
+            try { Services.UiPrefs.Instance.ProgressGrid = value; Services.UiPrefs.Instance.Save(); } catch { /* not important */ }
+            if (value) _ = LoadPreviewsAsync(Items.ToList());
+        }
+    }
+    public bool IsList { get => !_isGrid; set { if (value) IsGrid = false; } }   // radio: only a check counts
+
+    /// <summary>The first picture of each order on the cards (loaded only for the grid; cached for the session).</summary>
+    private async Task LoadPreviewsAsync(List<ProgressItem> items)
+    {
+        foreach (var i in items.Where(i => i.Row.Preview.Length > 0 && _previews.ContainsKey(i.Row.Preview))) i.Preview = _previews[i.Row.Preview];
+        var missing = items.Where(i => i.Preview == null && i.Row.Preview.Length > 0).Select(i => i.Row.Preview).Distinct().ToList();
+        foreach (var chunk in missing.Chunk(12))
+        {
+            try
+            {
+                var imgs = await Services.AssetStore.LoadAsync(chunk);
+                foreach (var (k, v) in imgs) _previews[k] = v;
+                foreach (var i in items.Where(i => i.Preview == null && imgs.ContainsKey(i.Row.Preview))) i.Preview = imgs[i.Row.Preview];
+            }
+            catch { /* no picture: the card shows the order number instead */ }
+        }
     }
 
     private static OrderRow? RowOf(object? p) => p switch { ProgressItem i => i.Row, CloudOrderItem c => c.Row, OrderRow r => r, _ => null };
@@ -217,6 +252,7 @@ public sealed class ProgressViewModel : ObservableObject
 
         Items.Clear();
         foreach (var i in view) Items.Add(i);
+        if (_isGrid) _ = LoadPreviewsAsync(Items.ToList());
         foreach (var n in new[] { nameof(OngoingCount), nameof(DelayedCount), nameof(DueSoonCount), nameof(AwaitingCount),
                      nameof(CompletedCount), nameof(MineCount), nameof(IsEmpty), nameof(EmptyText), nameof(ShowMineFilter) })
             OnPropertyChanged(n);
@@ -339,6 +375,17 @@ public sealed class OrderDetailViewModel : ObservableObject
     public string CustomerNumber => _row.CustomerNumber.Length > 0 ? _row.CustomerNumber : "—";
     public string Coordinator => _row.Coordinator.Length > 0 ? _row.Coordinator : "—";
     public string TypeName => _row.OrderTypeName;
+    // v0.6.9 the designer
+    public bool CanSetDesigner => DesignerMenu.CanSet;
+    public string DesignerText => _row.Designer.Length > 0 ? _row.Designer : CanSetDesigner ? "Choose…" : "—";
+    public string DesignerTip => CanSetDesigner ? "Click to choose or add the designer of this order" : "The designer of this order";
+    /// <summary>The designer was changed (here or in Order Progress): show it and the new history line.</summary>
+    public async Task DesignerChangedAsync(string designer)
+    {
+        _row.Designer = designer;
+        OnPropertyChanged(nameof(DesignerText));
+        await LoadAsync();
+    }
     public string DeliveryText => TimeText.Date(_row.DeliveryDate);
     public string ApprovedText => _row.ApprovedAt != null ? $"{TimeText.Full(_row.ApprovedAt)}  ·  {_row.ApprovedByName}" : "—";
     public string StatusText => _row.IsCompleted ? $"Completed {TimeText.Full(_row.CompletedAt)}" : "Now at: " + Workflow.NameOf(_row.CurrentStage);
@@ -383,7 +430,7 @@ public sealed class OrderDetailViewModel : ObservableObject
         catch (CloudException ex) { Message = ex.Message; }
         finally { IsBusy = false; }
         foreach (var n in new[] { nameof(Row), nameof(OrderNumber), nameof(OrderName), nameof(Customer), nameof(CustomerNumber), nameof(Coordinator),
-                     nameof(TypeName), nameof(DeliveryText), nameof(ApprovedText), nameof(StatusText), nameof(HealthText), nameof(HealthBrush),
+                     nameof(TypeName), nameof(DesignerText), nameof(DeliveryText), nameof(ApprovedText), nameof(StatusText), nameof(HealthText), nameof(HealthBrush),
                      nameof(ProgressText), nameof(ProgressValue), nameof(WorkflowText), nameof(Stages), nameof(History), nameof(Documents), nameof(HasDocuments) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();

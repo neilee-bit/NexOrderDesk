@@ -48,7 +48,7 @@ public partial class ProfileWindow : Window
         if (me.SeesApproved) see.Add("Approved");
         if (me.SeesDeclined) see.Add("Declined");
         if (me.SeesHistory) see.Add("History");
-        if (me.IsAdmin || me.Department == Workflow.OwnerDept) see.AddRange(new[] { "Reports", "Customers & payments", "Tasks", "Calendar" });
+        if (me.IsAdmin || me.Department == Workflow.OwnerDept) see.AddRange(new[] { "Reports", "Customers & payments", "Tasks", "Calendar (on Home)" });
         if (me.IsAdmin) see.Add("Admin");
         if (see.Count == 0) see.Add("-");
         foreach (var a in see) Chip(AccessChips, a);

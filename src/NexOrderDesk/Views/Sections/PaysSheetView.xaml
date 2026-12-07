@@ -69,6 +69,20 @@
               <Border Style="{StaticResource FieldValue}" Background="#EEF0F2"><TextBlock Text="{Binding PlacedShort}" FontSize="11" FontWeight="Bold" Foreground="#4B5563"/></Border>
             </StackPanel>
           </Grid>
+          <!-- v0.6.9 the order number (Finance sees it too) -->
+          <TextBlock Text="ORDER NO." Style="{StaticResource FieldLabel}"/>
+          <Border Style="{StaticResource FieldValue}">
+            <TextBlock FontSize="11" FontWeight="Bold">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                  <Setter Property="Text" Value="{Binding OrderNumber}"/><Setter Property="Foreground" Value="#B42318"/>
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding OrderNumber}" Value=""><Setter Property="Text" Value="not given yet (Order Clerk)"/><Setter Property="Foreground" Value="#8A8F98"/><Setter Property="FontWeight" Value="Normal"/></DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+          </Border>
           <TextBlock Text="ORDER NAME" Style="{StaticResource FieldLabel}"/>
           <Border Style="{StaticResource FieldValue}"><TextBlock Text="{Binding OrderName}" FontSize="11" FontWeight="SemiBold" Foreground="#1E1E1E" TextWrapping="Wrap"/></Border>
           <TextBlock Text="CUSTOMER" Style="{StaticResource FieldLabel}"/>
@@ -76,6 +90,17 @@
             <StackPanel>
               <TextBlock Text="{Binding Customer}" FontSize="11" FontWeight="SemiBold" Foreground="#1E1E1E" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding CustomerNumber}" FontSize="10" Foreground="#6B7280"/>
+              <!-- v0.6.9 no phone number: a red box, so it is added before the order goes on -->
+              <Border BorderBrush="#DC2626" BorderThickness="1.5" CornerRadius="4" Padding="6,2" Margin="0,3,0,0" Background="#FEF2F2" HorizontalAlignment="Left"
+                      ToolTip="The customer's phone number was not added to the order - ask the Order Clerk / Marketing to add it (Finance can add it with the edit button)">
+                <Border.Style>
+                  <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers><DataTrigger Binding="{Binding CustomerNumber}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                  </Style>
+                </Border.Style>
+                <TextBlock Text="⚠ Customer number missing" FontSize="10" FontWeight="Bold" Foreground="#B91C1C"/>
+              </Border>
             </StackPanel>
           </Border>
           <TextBlock Text="COORDINATOR" Style="{StaticResource FieldLabel}"/>

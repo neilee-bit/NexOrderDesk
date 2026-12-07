@@ -344,6 +344,9 @@ public static partial class SelfTest
                     Check($"v0.6.8 payments ({tag}): Finance can delete every payment (also the verified one)", del.Count == 2 && del.All(Inside), $"{del.Count}");
                     Check($"v0.6.8 payments ({tag}): deleting a verified payment warns about the paid amount",
                           Views.PaymentsWindow.DeleteQuestion(rows[1]).Contains("paid amount") && !Views.PaymentsWindow.DeleteQuestion(rows[0]).Contains("paid amount"), "");
+                    var edit = FindAll<Button>(root).Where(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Edit payment" && IsShown(b)).ToList();
+                    Check($"v0.6.9 payments ({tag}): Finance can edit every payment", edit.Count == 2 && edit.All(Inside), $"{edit.Count}");
+                    Check($"v0.6.9 payments ({tag}): SAMPLE payment type", ((FrameworkElement)w.FindName("KindSample")).IsVisible, "");
                     Check($"v0.6.7 payments ({tag}): no Invoice no. button on the rows", !FindAll<Button>(root).Any(b => b.Content as string == "Invoice no." && IsShown(b)), "");
                     var heads = FindAll<TextBlock>(root).Where(t => t.Text is "Payment / Invoice" or "Date" && IsShown(t)).ToList();
                     var ph = heads.FirstOrDefault(t => t.Text == "Payment / Invoice"); var dh = heads.FirstOrDefault(t => t.Text == "Date" && t != ph);

@@ -39,6 +39,14 @@ public sealed class PayOrderItem : ObservableObject
             _ => "Approved"
         };
     public bool ProductionDone => Row.ProductionStatus == "completed";
+    // v0.6.9 payment terms on the card: pay after the job (with the due date), sample, or "looks like a sample" (Rs 1.00)
+    public bool HasTerms => Row.IsCredit || Row.IsSampleOrder || Row.LooksLikeSample;
+    public string TermsText => Row.IsCredit ? (Row.DueDate is { } d ? (Row.IsOverdue ? "OVERDUE · due " : "PAY AFTER JOB · due ") + d.ToString("dd-MMM") : "PAY AFTER JOB")
+                             : Row.IsSampleOrder ? "SAMPLE" : Row.LooksLikeSample ? "Rs 1 - sample?" : "";
+    public string TermsTip => Row.IsCredit ? $"Pays after the job is done - {Row.CreditDays} days" + (Row.CreditLimit > 0 ? $", credit limit Rs {Money.Text(Row.CreditLimit)}" : "") + ". Right-click to change."
+                            : Row.IsSampleOrder ? "Sample - nothing owed (free or a token payment). Right-click to change."
+                            : "The total or the payment is Rs 1.00 or less - right-click → Payment terms → Sample if it is a sample.";
+    public Brush TermsBrush => Row.IsOverdue ? StatusBrushes.Red : Row.IsCredit ? StatusBrushes.Blue : Row.IsSampleOrder ? StatusBrushes.Purple : StatusBrushes.Amber;
     public Brush ProductionBrush => ProductionDone ? StatusBrushes.Green : Row.Status == "submitted" ? StatusBrushes.Grey : StatusBrushes.Amber;
     public ImageSource? Preview { get => _preview; set { if (Set(ref _preview, value)) OnPropertyChanged(nameof(HasPreview)); } }
     public bool HasPreview => _preview != null;
@@ -82,12 +90,14 @@ public sealed class PaymentsViewModel : ObservableObject
         TabCommand = new RelayCommand(p => { if (p is string t) Tab = t; });
         _changed = id => { if (IsVisible) _ = LoadAsync(); };
         Views.PaymentsWindow.PaymentsChanged += _changed;
+        PayMenu.TermsChanged += _changed;
     }
     private readonly Action<string> _changed;
     /// <summary>v0.6.4 sign-out: no more updates (and nothing keeps this page in memory).</summary>
-    public void Detach() { Views.PaymentsWindow.PaymentsChanged -= _changed; _searchTimer.Stop(); }
+    public void Detach() { Views.PaymentsWindow.PaymentsChanged -= _changed; PayMenu.TermsChanged -= _changed; _searchTimer.Stop(); }
 
     public bool IsVisible { get; set; }
+    /// <summary>The orders of the Payment Pending, Pay after job and Samples tabs (one list, shown as cards or lines).</summary>
     public ObservableCollection<PayOrderItem> Pending { get; } = new();
     public ObservableCollection<PayOrderItem> Completed { get; } = new();
     public ObservableCollection<PayHistoryItem> History { get; } = new();
@@ -100,7 +110,9 @@ public sealed class PaymentsViewModel : ObservableObject
         set
         {
             if (!Set(ref _tab, value)) return;
-            foreach (var n in new[] { nameof(IsPendingTab), nameof(IsVerifyTab), nameof(IsCompletedTab), nameof(IsHistoryTab), nameof(ShowLayoutSwitch) }) OnPropertyChanged(n);
+            foreach (var n in new[] { nameof(IsPendingTab), nameof(IsVerifyTab), nameof(IsCompletedTab), nameof(IsHistoryTab), nameof(ShowLayoutSwitch),
+                                      nameof(IsCreditTab), nameof(IsSamplesTab), nameof(IsOrdersTab), nameof(BalanceHeading) }) OnPropertyChanged(n);
+            Pending.Clear();
             _ = LoadAsync();
         }
     }
@@ -108,7 +120,12 @@ public sealed class PaymentsViewModel : ObservableObject
     public bool IsVerifyTab { get => _tab == "verify"; set { if (value) Tab = "verify"; } }
     public bool IsCompletedTab { get => _tab == "completed"; set { if (value) Tab = "completed"; } }
     public bool IsHistoryTab { get => _tab == "history"; set { if (value) Tab = "history"; } }
-    public bool ShowLayoutSwitch => _tab == "pending";
+    public bool IsCreditTab { get => _tab == "credit"; set { if (value) Tab = "credit"; } }
+    public bool IsSamplesTab { get => _tab == "samples"; set { if (value) Tab = "samples"; } }
+    /// <summary>A tab that shows orders as cards / lines (Payment Pending, Pay after job, Samples).</summary>
+    public bool IsOrdersTab => _tab is "pending" or "credit" or "samples";
+    public bool ShowLayoutSwitch => IsOrdersTab;
+    public string BalanceHeading => _tab == "credit" ? "TO COLLECT" : _tab == "samples" ? "BALANCE" : "BALANCE";
 
     public bool IsGrid { get => _isGrid; set { if (Set(ref _isGrid, value)) OnPropertyChanged(nameof(IsList)); } }
     public bool IsList { get => !_isGrid; set { if (value) IsGrid = false; } }   // radio: only a check counts (no ping-pong between views)
@@ -191,6 +208,19 @@ public sealed class PaymentsViewModel : ObservableObject
                     Fill(Pending, (await PromoApi.Instance.PaymentOrdersAsync("pending", q)).Select(r => new PayOrderItem(r)));
                     _ = LoadPreviewsAsync(Pending.ToList());
                     StatusText = Pending.Count == 0 ? "No outstanding balances." : $"{Pending.Count} orders with a balance - Rs {PendingSum} to collect";
+                    break;
+                case "credit":
+                    Fill(Pending, (await PromoApi.Instance.PaymentOrdersAsync("credit", q)).Select(r => new PayOrderItem(r)));
+                    _ = LoadPreviewsAsync(Pending.ToList());
+                    var overdue = Pending.Where(p => p.Row.IsOverdue).ToList();
+                    StatusText = Pending.Count == 0 ? "No orders on pay-after-the-job terms with a balance. Set them per customer (Customers) or per order (right-click)."
+                        : $"{Pending.Count} orders to collect after the job - Rs {PendingSum}" + (overdue.Count > 0 ? $"  ·  {overdue.Count} overdue: Rs {Money.Text(overdue.Sum(p => p.Row.Balance))}" : "");
+                    break;
+                case "samples":
+                    Fill(Pending, (await PromoApi.Instance.PaymentOrdersAsync("samples", q)).Select(r => new PayOrderItem(r)));
+                    _ = LoadPreviewsAsync(Pending.ToList());
+                    StatusText = Pending.Count == 0 ? "No sample orders. A SAMPLE payment (or Rs 1.00) marks an order as a sample; right-click an order to set it."
+                        : $"{Pending.Count} sample orders - nothing to collect";
                     break;
                 case "completed":
                     Fill(Completed, (await PromoApi.Instance.PaymentOrdersAsync("completed", q)).Select(r => new PayOrderItem(r)));

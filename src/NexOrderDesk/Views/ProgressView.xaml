@@ -28,6 +28,43 @@
       <Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/>
       <Setter Property="Margin" Value="0,1,0,0"/>
     </Style>
+    <!-- v0.6.9 thin progress bar (cards) -->
+    <Style x:Key="TrackBar" TargetType="ProgressBar">
+      <Setter Property="Height" Value="5"/><Setter Property="Minimum" Value="0"/><Setter Property="Maximum" Value="100"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ProgressBar">
+            <Grid>
+              <Border x:Name="PART_Track" CornerRadius="3" Background="{DynamicResource SegPending}"/>
+              <Border x:Name="PART_Indicator" CornerRadius="3" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- v0.6.9 designer chip (click: choose / add a designer) -->
+    <Style x:Key="DesignerChip" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource ShellLine}" Background="{DynamicResource ShellRaised}" Padding="7,2">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE790;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                <TextBlock x:Name="Tx" Text="{Binding DesignerText}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" MaxWidth="120" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <DataTrigger Binding="{Binding HasDesigner}" Value="False">
+                <Setter TargetName="Tx" Property="Foreground" Value="{DynamicResource ShellFaint}"/>
+                <Setter TargetName="Tx" Property="FontStyle" Value="Italic"/>
+              </DataTrigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="ColHead" TargetType="TextBlock">
       <Setter Property="FontSize" Value="9.5"/>
       <Setter Property="FontWeight" Value="Bold"/>
@@ -101,6 +138,15 @@
 
     <!-- All Orders | Completed Orders + filters -->
     <DockPanel Grid.Row="2" Margin="24,0,24,10">
+      <!-- v0.6.9 picture cards or lines -->
+      <Border Style="{StaticResource SegGroup}" DockPanel.Dock="Right">
+        <StackPanel Orientation="Horizontal">
+          <RadioButton Style="{StaticResource SegButton}" GroupName="ProgressLayout" Content="&#x25A6;  Grid" IsChecked="{Binding IsGrid, Mode=TwoWay}"
+                       ToolTip="Picture cards with a tracker - like an online order"/>
+          <RadioButton Style="{StaticResource SegButton}" GroupName="ProgressLayout" Content="&#x2630;  List" IsChecked="{Binding IsList, Mode=TwoWay}"
+                       ToolTip="One line per order - many orders at a glance"/>
+        </StackPanel>
+      </Border>
       <Border Style="{StaticResource SegGroup}" DockPanel.Dock="Left">
         <StackPanel Orientation="Horizontal">
           <RadioButton Style="{StaticResource SegButton}" GroupName="ProgressView" Content="All Orders" IsChecked="{Binding AllView, Mode=TwoWay}"/>
@@ -120,7 +166,7 @@
     </DockPanel>
 
     <!-- column headers -->
-    <Grid Grid.Row="3" Margin="38,0,40,6">
+    <Grid Grid.Row="3" Margin="38,0,40,6" Visibility="{Binding IsList, Converter={StaticResource BoolToVis}}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="104"/><ColumnDefinition Width="*"/><ColumnDefinition Width="96"/><ColumnDefinition Width="2.2*" MinWidth="300"/>
         <ColumnDefinition Width="128"/><ColumnDefinition Width="132"/><ColumnDefinition Width="78"/>
@@ -134,6 +180,7 @@
 
     <!-- orders -->
     <ListBox Grid.Row="4" ItemsSource="{Binding Items}" Background="Transparent" BorderThickness="0" Margin="24,0,14,12"
+             Visibility="{Binding IsList, Converter={StaticResource BoolToVis}}"
              ItemContainerStyle="{StaticResource PlainListItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
       <ListBox.ItemTemplate>
@@ -159,6 +206,8 @@
                   <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis">
                     <Run Text="{Binding Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding CustomerNumber, Mode=OneWay}" Foreground="{DynamicResource ShellFaint}"/>
                   </TextBlock>
+                  <Button Style="{StaticResource DesignerChip}" HorizontalAlignment="Left" Margin="0,4,0,0" Click="OnDesigner" ToolTip="{Binding DesignerTip}"
+                          Visibility="{Binding ShowDesigner, Converter={StaticResource BoolToVis}}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                   <TextBlock Text="{Binding DeliveryText}" FontSize="12" FontWeight="SemiBold">
@@ -200,6 +249,93 @@
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>
+
+    <!-- ============== v0.6.9 picture cards with a parcel-style tracker ============== -->
+    <ScrollViewer Grid.Row="3" Grid.RowSpan="2" Margin="18,0,8,12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                  Visibility="{Binding IsGrid, Converter={StaticResource BoolToVis}}">
+      <ItemsControl ItemsSource="{Binding Items}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="{x:Type vm:ProgressItem}">
+            <Button Width="268" Margin="6" Cursor="Hand" Focusable="False" CommandParameter="{Binding}" h:AdminMenu.DeleteOrder="True"
+                    Command="{Binding DataContext.Progress.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ProgressView}}}"
+                    ToolTip="Open the complete progress history">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Border x:Name="Bd" Background="{DynamicResource ShellCard}" CornerRadius="12" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"><ContentPresenter/></Border>
+                  <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger></ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Button.Template>
+              <StackPanel>
+                <!-- picture with the order number and the status -->
+                <Grid Height="138">
+                  <Border CornerRadius="12,12,0,0" Background="{DynamicResource ShellRaised}" ClipToBounds="True">
+                    <Grid>
+                      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasPreview, Converter={StaticResource InvBoolToVis}}">
+                        <TextBlock Text="&#xE7B8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{Binding TypeName}" FontSize="10" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                      </StackPanel>
+                      <Image Source="{Binding Preview}" Stretch="Uniform" Margin="8" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    </Grid>
+                  </Border>
+                  <Border Background="{DynamicResource Brand}" CornerRadius="6" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8">
+                    <TextBlock Text="{Binding OrderNumber}" FontSize="12.5" FontWeight="ExtraBold" Foreground="#111111"/>
+                  </Border>
+                  <Border Background="{DynamicResource ShellCard}" CornerRadius="10" Padding="7,2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8">
+                    <StackPanel Orientation="Horizontal">
+                      <Ellipse Width="7" Height="7" Fill="{Binding HealthBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                      <TextBlock Text="{Binding HealthText}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+                    </StackPanel>
+                  </Border>
+                  <Border Background="#99000000" CornerRadius="5" Padding="6,1" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8"
+                          Visibility="{Binding HasWorkflowName, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding WorkflowName}" FontSize="9.5" FontWeight="SemiBold" Foreground="White"/>
+                  </Border>
+                </Grid>
+                <StackPanel Margin="12,9,12,11">
+                  <TextBlock Text="{Binding OrderName}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
+                    <Run Text="{Binding Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding CustomerNumber, Mode=OneWay}" Foreground="{DynamicResource ShellFaint}"/>
+                  </TextBlock>
+                  <!-- where the order is now + bar -->
+                  <DockPanel Margin="0,9,0,4">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding PercentText}" FontSize="11" FontWeight="ExtraBold" Foreground="{DynamicResource ShellText}"/>
+                    <TextBlock Text="{Binding TrackerText}" FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis" ToolTip="{Binding TrackerText}"/>
+                  </DockPanel>
+                  <ProgressBar Style="{StaticResource TrackBar}" Value="{Binding Percent, Mode=OneWay}" Foreground="{Binding BarBrush}"/>
+                  <local:StageTracker Segments="{Binding Segments}" Completed="{Binding Row.IsCompleted}" Margin="0,9,0,0"/>
+                  <!-- delivery + designer -->
+                  <DockPanel Margin="0,10,0,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource DesignerChip}" Click="OnDesigner" ToolTip="{Binding DesignerTip}" VerticalAlignment="Center"
+                            Visibility="{Binding ShowDesigner, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock VerticalAlignment="Center" FontSize="10.5">
+                      <Run Text="&#xE787;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource ShellFaint}"/><Run Text=" "/><Run Text="{Binding DeliveryText, Mode=OneWay}" FontWeight="SemiBold"/><Run Text=" "/><Run Text="{Binding DeliveryDay, Mode=OneWay}" Foreground="{DynamicResource ShellFaint}"/>
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+                          <Style.Triggers><DataTrigger Binding="{Binding IsDelayed}" Value="True"><Setter Property="Foreground" Value="{StaticResource StatusRed}"/></DataTrigger></Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </DockPanel>
+                  <!-- the user's section, PDF, View -->
+                  <DockPanel Margin="0,10,0,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Padding="7,4" Content="View" FontSize="10.5" Margin="4,0,0,0"
+                            Command="{Binding DataContext.Progress.ViewCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ProgressView}}}" CommandParameter="{Binding}"
+                            ToolTip="View the order as the software sheet"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Padding="7,4" Content="PDF" FontSize="10.5" Margin="4,0,0,0"
+                            Command="{Binding DataContext.Progress.OpenPdfCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ProgressView}}}" CommandParameter="{Binding}" ToolTip="Open PDF"/>
+                    <Button Style="{StaticResource BrandButton}" Content="{Binding ActionText}" Padding="8,4" FontSize="11" HorizontalAlignment="Stretch"
+                            Command="{Binding DataContext.Progress.DoneCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ProgressView}}}" CommandParameter="{Binding}"
+                            Visibility="{Binding CanAct, Converter={StaticResource BoolToVis}}" ToolTip="Mark your section as done - the order moves to the next section"/>
+                  </DockPanel>
+                </StackPanel>
+              </StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
     <TextBlock Grid.Row="4" Text="{Binding EmptyText}" FontSize="13" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Top"
                Margin="0,40,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
     <!-- v0.3: searching also finds old orders kept on the company server (PromoSys Server archive, imported PDFs) -->

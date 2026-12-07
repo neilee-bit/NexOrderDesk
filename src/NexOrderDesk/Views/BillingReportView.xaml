@@ -113,6 +113,8 @@
                 Visibility="{Binding IsOutstanding, Converter={StaticResource BoolToVis}}" ToolTip="Product line"/>
       <ComboBox Style="{StaticResource ShellCombo}" Width="150" Height="32" Margin="0,0,8,6" ItemsSource="{Binding Periods}" SelectedItem="{Binding Period}"
                 Visibility="{Binding IsOutstanding, Converter={StaticResource BoolToVis}}" ToolTip="Invoice date"/>
+      <ComboBox Style="{StaticResource ShellCombo}" Width="150" Height="32" Margin="0,0,8,6" ItemsSource="{Binding Ages}" SelectedItem="{Binding Age}"
+                ToolTip="Age of what is owed: days since the invoice date"/>
       <StackPanel Orientation="Horizontal" Margin="0,0,14,6">
         <TextBlock Text="Sort by" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="2,0,6,0"/>
         <ComboBox Style="{StaticResource ShellCombo}" Width="180" Height="32" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort}" AutomationProperties.Name="Sort by"/>
@@ -132,6 +134,42 @@
       <TextBlock FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="0,0,18,2"><Run Text="{Binding PaidLabel, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding TotalPaidText, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource ShellGreen}"/></TextBlock>
       <TextBlock FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="0,0,0,2"><Run Text="Outstanding"/><Run Text="  "/><Run Text="{Binding TotalOutstandingText, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource ShellRed}"/></TextBlock>
     </WrapPanel>
+
+    <!-- v0.6.9 what is owed, by age (days since the invoice date) - click one to see only those -->
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+      <TextBlock DockPanel.Dock="Left" Text="OWED BY AGE" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center" Margin="2,0,10,0"/>
+      <TextBlock DockPanel.Dock="Right" Text="Right-click a line: receive payment · edit · statement" FontSize="10.5" Foreground="{DynamicResource ShellFaint}"
+                 VerticalAlignment="Center" Margin="10,0,0,0" Visibility="{Binding CanUpdate, Converter={StaticResource BoolToVis}}"/>
+      <ItemsControl ItemsSource="{Binding Ageing}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Button Cursor="Hand" Margin="0,0,6,4" CommandParameter="{Binding}" ToolTip="{Binding CountText}"
+                    Command="{Binding DataContext.AgeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Border x:Name="Bd" CornerRadius="8" Padding="9,3" Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1">
+                    <ContentPresenter/>
+                  </Border>
+                  <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger></ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Button.Template>
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Label}" FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="0,0,6,0"/>
+                <TextBlock Text="{Binding AmountText}" FontSize="11" FontWeight="Bold">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+                      <Style.Triggers><DataTrigger Binding="{Binding Old}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ShellRed}"/></DataTrigger></Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+              </StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </DockPanel>
 
     <!-- footer: like the printed report -->
     <DockPanel DockPanel.Dock="Bottom" Margin="2,8,0,0">

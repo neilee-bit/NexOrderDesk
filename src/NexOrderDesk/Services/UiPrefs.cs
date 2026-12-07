@@ -45,6 +45,8 @@ public sealed class UiPrefs
     public HashSet<string> WhatsAppUsers { get; set; } = new();
     /// <summary>v0.6.2: day + user of the last "Welcome" (after that it says "Welcome back").</summary>
     public string LastWelcome { get; set; } = "";
+    /// <summary>v0.6.9 Order Progress as picture cards (true) or as lines (false).</summary>
+    public bool ProgressGrid { get; set; }
 
     public sealed class Signature
     {

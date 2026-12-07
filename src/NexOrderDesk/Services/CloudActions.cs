@@ -237,6 +237,40 @@ public sealed class CloudActions : ICloudActions
         finally { o.IsCloudBusy = false; }
     }
 
+    /// <summary>
+    /// v0.6.9 Finance saves the corrected details of an order: the sheet and the header (customer, phone, delivery …), a new
+    /// PDF version for orders in production, and the PAYS prices. The order number stays.
+    /// </summary>
+    public async Task FinanceSaveOrderAsync(OrderViewModel o)
+    {
+        if (o.IsCloudBusy || o.CloudId == null) return;
+        o.IsCloudBusy = true;
+        try
+        {
+            o.ShowStatus("Saving the corrected order…", 60);
+            string? pdfPath = null, fileName = null;
+            if (o.CloudStatus == "approved")
+            {
+                var (p, f) = await UploadPdfAsync(o);
+                pdfPath = p; fileName = f;
+            }
+            var sheet = o.CaptureSheet(AssetStore.Register);
+            await AssetStore.UploadAsync(sheet.ImageHashes());
+            var header = o.Header();
+            var json = sheet.ToJson();
+            var row = await Api.FinanceUpdateOrderAsync(o.CloudId, header, json, pdfPath, fileName);
+            o.CloudUpdatedAt = row.UpdatedAt;
+            try { await SavePricingAsync(o); } catch (CloudException) { /* prices can be saved with Save prices */ }
+            o.EndFinanceEdit();
+            if (o.Customer.Trim().Length > 0) _ = CustomerStore.RegisterQuietlyAsync(o.Customer, o.CustomerNumber);
+            if (pdfPath != null) _ = OrderArchive.SaveAsync(header, row.Id, json, pdfPath, fileName ?? "", o.OrderDate ?? DateTimeOffset.Now);
+            o.ShowStatus("✔  Order details saved by Finance" + (pdfPath != null ? " (new PDF version)" : "") + " - the person who added the order is told", 10);
+            await RefreshQuietly(_refresh);
+        }
+        catch (Exception ex) { Fail(o, "The corrected order could not be saved", ex); }
+        finally { o.IsCloudBusy = false; }
+    }
+
     private static bool IsNumberTaken(CloudException ex) =>
         ex.Message.Contains("already used", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("orders_number_unique", StringComparison.OrdinalIgnoreCase);
 

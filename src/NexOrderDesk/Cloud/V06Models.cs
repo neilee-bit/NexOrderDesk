@@ -159,3 +159,21 @@ public sealed class BillingImportRow
     [JsonPropertyName("imported_at")] public DateTimeOffset ImportedAt { get; set; }
     [JsonIgnore] public string KindName => Kind == "outstanding" ? "Total Outstanding Report" : "Customer History Report";
 }
+
+/// <summary>v0.6.9 a payment received for, or a correction of, a billing-system invoice (invoice_changes).</summary>
+public sealed class InvoiceChangeRow
+{
+    [JsonPropertyName("id")] public long Id { get; set; }
+    [JsonPropertyName("invoice_no")] public string InvoiceNo { get; set; } = "";
+    [JsonPropertyName("kind")] public string Kind { get; set; } = "";
+    [JsonPropertyName("amount")] public decimal Amount { get; set; }
+    [JsonPropertyName("paid_on")] public string? PaidOn { get; set; }
+    [JsonPropertyName("note")] public string Note { get; set; } = "";
+    [JsonPropertyName("by_name")] public string ByName { get; set; } = "";
+    [JsonPropertyName("at")] public DateTimeOffset At { get; set; }
+    [JsonIgnore] public bool IsPayment => Kind == "payment";
+    [JsonIgnore] public string WhatText => IsPayment ? $"Received Rs {Money.Text(Amount)}" + (DateTime.TryParse(PaidOn, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? " on " + Money.ShortDate(d) : "")
+                                                     : "Corrected" + (Amount != 0 ? $" (outstanding {(Amount > 0 ? "+" : "")}{Money.Text(Amount)})" : "");
+    [JsonIgnore] public string ByText => $"{ByName} · {At.ToLocalTime():dd-MMM-yy HH:mm}" + (Note.Length > 0 ? " · " + Note : "");
+}
+

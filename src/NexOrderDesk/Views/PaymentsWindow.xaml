@@ -42,6 +42,16 @@
     <!-- header: order + totals -->
     <DockPanel>
       <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Close" Height="30" Padding="16,0" Click="OnClose" VerticalAlignment="Center"/>
+      <!-- v0.6.9 the order's PAYS, and the payment terms of this order -->
+      <Button x:Name="OrderPaysButton" DockPanel.Dock="Right" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8EF;" Content="Order &amp; PAYS" Height="30" Padding="12,0"
+              Margin="0,0,8,0" Click="OnOrderPays" VerticalAlignment="Center" Visibility="Collapsed"
+              ToolTip="Open this order on its PAYS side: unit prices, totals, the payment sheet"/>
+      <StackPanel x:Name="TermsPanel" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0" Visibility="Collapsed">
+        <TextBlock Text="TERMS" Style="{StaticResource Head}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+        <ComboBox x:Name="TermsBox" Style="{StaticResource ShellCombo}" Width="168" Height="30" DisplayMemberPath="Value" SelectedValuePath="Key"
+                  SelectionChanged="OnTermsChanged" AutomationProperties.Name="Payment terms"
+                  ToolTip="Advance: before production · Pay after the job: dealers pay when it is done · Sample: nothing owed"/>
+      </StackPanel>
       <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="10" Background="#E5484D" Margin="0,0,12,0">
         <TextBlock Text="&#xE8C7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Border>
@@ -68,6 +78,8 @@
                            ToolTip="PromoSys decides: FULL when this payment covers the balance, otherwise ADV"/>
               <RadioButton x:Name="KindAdv" Style="{StaticResource KindChoice}" Content="ADV" GroupName="Kind"/>
               <RadioButton x:Name="KindFull" Style="{StaticResource KindChoice}" Content="FULL" GroupName="Kind"/>
+              <RadioButton x:Name="KindSample" Style="{StaticResource KindChoice}" Content="SAMPLE" GroupName="Kind" Checked="OnKindChanged" Unchecked="OnKindChanged"
+                           ToolTip="A sample: free (Rs 0) or a token payment - the order is marked as a sample, nothing is owed"/>
             </StackPanel>
             <TextBlock Text="New payment" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
           </DockPanel>
@@ -151,7 +163,7 @@
         <Grid DockPanel.Dock="Top" Background="{DynamicResource ShellPanel}" Height="34">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="34"/><ColumnDefinition Width="118"/><ColumnDefinition Width="92"/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/>
-            <ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="118"/>
+            <ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="150"/>
           </Grid.ColumnDefinitions>
           <TextBlock Text="#" Style="{StaticResource Head}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
           <TextBlock Grid.Column="1" Text="Payment / Invoice" Style="{StaticResource Head}" VerticalAlignment="Center"/>
@@ -171,7 +183,7 @@
                     <Grid>
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="34"/><ColumnDefinition Width="118"/><ColumnDefinition Width="92"/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/>
-                        <ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="118"/>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="150"/>
                       </Grid.ColumnDefinitions>
                       <TextBlock Text="{Binding Index}" FontSize="12" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left">
@@ -215,6 +227,10 @@
                         <Button Style="{StaticResource RowIconButton}" Background="#B42318" Content="&#xE711;" Click="OnReject" Tag="{Binding}"
                                 Visibility="{Binding CanReview, Converter={StaticResource BoolToVis}}"
                                 ToolTip="Reject ❎ - with the reason, so it can be corrected" AutomationProperties.Name="Reject payment"/>
+                        <Button Style="{StaticResource RowIconButton}" Background="Transparent" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"
+                                Foreground="{DynamicResource ShellText}" Content="&#xE70F;" FontSize="12" Click="OnEdit" Tag="{Binding}"
+                                Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}"
+                                ToolTip="Change this payment (amount, date, ADV / FULL / SAMPLE, invoice no., note)" AutomationProperties.Name="Edit payment"/>
                         <Button Style="{StaticResource RowIconButton}" Background="Transparent" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" Margin="0"
                                 Click="OnDelete" Tag="{Binding}" ToolTip="Delete this payment" AutomationProperties.Name="Delete payment"
                                 Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}">

@@ -266,3 +266,17 @@ the sections that will be used (no printing method ticked = the workflow is kept
   history gets "Payment #… deleted by …" (sent to the person who added it). Storage policy `storage_payment_slip_delete` lets Finance
   remove slip files under `…/payments/…` and everyone the files they uploaded themselves.
 
+
+## 19. New in v0.6.9 - payment terms, samples, Finance tools, designers
+
+- Database: run `cloud/supabase/migrations/0015_v069.sql`, then `0016_v069_designers.sql`.
+- `0015`: payment terms per customer (`customers.pay_terms` advance / credit, `credit_days`, `credit_limit`) and per order
+  (`order_finance.terms`: '' = as the customer, advance, credit = pay after the job, sample). Payments may be of kind `sample`
+  (Rs 0 allowed only for a sample; "Auto" makes a payment of Rs 1.00 or less a sample; no invoice number for Rs 0).
+  New functions: `update_payment` (Finance / Admin; the person who added it while pending), `set_order_terms`, `set_customer_terms`,
+  `receive_invoice_payment`, `edit_invoice` (with the `invoice_changes` log), `finance_update_order` (Finance edits an order sheet,
+  the order number stays). `payment_orders` has the views pending, credit (with due date and overdue), samples, completed.
+- **The billing system stays the master:** the next *Update from PDF* overwrites invoices received or corrected in PromoSys;
+  the change log (`invoice_changes`) is kept.
+- `0016`: `orders.designer`, company setting `designers` (default Isuru, Nadeeja, From the customer), `set_order_designer` and
+  `add_designer` for the Admin, the Owners, the Order Clerk and the Design section (department or design stage permission).

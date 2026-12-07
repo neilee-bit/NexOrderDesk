@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using NexOrderDesk.Cloud;
@@ -104,7 +105,7 @@ public sealed class CustomersViewModel : ObservableObject
     public CustomerRow? Selected
     {
         get => _selected;
-        set { if (Set(ref _selected, value)) { OnPropertyChanged(nameof(HasSelected)); OnPropertyChanged(nameof(AddressText)); _ = LoadOrdersAsync(); } }
+        set { if (Set(ref _selected, value)) { OnPropertyChanged(nameof(HasSelected)); OnPropertyChanged(nameof(AddressText)); OnPropertyChanged(nameof(TermsText)); OnPropertyChanged(nameof(IsCreditCustomer)); _ = LoadOrdersAsync(); } }
     }
     public bool HasSelected => _selected != null;
     public string AddressText => _selected?.Address.Replace("\n", ", ") ?? "";
@@ -121,6 +122,39 @@ public sealed class CustomersViewModel : ObservableObject
     public ICommand EditCommand { get; }
     public ICommand OpenOrderCommand { get; }
     public ICommand PayCommand { get; }
+
+    // ---------------------------------------------------------------- v0.6.9 Finance tools on a customer
+    public string TermsText => _selected?.TermsText ?? "";
+    public bool IsCreditCustomer => _selected?.IsCredit == true;
+    /// <summary>Payments received and corrections of this customer's invoices (newest first).</summary>
+    public ObservableCollection<InvoiceChangeRow> InvoiceChanges { get; } = new();
+    public bool HasInvoiceChanges => InvoiceChanges.Count > 0;
+    public ICommand TermsCommand => _termsCmd ??= new RelayCommand(async _ =>
+    {
+        if (_selected is not { } c || !CanSeeMoney) return;
+        if (!InvoiceTools.Terms(Application.Current?.MainWindow, c)) return;
+        var id = c.Id;
+        Fill();
+        if (List.FirstOrDefault(x => x.Id == id) is { } again) { _selected = again; OnPropertyChanged(nameof(Selected)); }
+        OnPropertyChanged(nameof(TermsText)); OnPropertyChanged(nameof(IsCreditCustomer));
+        Status = "✔ Payment terms saved";
+        await Task.CompletedTask;
+    }, _ => CanSeeMoney && _selected != null);
+    public ICommand ReceiveCommand => _receiveCmd ??= new RelayCommand(async p =>
+    {
+        if (p is CustomerInvoiceRow inv && InvoiceTools.ReceivePayment(Application.Current?.MainWindow, inv)) { await LoadOrdersAsync(); Status = $"✔ Payment received for invoice {inv.InvoiceNo.TrimStart('0')}"; }
+    }, _ => CanSeeMoney);
+    public ICommand EditInvoiceCommand => _editInvCmd ??= new RelayCommand(async p =>
+    {
+        if (p is CustomerInvoiceRow inv && InvoiceTools.Edit(Application.Current?.MainWindow, inv)) { await LoadOrdersAsync(); Status = $"✔ Invoice {inv.InvoiceNo.TrimStart('0')} corrected"; }
+    }, _ => CanSeeMoney);
+    public ICommand StatementCommand => _statementCmd ??= new RelayCommand(_ =>
+    {
+        if (_selected is not { } c) return;
+        try { InvoiceTools.Statement(Application.Current?.MainWindow, c.Name, c.Phone, c.TermsText, Invoices.ToList()); }
+        catch (Exception ex) { Status = "The statement could not be saved: " + ex.Message; }
+    }, _ => Invoices.Count > 0);
+    private ICommand? _termsCmd, _receiveCmd, _editInvCmd, _statementCmd;
 
     public async Task LoadAsync()
     {
@@ -148,7 +182,7 @@ public sealed class CustomersViewModel : ObservableObject
 
     private async Task LoadOrdersAsync()
     {
-        Orders.Clear(); Invoices.Clear(); Raise();
+        Orders.Clear(); Invoices.Clear(); InvoiceChanges.Clear(); Raise();
         if (_selected is not { } c || !AppSession.IsOnline) return;
         IsBusy = true;
         try
@@ -163,6 +197,11 @@ public sealed class CustomersViewModel : ObservableObject
             var byId = money.ToDictionary(m => m.OrderId);
             foreach (var r in rows) Orders.Add(new CustomerOrderItem(r, byId.GetValueOrDefault(r.Id)));
             foreach (var i in invoices) Invoices.Add(i);
+            if (invoices.Count > 0)
+            {
+                try { foreach (var ch in await PromoApi.Instance.InvoiceChangesForAsync(invoices.Select(i => i.InvoiceNo))) InvoiceChanges.Add(ch); }
+                catch (CloudException) { /* history is optional */ }
+            }
         }
         catch (CloudException ex) { Status = ex.Message; }
         finally { IsBusy = false; Raise(); }
@@ -171,7 +210,8 @@ public sealed class CustomersViewModel : ObservableObject
     private void Raise()
     {
         foreach (var n in new[] { nameof(OrderCount), nameof(TotalText), nameof(PaidText), nameof(BalanceText), nameof(HasBalance), nameof(FirstOrderText),
-                                  nameof(HasInvoices), nameof(NoOrders), nameof(InvoiceSummary), nameof(InvoiceOutstandingText), nameof(InvoiceHasOutstanding) })
+                                  nameof(HasInvoices), nameof(NoOrders), nameof(InvoiceSummary), nameof(InvoiceOutstandingText), nameof(InvoiceHasOutstanding),
+                                  nameof(HasInvoiceChanges) })
             OnPropertyChanged(n);
     }
 }

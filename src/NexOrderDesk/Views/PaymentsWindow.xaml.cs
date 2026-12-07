@@ -36,6 +36,8 @@ public sealed class PaymentLine : ObservableObject
     public bool CanReview => Row.IsPending && (AppSession.User?.CanFinanceCheck == true || AppSession.IsAdmin);
     /// <summary>v0.6.8 Finance and the Admin delete any payment; the person who added one, while it is not verified.</summary>
     public bool CanDelete => AppSession.IsAdmin || AppSession.CanFinance || (Row.CreatedBy == AppSession.User?.Id && !Row.IsApproved);
+    /// <summary>v0.6.9 Finance and the Admin change any payment; the person who added one, while it waits.</summary>
+    public bool CanEdit => AppSession.IsAdmin || AppSession.CanFinance || (Row.CreatedBy == AppSession.User?.Id && Row.IsPending);
 }
 
 /// <summary>A slip chosen for the new payment (file or pasted picture).</summary>
@@ -81,8 +83,53 @@ public partial class PaymentsWindow : Window
         VerifyNowRow.Visibility = AppSession.CanFinance ? Visibility.Visible : Visibility.Collapsed;
         VerifyNowBox.IsChecked = AppSession.CanFinance;
         ShowSubmitText();
+        // v0.6.9 payment terms of the order, and the way to its PAYS
+        TermsBox.ItemsSource = TermChoices;
+        TermsPanel.Visibility = Core.PayMenu.CanSetTerms ? Visibility.Visible : Visibility.Collapsed;
+        OrderPaysButton.Visibility = order == null && Core.PayMenu.OpenOrder != null ? Visibility.Visible : Visibility.Collapsed;
         if (!SelfTest.IsRunning) Loaded += async (_, _) => { await ReloadAsync(); await SuggestInvoiceAsync(); AmountBox.Focus(); };
     }
+
+    public static readonly KeyValuePair<string, string>[] TermChoices =
+    {
+        new("", "As the customer"), new("advance", "Advance"), new("credit", "Pay after the job"), new("sample", "Sample (nothing owed)"),
+    };
+    private bool _showingTerms;
+
+    private void ShowTerms(string terms)
+    {
+        _showingTerms = true;
+        TermsBox.SelectedValue = TermChoices.Any(t => t.Key == terms) ? terms : "";
+        _showingTerms = false;
+    }
+
+    private async void OnTermsChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_showingTerms || TermsBox.SelectedValue is not string terms || SelfTest.IsRunning) return;
+        try
+        {
+            await PromoApi.Instance.SetOrderTermsAsync(_orderId, terms);
+            AfterChange();
+        }
+        catch (CloudException ex) { MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private void OnOrderPays(object sender, RoutedEventArgs e)
+    {
+        var open = Core.PayMenu.OpenOrder;
+        Close();
+        if (open != null) _ = open(_orderId, true);
+    }
+
+    private async void OnEdit(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not PaymentLine l) return;
+        if (PaymentEditWindow.Edit(this, l.Row) == null) return;
+        AfterChange();
+        await ReloadAsync();
+    }
+
+    private void OnKindChanged(object sender, RoutedEventArgs e) => UpdateKindHint();
 
     /// <summary>Finance's own payment is verified at once (when the switch is on).</summary>
     private bool VerifyNow => AppSession.CanFinance && VerifyNowBox.IsChecked == true;
@@ -146,6 +193,7 @@ public partial class PaymentsWindow : Window
             var rows = await PromoApi.Instance.PaymentsAsync(_orderId);
             var fin = await PromoApi.Instance.FinanceAsync(_orderId);
             _total = fin?.Total ?? _order?.OrderTotal ?? 0; _paid = fin?.Paid ?? 0; _pending = fin?.Pending ?? 0;
+            ShowTerms(fin?.Terms ?? "");
             if (_order != null && _order.OrderTotal > 0 && _order.IsEditable) _total = _order.OrderTotal;
             var lines = rows.Select((r, i) => new PaymentLine(r, i + 1)).ToList();
             Rows.ItemsSource = lines;
@@ -195,6 +243,13 @@ public partial class PaymentsWindow : Window
     {
         if (KindHint == null) return;
         var a = Amount ?? 0;
+        bool sample = KindSample.IsChecked == true || (KindAuto.IsChecked == true && a > 0 && a <= 1);
+        if (sample)
+        {
+            KindHint.Text = a <= 0 ? "SAMPLE: free (Rs 0) - the order is marked as a sample, nothing is owed."
+                                   : $"This will be a SAMPLE (Rs {Money.Text(a)}) - the order is marked as a sample, nothing is owed.";
+            return;
+        }
         bool full = KindFull.IsChecked == true || (KindAuto.IsChecked == true && _total > 0 && _paid + _pending + a >= _total);
         KindHint.Text = a <= 0 ? "Enter the amount and add the slip. Finance checks it before it counts as paid."
             : (full ? "This will be a FULL payment" : "This will be an ADVANCE (ADV)") +
@@ -280,12 +335,15 @@ public partial class PaymentsWindow : Window
     {
         if (_busy) return;
         var amount = Amount;
-        if (amount is not > 0) { MessageBox.Show(this, "Enter the payment amount.", AppInfo.ProductName); AmountBox.Focus(); return; }
+        bool isSample = KindSample.IsChecked == true;
+        if (isSample && amount is null) amount = 0;                 // a free sample
+        if (amount is null || amount < 0 || (amount == 0 && !isSample))
+        { MessageBox.Show(this, "Enter the payment amount (Rs 0 only for a free SAMPLE).", AppInfo.ProductName); AmountBox.Focus(); return; }
         var date = DateBox.SelectedDate ?? DateTime.Today;
         if (date > DateTime.Today.AddDays(1)) { MessageBox.Show(this, "The payment date is in the future.", AppInfo.ProductName); return; }
-        if (_slips.Count == 0 && MessageBox.Show(this, "No slip is attached. Finance needs the slip or receipt to verify the payment.\n\nSend it without a slip?",
+        if (_slips.Count == 0 && amount > 1 && MessageBox.Show(this, "No slip is attached. Finance needs the slip or receipt to verify the payment.\n\nSend it without a slip?",
                 AppInfo.ProductName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        string? kind = KindAdv.IsChecked == true ? "advance" : KindFull.IsChecked == true ? "full" : null;
+        string? kind = KindAdv.IsChecked == true ? "advance" : KindFull.IsChecked == true ? "full" : isSample ? "sample" : null;
         bool verifyNow = VerifyNow;
         _busy = true; SubmitButton.IsEnabled = false; SubmitButton.Content = "Sending…";
         try
@@ -313,8 +371,8 @@ public partial class PaymentsWindow : Window
             await ReloadAsync();
             await SuggestInvoiceAsync();
             AfterChange();
-            _order?.ShowStatus(p.IsApproved ? $"✔  Payment #{p.PaymentNo} ({(p.IsFull ? "FULL" : "ADV")}) added and verified"
-                                             : $"✔  Payment #{p.PaymentNo} ({(p.IsFull ? "FULL" : "ADV")}) sent to Finance for verification", 8);
+            _order?.ShowStatus(p.IsApproved ? $"✔  Payment #{p.PaymentNo} ({(p.IsSample ? "SAMPLE" : p.IsFull ? "FULL" : "ADV")}) added and verified"
+                                             : $"✔  Payment #{p.PaymentNo} ({(p.IsSample ? "SAMPLE" : p.IsFull ? "FULL" : "ADV")}) sent to Finance for verification", 8);
         }
         catch (CloudException ex)
         {

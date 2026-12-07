@@ -120,6 +120,10 @@
               </Border>
             </StackPanel>
           </RadioButton>
+          <RadioButton Style="{StaticResource Tab}" GroupName="PayTab" Content="Pay after job" IsChecked="{Binding IsCreditTab, Mode=TwoWay}"
+                       ToolTip="Dealers and customers who pay when the job is done: what is still to collect, when it is due, what is overdue"/>
+          <RadioButton Style="{StaticResource Tab}" GroupName="PayTab" Content="Samples" IsChecked="{Binding IsSamplesTab, Mode=TwoWay}"
+                       ToolTip="Sample orders: free or a token payment (Rs 1.00) - nothing to collect"/>
           <RadioButton Style="{StaticResource Tab}" GroupName="PayTab" Content="Full Payment Completed" IsChecked="{Binding IsCompletedTab, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource Tab}" GroupName="PayTab" Content="Payment History" IsChecked="{Binding IsHistoryTab, Mode=TwoWay}"/>
         </WrapPanel>
@@ -134,7 +138,7 @@
           <Setter Property="Visibility" Value="Collapsed"/>
           <Style.Triggers>
             <MultiDataTrigger>
-              <MultiDataTrigger.Conditions><Condition Binding="{Binding IsPendingTab}" Value="True"/><Condition Binding="{Binding IsGrid}" Value="True"/></MultiDataTrigger.Conditions>
+              <MultiDataTrigger.Conditions><Condition Binding="{Binding IsOrdersTab}" Value="True"/><Condition Binding="{Binding IsGrid}" Value="True"/></MultiDataTrigger.Conditions>
               <Setter Property="Visibility" Value="Visible"/>
             </MultiDataTrigger>
           </Style.Triggers>
@@ -144,7 +148,8 @@
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:PayOrderItem}">
-            <Button Width="232" Margin="6" Cursor="Hand" Focusable="False" CommandParameter="{Binding}" ToolTip="Open the payments of this order"
+            <Button Width="232" Margin="6" Cursor="Hand" Focusable="False" CommandParameter="{Binding}" h:PayMenu.Order="True"
+                    ToolTip="Click: the payments of this order · Right-click: order details &amp; PAYS, order sheet, payment terms"
                     Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
               <Button.Template>
                 <ControlTemplate TargetType="Button">
@@ -177,11 +182,15 @@
                       <s:PayBadge Kind="full" Status="{Binding Row.FullState}" Visibility="{Binding Row.HasFull, Converter={StaticResource BoolToVis}}"/>
                     </StackPanel>
                     <StackPanel>
-                      <TextBlock Text="BALANCE" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource ShellFaint}"/>
+                      <TextBlock Text="{Binding DataContext.BalanceHeading, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource ShellFaint}"/>
                       <TextBlock Text="{Binding BalanceText}" FontSize="16" FontWeight="ExtraBold" Foreground="{DynamicResource ShellRed}"/>
                     </StackPanel>
                   </DockPanel>
                   <TextBlock Text="{Binding PendingText}" FontSize="10" Foreground="{DynamicResource ShellAmber}" Margin="0,2,0,0"/>
+                  <Border HorizontalAlignment="Left" CornerRadius="5" BorderThickness="1" BorderBrush="{Binding TermsBrush}" Padding="6,1" Margin="0,4,0,0"
+                          Visibility="{Binding HasTerms, Converter={StaticResource BoolToVis}}" ToolTip="{Binding TermsTip}">
+                    <TextBlock Text="{Binding TermsText}" FontSize="9.5" FontWeight="Bold" Foreground="{Binding TermsBrush}"/>
+                  </Border>
                   <DockPanel Margin="0,6,0,0">
                     <TextBlock DockPanel.Dock="Right" FontSize="10" Foreground="{DynamicResource ShellFaint}"><Run Text="Delivery "/><Run Text="{Binding DeliveryText, Mode=OneWay}"/></TextBlock>
                     <Ellipse Width="7" Height="7" Fill="{Binding ProductionBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
@@ -202,7 +211,7 @@
           <Setter Property="Visibility" Value="Collapsed"/>
           <Style.Triggers>
             <MultiDataTrigger>
-              <MultiDataTrigger.Conditions><Condition Binding="{Binding IsPendingTab}" Value="True"/><Condition Binding="{Binding IsList}" Value="True"/></MultiDataTrigger.Conditions>
+              <MultiDataTrigger.Conditions><Condition Binding="{Binding IsOrdersTab}" Value="True"/><Condition Binding="{Binding IsList}" Value="True"/></MultiDataTrigger.Conditions>
               <Setter Property="Visibility" Value="Visible"/>
             </MultiDataTrigger>
           </Style.Triggers>
@@ -229,7 +238,7 @@
           <ItemsControl ItemsSource="{Binding Pending}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:PayOrderItem}">
-                <Button Style="{StaticResource RowBtn}" CommandParameter="{Binding}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
+                <Button Style="{StaticResource RowBtn}" CommandParameter="{Binding}" h:PayMenu.Order="True" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
                   <Grid>
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="80"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.5*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="80"/>
@@ -246,6 +255,8 @@
                     <StackPanel Grid.Column="8" Orientation="Horizontal" VerticalAlignment="Center">
                       <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource PayState}"/>
                       <TextBlock Text=" •" Foreground="{DynamicResource ShellAmber}" FontWeight="Bold" Visibility="{Binding HasWaiting, Converter={StaticResource BoolToVis}}" ToolTip="{Binding WaitingText}"/>
+                      <TextBlock Text="{Binding TermsText}" FontSize="9.5" FontWeight="Bold" Foreground="{Binding TermsBrush}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                 ToolTip="{Binding TermsTip}" Visibility="{Binding HasTerms, Converter={StaticResource BoolToVis}}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="9" Orientation="Horizontal" VerticalAlignment="Center">
                       <Ellipse Width="7" Height="7" Fill="{Binding ProductionBrush}" Margin="0,0,6,0"/>
@@ -267,7 +278,7 @@
         <ItemsControl ItemsSource="{Binding ToVerify}">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type vm:PayHistoryItem}">
-              <Button Style="{StaticResource RowBtn}" CommandParameter="{Binding}" ToolTip="Open to check the slip and verify or reject"
+              <Button h:PayMenu.Order="True" Style="{StaticResource RowBtn}" CommandParameter="{Binding}" ToolTip="Open to check the slip and verify or reject"
                       Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
                 <Grid>
                   <Grid.ColumnDefinitions>
@@ -327,7 +338,7 @@
           <ItemsControl ItemsSource="{Binding Completed}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:PayOrderItem}">
-                <Button Style="{StaticResource RowBtn}" CommandParameter="{Binding}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
+                <Button Style="{StaticResource RowBtn}" CommandParameter="{Binding}" h:PayMenu.Order="True" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
                   <Grid>
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="80"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.5*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/><ColumnDefinition Width="1.6*"/>
@@ -372,7 +383,7 @@
           <ItemsControl ItemsSource="{Binding History}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:PayHistoryItem}">
-                <Button Style="{StaticResource RowBtn}" CommandParameter="{Binding}" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
+                <Button Style="{StaticResource RowBtn}" CommandParameter="{Binding}" h:PayMenu.Order="True" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
                   <Grid>
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="90"/><ColumnDefinition Width="80"/><ColumnDefinition Width="80"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="70"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="1.4*"/>

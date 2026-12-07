@@ -18,6 +18,10 @@
           <DockPanel>
             <TextBlock DockPanel.Dock="Right" Text="{Binding WhenText}" FontSize="10" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center"/>
             <Ellipse Width="8" Height="8" Fill="{Binding TypeBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+            <!-- v0.6.9 the order number for Finance too -->
+            <Border Background="#B42318" CornerRadius="4" Padding="5,0" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="{Binding HasOrderNumber, Converter={StaticResource BoolToVis}}">
+              <TextBlock Text="{Binding OrderNumberText}" FontSize="10.5" FontWeight="ExtraBold" Foreground="White"/>
+            </Border>
             <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
           <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="15,3,0,0" TextTrimming="CharacterEllipsis">
@@ -37,7 +41,7 @@
         <StackPanel>
           <DockPanel>
             <TextBlock DockPanel.Dock="Right" FontSize="9.5" FontWeight="Bold" Text="{Binding FinanceResult}" Foreground="{Binding FinanceBrush}"/>
-            <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
+            <TextBlock FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"><Run Text="{Binding OrderNumberText, Mode=OneWay}" Foreground="{DynamicResource ShellRed}" FontWeight="Bold"/><Run Text=" "/><Run Text="{Binding Title, Mode=OneWay}"/></TextBlock>
           </DockPanel>
           <TextBlock Text="{Binding FinanceWhen}" FontSize="10" Foreground="{DynamicResource ShellFaint}" TextTrimming="CharacterEllipsis"/>
         </StackPanel>

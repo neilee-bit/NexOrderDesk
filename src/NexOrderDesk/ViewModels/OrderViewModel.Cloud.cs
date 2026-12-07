@@ -42,6 +42,8 @@ public interface ICloudActions
     void Duplicate(OrderViewModel o);
     /// <summary>v0.6.5 Finance / the Order Clerk: save the PAYS unit prices of an order that is online.</summary>
     Task SavePricesAsync(OrderViewModel o);
+    /// <summary>v0.6.9 Finance: save the corrected details of an order (sheet, customer, phone, delivery).</summary>
+    Task FinanceSaveOrderAsync(OrderViewModel o);
 }
 
 /// <summary>A file on the advance payment sheet: already online (StoragePath) or waiting to be sent with Submit (LocalPath).</summary>
@@ -96,7 +98,33 @@ public partial class OrderViewModel
     public string FinanceStatus { get => _financeStatus; set { if (Set(ref _financeStatus, value ?? "")) RaiseCloudUi(); } }
     private string _financeStatus = "";
     // v0.6.5: also the orders the Order Clerk adds (already in production) wait for Finance
-    public bool ShowFinanceTools => IsFinanceReview && _cloudStatus is ("submitted" or "approved") && _financeStatus == "pending";
+    public bool ShowFinanceTools => IsFinanceReview && _cloudStatus is ("submitted" or "approved") && _financeStatus == "pending" && !_financeEditing;
+
+    // ---- v0.6.9 Finance corrects the order details (pencil → Save / Cancel)
+    private bool _financeEditing;
+    public bool FinanceEditing { get => _financeEditing; private set { if (Set(ref _financeEditing, value)) RaiseCloudUi(); } }
+    public bool CanFinanceEdit => IsFinanceReview && AppSession.CanFinance && _cloudId != null && _cloudStatus is ("submitted" or "approved") && !_financeEditing;
+    /// <summary>Asks the main window to load the order again (Finance cancelled its changes).</summary>
+    public static event Action<OrderViewModel>? ReopenRequested;
+    public ICommand FinanceEditCommand => _finEditCmd ??= new RelayCommand(_ =>
+    {
+        FinanceEditing = true;
+        SetEditable(true);
+        if (IsAdvanceSide) IsAdvanceSide = false;
+        ShowStatus("Finance: correct the details on the sheet, then press Save (the person who added the order is told)", 12);
+    }, _ => CanFinanceEdit && !IsCloudBusy);
+    public ICommand FinanceSaveCommand => _finSaveCmd ??= new RelayCommand(_ => { if (Cloud != null) _ = Cloud.FinanceSaveOrderAsync(this); },
+        _ => _financeEditing && !IsCloudBusy && Cloud != null);
+    public ICommand FinanceCancelCommand => _finCancelCmd ??= new RelayCommand(_ =>
+    {
+        if (System.Windows.MessageBox.Show(System.Windows.Application.Current.MainWindow, "Forget the changes to this order?", AppInfo.ProductName,
+                System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
+        EndFinanceEdit();
+        ReopenRequested?.Invoke(this);
+    }, _ => _financeEditing && !IsCloudBusy);
+    private ICommand? _finEditCmd, _finSaveCmd, _finCancelCmd;
+    /// <summary>After Save / Cancel: the sheet is read-only again.</summary>
+    internal void EndFinanceEdit() { FinanceEditing = false; SetEditable(false); }
     /// <summary>v0.6.5 the Order Clerk's own sheet when signed in: PAYS too (prices, payment sheet, payments).</summary>
     public bool IsClerkOwnOnline => _mode == SheetMode.Local && Cloud != null && AppSession.CanUseClerk;
 
@@ -188,6 +216,9 @@ public partial class OrderViewModel
     /// <summary>The message the Order Clerk sends to the customer (WhatsApp / SMS / e-mail).</summary>
     public string ConfirmationText => OrderConfirmation.Text(ConfirmationInfo());
     public string ShareConfirmationText => IsMarketingSheet ? "Customer message" : "Share Order Confirmation";
+    /// <summary>v0.6.9 the share button is an icon: its words are in the tooltip.</summary>
+    public string ShareConfirmationTip => (IsMarketingSheet ? "Customer message" : "Share the order confirmation")
+        + " - copies the message for the customer (WhatsApp, SMS, e-mail) and shows it as a picture too";
 
     /// <summary>v0.5: the details for the customer message (customer, type, quantity, payment summary, coordinator).</summary>
     public ConfirmationInfo ConfirmationInfo() => new()
@@ -212,7 +243,7 @@ public partial class OrderViewModel
                      nameof(IsFinanceReview), nameof(UsesMarketingHeader), nameof(NumberColumnWidth), nameof(CustomerNoColumnWidth),
                      nameof(ShowOrderNumberCard), nameof(ShowCustomerNoCard), nameof(ShowCustomerNoHint), nameof(ShowLastOrder),
                      nameof(ShowFinanceTools), nameof(FinanceOk), nameof(FinanceStatus), nameof(CanUsePayments), nameof(ShowSaveDraft),
-                     nameof(ShowDeclineBanner), nameof(DeclinedByText), nameof(AwaitingFinance) })
+                     nameof(ShowDeclineBanner), nameof(DeclinedByText), nameof(AwaitingFinance), nameof(CanFinanceEdit), nameof(FinanceEditing) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();
     }
@@ -507,6 +538,6 @@ public partial class OrderViewModel
 public static class StatusBrushes
 {
     public static readonly Brush Green = Frozen("#2E9E5B"), Red = Frozen("#E5484D"), Amber = Frozen("#F5A524"), Grey = Frozen("#8A8F98"),
-        Yellow = Frozen("#FFC914");
+        Yellow = Frozen("#FFC914"), Blue = Frozen("#3B82F6"), Purple = Frozen("#8B5CF6");
     private static Brush Frozen(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); return b; }
 }

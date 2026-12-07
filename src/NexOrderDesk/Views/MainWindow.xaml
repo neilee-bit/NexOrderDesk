@@ -110,8 +110,7 @@
                 </Border>
               </StackPanel>
             </RadioButton>
-            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE787;" Content="Calendar" IsChecked="{Binding IsCalendarSection, Mode=TwoWay}"
-                         Visibility="{Binding CanSeeCalendar, Converter={StaticResource BoolToVis}}" ToolTip="Delivery calendar"/>
+            <!-- v0.6.9 the calendar is on Home only (no side bar entry) -->
           </StackPanel>
         </ScrollViewer>
       </DockPanel>
