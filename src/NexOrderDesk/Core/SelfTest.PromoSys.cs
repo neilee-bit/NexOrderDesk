@@ -291,7 +291,9 @@ public static partial class SelfTest
         o.OrderNumber = "256"; o.OrderName = "T-Shirt Order"; o.DeliveryDate = new DateTime(2026, 11, 29); o.OrderDate = new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero);
         o.CloudStatus = "approved"; o.SetEditable(false); Pump();
         Check("review: approved order shows Print / PDF", IsShown(Find<FrameworkElement>(live, "PrintButton")), "");
-        Check("review: share order confirmation shown after approval", o.ShowShareConfirmation && Texts(live).Any(t => t.Contains("Share Order Confirmation")), "");
+        // v0.6.9 a share icon (the words are its name / tooltip)
+        Check("review: share order confirmation shown after approval", o.ShowShareConfirmation
+              && FindAll<Button>(live).Any(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Share order confirmation" && IsShown(b) && b.ActualWidth <= 34), "");
         var msg = o.ConfirmationText;
         // v0.6: exactly ORDER_CONFIRMED.txt (Order Clerk and Marketing use the same text)
         var expected = "\u2705 *ORDER CONFIRMED!*\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n"
