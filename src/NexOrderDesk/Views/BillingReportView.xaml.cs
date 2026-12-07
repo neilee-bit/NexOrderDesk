@@ -32,7 +32,11 @@ public partial class BillingReportView : UserControl
     {
         if (e.PropertyName is nameof(BillingReportViewModel.Mode) or nameof(BillingReportViewModel.ByCustomer) or nameof(BillingReportViewModel.Sort)
             or nameof(BillingReportViewModel.Descending) or nameof(BillingReportViewModel.Lines))
+        {
             ShowColumns();
+            // a new list makes the table forget its sort arrow: put it back once the table has the new lines
+            Dispatcher.BeginInvoke(ShowColumns, System.Windows.Threading.DispatcherPriority.Loaded);
+        }
     }
 
     /// <summary>The columns of the printed report, with its headings; the arrow on the column it is sorted by.</summary>
