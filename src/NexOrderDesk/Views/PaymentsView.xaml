@@ -272,7 +272,7 @@
                 <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="80"/><ColumnDefinition Width="80"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="80"/><ColumnDefinition Width="110"/>
-                    <ColumnDefinition Width="70"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="120"/><ColumnDefinition Width="76"/>
+                    <ColumnDefinition Width="70"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="120"/><ColumnDefinition Width="Auto"/>
                   </Grid.ColumnDefinitions>
                   <Border Background="#8E1B1B" CornerRadius="5" Padding="7,2" HorizontalAlignment="Left" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Row.PaymentNo}" FontSize="11.5" FontWeight="Bold" Foreground="White"/>
@@ -289,9 +289,15 @@
                     <Button Style="{StaticResource RowIconButton}" Background="#15803D" Content="&#xE73E;" CommandParameter="{Binding}"
                             Command="{Binding DataContext.VerifyCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}"
                             ToolTip="Verify ✅ - the amount and the slip are correct" AutomationProperties.Name="Verify payment"/>
-                    <Button Style="{StaticResource RowIconButton}" Background="#B42318" Content="&#xE711;" Margin="0" CommandParameter="{Binding}"
+                    <Button Style="{StaticResource RowIconButton}" Background="#B42318" Content="&#xE711;" CommandParameter="{Binding}"
                             Command="{Binding DataContext.RejectCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}"
                             ToolTip="Reject ❎ - with the reason" AutomationProperties.Name="Reject payment"/>
+                    <Button Style="{StaticResource RowIconButton}" Background="Transparent" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" Margin="0"
+                            CommandParameter="{Binding}" ToolTip="Delete this payment and its slips" AutomationProperties.Name="Delete payment"
+                            Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}"
+                            Visibility="{Binding DataContext.CanDelete, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}, Converter={StaticResource BoolToVis}}">
+                      <Viewbox Width="12" Height="12"><Path Data="{StaticResource TrashGeometry}" Stroke="{DynamicResource ShellRed}" StrokeThickness="1.8" StrokeLineJoin="Round"/></Viewbox>
+                    </Button>
                   </StackPanel>
                 </Grid>
               </Button>

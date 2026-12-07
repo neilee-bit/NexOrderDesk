@@ -78,6 +78,7 @@ public sealed class PaymentsViewModel : ObservableObject
         OpenCommand = new RelayCommand(p => Open(p));
         VerifyCommand = new RelayCommand(async p => await ReviewAsync(p as PayHistoryItem, true), _ => !_busy);
         RejectCommand = new RelayCommand(async p => await ReviewAsync(p as PayHistoryItem, false), _ => !_busy);
+        DeleteCommand = new RelayCommand(async p => await DeleteAsync(p as PayHistoryItem), _ => !_busy);
         TabCommand = new RelayCommand(p => { if (p is string t) Tab = t; });
         _changed = id => { if (IsVisible) _ = LoadAsync(); };
         Views.PaymentsWindow.PaymentsChanged += _changed;
@@ -125,6 +126,27 @@ public sealed class PaymentsViewModel : ObservableObject
     public ICommand OpenCommand { get; }
     public ICommand VerifyCommand { get; }
     public ICommand RejectCommand { get; }
+    public ICommand DeleteCommand { get; }
+    /// <summary>v0.6.8 Finance (and the Admin) delete payments.</summary>
+    public bool CanDelete => AppSession.IsAdmin || AppSession.CanFinance;
+
+    private async Task DeleteAsync(PayHistoryItem? item)
+    {
+        if (item == null || _busy || !CanDelete) return;
+        var owner = System.Windows.Application.Current?.MainWindow;
+        if (System.Windows.MessageBox.Show(owner!, Views.PaymentsWindow.DeleteQuestion(item.Row) + $"\n\n{item.NumberText}  {item.OrderText}  ·  {item.Row.Customer}", "Delete payment",
+                System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning) != System.Windows.MessageBoxResult.Yes) return;
+        try
+        {
+            var files = await PromoApi.Instance.DeletePaymentAsync(item.Row.Id);
+            foreach (var f in files) { try { await FileStore.DeleteAsync("attachments", f.Path); } catch { /* slip already gone */ } }
+            Views.PaymentsWindow.RaiseChanged(item.Row.OrderId);
+            _ = ServerHistory.SendPaymentsAsync(item.Row.OrderId);
+            await LoadAsync();
+            StatusText = $"Payment #{item.Row.PaymentNo} deleted";
+        }
+        catch (CloudException ex) { StatusText = ex.Message; }
+    }
 
     /// <summary>v0.6.7 ✅ / ❎ on a To Verify line: Finance verifies or rejects without opening the order.</summary>
     private async Task ReviewAsync(PayHistoryItem? item, bool ok)

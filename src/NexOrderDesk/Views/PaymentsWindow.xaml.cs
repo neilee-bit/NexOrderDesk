@@ -34,7 +34,8 @@ public sealed class PaymentLine : ObservableObject
     public string SlipLabel => Thumb != null ? "" : !HasFiles ? "no slip" : Row.Files.Count > 1 ? $"{Row.Files.Count} files" : PaymentsWindow.IsPdf(Row.Files[0].Name) ? "PDF" : "FILE";
     public ImageSource? Thumb { get => _thumb; set { if (Set(ref _thumb, value)) OnPropertyChanged(nameof(SlipLabel)); } }
     public bool CanReview => Row.IsPending && (AppSession.User?.CanFinanceCheck == true || AppSession.IsAdmin);
-    public bool CanDelete => AppSession.IsAdmin || (Row.CreatedBy == AppSession.User?.Id && !Row.IsApproved);
+    /// <summary>v0.6.8 Finance and the Admin delete any payment; the person who added one, while it is not verified.</summary>
+    public bool CanDelete => AppSession.IsAdmin || AppSession.CanFinance || (Row.CreatedBy == AppSession.User?.Id && !Row.IsApproved);
 }
 
 /// <summary>A slip chosen for the new payment (file or pasted picture).</summary>
@@ -361,8 +362,7 @@ public partial class PaymentsWindow : Window
     private async void OnDelete(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not PaymentLine l) return;
-        if (MessageBox.Show(this, $"Delete payment #{l.Row.PaymentNo} (Rs {Money.Text(l.Row.Amount)}) and its slips?", AppInfo.ProductName,
-                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, DeleteQuestion(l.Row), "Delete payment", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         try
         {
             var files = await PromoApi.Instance.DeletePaymentAsync(l.Row.Id);
@@ -372,6 +372,12 @@ public partial class PaymentsWindow : Window
         }
         catch (CloudException ex) { MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
+
+    /// <summary>The question before deleting a payment (a verified one lowers what is paid).</summary>
+    public static string DeleteQuestion(PaymentRow r) =>
+        $"Delete payment #{r.PaymentNo} - Rs {Money.Text(r.Amount)}{(r.Reference.Length > 0 ? " (invoice " + r.Reference + ")" : "")} - and its slips?" +
+        (r.IsApproved ? "\n\nFinance verified this payment: the paid amount of the order goes down by this amount." : "") +
+        "\n\nThis cannot be undone.";
 
     private void AfterChange()
     {

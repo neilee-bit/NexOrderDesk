@@ -259,3 +259,10 @@ the sections that will be used (no printing method ticked = the workflow is kept
 - Finance can add payments (with slips) in the Payments window; with "I checked this payment" the app verifies it right after adding
   (`review_payment`). Verify / reject are icon buttons on the rows and in Payment Management → To Verify.
 
+## 18. New in v0.6.8 - Finance deletes payments
+
+- Database: run `cloud/supabase/migrations/0014_v068.sql`. `delete_payment` allows Finance (`can_finance()`: Finance Checking and the
+  Admin) to delete any payment, also a verified one; the person who added it still may while it is pending or rejected. The order
+  history gets "Payment #… deleted by …" (sent to the person who added it). Storage policy `storage_payment_slip_delete` lets Finance
+  remove slip files under `…/payments/…` and everyone the files they uploaded themselves.
+
