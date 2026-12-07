@@ -23,6 +23,7 @@ public partial class MainWindow : Window
         CaptionButtons.Children.Add(max);
         CaptionButtons.Children.Add(WindowFrame.CaptionButton("\uE8BB", "Close", Close, true));
         WindowFrame.AttachCustom(this, max);
+        PlaceOnScreen();                                              // v0.6.5 size that fits this screen
         _vm = new MainViewModel();
         DataContext = _vm;
         _vm.SessionEnded += (_, msg) => Dispatcher.BeginInvoke(new Action(() => SignOut(msg, ask: false)));
@@ -45,7 +46,91 @@ public partial class MainWindow : Window
         // v0.6.4: the background sync slows down while PromoSys is behind other programs or minimised
         Activated += (_, _) => _vm.SetPace(true, WindowState == WindowState.Minimized);
         Deactivated += (_, _) => _vm.SetPace(false, WindowState == WindowState.Minimized);
+        // v0.6.5: the tray icon, and desktop notifications while you work in another program (or PromoSys is in the tray)
+        if (!SelfTest.IsRunning) Loaded += (_, _) => TrayIcon.Show(ShowFromTray, () => App.Quit());
+        _vm.DesktopNotify += (title, text, accent, section) =>
+        {
+            if (IsVisible && IsActive && WindowState != WindowState.Minimized) return;     // you are looking at PromoSys: the in-app message is enough
+            Notifier.Show(title, text, accent, () => { ShowFromTray(); if (section is { } s) _vm.Section = s; });
+        };
     }
+
+    // ---------------------------------------------------------------- v0.6.5 size, tray
+    /// <summary>Opens where it was when that still fits a screen, else as large as fits (at most 1440 x 900), centred.</summary>
+    private void PlaceOnScreen()
+    {
+        var work = WindowFrame.WorkArea(this);
+        var p = UiPrefs.Instance;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        var virt = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+        if (p.MainBounds is { Length: 4 } b && b[2] >= MinWidth && b[3] >= MinHeight && b[2] <= work.Width + 1 && b[3] <= work.Height + 1
+            && virt.Contains(new Rect(b[0], b[1], b[2], b[3])))
+        {
+            Left = b[0]; Top = b[1]; Width = b[2]; Height = b[3];
+        }
+        else
+        {
+            Width = Math.Max(Math.Min(MinWidth, work.Width), Math.Min(1440, Math.Round(work.Width * 0.94)));
+            Height = Math.Max(Math.Min(MinHeight, work.Height), Math.Min(900, Math.Round(work.Height * 0.94)));
+            Left = work.Left + (work.Width - Width) / 2;
+            Top = work.Top + (work.Height - Height) / 2;
+        }
+        if (p.MainMaximized && !SelfTest.IsRunning) Loaded += (_, _) => WindowState = WindowState.Maximized;
+    }
+
+    private void SaveBounds()
+    {
+        if (SelfTest.IsRunning) return;
+        var r = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
+        if (r.Width < 100 || r.Height < 100 || double.IsInfinity(r.Width)) return;
+        UiPrefs.Instance.MainBounds = new[] { Math.Round(r.Left), Math.Round(r.Top), Math.Round(r.Width), Math.Round(r.Height) };
+        UiPrefs.Instance.MainMaximized = WindowState == WindowState.Maximized;
+        UiPrefs.Instance.Save();
+    }
+
+    /// <summary>Close (X / Alt+F4): PromoSys goes to the tray and keeps syncing and notifying; Quit PromoSys in the tray menu ends it.</summary>
+    private void HideToTray()
+    {
+        SaveBounds();
+        Hide();
+        _vm.SetPace(false, true);
+        WaPane.Minimised(true);
+        if (!UiPrefs.Instance.TrayHintShown)
+        {
+            UiPrefs.Instance.TrayHintShown = true; UiPrefs.Instance.Save();
+            Notifier.Show("PromoSys is still running", "It keeps your orders up to date and notifies you. Right-click the PromoSys icon next to the clock to quit.",
+                          StatusBrushes.Green, ShowFromTray, test: true);
+        }
+    }
+
+    /// <summary>Back from the tray (or started again): on screen, in front.</summary>
+    public void ShowFromTray()
+    {
+        if (_signingOut) return;
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized) WindowState = UiPrefs.Instance.MainMaximized ? WindowState.Maximized : WindowState.Normal;
+        Activate();
+        Topmost = true; Topmost = false;          // in front of the program that had the focus
+        Focus();
+        _vm.SetPace(true, false);
+    }
+
+    /// <summary>Quit PromoSys (tray menu): asks about open sheets that are not submitted; false = stay.</summary>
+    public bool CloseForQuit()
+    {
+        if (_vm.HasUnsavedSheets)
+        {
+            ShowFromTray();
+            if (MessageBox.Show(this, "Quit PromoSys? Order sheets that are open and not submitted are lost.", AppInfo.ProductName,
+                                MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return false;
+        }
+        _quitting = true;
+        SaveBounds();
+        _vm.Stop();
+        Close();
+        return true;
+    }
+    private bool _quitting;
 
     /// <summary>v0.6.4 the person picked another place for WhatsApp: close the current one (it opens in the new place next time,
     /// or right away when WhatsApp is the open section).</summary>
@@ -156,11 +241,12 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (_signingOut) return;
-        if (_vm.HasUnsavedSheets &&
-            MessageBox.Show(this, "Close PromoSys? Order sheets that are open and not submitted are lost.", AppInfo.ProductName,
-                            MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) { e.Cancel = true; return; }
-        _vm.Stop();
+        if (_signingOut) { SaveBounds(); TrayIcon.Hide(); return; }
+        if (App.Exiting && !_quitting) { SaveBounds(); _vm.Stop(); }
+        if (_quitting || App.Exiting || SelfTest.IsRunning) { TrayIcon.Hide(); return; }
+        // v0.6.5: Close keeps PromoSys running in the tray (Quit PromoSys in the tray menu ends it)
+        e.Cancel = true;
+        HideToTray();
     }
 
     // ---------------------------------------------------------------- keyboard

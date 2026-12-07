@@ -222,3 +222,15 @@ the sections that will be used (no printing method ticked = the workflow is kept
 - **WhatsApp in a browser** (optional, per person): My profile → WhatsApp opens in → Edge / Chrome / Brave. The browser gets its own
   PromoSys profile per person (`%LocalAppData%\PromoSys\WhatsApp\<user>\<browser>`), so it is linked once with the QR code like the
   built-in one. Automatic (inside PromoSys) stays the recommended choice.
+
+## 15. New in v0.6.5
+
+- Database: run `cloud/supabase/migrations/0010_v065.sql` (already applied on the PromoSys Demo project). It sends orders the Order
+  Clerk adds to Finance (`finance_status = pending`), lets Finance check approved orders, save prices (`save_pricing`), add items
+  (`item1`..`item30` price lines with their own quantity) and add payments with pay slips (storage policy for Finance), and lists
+  every unpaid submitted / approved order in Payments. Orders approved before this version are **not** sent to Finance.
+- Close (X) hides PromoSys to the tray; Quit PromoSys in the tray menu ends it. One PromoSys per Windows user.
+- Desktop notification settings are per Windows user on each PC (`%LocalAppData%\PromoSys\ui.json`: NotifyEnabled, NotifyCorner,
+  NotifyMax, NotifySeconds). They are PromoSys's own cards (so the corner and count can be chosen), not Windows Action Center toasts.
+- The app now declares per-monitor DPI awareness (`app.manifest`).
+

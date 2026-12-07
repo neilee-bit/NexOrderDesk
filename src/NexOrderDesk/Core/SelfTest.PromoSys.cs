@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using NexOrderDesk.Cloud;
@@ -768,6 +770,192 @@ public static partial class SelfTest
             var until = DateTime.Now.AddSeconds(2);
             while (DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(30); }
         }
+    }
+
+    /// <summary>
+    /// v0.6.5: windows fit the screen; every section at 1024 x 600 and 1366 x 768 (taskbar taken off) without controls cut off
+    /// outside the window; the Profile window; desktop notifications (count, no duplicates, off); the tray icon; PAYS items
+    /// when the sheet has no sizes; Finance tools on approved Order Clerk orders.
+    /// </summary>
+    private static void PromoV065(SettingsService s)
+    {
+        // ---- a window bigger than the screen is made to fit and moved onto it
+        var work = SystemParameters.WorkArea;
+        var big = new Window { Width = work.Width + 900, Height = work.Height + 700, Left = work.Right + 3000, Top = work.Bottom + 3000,
+                               WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false };
+        WindowFrame.Attach(big);
+        big.Show(); Pump();
+        var wa = WindowFrame.WorkArea(big);
+        Check("v0.6.5 window fits the screen (never bigger than the work area)", big.ActualWidth <= wa.Width + 1 && big.ActualHeight <= wa.Height + 1,
+              $"window {big.ActualWidth:0}x{big.ActualHeight:0}, work area {wa.Width:0}x{wa.Height:0}");
+        Check("v0.6.5 window is moved onto the screen", big.Left >= wa.Left - 1 && big.Top >= wa.Top - 1 && big.Left + big.ActualWidth <= wa.Right + 1 && big.Top + big.ActualHeight <= wa.Bottom + 1,
+              $"at {big.Left:0},{big.Top:0}; work area {wa}");
+        big.Close();
+
+        // ---- every section on a small and a medium screen, day and night (as the Admin sees them)
+        AppSession.SignedIn(new Profile
+        {
+            Id = "v065-admin", DisplayName = "Test Admin", Department = "admin", IsAdmin = true, CanViewSheets = true, CanFinanceCheck = true,
+            StagePermissions = Workflow.AllKeys.ToList(), Active = true,
+        });
+        Views.MainWindow? main = null;
+        try
+        {
+            main = new Views.MainWindow { Left = -4000, Top = -4000, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
+            Check("v0.6.5 main window opens no bigger than the screen", main.Width <= wa.Width + 1 && main.Height <= wa.Height + 1 && main.MinWidth <= 1024 && main.MinHeight <= 560,
+                  $"{main.Width}x{main.Height}, min {main.MinWidth}x{main.MinHeight}");
+            main.Show(); Pump();
+            var vm = (MainViewModel)main.DataContext;
+            var root = (FrameworkElement)main.Content;
+            var sections = Enum.GetValues<AppSection>().Where(sec => { if (sec == AppSection.WhatsApp) return false; vm.Section = sec; Pump(); return vm.Section == sec; }).ToList();
+            foreach (var (w, h, tag) in new[] { (1024.0, 560.0, "1024"), (1366.0, 728.0, "1366") })
+            {
+                main.Width = w; main.Height = h; Pump();
+                foreach (var dark in tag == "1024" ? new[] { false, true } : new[] { true })
+                {
+                    ShellTheme.Apply(dark); Pump();
+                    foreach (var sec in sections)
+                    {
+                        vm.Section = sec; Pump();
+                        var cut = CutOff(root);
+                        Check($"v0.6.5 {tag}: {sec} - nothing cut off outside the window", cut.Count == 0, string.Join(" | ", cut.Take(6)));
+                        UiShot(root, $"s{tag}_{(dark ? "night" : "day")}_{sec}");
+                    }
+                }
+            }
+            // an open order sheet tab on the small screen
+            main.Width = 1024; main.Height = 560; ShellTheme.Apply(false); Pump();
+            vm.Section = AppSection.Sheets; Pump();
+            UiShot(root, "s1024_day_sheet_tab");
+
+            // ---- the Profile window: fits a small screen, every part there
+            foreach (var dark in new[] { false, true })
+            {
+                ShellTheme.Apply(dark); Pump();
+                var pw = new Views.ProfileWindow("Admin", () => { }) { ShowActivated = false, ShowInTaskbar = false, Left = -4000, Top = -4000, WindowStartupLocation = WindowStartupLocation.Manual };
+                pw.Show(); Pump();
+                var pwa = WindowFrame.WorkArea(pw);
+                var texts = Texts(pw);
+                Check($"v0.6.5 profile ({(dark ? "night" : "day")}): account, appearance, notifications, session", new[] { "ACCOUNT INFORMATION", "APPEARANCE", "DESKTOP NOTIFICATIONS", "SESSION" }
+                      .All(k => texts.Any(t => t.Contains(k))), string.Join(" | ", texts.Take(20)));
+                Check("v0.6.5 profile: switches (dark, animations, Lite, notifications, keep signed in)",
+                      FindAll<CheckBox>(pw).Count(c => c.Style == (Style)pw.FindResource("ToggleSwitch")) >= 5, "");
+                var corners = FindAll<RadioButton>(pw).Where(r => r.GroupName == "NotifyCorner").ToList();
+                var counts = FindAll<RadioButton>(pw).Where(r => r.GroupName == "NotifyCount").ToList();
+                Check("v0.6.5 profile: screen preview with 4 corners and a 1-5 count bar", corners.Count == 4 && counts.Count == 5
+                      && corners.Count(c => c.IsChecked == true) == 1 && counts.Count(c => c.IsChecked == true) == 1, $"{corners.Count} corners, {counts.Count} counts");
+                Check("v0.6.5 profile: never taller than the screen (scrolls)", pw.ActualHeight <= pwa.Height + 1, $"{pw.ActualHeight:0} / {pwa.Height:0}");
+                var bad = ContrastIssues((FrameworkElement)pw.Content);
+                Check($"v0.6.5 profile readable ({(dark ? "night" : "day")})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
+                UiShot((FrameworkElement)pw.Content, "profile_" + (dark ? "night" : "day"));
+                // the bottom part (notifications, session) too
+                if (FindAll<ScrollViewer>(pw).FirstOrDefault(v => v.Name == "Scroller") is { } sv) { sv.ScrollToEnd(); Pump(); UiShot((FrameworkElement)pw.Content, "profile_bottom_" + (dark ? "night" : "day")); }
+                pw.Close();
+            }
+            ShellTheme.Apply(true); Pump();
+            vm.Stop();
+        }
+        catch (Exception ex) { Fail("v0.6.5 small screens: " + ex.GetType().Name + ": " + ex.Message); }
+        finally
+        {
+            if (main != null)
+            {
+                typeof(Views.MainWindow).GetField("_signingOut", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.SetValue(main, true);
+                main.Close();
+            }
+            try { AppSession.SignOut(); } catch { /* offline */ }
+        }
+
+        // ---- desktop notifications: at most N at once, the rest wait, the same one not twice, nothing while switched off
+        var (en, corner, max, secs) = (Notifier.Enabled, Notifier.Corner, Notifier.MaxShown, Notifier.Seconds);
+        try
+        {
+            Notifier.CloseAll(); Notifier.Enabled = true; Notifier.MaxShown = 2; Notifier.Seconds = 30; Notifier.Corner = "tr";
+            int Cards() => Application.Current.Windows.OfType<Window>().Count(w => w.Title == "PromoSys notification" && w.IsVisible);
+            bool windows = Notifier.WindowsAllows();
+            for (int i = 0; i < 4; i++) Notifier.Show("Order " + i, "test " + i, null, null, "v065-" + i, test: !windows);
+            Pump();
+            Check("v0.6.5 notifications: no more than the chosen count at once", Cards() == 2, $"{Cards()} shown");
+            bool again = Notifier.Show("Order 0", "test 0", null, null, "v065-0");
+            Check("v0.6.5 notifications: the same one is not shown twice", !again || !windows, "");
+            var cards = Application.Current.Windows.OfType<Window>().Where(w => w.Title == "PromoSys notification" && w.IsVisible).ToList();
+            var swa = WindowFrame.WorkArea(cards[0]);
+            Check("v0.6.5 notifications: top right corner of the screen", cards.All(c => c.Left + c.ActualWidth <= swa.Right + 1 && c.Left > swa.Left + swa.Width / 2 && c.Top < swa.Top + swa.Height / 2),
+                  string.Join(", ", cards.Select(c => $"{c.Left:0},{c.Top:0}")));
+            Check("v0.6.5 notifications: they do not take the keyboard", cards.All(c => !c.IsActive && c.Topmost), "");
+            UiShot((FrameworkElement)cards[0].Content, "notification_card");
+            cards[0].Close(); Pump();
+            Check("v0.6.5 notifications: a waiting one appears when one closes", Cards() == 2, $"{Cards()} shown");
+            Notifier.CloseAll(); Pump();
+            Notifier.Enabled = false;
+            Check("v0.6.5 notifications: nothing when switched off", !Notifier.Show("Off", "off", null, null, "v065-off") && Cards() == 0, "");
+        }
+        catch (Exception ex) { Fail("v0.6.5 notifications: " + ex.GetType().Name + ": " + ex.Message); }
+        finally { Notifier.CloseAll(); Notifier.Enabled = en; Notifier.Corner = corner; Notifier.MaxShown = max; Notifier.Seconds = secs; }
+
+        // ---- the tray icon: added and removed again
+        try
+        {
+            int quits = 0;
+            var tray = TrayIcon.Show(() => { }, () => quits++);
+            Check("v0.6.5 tray icon is shown", TrayIcon.Current == tray, "");
+            TrayIcon.Hide();
+            Check("v0.6.5 tray icon removed on quit / sign-out", TrayIcon.Current == null && quits == 0, "");
+        }
+        catch (Exception ex) { Fail("v0.6.5 tray: " + ex.GetType().Name + ": " + ex.Message); }
+
+        // ---- PAYS: no sizes on the sheet → "Add item"; items with their own name and quantity are priced and saved
+        var o = NewOrder(s, SheetLayout.Tops);
+        o.Mode = SheetMode.Marketing; o.SetEditable(true);
+        foreach (var e in o.AdultShort.Concat(o.AdultLong).Concat(o.Kids).Concat(o.Preschool)) e.Quantity = null;
+        o.RefreshPriceLines();
+        Check("v0.6.5 pays: no sizes on the sheet → hint and Add item", o.NoSizesToPrice && o.AddItemCommand.CanExecute(null) && o.PriceLines.Count == 0, $"{o.PriceLines.Count} lines");
+        o.AddItemCommand.Execute(null); o.AddItemCommand.Execute(null);
+        Check("v0.6.5 pays: two items added", o.PriceLines.Count == 2 && o.PriceLines.All(l => l.IsItem && l.IsManual) && !o.NoSizesToPrice, string.Join(",", o.PriceLines.Select(l => l.Key)));
+        o.PriceLines[0].Label = "Caps"; o.PriceLines[0].QtyText = "10"; o.PriceLines[0].UnitText = "500";
+        o.PriceLines[1].Label = "Bags"; o.PriceLines[1].QtyText = "4"; o.PriceLines[1].UnitText = "250";
+        Check("v0.6.5 pays: item amounts and total (10 x 500 + 4 x 250 = 6,000)", o.OrderTotal == 6000m, o.TotalText);
+        var p = o.CapturePricing();
+        var back = NewOrder(s, SheetLayout.Tops);
+        foreach (var e in back.AdultShort.Concat(back.AdultLong).Concat(back.Kids).Concat(back.Preschool)) e.Quantity = null;
+        back.ApplyPricing(p, null);
+        Check("v0.6.5 pays: items come back with name, quantity and price", back.PriceLines.Count == 2 && back.PriceLines[0].Label == "Caps" && back.PriceLines[0].Qty == 10 && back.OrderTotal == 6000m,
+              string.Join(",", back.PriceLines.Select(l => $"{l.Label} {l.Qty}x{l.Unit}")));
+        o.RemoveItemCommand.Execute(o.PriceLines[1]);
+        Check("v0.6.5 pays: an item can be removed", o.PriceLines.Count == 1 && o.OrderTotal == 5000m, o.TotalText);
+
+        // ---- Finance: approved Order Clerk orders waiting for the payment check get FIN. OK / Reject; Finance may price
+        AppSession.SignedIn(new Profile { Id = "v065-fin", DisplayName = "Fin", Department = "finance", CanFinanceCheck = true, Active = true });
+        try
+        {
+            var f = NewOrder(s, SheetLayout.Tops);
+            f.Mode = SheetMode.FinanceReview; f.CloudId = Guid.NewGuid().ToString(); f.CloudStatus = "approved"; f.FinanceStatus = "pending";
+            Check("v0.6.5 finance: approved order waiting for Finance shows the check buttons", f.ShowFinanceTools, "");
+            Check("v0.6.5 finance: Finance can add unit prices and items", f.FinanceEditable && f.AddItemCommand.CanExecute(null), "");
+            f.FinanceStatus = "approved";
+            Check("v0.6.5 finance: buttons gone after the check", !f.ShowFinanceTools, "");
+        }
+        finally { try { AppSession.SignOut(); } catch { } }
+    }
+
+    /// <summary>Buttons, boxes and lists that end outside the window and are not inside something that scrolls.</summary>
+    private static List<string> CutOff(FrameworkElement root)
+    {
+        var bad = new List<string>();
+        var box = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
+        foreach (var c in FindAll<Control>(root))
+        {
+            if (c is not (ButtonBase or TextBox or ComboBox) || !IsShown(c) || c.ActualWidth < 4) continue;
+            bool scrolls = false;
+            for (DependencyObject? d = VisualTreeHelper.GetParent(c); d != null && d != root; d = VisualTreeHelper.GetParent(d))
+                if (d is ScrollViewer or ScrollContentPresenter || d is UIElement { ClipToBounds: true } u && u is not Border) { scrolls = true; break; }
+            if (scrolls) continue;
+            Rect r;
+            try { r = c.TransformToAncestor(root).TransformBounds(new Rect(c.RenderSize)); } catch { continue; }
+            if (r.Right > box.Right + 2 || r.Bottom > box.Bottom + 2)
+                bad.Add($"{c.GetType().Name} '{(c as ContentControl)?.Content as string ?? c.Name}' at {r.Left:0},{r.Top:0} {r.Width:0}x{r.Height:0}");
+        }
+        return bad;
     }
 
     /// <summary>v0.6.2: a picture of a window for the build (CI keeps them as "PromoSys-ui-shots") to look at day and night.</summary>

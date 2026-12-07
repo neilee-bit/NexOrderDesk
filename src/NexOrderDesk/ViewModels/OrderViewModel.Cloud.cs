@@ -40,6 +40,8 @@ public interface ICloudActions
     Task SaveDraftAsync(OrderViewModel o, bool quiet);
     /// <summary>v0.6.1: a new sheet with the same details (pictures, materials, styles) and empty size quantities.</summary>
     void Duplicate(OrderViewModel o);
+    /// <summary>v0.6.5 Finance / the Order Clerk: save the PAYS unit prices of an order that is online.</summary>
+    Task SavePricesAsync(OrderViewModel o);
 }
 
 /// <summary>A file on the advance payment sheet: already online (StoragePath) or waiting to be sent with Submit (LocalPath).</summary>
@@ -93,7 +95,10 @@ public partial class OrderViewModel
     private bool _financeOk;
     public string FinanceStatus { get => _financeStatus; set { if (Set(ref _financeStatus, value ?? "")) RaiseCloudUi(); } }
     private string _financeStatus = "";
-    public bool ShowFinanceTools => IsFinanceReview && _cloudStatus == "submitted" && _financeStatus == "pending";
+    // v0.6.5: also the orders the Order Clerk adds (already in production) wait for Finance
+    public bool ShowFinanceTools => IsFinanceReview && _cloudStatus is ("submitted" or "approved") && _financeStatus == "pending";
+    /// <summary>v0.6.5 the Order Clerk's own sheet when signed in: PAYS too (prices, payment sheet, payments).</summary>
+    public bool IsClerkOwnOnline => _mode == SheetMode.Local && Cloud != null && AppSession.CanUseClerk;
 
     /// <summary>Id of the order online (null = not online yet).</summary>
     public string? CloudId { get => _cloudId; set { if (Set(ref _cloudId, value)) RaiseCloudUi(); } }
@@ -153,8 +158,9 @@ public partial class OrderViewModel
     /// <summary>v0.5: a Marketing order the Order Clerk can already see, but Finance has not checked yet (no Approve).</summary>
     public bool AwaitingFinance => IsClerkReview && _cloudStatus == "submitted" && _financeStatus == "pending";
     public bool ShowPrintPdf => !IsEditable && !UsesMarketingHeader;
-    public bool ShowFinance => IsMarketingSheet || IsFinanceReview || (IsClerkReview && _hasFinance);
-    public bool FinanceEditable => IsMarketingSheet && IsEditable;
+    public bool ShowFinance => IsMarketingSheet || IsFinanceReview || (IsClerkReview && _hasFinance) || IsClerkOwnOnline;
+    /// <summary>Who can type unit prices: Marketing while editing their order; v0.6.5 Finance (checking any order) and the Order Clerk on their own orders.</summary>
+    public bool FinanceEditable => (IsMarketingSheet && IsEditable) || (IsFinanceReview && AppSession.CanFinance) || IsClerkOwnOnline;
     public bool FinanceReadOnly => !FinanceEditable;
     public string MarketingStatusText => _cloudStatus switch
     {
@@ -214,6 +220,7 @@ public partial class OrderViewModel
     partial void OnEditableChanged()
     {
         OnPropertyChanged(nameof(ShowPrintPdf)); OnPropertyChanged(nameof(FinanceEditable)); OnPropertyChanged(nameof(FinanceReadOnly));
+        OnPropertyChanged(nameof(ShowSavePrices)); OnPropertyChanged(nameof(NoSizesToPrice)); OnPropertyChanged(nameof(IsClerkOwnOnline));
         OnPropertyChanged(nameof(ShowShareConfirmation)); OnPropertyChanged(nameof(ShowSaveDraft)); OnPropertyChanged(nameof(ShowDeclineBanner)); OnPropertyChanged(nameof(NumberSuggested));
         RaiseImageLayout();
     }

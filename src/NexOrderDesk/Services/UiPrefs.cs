@@ -29,6 +29,16 @@ public sealed class UiPrefs
     public bool LiteMode { get; set; } = true;
     /// <summary>v0.6.4 where WhatsApp opens: "auto" (inside PromoSys), "edge", "chrome" or "brave" (its own app window).</summary>
     public string WhatsAppBrowser { get; set; } = "auto";
+    /// <summary>v0.6.5 the main window's last place and size (left, top, width, height) - used only when it still fits the screen.</summary>
+    public double[]? MainBounds { get; set; }
+    public bool MainMaximized { get; set; }
+    /// <summary>v0.6.5 desktop notifications (My profile).</summary>
+    public bool NotifyEnabled { get; set; } = true;
+    public string NotifyCorner { get; set; } = "br";
+    public int NotifyMax { get; set; } = 3;
+    public int NotifySeconds { get; set; } = 6;
+    /// <summary>v0.6.5 "PromoSys is still running in the tray" was shown once.</summary>
+    public bool TrayHintShown { get; set; }
     /// <summary>v0.6.1: the greeting / quote of this part of the day (morning, afternoon, evening, night).</summary>
     public string QuoteSlot { get; set; } = "";
     /// <summary>v0.6.1: people who opened WhatsApp Web here (it then connects in the background after the sign-in).</summary>

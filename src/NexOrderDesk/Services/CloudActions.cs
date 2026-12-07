@@ -65,6 +65,21 @@ public sealed class CloudActions : ICloudActions
         finally { o.IsCloudBusy = false; }
     }
 
+    /// <summary>v0.6.5 Finance / the Order Clerk: Save prices on PAYS.</summary>
+    public async Task SavePricesAsync(OrderViewModel o)
+    {
+        if (o.IsCloudBusy || o.CloudId == null) return;
+        o.IsCloudBusy = true;
+        try
+        {
+            await SavePricingAsync(o);
+            o.ShowStatus($"✔  Prices saved - total {Money.Rs(o.OrderTotal)}", 6);
+            await RefreshQuietly(_refresh);
+        }
+        catch (Exception ex) { Fail(o, "The prices could not be saved", ex); }
+        finally { o.IsCloudBusy = false; }
+    }
+
     /// <summary>v0.4: the PAYS unit prices (the server takes the quantities from the sheet and computes the totals).</summary>
     private static async Task SavePricingAsync(OrderViewModel o)
     {
@@ -249,26 +264,32 @@ public sealed class CloudActions : ICloudActions
     {
         if (o.IsCloudBusy || o.CloudId == null) return;
         string note = "";
+        bool inProduction = o.CloudStatus == "approved";          // v0.6.5: an order the Order Clerk added
         if (ok)
         {
             if (MessageBox.Show(Application.Current.MainWindow,
                     $"Price, advance amount and payment documents of \"{(o.OrderName.Trim().Length > 0 ? o.OrderName.Trim() : o.Type.Name)}\" are correct?\n\n" +
-                    "The order goes to the Order Clerk, marked FIN. OK.", "Finance check", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+                    (inProduction ? "The order is marked FIN. OK (it stays in production)." : "The order goes to the Order Clerk, marked FIN. OK."),
+                    "Finance check", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         }
         else
         {
-            var reason = PromptWindow.Ask(Application.Current.MainWindow, "Reject payment",
-                "What is wrong with the price / advance / payment? Marketing sees this message and corrects the order.", "", multiline: true, okText: "Reject and send back");
+            var reason = PromptWindow.Ask(Application.Current.MainWindow, inProduction ? "Payment not OK" : "Reject payment",
+                inProduction ? "What is wrong with the price / payment? The Order Clerk sees this message (the order is not stopped)."
+                             : "What is wrong with the price / advance / payment? Marketing sees this message and corrects the order.",
+                "", multiline: true, okText: inProduction ? "Send the note" : "Reject and send back");
             if (string.IsNullOrWhiteSpace(reason)) return;
             note = reason.Trim();
         }
         o.IsCloudBusy = true;
         try
         {
-            var row = await Api.FinanceReviewAsync(o.CloudId, ok, note, o.CloudUpdatedAt);
+            if (o.FinanceEditable) await SavePricingAsync(o);       // v0.6.5 the unit prices Finance typed
+            var row = await Api.FinanceReviewAsync(o.CloudId, ok, note, inProduction ? null : o.CloudUpdatedAt);
             o.CloudStatus = row.Status; o.FinanceStatus = row.FinanceStatus; o.FinanceOk = row.FinanceOk; o.DeclineReason = row.DeclineReason;
             o.CloudUpdatedAt = row.UpdatedAt;
-            o.ShowStatus(ok ? "✔  FIN. OK - the order is now with the Order Clerk" : "Rejected - Marketing has been told the reason", 8);
+            o.ShowStatus(ok ? (inProduction ? "✔  FIN. OK" : "✔  FIN. OK - the order is now with the Order Clerk")
+                            : (inProduction ? "Note sent to the Order Clerk" : "Rejected - Marketing has been told the reason"), 8);
             o.IsCloudBusy = false;
             _closeTab(o);
             await RefreshQuietly(_refresh);
@@ -309,6 +330,8 @@ public sealed class CloudActions : ICloudActions
             }
             o.CloudUpdatedAt = row.UpdatedAt;
             o.OrderDate ??= row.ApprovedAt ?? DateTimeOffset.Now;
+            // v0.6.5: the order is in Payments and goes to Finance; unit prices the Order Clerk typed are saved with it
+            try { await SavePricingAsync(o); } catch (CloudException) { /* prices can be saved later with Save prices */ }
             if (o.Customer.Trim().Length > 0) _ = CustomerStore.RegisterQuietlyAsync(o.Customer, o.CustomerNumber);
             _ = OrderArchive.SaveAsync(header, row.Id, json, pdfPath, fileName, o.OrderDate.Value);
             await RefreshQuietly(_refresh);

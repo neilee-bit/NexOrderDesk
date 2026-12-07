@@ -16,7 +16,9 @@ public class PriceLine : ObservableObject
     public string Key { get; }
     public string Label { get => _label; set => Set(ref _label, value ?? ""); }
     /// <summary>"manual": an order without a size table - the quantity is typed on PAYS.</summary>
-    public bool IsManual => Key == "manual";
+    public bool IsManual => Key == "manual" || IsItem;
+    /// <summary>v0.6.5 an item added on PAYS (no sizes on the sheet, or something extra): own name and quantity.</summary>
+    public bool IsItem => Key.StartsWith("item", StringComparison.Ordinal);
     public int Qty
     {
         get => _qty;
@@ -53,7 +55,31 @@ public partial class OrderViewModel
     private decimal _paid, _pendingPaid;
     private string _payStatus = "unpaid";
     private DateTimeOffset? _orderCreatedAt;
-    private ICommand? _paymentsCmd, _saveDraftCmd;
+    private ICommand? _paymentsCmd, _saveDraftCmd, _addItemCmd, _removeItemCmd, _savePricesCmd;
+
+    // ---- v0.6.5 added items and saving prices (Finance, the Order Clerk)
+    /// <summary>Adds a priced item with its own name and quantity (when the sheet has no sizes, or for something extra).</summary>
+    public ICommand AddItemCommand => _addItemCmd ??= new RelayCommand(_ =>
+    {
+        EnsurePays();
+        int n = Enumerable.Range(1, 30).FirstOrDefault(i => !_priceLines.ContainsKey("item" + i));
+        if (n == 0) return;
+        var l = Line("item" + n, HasPriceLines ? "Extra item" : (OrderName.Trim().Length > 0 ? OrderName.Trim() : Type.Name));
+        l.Qty = TotalQuantity > 0 && !_visibleLines.Any() ? TotalQuantity : 1;
+        RefreshPriceLines();
+    }, _ => FinanceEditable);
+    public ICommand RemoveItemCommand => _removeItemCmd ??= new RelayCommand(p =>
+    {
+        if (p is not PriceLine { IsItem: true } l) return;
+        l.AmountChanged -= RaiseTotals;
+        _priceLines.Remove(l.Key);
+        RefreshPriceLines();
+    }, _ => FinanceEditable);
+    /// <summary>Finance / the Order Clerk: save the unit prices of an order that is already online.</summary>
+    public ICommand SavePricesCommand => _savePricesCmd ??= new RelayCommand(_ => { if (Cloud != null) _ = Cloud.SavePricesAsync(this); },
+        _ => ShowSavePrices && !IsCloudBusy);
+    public bool ShowSavePrices => FinanceEditable && CloudId != null && !IsMarketingSheet;
+    public bool NoSizesToPrice => FinanceEditable && !_visibleLines.Any(l => !l.IsItem);
 
     /// <summary>The size groups with a quantity (and their prices) - only these show on PAYS.</summary>
     public ObservableCollection<PriceLine> PriceLines { get { EnsurePays(); return _visibleLines; } }
@@ -124,12 +150,14 @@ public partial class OrderViewModel
             if (l.Qty > 0) wanted.Add(l);
         }
         else wanted.Add(Line("manual", "Order"));                   // DTF and other free layouts: quantity typed on PAYS
+        // v0.6.5 items added on PAYS (e.g. no sizes on the sheet), in the order they were added
+        foreach (var it in _priceLines.Values.Where(l => l.IsItem).OrderBy(l => int.TryParse(l.Key[4..], out var n) ? n : 99)) wanted.Add(it);
 
         if (!wanted.SequenceEqual(_visibleLines))
         {
             _visibleLines.Clear();
             foreach (var l in wanted) _visibleLines.Add(l);
-            OnPropertyChanged(nameof(HasPriceLines));
+            OnPropertyChanged(nameof(HasPriceLines)); OnPropertyChanged(nameof(NoSizesToPrice));
         }
         RaiseTotals();
     }

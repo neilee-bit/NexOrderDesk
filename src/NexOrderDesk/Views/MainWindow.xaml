@@ -1,7 +1,7 @@
 <Window x:Class="NexOrderDesk.Views.MainWindow" x:Name="RootWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:NexOrderDesk.Views" xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" xmlns:h="clr-namespace:NexOrderDesk.Core"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="{x:Static h:AppInfo.Title}" Icon="/Assets/app.ico" Width="1440" Height="900" MinWidth="1000" MinHeight="620"
+        Title="{x:Static h:AppInfo.Title}" Icon="/Assets/app.ico" Width="1440" Height="900" MinWidth="880" MinHeight="520"
         Background="{DynamicResource ShellBg}" FontFamily="Segoe UI Variable Text, Segoe UI" WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" PreviewKeyDown="OnPreviewKeyDown" Loaded="OnLoaded" Closing="OnClosing" Foreground="{DynamicResource ShellText}">
   <!-- v0.6 shell: own thin frame (no Windows frame), side bar, rounded main panel with search, bell and the profile ring -->

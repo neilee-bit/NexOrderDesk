@@ -40,6 +40,7 @@ public static partial class SelfTest
             var s = SettingsService.Instance;
             Step("promosys v0.6: main window"); PromoMainWindow();
             Step("promosys v0.6.4: performance"); PromoPerformance();
+            Step("promosys v0.6.5: small screens, tray, notifications, profile, PAYS items"); PromoV065(s);
             Step("coordinator / T-shirt"); Coordinator(s, SheetLayout.Tops);
             Step("coordinator / jacket"); Coordinator(s, SheetLayout.Jacket);
             Step("print-pdf / T-shirt"); PrintPdfVisibility(s, SheetLayout.Tops);

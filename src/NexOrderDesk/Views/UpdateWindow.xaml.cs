@@ -176,6 +176,7 @@ public partial class UpdateWindow : Window
             UpdateService.StartInstall(_verifiedMsi);
         }
         catch (Exception ex) { Error(ex.Message); return; }
+        App.Exiting = true;                     // v0.6.5 really close (not to the tray)
         Application.Current.Shutdown();
     }
 

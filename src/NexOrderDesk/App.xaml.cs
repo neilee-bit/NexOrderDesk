@@ -30,6 +30,9 @@ public partial class App : Application
             return;
         }
         base.OnStartup(e);
+        // v0.6.5 one PromoSys per Windows user: starting it again brings the running one to the front (also from the tray)
+        if (!NexOrderDesk.Services.SingleInstance.Claim()) { Shutdown(); return; }
+        NexOrderDesk.Services.SingleInstance.Listen(BringToFront);
         NexOrderDesk.Core.LiteMode.ApplyEffects();                                                // v0.6.4 no shadows in Lite mode
         NexOrderDesk.Core.ShellTheme.Apply(NexOrderDesk.Services.UiPrefs.Instance.NightMode);   // v0.6 day / night
         ShutdownMode = ShutdownMode.OnExplicitShutdown;    // sign-in window first, the app ends when the main window closes
@@ -49,6 +52,42 @@ public partial class App : Application
         main.SignedOut = msg => Dispatcher.BeginInvoke(new Action(() => ShowSignIn(msg)));
         main.Closed += (_, _) => { if (!main.IsSigningOut) Shutdown(); };
         main.Show();
+    }
+
+    /// <summary>PromoSys was started again: show the running one.</summary>
+    private void BringToFront()
+    {
+        if (MainWindow is NexOrderDesk.Views.MainWindow mw && !mw.IsSigningOut) { mw.ShowFromTray(); return; }
+        foreach (Window w in Windows) if (w.IsVisible) { w.Activate(); break; }
+    }
+
+    /// <summary>v0.6.5 PromoSys is ending (update, Windows signing off): Close must not hide to the tray then.</summary>
+    public static bool Exiting { get; set; }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        Exiting = true;
+        base.OnSessionEnding(e);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        Exiting = true;
+        NexOrderDesk.Services.TrayIcon.Hide();          // no icon left behind next to the clock
+        base.OnExit(e);
+    }
+
+    /// <summary>v0.6.5 Quit PromoSys (tray menu): everything ends - sync, WhatsApp, notifications, the tray icon.</summary>
+    public static void Quit()
+    {
+        var app = (App)Current;
+        NexOrderDesk.Services.Notifier.CloseAll();
+        if (app.MainWindow is NexOrderDesk.Views.MainWindow mw && !mw.IsSigningOut)
+        {
+            if (!mw.CloseForQuit()) return;          // the main window's Closed ends the app
+        }
+        else app.Shutdown();
+        NexOrderDesk.Services.TrayIcon.Hide();
     }
 
     private static void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)

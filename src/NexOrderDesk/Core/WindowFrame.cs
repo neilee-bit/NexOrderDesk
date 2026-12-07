@@ -73,9 +73,13 @@ public static class WindowFrame
             GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false,
         });
         Windows.Add(new WeakReference<Window>(w));
+        // v0.6.5 never bigger than the screen it opens on, and always fully on that screen (small office monitors)
+        w.Loaded += (_, _) => KeepOnScreen(w);
+        w.DpiChanged += (_, _) => w.Dispatcher.BeginInvoke(new Action(() => KeepOnScreen(w)), System.Windows.Threading.DispatcherPriority.Background);
         w.SourceInitialized += (_, _) =>
         {
             var hwnd = new WindowInteropHelper(w).Handle;
+            FitToScreen(w, hwnd);
             ApplyDwm(hwnd);
             HwndSource.FromHwnd(hwnd)?.AddHook((IntPtr h, int msg, IntPtr wp, IntPtr lp, ref bool handled) => Hook(w, maxButton, h, msg, wp, lp, ref handled));
         };
@@ -223,6 +227,77 @@ public static class WindowFrame
         mmi.MaxSize.Y = info.Work.Bottom - info.Work.Top;
         Marshal.StructureToPtr(mmi, lParam, true);
     }
+
+    // ------------------------------------------------------------------ v0.6.5 fit every window to its screen
+    /// <summary>The work area (screen without the taskbar) in this window's units, for the screen of the owner / the mouse / the window.</summary>
+    public static Rect WorkArea(Window w, IntPtr hwnd = default)
+    {
+        IntPtr monitor = IntPtr.Zero;
+        if (w.Owner != null)
+        {
+            var oh = new WindowInteropHelper(w.Owner).Handle;
+            if (oh != IntPtr.Zero) monitor = MonitorFromWindow(oh, 2);
+        }
+        if (monitor == IntPtr.Zero && !w.IsLoaded && GetCursorPos(out var pt)) monitor = MonitorFromPoint(pt, 2);
+        if (monitor == IntPtr.Zero && hwnd != IntPtr.Zero) monitor = MonitorFromWindow(hwnd, 2);
+        var info = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
+        if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info))
+            return SystemParameters.WorkArea;
+        double sx = 1, sy = 1;
+        try
+        {
+            if (GetDpiForMonitor(monitor, 0, out uint dx, out uint dy) == 0 && dx > 0) { sx = 96.0 / dx; sy = 96.0 / dy; }
+        }
+        catch { var d = VisualTreeHelper.GetDpi(w); sx = 1 / d.DpiScaleX; sy = 1 / d.DpiScaleY; }
+        return new Rect(info.Work.Left * sx, info.Work.Top * sy, (info.Work.Right - info.Work.Left) * sx, (info.Work.Bottom - info.Work.Top) * sy);
+    }
+
+    /// <summary>Before the window is shown: not bigger than the work area (the minimum sizes too); dialogs that size to their
+    /// content get a maximum height (their content scrolls).</summary>
+    private static void FitToScreen(Window w, IntPtr hwnd)
+    {
+        try
+        {
+            var work = WorkArea(w, hwnd);
+            double maxW = Math.Max(320, work.Width - 16), maxH = Math.Max(240, work.Height - 16);
+            if (w.MinWidth > maxW) w.MinWidth = maxW;
+            if (w.MinHeight > maxH) w.MinHeight = maxH;
+            if (w.SizeToContent is SizeToContent.Height or SizeToContent.WidthAndHeight) { if (double.IsInfinity(w.MaxHeight) || w.MaxHeight > maxH) w.MaxHeight = maxH; }
+            else if (!double.IsNaN(w.Height) && w.Height > maxH) w.Height = maxH;
+            if (w.SizeToContent is SizeToContent.Width or SizeToContent.WidthAndHeight) { if (double.IsInfinity(w.MaxWidth) || w.MaxWidth > maxW) w.MaxWidth = maxW; }
+            else if (!double.IsNaN(w.Width) && w.Width > maxW) w.Width = maxW;
+        }
+        catch { /* keep the designed size */ }
+    }
+
+    /// <summary>After it is shown: moved so it lies fully inside the work area of its screen (never under the taskbar).</summary>
+    public static void KeepOnScreen(Window w)
+    {
+        if (w.WindowState != WindowState.Normal) return;
+        try
+        {
+            var hwnd = new WindowInteropHelper(w).Handle;
+            if (hwnd == IntPtr.Zero) return;
+            var monitor = MonitorFromWindow(hwnd, 2);
+            var info = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
+            if (!GetMonitorInfo(monitor, ref info)) return;
+            var dpi = VisualTreeHelper.GetDpi(w);
+            var work = new Rect(info.Work.Left / dpi.DpiScaleX, info.Work.Top / dpi.DpiScaleY,
+                                (info.Work.Right - info.Work.Left) / dpi.DpiScaleX, (info.Work.Bottom - info.Work.Top) / dpi.DpiScaleY);
+            if (w.ActualWidth > work.Width) w.Width = work.Width;
+            if (w.ActualHeight > work.Height) w.Height = work.Height;
+            double width = Math.Min(w.ActualWidth, work.Width), height = Math.Min(w.ActualHeight, work.Height);
+            double left = Math.Max(work.Left, Math.Min(w.Left, work.Right - width));
+            double top = Math.Max(work.Top, Math.Min(w.Top, work.Bottom - height));
+            if (Math.Abs(left - w.Left) > 0.5) w.Left = left;
+            if (Math.Abs(top - w.Top) > 0.5) w.Top = top;
+        }
+        catch { /* leave it where it is */ }
+    }
+
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT pt, int flags);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT pt);
+    [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
 
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, int flags);

@@ -28,5 +28,7 @@ public static class AppSession
     public static bool CanUseMarketing => User?.CanUseMarketing ?? false;
     public static bool CanSwitchLayout => User?.CanSwitch ?? false;
     public static bool IsAdmin => User?.IsAdmin ?? false;
+    /// <summary>v0.6.5 Finance Checking (or the Admin): checks, prices and pays every order.</summary>
+    public static bool CanFinance => User is { } u && (u.IsAdmin || u.CanFinanceCheck);
     public static string UserName => User?.DisplayName ?? "Offline";
 }

@@ -53,8 +53,9 @@ public sealed class PromoApi
 
     // ------------------------------------------------------------------ v0.3 Finance Checking
     /// <summary>Marketing orders waiting for the payment check, oldest first.</summary>
+    /// <summary>Finance Checking: Marketing orders waiting for the check, and (v0.6.5) the orders the Order Clerk added (in production).</summary>
     public Task<List<OrderRow>> FinanceQueueAsync(CancellationToken ct = default) =>
-        Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=eq.submitted&finance_status=eq.pending&order=activity_at.asc", ct);
+        Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&status=in.(submitted,approved)&finance_status=eq.pending&order=activity_at.asc", ct);
 
     /// <summary>Orders Finance checked recently (approved or rejected), newest first.</summary>
     public Task<List<OrderRow>> FinanceCheckedAsync(int limit = 60, CancellationToken ct = default) =>

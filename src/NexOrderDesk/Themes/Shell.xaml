@@ -280,6 +280,72 @@
     <Setter Property="Margin" Value="0,3"/>
     <Setter Property="Cursor" Value="Hand"/>
   </Style>
+  <!-- v0.6.5 switch (on / off) for settings: track + knob; the label is set next to it, not inside -->
+  <Style x:Key="ToggleSwitch" TargetType="CheckBox">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Focusable" Value="True"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <Grid Width="38" Height="22" Background="Transparent">
+            <Border x:Name="Focus" CornerRadius="13" Margin="-2" BorderThickness="1.5" BorderBrush="{DynamicResource Brand}" Opacity="0"/>
+            <Border x:Name="Track" CornerRadius="11" Background="{DynamicResource SegPending}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1"/>
+            <Ellipse x:Name="Knob" Width="16" Height="16" HorizontalAlignment="Left" Margin="3,0,0,0" Fill="{DynamicResource ShellMuted}">
+              <Ellipse.RenderTransform><TranslateTransform x:Name="KnobMove" X="0"/></Ellipse.RenderTransform>
+            </Ellipse>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Track" Property="Background" Value="{DynamicResource Brand}"/>
+              <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Brand}"/>
+              <Setter TargetName="Knob" Property="Fill" Value="{StaticResource OnBrand}"/>
+              <Trigger.EnterActions>
+                <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="KnobMove" Storyboard.TargetProperty="X" To="16" Duration="0:0:0.15"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard>
+              </Trigger.EnterActions>
+              <Trigger.ExitActions>
+                <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="KnobMove" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.15"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseIn"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard>
+              </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource ShellMuted}"/></Trigger>
+            <MultiTrigger>
+              <MultiTrigger.Conditions><Condition Property="IsMouseOver" Value="True"/><Condition Property="IsChecked" Value="True"/></MultiTrigger.Conditions>
+              <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Brand}"/>
+            </MultiTrigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Focus" Property="Opacity" Value="1"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <!-- v0.6.5 a group of settings (Profile) -->
+  <Style x:Key="SettingsCard" TargetType="Border">
+    <Setter Property="Background" Value="{DynamicResource ShellCard}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ShellLine}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="Padding" Value="14,10,14,12"/>
+    <Setter Property="Margin" Value="0,0,0,12"/>
+  </Style>
+  <Style x:Key="SettingsHeader" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource BrandText}"/>
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="Margin" Value="0,0,0,6"/>
+  </Style>
+  <Style x:Key="SettingTitle" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+    <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style x:Key="SettingHint" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/>
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="Margin" Value="0,1,0,0"/>
+  </Style>
   <Style x:Key="ShellRadio" TargetType="RadioButton">
     <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
     <Setter Property="FontSize" Value="12"/>

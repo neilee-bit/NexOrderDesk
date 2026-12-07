@@ -213,8 +213,22 @@
                 <DataTemplate DataType="{x:Type vm:PriceLine}">
                   <Grid Margin="0,0,0,3">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="34"/><ColumnDefinition Width="78"/><ColumnDefinition Width="72"/></Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Label}" FontSize="10.5" Foreground="#1E1E1E" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Qty}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Label}" FontSize="10.5" Foreground="#1E1E1E" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               Visibility="{Binding IsItem, Converter={StaticResource InvBoolToVis}}"/>
+                    <!-- v0.6.5 an added item: its own name, quantity and a remove button -->
+                    <DockPanel Visibility="{Binding IsItem, Converter={StaticResource BoolToVis}}">
+                      <Button DockPanel.Dock="Left" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" Width="16" Height="18" Padding="0"
+                              Background="Transparent" BorderThickness="0" Foreground="#B42318" Cursor="Hand" ToolTip="Remove this item" CommandParameter="{Binding}"
+                              Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                              Visibility="{Binding DataContext.FinanceEditable, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+                      <TextBox Style="{StaticResource MoneyBox}" TextAlignment="Left" FontWeight="Normal" MaxLength="60" Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}"
+                               IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Item name"/>
+                    </DockPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding Qty}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               Visibility="{Binding IsManual, Converter={StaticResource InvBoolToVis}}"/>
+                    <TextBox Grid.Column="1" Margin="3,0,0,0" Style="{StaticResource MoneyBox}" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged}"
+                             Visibility="{Binding IsManual, Converter={StaticResource BoolToVis}}" ToolTip="Quantity"
+                             IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
                     <TextBox Grid.Column="2" Margin="6,0,0,0" Style="{StaticResource MoneyBox}" Text="{Binding UnitText, UpdateSourceTrigger=PropertyChanged}"
                              IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Unit price (LKR)"/>
                     <TextBlock Grid.Column="3" Text="{Binding AmountText}" FontSize="10.5" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
@@ -222,6 +236,17 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- v0.6.5: no sizes on the sheet (or something extra) - add a priced item; Finance / the Order Clerk save the prices -->
+            <TextBlock Text="No sizes on the sheet - add the items to price." FontSize="9.5" Foreground="#B45309" Margin="0,0,0,3"
+                       Visibility="{Binding NoSizesToPrice, Converter={StaticResource BoolToVis}}"/>
+            <DockPanel Margin="0,1,0,0" Visibility="{Binding FinanceEditable, Converter={StaticResource BoolToVis}}">
+              <Button DockPanel.Dock="Right" Content="Save prices" FontSize="10" Height="20" Padding="8,0" Command="{Binding SavePricesCommand}"
+                      Visibility="{Binding ShowSavePrices, Converter={StaticResource BoolToVis}}" ToolTip="Save the unit prices of this order (the totals and Payments follow)"/>
+              <Button HorizontalAlignment="Left" FontSize="10" Height="20" Padding="6,0" Command="{Binding AddItemCommand}" Background="Transparent" BorderBrush="#C9CDD3"
+                      ToolTip="Add an item with its own name, quantity and unit price">
+                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Margin="0,0,4,0" VerticalAlignment="Center"/><TextBlock Text="Add item"/></StackPanel>
+              </Button>
+            </DockPanel>
             <Border Height="1" Background="#E3E5E8" Margin="0,4"/>
             <DockPanel Margin="0,1"><TextBlock DockPanel.Dock="Right" Text="{Binding SubtotalText}" FontSize="11.5" FontWeight="Bold"/><TextBlock Text="Sub total" FontSize="10.5"/></DockPanel>
             <DockPanel Margin="0,2">

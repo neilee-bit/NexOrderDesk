@@ -29,6 +29,24 @@ public partial class MainViewModel : ObservableObject
     private string _syncText = "", _approvedSearch = "";
     private readonly DispatcherTimer _timer;
     private readonly HashSet<long> _toasted = new();
+    /// <summary>v0.6.5 a desktop notification (title, text, colour, section to open on click); the window decides when to show it.</summary>
+    public event Action<string, string, System.Windows.Media.Brush, AppSection?>? DesktopNotify;
+    private HashSet<string>? _seenIncoming, _seenFinance;       // null until the first list: what is already there is not "new"
+
+    /// <summary>Raises DesktopNotify for the orders in a list that were not there last time.</summary>
+    private void NotifyNew(ref HashSet<string>? seen, IEnumerable<CloudOrderItem> items, string title, AppSection section, System.Windows.Media.Brush accent)
+    {
+        var now = items.ToList();
+        if (seen == null) { seen = now.Select(i => i.Id.ToString()).ToHashSet(); return; }
+        var fresh = new List<CloudOrderItem>();
+        foreach (var i in now) if (seen.Add(i.Id.ToString())) fresh.Add(i);
+        if (fresh.Count == 0) return;
+        var first = fresh[0];
+        var text = fresh.Count == 1
+            ? $"{first.Title} {first.OrderNumberText}".Trim() + (first.Row.Customer.Length > 0 ? " - " + first.Row.Customer : "")
+            : $"{fresh.Count} new orders - {first.Title}" + (fresh.Count > 1 ? $" and {fresh.Count - 1} more" : "");
+        DesktopNotify?.Invoke(title, text, accent, section);
+    }
     private int _tick;
     private readonly CloudActions _cloud;
     private readonly Dictionary<string, OrderRow> _approvedCache = new();
@@ -774,12 +792,14 @@ public partial class MainViewModel : ObservableObject
             if (AppSession.CanUseClerk)
             {
                 Replace(Incoming, (await api.IncomingAsync()).Select(r => new CloudOrderItem(r)));
+                NotifyNew(ref _seenIncoming, Incoming, "New order to process", AppSection.Sheets, StatusBrushes.Green);
                 Replace(IncomingAtFinance, (await api.AtFinanceAsync()).Select(r => new CloudOrderItem(r)));
                 OnPropertyChanged(nameof(HasIncomingAtFinance)); OnPropertyChanged(nameof(AtFinanceCount));
             }
             if (CanSeeFinance && (_section == AppSection.Finance || _tick % 3 == 0 || FinanceQueue.Count == 0))
             {
                 Replace(FinanceQueue, (await api.FinanceQueueAsync()).Select(r => new CloudOrderItem(r)));
+                NotifyNew(ref _seenFinance, FinanceQueue, "Order to check - payment", AppSection.Finance, StatusBrushes.Amber);
                 if (_section == AppSection.Finance && (_tick % 3 == 0 || FinanceChecked.Count == 0))
                     Replace(FinanceChecked, (await api.FinanceCheckedAsync()).Select(r => new CloudOrderItem(r)));
                 if (FinanceOrder is { } fo && FinanceQueue.All(q => q.Id != fo.CloudId) && fo.ShowFinanceTools)
@@ -830,7 +850,9 @@ public partial class MainViewModel : ObservableObject
                         _ => e.KindText
                     };
                     var name = row != null ? $"{row.TypeName} order" + (row.OrderNumberText.Length > 0 ? " " + row.OrderNumberText : "") : "Your order";
-                    Toast(title, $"{name}: {e.Message}", e.Kind is "declined" or "payment_rejected" ? StatusBrushes.Red : StatusBrushes.Green);
+                    var accent = e.Kind is "declined" or "payment_rejected" ? StatusBrushes.Red : StatusBrushes.Green;
+                    Toast(title, $"{name}: {e.Message}", accent);
+                    DesktopNotify?.Invoke(title, $"{name}: {e.Message}", accent, AppSection.Sheets);
                 }
                 // refresh the open Marketing tabs (status / reason) without touching what is being edited
                 foreach (var t in Tabs.Where(t => t.IsMarketingSheet && t.CloudId != null))
