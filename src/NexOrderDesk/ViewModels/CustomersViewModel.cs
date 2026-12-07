@@ -69,6 +69,14 @@ public sealed class CustomersViewModel : ObservableObject
     public ICommand DeleteOrderCommand { get; }
     public ObservableCollection<CustomerRow> List { get; } = new();
     public ObservableCollection<CustomerOrderItem> Orders { get; } = new();
+    /// <summary>Invoices from the billing system (Customer History Report import) - Admin / Owners / Finance.</summary>
+    public ObservableCollection<CustomerInvoiceRow> Invoices { get; } = new();
+    public bool HasInvoices => Invoices.Count > 0;
+    public bool NoOrders => Orders.Count == 0 && !IsBusy;
+    public string InvoiceSummary => Invoices.Count == 0 ? "" :
+        $"{Invoices.Count} invoice{(Invoices.Count == 1 ? "" : "s")}  ·  invoiced {Cloud.Money.Rs(Invoices.Sum(i => i.FinalAmount))}  ·  paid {Cloud.Money.Rs(Invoices.Sum(i => i.Paid))}";
+    public string InvoiceOutstandingText => Cloud.Money.Rs(Invoices.Sum(i => i.Outstanding));
+    public bool InvoiceHasOutstanding => Invoices.Sum(i => i.Outstanding) > 0;
     public bool CanSeeMoney => AppSession.User is { Active: true } u && (u.IsAdmin || u.Department == "owner" || u.CanFinanceCheck);
     public string Search { get => _search; set { if (Set(ref _search, value ?? "")) Fill(); } }
     public string Status { get => _status; set => Set(ref _status, value ?? ""); }
@@ -120,18 +128,21 @@ public sealed class CustomersViewModel : ObservableObject
 
     private async Task LoadOrdersAsync()
     {
-        Orders.Clear(); Raise();
+        Orders.Clear(); Invoices.Clear(); Raise();
         if (_selected is not { } c || !AppSession.IsOnline) return;
         IsBusy = true;
         try
         {
             var rowsTask = PromoApi.Instance.OrdersOfCustomerAsync(c.Name);
+            List<CustomerInvoiceRow> invoices = new();
+            if (CanSeeMoney) { try { invoices = await PromoApi.Instance.CustomerInvoicesAsync(c.Id); } catch (CloudException) { } }
             List<CustomerOrderRow> money = new();
             if (CanSeeMoney) { try { money = await PromoApi.Instance.CustomerOrdersAsync(c.Name); } catch (CloudException) { } }
             var rows = await rowsTask;
             if (!ReferenceEquals(c, _selected)) return;
             var byId = money.ToDictionary(m => m.OrderId);
             foreach (var r in rows) Orders.Add(new CustomerOrderItem(r, byId.GetValueOrDefault(r.Id)));
+            foreach (var i in invoices) Invoices.Add(i);
         }
         catch (CloudException ex) { Status = ex.Message; }
         finally { IsBusy = false; Raise(); }
@@ -139,7 +150,8 @@ public sealed class CustomersViewModel : ObservableObject
 
     private void Raise()
     {
-        foreach (var n in new[] { nameof(OrderCount), nameof(TotalText), nameof(PaidText), nameof(BalanceText), nameof(HasBalance), nameof(FirstOrderText) })
+        foreach (var n in new[] { nameof(OrderCount), nameof(TotalText), nameof(PaidText), nameof(BalanceText), nameof(HasBalance), nameof(FirstOrderText),
+                                  nameof(HasInvoices), nameof(NoOrders), nameof(InvoiceSummary), nameof(InvoiceOutstandingText), nameof(InvoiceHasOutstanding) })
             OnPropertyChanged(n);
     }
 }

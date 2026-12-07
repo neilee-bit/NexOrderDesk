@@ -896,6 +896,8 @@ public static partial class SelfTest
         catch (Exception ex) { Fail("v0.6.5 notifications: " + ex.GetType().Name + ": " + ex.Message); }
         finally { Notifier.CloseAll(); Notifier.Enabled = en; Notifier.Corner = corner; Notifier.MaxShown = max; Notifier.Seconds = secs; }
 
+        PromoCustomerInvoices();
+
         // ---- the tray icon: added and removed again
         try
         {
@@ -939,6 +941,19 @@ public static partial class SelfTest
             Check("v0.6.5 finance: buttons gone after the check", !f.ShowFinanceTools, "");
         }
         finally { try { AppSession.SignOut(); } catch { } }
+    }
+
+    /// <summary>Billing-system invoices (customer_invoices) as the Customers section shows them.</summary>
+    private static void PromoCustomerInvoices()
+    {
+        var rows = System.Text.Json.JsonSerializer.Deserialize<List<CustomerInvoiceRow>>(
+            "[{\"invoice_no\":\"000001246\",\"customer\":\"Sirisena Daham pasala\",\"product_line\":\"GMT\",\"invoice_date\":\"2026-12-01\",\"due_date\":\"2026-12-31\"," +
+            "\"amount\":92000,\"paid\":40500,\"adjustments\":0,\"final_amount\":92000,\"outstanding\":51500}," +
+            "{\"invoice_no\":\"000000367\",\"customer\":\"Manchana\",\"amount\":106560,\"paid\":67500,\"adjustments\":2980,\"final_amount\":106560,\"outstanding\":0}]")!;
+        var a = rows[0]; var b = rows[1];
+        Check("customer invoices: number, line, dates, outstanding", a.NumberText == "INV 1246" && a.DetailText.StartsWith("GMT") && a.DetailText.Contains("due 31 Dec 2026")
+              && a.HasOutstanding && a.OutstandingText.Contains("51,500"), a.NumberText + " | " + a.DetailText + " | " + a.OutstandingText);
+        Check("customer invoices: deductions shown, paid ones say Paid", b.DetailText.Contains("deductions") && b.OutstandingText == "Paid" && !b.HasOutstanding, b.DetailText);
     }
 
     /// <summary>Buttons, boxes and lists that end outside the window and are not inside something that scrolls.</summary>

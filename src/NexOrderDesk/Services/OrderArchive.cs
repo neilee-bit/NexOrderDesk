@@ -299,6 +299,41 @@ public static class OrderArchive
         return ("", s.Replace('_', ' ').Trim());
     }
 
+    /// <summary>
+    /// Once a day: the registered customers with their billing-system invoices as backups\customers.json on the company server
+    /// (or in the shared folder), replaced with today's copy. Written by the first PC of the day whose user may see the invoices
+    /// (Admin, Owners, Finance), so the copy always holds the invoices too. The server's nightly backup to the second disk keeps
+    /// the copies of the days before.
+    /// </summary>
+    public static async Task<string?> DailyCustomersBackupAsync()
+    {
+        if (!Available || !AppSession.IsOnline || AppSession.User is not { Active: true } u || !(u.IsAdmin || u.Department == "owner" || u.CanFinanceCheck)) return null;
+        const string name = "customers.json";
+        try
+        {
+            if (FileStore.Server is { } srv)
+            {
+                var have = await srv.BackupsAsync().ConfigureAwait(false);
+                if (have.Any(b => b.TryGetProperty("name", out var nm) && nm.GetString() == name
+                                  && b.TryGetProperty("time", out var tm) && tm.TryGetDateTime(out var t) && t.Date == DateTime.Today)) return null;
+                var data = await PromoApi.Instance.CustomersBackupAsync().ConfigureAwait(false);
+                await srv.PutBackupAsync(name, JsonSerializer.Serialize(new { made_at = DateTimeOffset.Now, made_by = AppSession.UserName, data })).ConfigureAwait(false);
+                return name;
+            }
+            var dir = Path.Combine(FileStore.Root, "backups");
+            var path = Path.Combine(dir, name);
+            if (File.Exists(path) && File.GetLastWriteTime(path).Date == DateTime.Today) return null;
+            var local = await PromoApi.Instance.CustomersBackupAsync().ConfigureAwait(false);
+            await Task.Run(() =>
+            {
+                Directory.CreateDirectory(dir);
+                FileStore.WriteAtomicText(path, JsonSerializer.Serialize(new { made_at = DateTimeOffset.Now, made_by = AppSession.UserName, data = local }));
+            }).ConfigureAwait(false);
+            return path;
+        }
+        catch { return null; }
+    }
+
     private static string Hash(string s) =>
         Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(s)))[..16].ToLowerInvariant();
 
@@ -309,6 +344,8 @@ public static class OrderArchive
     /// </summary>
     public static async Task<string?> DailyBackupAsync()
     {
+        _ = DailyCustomersBackupAsync();
+
         if (!Available || !(AppSession.IsAdmin || AppSession.CanUseClerk) || !AppSession.IsOnline) return null;
         if (FileStore.Server is { } srv)
         {

@@ -103,3 +103,33 @@ public static class DepartmentNames
     public static void Set(IEnumerable<Department> depts) { foreach (var d in depts) Names[d.Key] = d.Name; }
     public static IReadOnlyDictionary<string, string> All => Names;
 }
+
+/// <summary>An invoice from the billing system (Customer History Report), imported into the cloud; Admin / Owners / Finance.</summary>
+public sealed class CustomerInvoiceRow
+{
+    [JsonPropertyName("invoice_no")] public string InvoiceNo { get; set; } = "";
+    [JsonPropertyName("customer_id")] public string? CustomerId { get; set; }
+    [JsonPropertyName("customer")] public string Customer { get; set; } = "";
+    [JsonPropertyName("phone")] public string Phone { get; set; } = "";
+    [JsonPropertyName("product_line")] public string ProductLine { get; set; } = "";
+    [JsonPropertyName("invoice_date")] public string? InvoiceDate { get; set; }
+    [JsonPropertyName("due_date")] public string? DueDate { get; set; }
+    [JsonPropertyName("amount")] public decimal Amount { get; set; }
+    [JsonPropertyName("paid")] public decimal Paid { get; set; }
+    [JsonPropertyName("adjustments")] public decimal Adjustments { get; set; }
+    [JsonPropertyName("final_amount")] public decimal FinalAmount { get; set; }
+    [JsonPropertyName("outstanding")] public decimal Outstanding { get; set; }
+
+    [JsonIgnore] public string NumberText => "INV " + InvoiceNo.TrimStart('0');
+    [JsonIgnore] public string DetailText => string.Join("  ·  ", new[]
+    {
+        ProductLine, DateTime.TryParse(InvoiceDate, out var d) ? d.ToString("dd MMM yyyy") : "",
+        DateTime.TryParse(DueDate, out var due) ? "due " + due.ToString("dd MMM yyyy") : "",
+        Adjustments != 0 ? "deductions / additions " + Money.Rs(Adjustments) : "",
+    }.Where(x => x.Length > 0));
+    [JsonIgnore] public string AmountText => Money.Rs(FinalAmount);
+    [JsonIgnore] public string PaidText => Money.Rs(Paid);
+    [JsonIgnore] public string OutstandingText => Outstanding > 0 ? Money.Rs(Outstanding) : Outstanding < 0 ? Money.Rs(Outstanding) + " (over)" : "Paid";
+    [JsonIgnore] public bool HasOutstanding => Outstanding > 0;
+}
+

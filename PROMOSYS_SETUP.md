@@ -233,4 +233,10 @@ the sections that will be used (no printing method ticked = the workflow is kept
 - Desktop notification settings are per Windows user on each PC (`%LocalAppData%\PromoSys\ui.json`: NotifyEnabled, NotifyCorner,
   NotifyMax, NotifySeconds). They are PromoSys's own cards (so the corner and count can be chosen), not Windows Action Center toasts.
 - The app now declares per-monitor DPI awareness (`app.manifest`).
+- Customer invoices: `cloud/supabase/migrations/0011_customer_invoices.sql` (applied). Table `customer_invoices` holds the
+  billing-system invoices (Customer History Report, 1,276 invoices 000000002-000001277, imported 07 Dec 2026) linked to the
+  registered customers; read by the Admin, Owners and Finance only. Shown in Customers → Invoices (billing system).
+- Company server copy: the daily online-data backup (`backups\promosys-yyyy-MM-dd.json`) now includes `customers` and
+  `customer_invoices`, and the first Admin / Owner / Finance PC each day writes `backups\customers.json` (all customers with
+  their invoices). The server's nightly backup copies both to the second disk.
 

@@ -150,7 +150,9 @@ public sealed class PromoApi
     public async Task<Dictionary<string, JsonElement>> BackupAsync(CancellationToken ct = default)
     {
         var r = new Dictionary<string, JsonElement>();
-        foreach (var t in new[] { "orders", "order_finance", "stage_events", "order_events", "documents", "profiles", "departments", "stages", "workflows", "app_settings" })
+        // customers (and, for the Admin / Owners / Finance, their billing-system invoices) are kept on the company server too
+        foreach (var t in new[] { "orders", "order_finance", "stage_events", "order_events", "documents", "profiles", "departments", "stages", "workflows", "app_settings",
+                                  "customers", "customer_invoices" })
             r[t] = await Client.GetAsync<JsonElement>($"{t}?select=*&limit=100000", ct).ConfigureAwait(false);
         return r;
     }
@@ -202,6 +204,15 @@ public sealed class PromoApi
     public Task<JsonElement> ReportSummaryAsync(CancellationToken ct = default) => Client.RpcAsync<JsonElement>("report_summary", A(), ct);
     public Task<List<CustomerOrderRow>> CustomerOrdersAsync(string customer, CancellationToken ct = default) =>
         Client.RpcAsync<List<CustomerOrderRow>>("customer_orders", A(("p_customer", customer)), ct);
+    /// <summary>Invoices of a customer from the billing system (Admin / Owners / Finance; others get none).</summary>
+    public Task<List<CustomerInvoiceRow>> CustomerInvoicesAsync(string customerId, CancellationToken ct = default) =>
+        Client.GetAsync<List<CustomerInvoiceRow>>($"customer_invoices?select=*&customer_id=eq.{Uri.EscapeDataString(customerId)}&order=invoice_no.desc&limit=2000", ct);
+    /// <summary>Customers and all billing-system invoices, for the copy on the company server.</summary>
+    public async Task<Dictionary<string, JsonElement>> CustomersBackupAsync(CancellationToken ct = default) => new()
+    {
+        ["customers"] = await Client.GetAsync<JsonElement>("customers?select=*&order=name.asc&limit=100000", ct).ConfigureAwait(false),
+        ["customer_invoices"] = await Client.GetAsync<JsonElement>("customer_invoices?select=*&order=invoice_no.asc&limit=100000", ct).ConfigureAwait(false),
+    };
     public Task<List<OutstandingRow>> OutstandingAsync(CancellationToken ct = default) =>
         Client.RpcAsync<List<OutstandingRow>>("outstanding_customers", A(), ct);
     /// <summary>Orders of a customer without money (everyone who may see the orders).</summary>
