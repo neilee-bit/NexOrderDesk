@@ -186,7 +186,7 @@ public partial class PaymentsWindow : Window
         bool full = total > 0 && paid >= total;
         PaysBalanceLabel.Text = full ? "Paid" : $"Paid {Money.Text(paid)}  ·  balance";
         PaysBalance.Text = full ? "FULL PAYMENT COMPLETED" : Money.Text(Math.Max(0, total - paid));
-        PaysBalance.Foreground = full ? new SolidColorBrush(Color.FromRgb(0x15, 0x80, 0x3D)) : new SolidColorBrush(Color.FromRgb(0xB4, 0x23, 0x18));
+        PaysBalance.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, full ? "ShellGreen" : "ShellRed");      // readable day and night
     }
 
     private void ShowPhone(string number)
