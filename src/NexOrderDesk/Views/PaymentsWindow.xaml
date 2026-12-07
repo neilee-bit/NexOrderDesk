@@ -40,7 +40,7 @@
 
     <!-- header: order + totals -->
     <DockPanel>
-      <Button DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Content="Close" Height="30" Padding="16,0" Click="OnClose"/>
+      <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Close" Height="30" Padding="16,0" Click="OnClose" VerticalAlignment="Center"/>
       <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="10" Background="#E5484D" Margin="0,0,12,0">
         <TextBlock Text="&#xE8C7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Border>
@@ -91,6 +91,13 @@
           </Grid>
           <TextBlock Text="NOTE" Style="{StaticResource Head}" Margin="0,8,0,3"/>
           <TextBox x:Name="NoteBox" Style="{StaticResource Input}" Height="46" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top" MaxLength="1000"/>
+          <!-- v0.6.7 Finance adds payments too, and confirms them at once -->
+          <DockPanel x:Name="VerifyNowRow" Margin="0,10,0,0" Visibility="Collapsed">
+            <CheckBox x:Name="VerifyNowBox" DockPanel.Dock="Left" Style="{StaticResource ToggleSwitch}" IsChecked="True" Click="OnVerifyNow"
+                      AutomationProperties.Name="I checked this payment - it counts as paid now"/>
+            <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="8,0,0,0"
+                       Text="I checked this payment (Finance) - it counts as paid now. Off: it waits in Verify like the others."/>
+          </DockPanel>
           <DockPanel Margin="0,10,0,0">
             <Button DockPanel.Dock="Right" x:Name="SubmitButton" Style="{StaticResource PrimaryButton}" Height="32" Padding="18,0" FontSize="12.5" Click="OnSubmit"
                     h:Ui.Icon="&#xE73E;" Content="Send to Finance for verification"/>
@@ -130,7 +137,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
-            <Button x:Name="MoreSlipButton" Content="+ Add more" Style="{StaticResource ActionButton}" FontSize="10.5" Height="22" Padding="8,0"
+            <Button x:Name="MoreSlipButton" Content="+ Add more" Style="{StaticResource ShellButton}" FontSize="10.5" Height="24" Padding="8,0"
                     HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="6" Click="OnAddSlip" Visibility="Collapsed"/>
           </Grid>
         </Border>
@@ -142,8 +149,8 @@
       <DockPanel>
         <Grid DockPanel.Dock="Top" Background="{DynamicResource ShellPanel}" Height="34">
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="34"/><ColumnDefinition Width="86"/><ColumnDefinition Width="92"/><ColumnDefinition Width="110"/><ColumnDefinition Width="96"/>
-            <ColumnDefinition Width="*"/><ColumnDefinition Width="132"/><ColumnDefinition Width="160"/>
+            <ColumnDefinition Width="34"/><ColumnDefinition Width="118"/><ColumnDefinition Width="92"/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/>
+            <ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="118"/>
           </Grid.ColumnDefinitions>
           <TextBlock Text="#" Style="{StaticResource Head}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
           <TextBlock Grid.Column="1" Text="Payment / Invoice" Style="{StaticResource Head}" VerticalAlignment="Center"/>
@@ -152,6 +159,7 @@
           <TextBlock Grid.Column="4" Text="Type" Style="{StaticResource Head}" VerticalAlignment="Center"/>
           <TextBlock Grid.Column="5" Text="Note / Finance" Style="{StaticResource Head}" VerticalAlignment="Center"/>
           <TextBlock Grid.Column="6" Text="Slip" Style="{StaticResource Head}" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="7" Text="Check" Style="{StaticResource Head}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,12,0"/>
         </Grid>
         <Grid>
           <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -161,28 +169,28 @@
                   <Border BorderBrush="{DynamicResource ShellLine}" BorderThickness="0,0,0,1" Padding="0,6">
                     <Grid>
                       <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="34"/><ColumnDefinition Width="86"/><ColumnDefinition Width="92"/><ColumnDefinition Width="110"/><ColumnDefinition Width="96"/>
-                        <ColumnDefinition Width="*"/><ColumnDefinition Width="132"/><ColumnDefinition Width="160"/>
+                        <ColumnDefinition Width="34"/><ColumnDefinition Width="118"/><ColumnDefinition Width="92"/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="104"/><ColumnDefinition Width="118"/>
                       </Grid.ColumnDefinitions>
                       <TextBlock Text="{Binding Index}" FontSize="12" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left">
                         <Border Background="#8E1B1B" CornerRadius="6" Padding="8,3" HorizontalAlignment="Left">
                           <TextBlock Text="{Binding Row.PaymentNo}" FontSize="12.5" FontWeight="Bold" Foreground="White"/>
                         </Border>
-                        <TextBlock Text="{Binding InvoiceText}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellMuted}" Margin="1,2,0,0" TextTrimming="CharacterEllipsis"
-                                   ToolTip="Invoice No."/>
+                        <TextBlock Text="{Binding InvoiceText}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource ShellMuted}" Margin="1,3,0,0" TextTrimming="CharacterEllipsis"
+                                   ToolTip="Invoice No. (given automatically)"/>
                       </StackPanel>
-                      <TextBlock Grid.Column="2" Text="{Binding DateText}" FontSize="12" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="3" Text="{Binding AmountText}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                      <TextBlock Grid.Column="2" Text="{Binding DateText}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource ShellText}"/>
+                      <TextBlock Grid.Column="3" Text="{Binding AmountText}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{DynamicResource ShellText}"/>
                       <StackPanel Grid.Column="4" VerticalAlignment="Center">
                         <s:PayBadge Kind="{Binding Row.Kind}" Status="{Binding Row.Status}" HorizontalAlignment="Left"/>
                         <TextBlock Text="{Binding StatusText}" FontSize="9.5" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,0"/>
                       </StackPanel>
                       <StackPanel Grid.Column="5" VerticalAlignment="Center" Margin="0,0,8,0">
-                        <TextBlock Text="{Binding NoteText}" FontSize="11.5" TextTrimming="CharacterEllipsis" ToolTip="{Binding NoteText}"/>
+                        <TextBlock Text="{Binding NoteText}" FontSize="11.5" TextTrimming="CharacterEllipsis" ToolTip="{Binding NoteText}" Foreground="{DynamicResource ShellText}"/>
                         <TextBlock Text="{Binding ReviewText}" FontSize="10" Foreground="{Binding ReviewBrush}" TextWrapping="Wrap" MaxHeight="30"/>
                       </StackPanel>
-                      <Button Grid.Column="6" Click="OnOpenSlip" Tag="{Binding}" Cursor="Hand" HorizontalAlignment="Left" Width="88" Height="54"
+                      <Button Grid.Column="6" Click="OnOpenSlip" Tag="{Binding}" Cursor="Hand" HorizontalAlignment="Left" Width="88" Height="54" Focusable="False"
                               ToolTip="Open the slip" IsEnabled="{Binding HasFiles}">
                         <Button.Template>
                           <ControlTemplate TargetType="Button">
@@ -200,14 +208,14 @@
                         </Button.Template>
                       </Button>
                       <StackPanel Grid.Column="7" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0">
-                        <Button Style="{StaticResource PrimaryButton}" Background="#15803D" h:Ui.Icon="&#xE73E;" Content="Verify" Height="26" Padding="8,0" FontSize="11" Margin="0,0,4,0"
-                                Click="OnVerify" Tag="{Binding}" Visibility="{Binding CanReview, Converter={StaticResource BoolToVis}}"/>
-                        <Button Style="{StaticResource ActionButton}" Content="Reject" Foreground="{DynamicResource ShellRed}" Height="26" Padding="8,0" FontSize="11" Margin="0,0,4,0"
-                                Click="OnReject" Tag="{Binding}" Visibility="{Binding CanReview, Converter={StaticResource BoolToVis}}"/>
-                        <Button Style="{StaticResource ActionButton}" Content="Invoice no." Height="26" Padding="8,0" FontSize="11" Margin="0,0,4,0"
-                                Click="OnEditInvoice" Tag="{Binding}" Visibility="{Binding CanEditInvoice, Converter={StaticResource BoolToVis}}"
-                                ToolTip="Change the invoice number (Finance, Owners, Admin)"/>
-                        <Button Style="{StaticResource ActionButton}" Height="26" Width="30" Click="OnDelete" Tag="{Binding}" ToolTip="Delete this payment"
+                        <Button Style="{StaticResource RowIconButton}" Background="#15803D" Content="&#xE73E;" Click="OnVerify" Tag="{Binding}"
+                                Visibility="{Binding CanReview, Converter={StaticResource BoolToVis}}"
+                                ToolTip="Verify ✅ - the amount and the slip are correct; it counts as paid" AutomationProperties.Name="Verify payment"/>
+                        <Button Style="{StaticResource RowIconButton}" Background="#B42318" Content="&#xE711;" Click="OnReject" Tag="{Binding}"
+                                Visibility="{Binding CanReview, Converter={StaticResource BoolToVis}}"
+                                ToolTip="Reject ❎ - with the reason, so it can be corrected" AutomationProperties.Name="Reject payment"/>
+                        <Button Style="{StaticResource RowIconButton}" Background="Transparent" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" Margin="0"
+                                Click="OnDelete" Tag="{Binding}" ToolTip="Delete this payment" AutomationProperties.Name="Delete payment"
                                 Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}">
                           <Viewbox Width="12" Height="12"><Path Data="{StaticResource TrashGeometry}" Stroke="{DynamicResource ShellRed}" StrokeThickness="1.8" StrokeLineJoin="Round"/></Viewbox>
                         </Button>

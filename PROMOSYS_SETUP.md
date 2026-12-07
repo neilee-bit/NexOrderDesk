@@ -251,3 +251,11 @@ the sections that will be used (no printing method ticked = the workflow is kept
   invoice date and due date - each keeps what only the other has.
 - The company server copy `backups\customers.json` is written daily and right after each update from PDF.
 
+## 17. New in v0.6.7 - payments
+
+- Database: run `cloud/supabase/migrations/0013_v067.sql`. `next_invoice_no()` continues from the last invoice number used on a payment
+  **or** in the billing-system invoices (`customer_invoices`, e.g. 000001277 → 000001278), keeps the 9-digit style and skips numbers
+  already used in either place. `add_payment` already gives this number when the person may not type one.
+- Finance can add payments (with slips) in the Payments window; with "I checked this payment" the app verifies it right after adding
+  (`review_payment`). Verify / reject are icon buttons on the rows and in Payment Management → To Verify.
+

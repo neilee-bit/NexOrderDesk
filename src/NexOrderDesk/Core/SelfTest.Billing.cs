@@ -296,3 +296,64 @@ public static partial class SelfTest
         W($"trailer\n<< /Size {objs.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
     }
 }
+
+public static partial class SelfTest
+{
+    /// <summary>
+    /// v0.6.7 Payments window: ✅ / ❎ on a waiting payment fully on screen, no "Invoice no." button on the rows, the
+    /// headings do not overlap, Finance gets the New payment card with "verified now", readable day and night.
+    /// </summary>
+    private static void PromoPaymentsV067()
+    {
+        AppSession.SignedIn(new Profile { Id = "v067-fin", DisplayName = "Fin Check", Department = "finance", CanFinanceCheck = true, Active = true });
+        try
+        {
+            var now = DateTimeOffset.Now;
+            var rows = new List<PaymentRow>
+            {
+                new() { Id = "p1", PaymentNo = 1018, OrderId = "test-order", Kind = "advance", Amount = 13000m, PaidOnText = DateTime.Today.ToString("yyyy-MM-dd"),
+                        Reference = "000001278", Status = "pending", CreatedBy = "someone", CreatedByName = "Neilee (Admin)", CreatedAt = now },
+                new() { Id = "p2", PaymentNo = 1019, OrderId = "test-order", Kind = "full", Amount = 5000m, PaidOnText = DateTime.Today.ToString("yyyy-MM-dd"),
+                        Reference = "000001279", Status = "approved", CreatedBy = "v067-fin", CreatedByName = "Fin Check", CreatedAt = now, ReviewedByName = "Fin Check", ReviewedAt = now },
+            };
+            foreach (var dark in new[] { false, true })
+            {
+                Views.PaymentsWindow? w = null;
+                try
+                {
+                    ShellTheme.Apply(dark); Pump();
+                    w = Views.PaymentsWindow.ForTest("#1281  ·  emergency medical  ·  emergency medical", rows);
+                    w.Left = -4000; w.Top = -4000; w.WindowStartupLocation = WindowStartupLocation.Manual; w.ShowActivated = false; w.ShowInTaskbar = false;
+                    w.Width = 980; w.Height = 680;
+                    w.Show(); Pump();
+                    var root = (FrameworkElement)w.Content;
+                    var tag = dark ? "night" : "day";
+                    Check($"v0.6.7 payments ({tag}): Finance can add a payment with slips", ((FrameworkElement)w.FindName("EntryCard")).IsVisible
+                          && ((FrameworkElement)w.FindName("VerifyNowRow")).IsVisible && (((Button)w.FindName("SubmitButton")).Content as string) == "Add verified payment", "");
+                    var verify = FindAll<Button>(root).Where(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Verify payment" && IsShown(b)).ToList();
+                    var reject = FindAll<Button>(root).Where(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Reject payment" && IsShown(b)).ToList();
+                    Check($"v0.6.7 payments ({tag}): ✅ and ❎ only on the waiting payment", verify.Count == 1 && reject.Count == 1, $"{verify.Count} / {reject.Count}");
+                    bool Inside(FrameworkElement e)
+                    {
+                        var r = e.TransformToAncestor(root).TransformBounds(new Rect(e.RenderSize));
+                        return r.Left >= 0 && r.Right <= root.ActualWidth - 4 && r.Width >= e.ActualWidth - 0.5;
+                    }
+                    Check($"v0.6.7 payments ({tag}): ✅ / ❎ fully on screen", verify.Concat(reject).All(Inside) && verify.Concat(reject).All(b => b.ActualWidth >= 28),
+                          string.Join(", ", verify.Concat(reject).Select(b => $"{b.TransformToAncestor(root).TransformBounds(new Rect(b.RenderSize))}")));
+                    Check($"v0.6.7 payments ({tag}): no Invoice no. button on the rows", !FindAll<Button>(root).Any(b => b.Content as string == "Invoice no." && IsShown(b)), "");
+                    var heads = FindAll<TextBlock>(root).Where(t => t.Text is "Payment / Invoice" or "Date" && IsShown(t)).ToList();
+                    var ph = heads.FirstOrDefault(t => t.Text == "Payment / Invoice"); var dh = heads.FirstOrDefault(t => t.Text == "Date" && t != ph);
+                    Check($"v0.6.7 payments ({tag}): column headings do not overlap", ph != null && dh != null
+                          && ph.TransformToAncestor(root).TransformBounds(new Rect(ph.RenderSize)).Right <= dh.TransformToAncestor(root).TransformBounds(new Rect(dh.RenderSize)).Left + 0.5, "");
+                    Check($"v0.6.7 payments ({tag}): invoice number shown on the row", FindAll<TextBlock>(root).Any(t => t.Text == "INV 000001278" && IsShown(t)), "");
+                    var bad = ContrastIssues(root);
+                    Check($"v0.6.7 payments readable ({tag})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
+                    UiShot(root, "payments_window_" + tag);
+                }
+                catch (Exception ex) { Fail("v0.6.7 payments window: " + ex.GetType().Name + ": " + ex.Message); }
+                finally { w?.Close(); }
+            }
+        }
+        finally { try { AppSession.SignOut(); } catch { } ShellTheme.Apply(true); Pump(); }
+    }
+}

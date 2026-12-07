@@ -74,15 +74,17 @@
 
     <!-- tabs, search, list / grid -->
     <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="0,0,0,1" Padding="16,10">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+      <!-- v0.6.7 the tabs wrap onto a second line on small screens instead of going under the search -->
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
           <Border CornerRadius="9" Background="{DynamicResource ShellRaised}" Padding="3" Margin="0,0,10,0" Visibility="{Binding ShowLayoutSwitch, Converter={StaticResource BoolToVis}}">
             <StackPanel Orientation="Horizontal">
               <RadioButton Style="{StaticResource Seg}" GroupName="PayLayout" Content="&#x25A6;  Grid" IsChecked="{Binding IsGrid, Mode=TwoWay}"/>
               <RadioButton Style="{StaticResource Seg}" GroupName="PayLayout" h:Ui.Icon="&#xE8FD;" Content="List" IsChecked="{Binding IsList, Mode=TwoWay}"/>
             </StackPanel>
           </Border>
-          <Border CornerRadius="8" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1" Background="{DynamicResource ShellCard}" Width="250" Height="32">
+          <Border CornerRadius="8" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1" Background="{DynamicResource ShellCard}" Width="230" Height="32">
             <Grid>
               <TextBlock Text="Search order no., customer, payment no., date" FontSize="11" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center" Margin="10,0" IsHitTestVisible="False">
                 <TextBlock.Style>
@@ -97,10 +99,13 @@
                        Padding="8,0" FontSize="12"/>
             </Grid>
           </Border>
-          <Button Style="{StaticResource ActionButton}" h:Ui.Icon="&#xE72C;" Content="" Width="32" Height="32" Margin="8,0,0,0" Command="{Binding RefreshCommand}" ToolTip="Refresh"/>
+          <Button Style="{StaticResource IconButton}" Foreground="{DynamicResource ShellText}" Width="32" Height="32" Margin="6,0,0,0" Command="{Binding RefreshCommand}" ToolTip="Refresh"
+                  AutomationProperties.Name="Refresh">
+            <TextBlock Text="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
+          </Button>
         </StackPanel>
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Text="Payment Management" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,18,0"/>
+        <WrapPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,10,0">
+          <TextBlock Text="Payment Management" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,4,18,4"/>
           <RadioButton Style="{StaticResource Tab}" GroupName="PayTab" IsChecked="{Binding IsPendingTab, Mode=TwoWay}">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="Payment Pending"/>
@@ -117,8 +122,8 @@
           </RadioButton>
           <RadioButton Style="{StaticResource Tab}" GroupName="PayTab" Content="Full Payment Completed" IsChecked="{Binding IsCompletedTab, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource Tab}" GroupName="PayTab" Content="Payment History" IsChecked="{Binding IsHistoryTab, Mode=TwoWay}"/>
-        </StackPanel>
-      </DockPanel>
+        </WrapPanel>
+      </Grid>
     </Border>
     <TextBlock Grid.Row="1" Text="{Binding StatusText}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" Margin="18,8,18,4"/>
 
@@ -267,7 +272,7 @@
                 <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="80"/><ColumnDefinition Width="80"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="80"/><ColumnDefinition Width="110"/>
-                    <ColumnDefinition Width="70"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="120"/>
+                    <ColumnDefinition Width="70"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="120"/><ColumnDefinition Width="76"/>
                   </Grid.ColumnDefinitions>
                   <Border Background="#8E1B1B" CornerRadius="5" Padding="7,2" HorizontalAlignment="Left" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Row.PaymentNo}" FontSize="11.5" FontWeight="Bold" Foreground="White"/>
@@ -279,6 +284,15 @@
                   <s:PayBadge Grid.Column="5" Kind="{Binding Row.Kind}" Status="{Binding Row.Status}" HorizontalAlignment="Left"/>
                   <TextBlock Grid.Column="6" Style="{StaticResource Cell}" FontSize="11" Foreground="{DynamicResource ShellMuted}"><Run Text="{Binding ByText, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding FilesText, Mode=OneWay}"/></TextBlock>
                   <TextBlock Grid.Column="7" Text="{Binding BalanceText}" Style="{StaticResource Cell}" FontSize="11" Foreground="{DynamicResource ShellRed}"/>
+                  <!-- v0.6.7 verify ✅ / reject ❎ straight from the list -->
+                  <StackPanel Grid.Column="8" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource RowIconButton}" Background="#15803D" Content="&#xE73E;" CommandParameter="{Binding}"
+                            Command="{Binding DataContext.VerifyCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}"
+                            ToolTip="Verify ✅ - the amount and the slip are correct" AutomationProperties.Name="Verify payment"/>
+                    <Button Style="{StaticResource RowIconButton}" Background="#B42318" Content="&#xE711;" Margin="0" CommandParameter="{Binding}"
+                            Command="{Binding DataContext.RejectCommand, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}"
+                            ToolTip="Reject ❎ - with the reason" AutomationProperties.Name="Reject payment"/>
+                  </StackPanel>
                 </Grid>
               </Button>
             </DataTemplate>

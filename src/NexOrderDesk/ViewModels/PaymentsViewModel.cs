@@ -76,6 +76,8 @@ public sealed class PaymentsViewModel : ObservableObject
         _searchTimer.Tick += async (_, _) => { _searchTimer.Stop(); await LoadAsync(); };
         RefreshCommand = new RelayCommand(async _ => await LoadAsync());
         OpenCommand = new RelayCommand(p => Open(p));
+        VerifyCommand = new RelayCommand(async p => await ReviewAsync(p as PayHistoryItem, true), _ => !_busy);
+        RejectCommand = new RelayCommand(async p => await ReviewAsync(p as PayHistoryItem, false), _ => !_busy);
         TabCommand = new RelayCommand(p => { if (p is string t) Tab = t; });
         _changed = id => { if (IsVisible) _ = LoadAsync(); };
         Views.PaymentsWindow.PaymentsChanged += _changed;
@@ -121,6 +123,37 @@ public sealed class PaymentsViewModel : ObservableObject
 
     public ICommand RefreshCommand { get; }
     public ICommand OpenCommand { get; }
+    public ICommand VerifyCommand { get; }
+    public ICommand RejectCommand { get; }
+
+    /// <summary>v0.6.7 ✅ / ❎ on a To Verify line: Finance verifies or rejects without opening the order.</summary>
+    private async Task ReviewAsync(PayHistoryItem? item, bool ok)
+    {
+        if (item == null || _busy) return;
+        var owner = System.Windows.Application.Current?.MainWindow;
+        var what = $"Payment #{item.Row.PaymentNo} - Rs {item.AmountText} on {item.DateText}\n{item.NumberText}  {item.OrderText}  ·  {item.Row.Customer}";
+        string note = "";
+        if (ok)
+        {
+            var slip = item.Row.Files.Count == 0 ? "\n\nNo slip is attached." : "";
+            if (System.Windows.MessageBox.Show(owner!, what + slip + "\n\nThe amount and the slip are correct?", "Verify payment",
+                    System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
+        }
+        else
+        {
+            var reason = Views.PromptWindow.Ask(owner, "Reject payment", what + "\n\nWhy is it rejected? The person who added it sees this.", "", true, "Reject");
+            if (string.IsNullOrWhiteSpace(reason)) return;
+            note = reason.Trim();
+        }
+        try
+        {
+            await PromoApi.Instance.ReviewPaymentAsync(item.Row.Id, ok, note);
+            Views.PaymentsWindow.RaiseChanged(item.Row.OrderId);
+            await LoadAsync();
+            StatusText = ok ? $"✔ Payment #{item.Row.PaymentNo} verified" : $"Payment #{item.Row.PaymentNo} rejected";
+        }
+        catch (CloudException ex) { StatusText = ex.Message; }
+    }
     public ICommand TabCommand { get; }
 
     public async Task LoadAsync()

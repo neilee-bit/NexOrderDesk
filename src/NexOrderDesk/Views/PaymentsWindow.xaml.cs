@@ -35,8 +35,6 @@ public sealed class PaymentLine : ObservableObject
     public ImageSource? Thumb { get => _thumb; set { if (Set(ref _thumb, value)) OnPropertyChanged(nameof(SlipLabel)); } }
     public bool CanReview => Row.IsPending && (AppSession.User?.CanFinanceCheck == true || AppSession.IsAdmin);
     public bool CanDelete => AppSession.IsAdmin || (Row.CreatedBy == AppSession.User?.Id && !Row.IsApproved);
-    /// <summary>v0.6.1: invoice numbers are set automatically; Finance, the Owners and the Admin can change them.</summary>
-    public bool CanEditInvoice => PaymentsWindow.CanTypeInvoice && !Row.IsRejected;
 }
 
 /// <summary>A slip chosen for the new payment (file or pasted picture).</summary>
@@ -65,6 +63,8 @@ public partial class PaymentsWindow : Window
 
     /// <summary>Raised after a payment was added, deleted or verified (lists refresh).</summary>
     public static event Action<string>? PaymentsChanged;
+    /// <summary>A payment changed somewhere else (verified from the To Verify list).</summary>
+    public static void RaiseChanged(string orderId) => PaymentsChanged?.Invoke(orderId);
 
     private PaymentsWindow(string orderId, string title, OrderViewModel? order)
     {
@@ -74,9 +74,29 @@ public partial class PaymentsWindow : Window
         OrderTitle.Text = title;
         DateBox.SelectedDate = DateTime.Today;
         SlipList.ItemsSource = _slips;
-        bool canAdd = AppSession.IsAdmin || AppSession.CanUseClerk || AppSession.CanUseMarketing;
+        // v0.6.7 Finance adds payments and slips too (and confirms them at once)
+        bool canAdd = AppSession.IsAdmin || AppSession.CanUseClerk || AppSession.CanUseMarketing || AppSession.CanFinance;
         EntryCard.Visibility = canAdd ? Visibility.Visible : Visibility.Collapsed;
-        Loaded += async (_, _) => { await ReloadAsync(); await SuggestInvoiceAsync(); AmountBox.Focus(); };
+        VerifyNowRow.Visibility = AppSession.CanFinance ? Visibility.Visible : Visibility.Collapsed;
+        VerifyNowBox.IsChecked = AppSession.CanFinance;
+        ShowSubmitText();
+        if (!SelfTest.IsRunning) Loaded += async (_, _) => { await ReloadAsync(); await SuggestInvoiceAsync(); AmountBox.Focus(); };
+    }
+
+    /// <summary>Finance's own payment is verified at once (when the switch is on).</summary>
+    private bool VerifyNow => AppSession.CanFinance && VerifyNowBox.IsChecked == true;
+    private void OnVerifyNow(object sender, RoutedEventArgs e) => ShowSubmitText();
+    private void ShowSubmitText() => SubmitButton.Content = VerifyNow ? "Add verified payment" : "Send to Finance for verification";
+
+    /// <summary>Self-test: the window without the cloud, showing these payments.</summary>
+    internal static PaymentsWindow ForTest(string title, IEnumerable<PaymentRow> rows)
+    {
+        var w = new PaymentsWindow("test-order", title, null);
+        var lines = rows.Select((r, i) => new PaymentLine(r, i + 1)).ToList();
+        w.Rows.ItemsSource = lines;
+        w.EmptyText.Visibility = lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        w.RefBox.Text = "000001278"; w.InvoiceHint.Text = "next number";
+        return w;
     }
 
     public static void Show(Window? owner, OrderViewModel o)
@@ -265,6 +285,7 @@ public partial class PaymentsWindow : Window
         if (_slips.Count == 0 && MessageBox.Show(this, "No slip is attached. Finance needs the slip or receipt to verify the payment.\n\nSend it without a slip?",
                 AppInfo.ProductName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         string? kind = KindAdv.IsChecked == true ? "advance" : KindFull.IsChecked == true ? "full" : null;
+        bool verifyNow = VerifyNow;
         _busy = true; SubmitButton.IsEnabled = false; SubmitButton.Content = "Sending…";
         try
         {
@@ -280,20 +301,26 @@ public partial class PaymentsWindow : Window
                 }
                 await PromoApi.Instance.SetPaymentFilesAsync(p.Id, files);
             }
+            if (verifyNow && p.IsPending)
+            {
+                try { p = await PromoApi.Instance.ReviewPaymentAsync(p.Id, true, ""); }
+                catch (CloudException ex) { MessageBox.Show(this, "The payment was added, but not verified: " + ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
+            }
             _clientKey = Guid.NewGuid();
             _slips.Clear(); ShowSlips();
             AmountBox.Text = ""; RefBox.Text = ""; NoteBox.Text = ""; KindAuto.IsChecked = true;
             await ReloadAsync();
             await SuggestInvoiceAsync();
             AfterChange();
-            _order?.ShowStatus($"✔  Payment #{p.PaymentNo} ({(p.IsFull ? "FULL" : "ADV")}) sent to Finance for verification", 8);
+            _order?.ShowStatus(p.IsApproved ? $"✔  Payment #{p.PaymentNo} ({(p.IsFull ? "FULL" : "ADV")}) added and verified"
+                                             : $"✔  Payment #{p.PaymentNo} ({(p.IsFull ? "FULL" : "ADV")}) sent to Finance for verification", 8);
         }
         catch (CloudException ex)
         {
             MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning);
             if (ex.Message.Contains("Invoice No.", StringComparison.OrdinalIgnoreCase)) { _suggestedInvoice = RefBox.Text.Trim(); await SuggestInvoiceAsync(); RefBox.Focus(); RefBox.SelectAll(); }
         }
-        finally { _busy = false; SubmitButton.IsEnabled = true; SubmitButton.Content = "Send to Finance for verification"; }
+        finally { _busy = false; SubmitButton.IsEnabled = true; ShowSubmitText(); }
     }
 
     // ------------------------------------------------------------------ row actions
@@ -302,20 +329,6 @@ public partial class PaymentsWindow : Window
         // v0.5: all slips of the payment in the in-app viewer (arrows to page)
         if ((sender as FrameworkElement)?.Tag is not PaymentLine l || l.Row.Files.Count == 0) return;
         FileViewerWindow.OpenMany(l.Row.Files.Select(f => CloudActions.StoredFile("attachments", f.Path, f.Name)).ToList());
-    }
-
-    private async void OnEditInvoice(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is not PaymentLine l) return;
-        var typed = PromptWindow.Ask(this, "Invoice number", $"Invoice number of payment #{l.Row.PaymentNo} (Rs {Money.Text(l.Row.Amount)}):", l.Row.Reference, okText: "Save");
-        if (typed == null || typed.Trim() == l.Row.Reference) return;
-        try
-        {
-            await PromoApi.Instance.SetPaymentInvoiceAsync(l.Row.Id, typed.Trim());
-            await ReloadAsync();
-            AfterChange();
-        }
-        catch (CloudException ex) { MessageBox.Show(this, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     private async void OnVerify(object sender, RoutedEventArgs e)
