@@ -510,7 +510,9 @@ public static partial class SelfTest
             main.Show(); Pump();
             var vm = (MainViewModel)main.DataContext;
             var root = (FrameworkElement)main.Content;
-            Check("main window: new shell (side bar, search, sections)", root.ActualWidth > 500 && Texts(root).Any(t => t.Contains("Dashboard", StringComparison.OrdinalIgnoreCase)),
+            // (on a screen under 1180 px wide the side bar is folded to icons: no "Dashboard" heading then)
+            Check("main window: new shell (side bar, search, sections)", root.ActualWidth > 500 && Texts(root).Any(t => t.Contains("Search orders", StringComparison.OrdinalIgnoreCase))
+                  && (vm.IsSideCollapsed || Texts(root).Any(t => t.Contains("Dashboard", StringComparison.OrdinalIgnoreCase))),
                   string.Join(" | ", Texts(root).Take(30)));
             foreach (var dark in new[] { true, false })
             {
