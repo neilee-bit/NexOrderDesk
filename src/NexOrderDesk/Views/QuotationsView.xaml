@@ -20,10 +20,11 @@
     </Style>
   </UserControl.Resources>
 
-  <Grid Margin="14,12,14,14">
+  <Grid x:Name="LayoutRoot" Margin="14,12,14,14" SizeChanged="OnLayoutSize">
     <!-- v0.6: a bigger preview (it gets the larger share of the width) -->
     <!-- v0.6.1: a thin list, the editor, and the biggest share for the preview -->
-    <Grid.ColumnDefinitions><ColumnDefinition Width="186"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*" MinWidth="400"/><ColumnDefinition Width="10"/><ColumnDefinition Width="1.45*" MinWidth="560"/></Grid.ColumnDefinitions>
+    <!-- v0.6.5: the minimum widths get smaller on small screens (OnLayoutSize), so nothing is cut off at 1024 x 600 -->
+    <Grid.ColumnDefinitions><ColumnDefinition x:Name="ListCol" Width="186"/><ColumnDefinition Width="10"/><ColumnDefinition x:Name="EditCol" Width="*" MinWidth="400"/><ColumnDefinition Width="10"/><ColumnDefinition x:Name="PreviewCol" Width="1.45*" MinWidth="560"/></Grid.ColumnDefinitions>
 
     <!-- ============ list ============ -->
     <Border Style="{StaticResource Card}">

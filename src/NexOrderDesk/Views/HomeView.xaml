@@ -37,8 +37,9 @@
     </Style>
   </UserControl.Resources>
 
-  <Grid Margin="30,4,22,20">
-    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="26"/><ColumnDefinition Width="360"/></Grid.ColumnDefinitions>
+  <Grid Margin="30,4,22,20" SizeChanged="OnLayoutSize">
+    <!-- v0.6.5 small screens: the shortcuts go 2 x 2 and the calendar column gets narrower (OnLayoutSize) -->
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="GapCol" Width="26"/><ColumnDefinition x:Name="SideCol" Width="360"/></Grid.ColumnDefinitions>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel>
@@ -50,7 +51,7 @@
 
         <!-- shortcuts -->
         <TextBlock Text="Shortcuts" Style="{StaticResource Head2}" Margin="0,34,0,14"/>
-        <UniformGrid Columns="4">
+        <UniformGrid x:Name="ShortcutsGrid" Columns="4">
           <!-- Orders (teal) -->
           <Button Style="{StaticResource Shortcut}" Background="#1A0F3D37" BorderBrush="#1C9C8A" Margin="0,0,14,0" Command="{Binding OrdersOverviewCommand}" ToolTip="Every order of the last weeks by status">
             <StackPanel>

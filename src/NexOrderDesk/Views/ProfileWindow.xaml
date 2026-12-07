@@ -3,7 +3,7 @@
         Background="{DynamicResource ShellPanel}" FontFamily="Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
   <!-- v0.6.5 Profile: header, account, appearance & performance, desktop notifications, session & security.
        The whole page scrolls when the screen is small (the window is never taller than the screen). -->
-  <DockPanel>
+  <DockPanel Background="{DynamicResource ShellPanel}">
     <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource ShellLine}" BorderThickness="0,1,0,0" Padding="20,10,20,12">
       <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource BrandButton}" Content="Close" MinWidth="84" IsCancel="True" Click="OnClose"/>

@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         Deactivated += (_, _) => _vm.SetPace(false, WindowState == WindowState.Minimized);
         // v0.6.5: the tray icon, and desktop notifications while you work in another program (or PromoSys is in the tray)
         if (!SelfTest.IsRunning) Loaded += (_, _) => TrayIcon.Show(ShowFromTray, () => App.Quit());
+        SizeChanged += (_, e) => _vm.SetNarrow(e.NewSize.Width < 1180);      // v0.6.5 small screens: side bar as icons
         _vm.DesktopNotify += (title, text, accent, section) =>
         {
             if (IsVisible && IsActive && WindowState != WindowState.Minimized) return;     // you are looking at PromoSys: the in-app message is enough

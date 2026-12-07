@@ -79,7 +79,7 @@ public partial class OrderViewModel
     public ICommand SavePricesCommand => _savePricesCmd ??= new RelayCommand(_ => { if (Cloud != null) _ = Cloud.SavePricesAsync(this); },
         _ => ShowSavePrices && !IsCloudBusy);
     public bool ShowSavePrices => FinanceEditable && CloudId != null && !IsMarketingSheet;
-    public bool NoSizesToPrice => FinanceEditable && !_visibleLines.Any(l => !l.IsItem);
+    public bool NoSizesToPrice => FinanceEditable && _visibleLines.Count == 0;
 
     /// <summary>The size groups with a quantity (and their prices) - only these show on PAYS.</summary>
     public ObservableCollection<PriceLine> PriceLines { get { EnsurePays(); return _visibleLines; } }

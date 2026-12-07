@@ -174,4 +174,13 @@ public partial class QuotationsView : UserControl
         e.Handled = true;
         if (_vm?.SendCommand.CanExecute(null) == true) _vm.SendCommand.Execute(null);
     }
+
+    /// <summary>v0.6.5 small screens: narrower list and smaller minimum widths for the editor and the preview.</summary>
+    private void OnLayoutSize(object sender, SizeChangedEventArgs e)
+    {
+        double w = e.NewSize.Width;
+        if (w >= 1180) { ListCol.Width = new GridLength(186); EditCol.MinWidth = 400; PreviewCol.MinWidth = 560; }
+        else if (w >= 820) { ListCol.Width = new GridLength(176); EditCol.MinWidth = 330; PreviewCol.MinWidth = 280; }
+        else { ListCol.Width = new GridLength(150); EditCol.MinWidth = 280; PreviewCol.MinWidth = Math.Max(160, w - 150 - 20 - 280); }
+    }
 }

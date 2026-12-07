@@ -35,10 +35,25 @@ public partial class MainViewModel
     // ------------------------------------------------------------------ side bar
     public bool IsSideCollapsed
     {
-        get => _sideCollapsed;
-        set { if (Set(ref _sideCollapsed, value)) { UiPrefs.Instance.SideCollapsed = value; UiPrefs.Instance.Save(); } }
+        get => _sideCollapsed || _narrowFold;
+        set
+        {
+            if (_narrowFold && !value) { _narrowFold = false; _narrowOpened = true; OnPropertyChanged(); return; }   // opened by hand on a small window
+            if (Set(ref _sideCollapsed, value)) { UiPrefs.Instance.SideCollapsed = value; UiPrefs.Instance.Save(); }
+        }
     }
     public ICommand ToggleSideCommand => _toggleSideCmd ??= new RelayCommand(_ => IsSideCollapsed = !IsSideCollapsed);
+
+    // v0.6.5 a small window (under 1180 wide) folds the side bar to icons by itself, without changing the saved choice
+    private bool _narrowFold, _narrowOpened;
+    public void SetNarrow(bool narrow)
+    {
+        if (!narrow) _narrowOpened = false;
+        bool fold = narrow && !_narrowOpened;
+        if (fold == _narrowFold) return;
+        _narrowFold = fold;
+        OnPropertyChanged(nameof(IsSideCollapsed));
+    }
 
     // ------------------------------------------------------------------ day / night
     public bool IsNight

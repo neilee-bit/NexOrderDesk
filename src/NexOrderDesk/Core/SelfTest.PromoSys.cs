@@ -782,7 +782,8 @@ public static partial class SelfTest
         // ---- a window bigger than the screen is made to fit and moved onto it
         var work = SystemParameters.WorkArea;
         var big = new Window { Width = work.Width + 900, Height = work.Height + 700, Left = work.Right + 3000, Top = work.Bottom + 3000,
-                               WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false };
+                               WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false,
+                               Content = new Grid(), Title = "v0.6.5 fit test" };
         WindowFrame.Attach(big);
         big.Show(); Pump();
         var wa = WindowFrame.WorkArea(big);
@@ -911,7 +912,7 @@ public static partial class SelfTest
         o.RefreshPriceLines();
         Check("v0.6.5 pays: no sizes on the sheet → hint and Add item", o.NoSizesToPrice && o.AddItemCommand.CanExecute(null) && o.PriceLines.Count == 0, $"{o.PriceLines.Count} lines");
         o.AddItemCommand.Execute(null); o.AddItemCommand.Execute(null);
-        Check("v0.6.5 pays: two items added", o.PriceLines.Count == 2 && o.PriceLines.All(l => l.IsItem && l.IsManual) && !o.NoSizesToPrice, string.Join(",", o.PriceLines.Select(l => l.Key)));
+        Check("v0.6.5 pays: two items added (the no-sizes hint goes)", o.PriceLines.Count == 2 && o.PriceLines.All(l => l.IsItem && l.IsManual) && !o.NoSizesToPrice, string.Join(",", o.PriceLines.Select(l => l.Key)));
         o.PriceLines[0].Label = "Caps"; o.PriceLines[0].QtyText = "10"; o.PriceLines[0].UnitText = "500";
         o.PriceLines[1].Label = "Bags"; o.PriceLines[1].QtyText = "4"; o.PriceLines[1].UnitText = "250";
         Check("v0.6.5 pays: item amounts and total (10 x 500 + 4 x 250 = 6,000)", o.OrderTotal == 6000m, o.TotalText);

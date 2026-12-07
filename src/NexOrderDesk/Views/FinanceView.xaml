@@ -60,7 +60,7 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="10,0,8,0">
           <StackPanel>
             <ItemsControl ItemsSource="{Binding FinanceQueue}" ItemTemplate="{StaticResource FinanceItem}"/>
-            <TextBlock Text="Nothing to check. Orders Marketing sends appear here first; after FIN. OK they go to the Order Clerk." FontSize="11"
+            <TextBlock Text="Nothing to check. Every new order comes here: Marketing orders before the Order Clerk, Order Clerk orders as soon as they are added." FontSize="11"
                        Foreground="{DynamicResource ShellFaint}" TextWrapping="Wrap" Margin="4,6,4,0" Visibility="{Binding HasFinanceQueue, Converter={StaticResource InvBoolToVis}}"/>
           </StackPanel>
         </ScrollViewer>
@@ -75,7 +75,7 @@
       <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasNoFinanceOrder, Converter={StaticResource BoolToVis}}" MaxWidth="440">
         <TextBlock Text="Finance Checking" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center"/>
         <TextBlock FontSize="12" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,0"
-                   Text="Open an order on the left. Check the price, the advance amount, the advance sheet and the attached payment documents. FIN. OK sends it to the Order Clerk; Reject sends it back to Marketing with your reason. Nothing on the order can be changed here."/>
+                   Text="Open an order on the left. Check or add the unit prices, the advance amount and the payment slips, then Save prices. FIN. OK sends a Marketing order on to the Order Clerk (an Order Clerk order is marked as checked); Reject sends it back with your reason."/>
       </StackPanel>
     </Grid>
   </Grid>
