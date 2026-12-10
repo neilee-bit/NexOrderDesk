@@ -309,3 +309,16 @@ the sections that will be used (no printing method ticked = the workflow is kept
 - Notifications use the sound built into PromoSys (copied once to `%LocalAppData%\PromoSys\notify.mp3`); each user can switch it
   off in My profile → Notifications.
 - View / Sort choices of Finance Checking, Order Progress and Payment Management are remembered per PC (`ui.json`).
+
+## 22. New in v0.6.12 - Tasks board
+
+- Database: run `cloud/supabase/migrations/0019_v0612.sql`.
+- `tasks` gets `status` (todo, in_progress, checking, done), `priority`, `category`, `assigned_to` / `assigned_name`,
+  `needs_approval`, `approved_by_name` / `approved_at`, `position` (order inside a column), `updated_at`, `comment_count`.
+  A trigger keeps the old `done` / `important` columns in step, so older PCs keep working.
+- `task_activity` holds comments and the history (created, moved, edited, assigned, approved, sent_back); readable when the
+  task is.
+- RPCs: `save_task(p)` (new or edit - writer or manager), `move_task(p_id, p_status, p_position, p_expected)` (assignee, writer,
+  the section, managers; a task that needs approval goes to Done only by a manager or the writer; `p_expected` refuses a card
+  someone else moved meanwhile), `add_task_comment`, `delete_task` (writer or manager), `task_people()`.
+- Managers = Admin, Owners department, section leaders.

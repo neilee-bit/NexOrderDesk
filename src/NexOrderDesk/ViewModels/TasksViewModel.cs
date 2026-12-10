@@ -122,6 +122,8 @@ public sealed class TasksViewModel : ObservableObject
     internal static Func<string, bool>? TestConfirm;
     /// <summary>For the self-test: no server - moves, saves and comments stay on this PC.</summary>
     internal bool TestOffline;
+    /// <summary>Offline (self-test): the comments kept on this PC.</summary>
+    private readonly Dictionary<string, List<TaskActivityRow>> _offlineActivity = new();
 
     private string _status = "", _view = "board", _search = "", _category = "", _priority = "", _sort = "priority", _comment = "", _undoText = "";
     private bool _assignedToMe, _sortDesc, _busy;
@@ -538,7 +540,12 @@ public sealed class TasksViewModel : ObservableObject
     // ------------------------------------------------------------------ details: history and comments
     private async Task LoadActivityAsync(TaskItem t)
     {
-        if (TestOffline || !AppSession.IsOnline) return;
+        if (TestOffline)
+        {
+            if (_offlineActivity.TryGetValue(t.Id, out var kept)) foreach (var r in kept) Activity.Add(new TaskActivityItem(r));
+            return;
+        }
+        if (!AppSession.IsOnline) return;
         try
         {
             var rows = await PromoApi.Instance.TaskActivityAsync(t.Id);
@@ -559,6 +566,7 @@ public sealed class TasksViewModel : ObservableObject
                 ? new TaskActivityRow { TaskId = t.Id, Kind = "comment", Message = _comment.Trim(), ActorName = AppSession.UserName, CreatedAt = DateTimeOffset.Now }
                 : await PromoApi.Instance.AddTaskCommentAsync(t.Id, _comment.Trim());
             Activity.Add(new TaskActivityItem(a));
+            if (TestOffline) { if (!_offlineActivity.TryGetValue(t.Id, out var kept)) _offlineActivity[t.Id] = kept = new(); kept.Add(a); }
             var row = t.Row.Copy(); row.CommentCount++; t.Row = row;
             NewComment = "";
         }
