@@ -12,6 +12,7 @@ namespace NexOrderDesk.Views;
 public sealed class TaskEditWindow : Window
 {
     private readonly TasksViewModel _vm;
+    private bool _modal;
     private readonly TaskItem? _editing;
     internal readonly TextBox TitleBox, BodyBox, OrderBox;
     internal readonly ComboBox CategoryBox, PersonBox, SectionBox, ColumnBox;
@@ -156,7 +157,7 @@ public sealed class TaskEditWindow : Window
         {
             var msg = await _vm.SaveAsync(_editing, Draft());
             if (msg != null) { _error.Text = msg; return false; }
-            if (IsVisible) { DialogResult = true; }
+            if (_modal) DialogResult = true; else if (IsVisible) Close();
             return true;
         }
         finally { SaveButton.IsEnabled = true; }
@@ -166,5 +167,5 @@ public sealed class TaskEditWindow : Window
     internal static TaskEditWindow ForTest(TasksViewModel vm, TaskItem? editing) => new(vm, editing);
 
     public static bool Show(Window? owner, TasksViewModel vm, TaskItem? editing)
-        => new TaskEditWindow(vm, editing) { Owner = owner }.ShowDialog() == true;
+        => new TaskEditWindow(vm, editing) { Owner = owner, _modal = true }.ShowDialog() == true;
 }

@@ -127,7 +127,8 @@ public static partial class SelfTest
                   string.Join(" | ", ContrastIssues((FrameworkElement)edit.Content).Take(4)));
             UiShot((FrameworkElement)edit.Content, "tasks_new_window");
             bool saved = edit.SaveAsync().GetAwaiter().GetResult();
-            edit.Close();
+            Check("v0.6.12 new task window closes after saving", !edit.IsVisible, "");
+            if (edit.IsVisible) edit.Close();
             var added = vm.All.FirstOrDefault(t => t.Row.Title == "Deliver #1295 to Kandy");
             Check("v0.6.12 new task: saved on top of its column with the person and approval",
                   saved && added != null && added.Status == "in_progress" && vm.ColumnOf("in_progress").Items.First() == added && added.Row.AssignedName == "Isuru Silva"
