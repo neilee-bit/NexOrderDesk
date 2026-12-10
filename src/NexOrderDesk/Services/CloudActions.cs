@@ -203,6 +203,8 @@ public sealed class CloudActions : ICloudActions
                             MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
+        // v0.6.11 one order number = one order: say which order has it and ask for another number
+        if (!await OrderNumberGuard.EnsureFreeAsync(o, () => Api.NextOrderNumberAsync())) return;
         var choice = ApproveWindow.Ask(Application.Current.MainWindow, o);
         if (choice == null) return;
         var (workflow, stages) = choice.Value;
@@ -340,6 +342,8 @@ public sealed class CloudActions : ICloudActions
     {
         if (!AppSession.IsOnline || !AppSession.CanUseClerk || o.IsMarketingSheet || o.IsCloudBusy) return;
         if (o.OrderNumber.Trim().Length == 0) { o.ShowStatus("Saved on this PC - enter an order number to send it into production", 10); return; }
+        // v0.6.11 a number another order already has is not sent: change it first (the sheet opens again when cancelled)
+        if (!await OrderNumberGuard.EnsureFreeAsync(o, () => Api.NextOrderNumberAsync())) { o.SetEditable(true); return; }
         o.IsCloudBusy = true;
         try
         {

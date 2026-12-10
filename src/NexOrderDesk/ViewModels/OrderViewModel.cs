@@ -85,6 +85,8 @@ public partial class OrderViewModel : ObservableObject
         // jackets: the Kids column is optional (like PS) - hidden until "+ Kids" is switched on
         Kids = new(DefaultOptions.KidsSizes.Select(s => new SizeEntry(s, IsBottoms ? "" : "S/S", Layout is SheetLayout.Jacket or SheetLayout.Bottoms)));
         Preschool = new(DefaultOptions.PreschoolSizes.Select(s => new SizeEntry(s, IsBottoms ? "" : "S/S", true)));
+        // v0.6.11 KIDS (L/S): hidden until "+ Kids L/S" is switched on
+        KidsLong = new(DefaultOptions.KidsSizes.Select(s => new SizeEntry(s, "L/S", true)));
         BottomSizes = new(DefaultOptions.BottomSizes.Select(s => new SizeEntry(s, "")));
         OptionalSizes = new(Enumerable.Range(0, DefaultOptions.OptionalRowsStart).Select(_ => new SizeEntry("", "", true, true)));
         foreach (var e in AllSizes) Watch(e);
@@ -94,7 +96,22 @@ public partial class OrderViewModel : ObservableObject
             OnPropertyChanged(nameof(TotalQuantity)); OnPropertyChanged(nameof(SizeRowCount));
         };
 
-        AdultShortView = MakeSizeView(AdultShort); AdultLongView = MakeSizeView(AdultLong); KidsView = MakeSizeView(Kids);
+        AdultShortView = MakeSizeView(AdultShort); AdultLongView = MakeSizeView(AdultLong);
+        // the Kids column shows KIDS (S/S) and, when there is room on the submitted sheet, KIDS (L/S) under it
+        KidsRows = new ObservableCollection<object>(Kids.Cast<object>().Append(KidsLongHeader).Concat(KidsLong));
+        KidsView = new ListCollectionView(KidsRows)
+        {
+            Filter = o => o switch
+            {
+                SizeSubHeader => _kidsStacked,
+                SizeEntry e when KidsLong.Contains(e) => _kidsStacked && e.IsActive && e.HasQuantity,
+                SizeEntry e => IsEditable ? !e.IsCustom || e.IsActive : e.IsActive && e.HasQuantity,
+                _ => false
+            }
+        };
+        KidsLongView = MakeSizeView(KidsLong);
+        KidsColumn = new SizeColumn(IsBottoms ? "Kids" : "Kids (S/S)", KidsView) { EntriesSource = () => _kidsStacked ? Kids.Concat(KidsLong) : Kids };
+        KidsLongColumn = new SizeColumn("Kids (L/S)", KidsLongView);
         PreschoolView = MakeSizeView(Preschool); BottomSizesView = MakeSizeView(BottomSizes); OptionalSizesView = MakeSizeView(OptionalSizes);
         AddOptionalSizeCommand = new RelayCommand(_ =>
         {
@@ -118,7 +135,7 @@ public partial class OrderViewModel : ObservableObject
             ? new ObservableCollection<SizeColumn> { BottomAdultColumn }
             : IsJacket
                 ? new ObservableCollection<SizeColumn> { AdultShortColumn, AdultLongColumn }
-                : new ObservableCollection<SizeColumn> { AdultShortColumn, AdultLongColumn, new("Kids (S/S)", KidsView) };
+                : new ObservableCollection<SizeColumn> { AdultShortColumn, AdultLongColumn, KidsColumn };
         // submitted sheet / print / PDF: size columns without any quantity are left out; the others share the width
         SizeColumnsView = new ListCollectionView(SizeColumns) { Filter = o => IsEditable || o is not SizeColumn c || c.HasData || !SizeColumns.Any(x => x.HasData) };
 
@@ -538,6 +555,55 @@ public partial class OrderViewModel : ObservableObject
     public ObservableCollection<SizeEntry> AdultShort { get; }
     public ObservableCollection<SizeEntry> AdultLong { get; }
     public ObservableCollection<SizeEntry> Kids { get; }
+    /// <summary>v0.6.11 KIDS (L/S) sizes.</summary>
+    public ObservableCollection<SizeEntry> KidsLong { get; }
+    private ObservableCollection<object> KidsRows { get; }
+    private readonly SizeSubHeader KidsLongHeader = new("KIDS (L/S)");
+    public ICollectionView KidsLongView { get; }
+    public SizeColumn KidsColumn { get; }
+    public SizeColumn KidsLongColumn { get; }
+    private bool _includeKidsLong, _kidsStacked;
+    /// <summary>True while KIDS (L/S) sits under KIDS (S/S) in the same column (submitted sheet with room for it).</summary>
+    public bool KidsStacked => _kidsStacked;
+    public bool ShowKidsLongToggle => IsGarment && !IsBottoms;
+
+    /// <summary>v0.6.11 "+ Kids L/S" adds the KIDS (L/S) sizes (K3XS to K3XL), like the PS sizes button.</summary>
+    public bool IncludeKidsLong
+    {
+        get => _includeKidsLong;
+        set
+        {
+            if (IsBottoms || !Set(ref _includeKidsLong, value)) return;
+            foreach (var e in KidsLong) { e.IsActive = value; if (!value) e.Quantity = null; }
+            UpdateKidsLayout();
+            OnPropertyChanged(nameof(TotalQuantity)); OnPropertyChanged(nameof(SizeRowCount));
+        }
+    }
+
+    /// <summary>
+    /// KIDS (L/S) goes under KIDS (S/S) in the same column when the submitted sheet has room there (the S/S rows, a heading
+    /// row and the L/S rows fit in the rows of the table); otherwise it is a column of its own next to Kids (S/S).
+    /// </summary>
+    private void UpdateKidsLayout()
+    {
+        if (SizeColumns == null || SizeColumnsView == null) return;          // still being built
+        int ss = IsEditable ? Kids.Count(e => e.IsActive) : Kids.Count(e => e.IsActive && e.HasQuantity);
+        int ls = IsEditable ? KidsLong.Count(e => e.IsActive) : KidsLong.Count(e => e.IsActive && e.HasQuantity);
+        bool kidsShown = SizeColumns.Contains(KidsColumn);
+        bool stack = _includeKidsLong && !IsEditable && kidsShown && ss > 0 && ls > 0 && ss + 1 + ls <= SizeRowCount;
+        bool changed = stack != _kidsStacked;
+        _kidsStacked = stack;
+        bool wantColumn = _includeKidsLong && !stack;
+        bool hasColumn = SizeColumns.Contains(KidsLongColumn);
+        if (wantColumn && !hasColumn)
+        {
+            int at = kidsShown ? SizeColumns.IndexOf(KidsColumn) + 1 : Math.Min(2, SizeColumns.Count);
+            SizeColumns.Insert(Math.Min(at, SizeColumns.Count), KidsLongColumn);
+        }
+        else if (!wantColumn && hasColumn) SizeColumns.Remove(KidsLongColumn);
+        KidsView.Refresh(); KidsLongView.Refresh();
+        if (changed) { OnPropertyChanged(nameof(KidsStacked)); SizeColumnsView.Refresh(); }
+    }
     public ObservableCollection<SizeEntry> Preschool { get; }
     public ObservableCollection<SizeEntry> BottomSizes { get; }
     public ObservableCollection<SizeEntry> OptionalSizes { get; }
@@ -560,11 +626,11 @@ public partial class OrderViewModel : ObservableObject
 
     private IEnumerable<SizeEntry> AllSizes => !IsGarment ? Enumerable.Empty<SizeEntry>() : IsBottoms
         ? BottomSizes.Concat(OptionalSizes).Concat(Kids).Concat(Preschool)
-        : AdultShort.Concat(AdultLong).Concat(Kids).Concat(Preschool);
+        : AdultShort.Concat(AdultLong).Concat(Kids).Concat(KidsLong).Concat(Preschool);
 
     private IEnumerable<ObservableCollection<SizeEntry>> SizeLists => !IsGarment ? Array.Empty<ObservableCollection<SizeEntry>>() : IsBottoms
         ? new[] { BottomSizes, OptionalSizes, Kids, Preschool }
-        : new[] { AdultShort, AdultLong, Kids, Preschool };
+        : new[] { AdultShort, AdultLong, Kids, KidsLong, Preschool };
 
     /// <summary>Rows each size column is divided into: full list while editing, tighter once submitted (only filled sizes show).</summary>
     public int SizeRowCount
@@ -635,9 +701,10 @@ public partial class OrderViewModel : ObservableObject
             if (!(IsJacket || IsBottoms) || !Set(ref _includeKids, value)) return;
             foreach (var e in Kids) { e.IsActive = value; if (!value) e.Quantity = null; }
             var col = SizeColumns.FirstOrDefault(c => c.View == KidsView);
-            if (value && col == null) SizeColumns.Insert(Math.Min(IsBottoms ? 1 : 2, SizeColumns.Count), new SizeColumn(IsBottoms ? "Kids" : "Kids (S/S)", KidsView));
+            if (value && col == null) SizeColumns.Insert(Math.Min(IsBottoms ? 1 : 2, SizeColumns.Count), KidsColumn);
             else if (!value && col != null) SizeColumns.Remove(col);
             KidsView.Refresh();
+            UpdateKidsLayout();
             OnPropertyChanged(nameof(TotalQuantity)); OnPropertyChanged(nameof(SizeRowCount));
         }
     }
@@ -702,6 +769,7 @@ public partial class OrderViewModel : ObservableObject
             BottomSizesView.Refresh(); OptionalSizesView.Refresh(); PrintMethodsView.Refresh(); ExtrasView.Refresh();
             FlagSizesView.Refresh(); JacketExtrasView.Refresh(); SizeColumnsView.Refresh(); RebuildPrintGrid();
             OnPropertyChanged(nameof(SizeRowCount)); OnPropertyChanged(nameof(ShowNoExtras)); OnPropertyChanged(nameof(ShowNoJacketExtras));
+            UpdateKidsLayout();
             OnEditableChanged();
         }
     }

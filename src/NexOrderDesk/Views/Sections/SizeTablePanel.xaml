@@ -44,6 +44,13 @@
         </Grid>
       </Border>
     </DataTemplate>
+    <!-- v0.6.11 "KIDS (L/S)" heading row under the KIDS (S/S) sizes (same column, when there is room) -->
+    <DataTemplate x:Key="SubHeaderRow" DataType="{x:Type m:SizeSubHeader}">
+      <Border Background="{DynamicResource AccentTintBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0.6,0,0.6">
+        <TextBlock Text="{Binding Text}" Style="{StaticResource TableHeader}" FontSize="11"/>
+      </Border>
+    </DataTemplate>
+    <s:SizeRowSelector x:Key="SizeRowSelector" Row="{StaticResource SizeRow}" Header="{StaticResource SubHeaderRow}"/>
     <ItemsPanelTemplate x:Key="RowsPanel"><UniformGrid Columns="1" Rows="{Binding DataContext.SizeRowCount, RelativeSource={RelativeSource AncestorType=UserControl}}"/></ItemsPanelTemplate>
   </UserControl.Resources>
 
@@ -116,7 +123,7 @@
                   </Button>
                 </Grid>
               </Border>
-              <ItemsControl Grid.Row="1" ItemsSource="{Binding View}" ItemTemplate="{StaticResource SizeRow}" ItemsPanel="{StaticResource RowsPanel}" AlternationCount="2"/>
+              <ItemsControl Grid.Row="1" ItemsSource="{Binding View}" ItemTemplateSelector="{StaticResource SizeRowSelector}" ItemsPanel="{StaticResource RowsPanel}" AlternationCount="2"/>
             </Grid>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -133,6 +140,10 @@
             <ToggleButton Style="{StaticResource PillToggle}" Content="+ Kids" Width="52" Height="16" FontSize="8.5" Margin="0,0,4,0"
                           IsChecked="{Binding IncludeKids, Mode=TwoWay}" ToolTip="Add the Kids column (K3XS to K3XL)"
                           Visibility="{Binding ShowKidsToggle, Converter={StaticResource BoolToVis}}"/>
+            <!-- v0.6.11 KIDS (L/S) like the PS sizes button -->
+            <ToggleButton Style="{StaticResource PillToggle}" Content="+ Kids L/S" Width="64" Height="16" FontSize="8.5" Margin="0,0,4,0"
+                          IsChecked="{Binding IncludeKidsLong, Mode=TwoWay}" ToolTip="Add the KIDS (L/S) sizes (K3XS to K3XL). On the submitted sheet they go under KIDS (S/S) when there is room."
+                          Visibility="{Binding ShowKidsLongToggle, Converter={StaticResource BoolToVis}}"/>
             <ToggleButton Style="{StaticResource PillToggle}" Content="+ PS" Width="44" Height="16" FontSize="8.5" Margin="0,0,4,0"
                           IsChecked="{Binding IncludeBottomPs, Mode=TwoWay}" ToolTip="Add the pre-school column (P4XS to PXL)"
                           Visibility="{Binding IsBottoms, Converter={StaticResource BoolToVis}}"/>

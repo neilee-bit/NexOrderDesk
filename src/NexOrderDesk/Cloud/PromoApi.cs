@@ -114,6 +114,10 @@ public sealed class PromoApi
     public async Task<OrderRow?> OrderAsync(string id, CancellationToken ct = default) =>
         (await Client.GetAsync<List<OrderRow>>($"orders?select=*&id=eq.{Q(id)}", ct).ConfigureAwait(false)).FirstOrDefault();
 
+    /// <summary>v0.6.11 the order that already has this number (sent or in production), or null.</summary>
+    public Task<OrderNumberOwner?> OrderNumberOwnerAsync(string number, string? exceptId, CancellationToken ct = default) =>
+        Client.RpcAsync<OrderNumberOwner?>("order_number_owner", new Dictionary<string, object?> { ["p_number"] = number.Trim(), ["p_except"] = exceptId }, ct);
+
     /// <summary>v0.6.10 an order without its sheet (quick: lists, the PAYS side of the Payments window).</summary>
     public async Task<OrderRow?> OrderHeaderAsync(string id, CancellationToken ct = default) =>
         (await Client.GetAsync<List<OrderRow>>($"orders?select={Cols}&id=eq.{Q(id)}", ct).ConfigureAwait(false)).FirstOrDefault();

@@ -37,6 +37,8 @@ public sealed class UiPrefs
     public string NotifyCorner { get; set; } = "br";
     public int NotifyMax { get; set; } = 3;
     public int NotifySeconds { get; set; } = 6;
+    /// <summary>v0.6.11 play the notification sound.</summary>
+    public bool NotifySound { get; set; } = true;
     /// <summary>v0.6.5 "PromoSys is still running in the tray" was shown once.</summary>
     public bool TrayHintShown { get; set; }
     /// <summary>v0.6.1: the greeting / quote of this part of the day (morning, afternoon, evening, night).</summary>
@@ -47,6 +49,16 @@ public sealed class UiPrefs
     public string LastWelcome { get; set; } = "";
     /// <summary>v0.6.9 Order Progress as picture cards (true) or as lines (false).</summary>
     public bool ProgressGrid { get; set; }
+    /// <summary>v0.6.11 Finance Checking: the list order ("sent", "sent_old", "modified", "number", "delivery") and compact rows.</summary>
+    public string FinanceSort { get; set; } = "sent";
+    public bool FinanceCompact { get; set; }
+    /// <summary>v0.6.11 Order Progress / Payment Management view and sort ("large", "medium", "small", "list", "details", "compact").</summary>
+    public string ProgressView { get; set; } = "";
+    public string ProgressSort { get; set; } = "delivery";
+    public string PaymentsView { get; set; } = "";
+    public string PaymentsSort { get; set; } = "delivery";
+    public bool PaymentsCompact { get; set; }
+    public bool ProgressCompact { get; set; }
 
     public sealed class Signature
     {

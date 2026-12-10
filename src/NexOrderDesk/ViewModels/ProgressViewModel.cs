@@ -26,8 +26,79 @@ public sealed class ProgressViewModel : ObservableObject
         _archiveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _archiveTimer.Tick += async (_, _) => { _archiveTimer.Stop(); await SearchArchiveAsync(); };
         DesignerMenu.Changed += (id, _) => { foreach (var i in Items.Where(i => i.Id == id)) i.DesignerChanged(); };
-        _isGrid = Services.UiPrefs.Instance.ProgressGrid;
+        var prefs = Services.UiPrefs.Instance;
+        _viewMode = ViewChoices.Any(c => c.Key == prefs.ProgressView) ? prefs.ProgressView : prefs.ProgressGrid ? "medium" : "list";
+        _compact = prefs.ProgressCompact;
+        _isGrid = _viewMode != "list";
+        _sort = SortChoices.Any(c => c.Key == prefs.ProgressSort) ? prefs.ProgressSort : "urgent";
     }
+
+    // ---- v0.6.11 Explorer-style View ▾ and Sort ▾ menus (remembered on this PC)
+    public static readonly MenuChoice[] ViewChoices =
+    {
+        new("large", "Large cards", "\uE8B9"), new("medium", "Medium cards", "\uE71D"), new("small", "Small cards", "\uE8A9"),
+        new("tiles", "Tiles", "\uECA5"), new("list", "List (details)", "\uE8FD"),
+    };
+    public static readonly MenuChoice[] SortChoices =
+    {
+        new("urgent", "Most urgent first", "\uE7BA"), new("delivery", "Delivery date", "\uE787"), new("newest", "Newest approved", "\uE823"),
+        new("number", "Order number", "\uE8EF"), new("name", "Order name", "\uE8D2"), new("progress", "Progress (most done)", "\uE9D2"),
+    };
+    private string _viewMode, _sort;
+    private bool _compact;
+    public string ViewMode
+    {
+        get => _viewMode;
+        set
+        {
+            if (value == null || !ViewChoices.Any(c => c.Key == value) || !Set(ref _viewMode, value)) return;
+            var grid = value != "list";
+            if (_isGrid != grid) { _isGrid = grid; OnPropertyChanged(nameof(IsGrid)); OnPropertyChanged(nameof(IsList)); }
+            foreach (var n in new[] { nameof(IsCards), nameof(IsTiles), nameof(CardMin), nameof(PictureHeight), nameof(ViewText) }) OnPropertyChanged(n);
+            try { Services.UiPrefs.Instance.ProgressView = value; Services.UiPrefs.Instance.ProgressGrid = grid; Services.UiPrefs.Instance.Save(); } catch { }
+            if (grid) _ = LoadPreviewsAsync(Items.ToList());
+        }
+    }
+    public string ViewText => "View: " + ViewChoices.First(c => c.Key == _viewMode).Name + (_compact ? " · compact" : "");
+    public bool IsCards => _viewMode is "large" or "medium" or "small";
+    public bool IsTiles => _viewMode == "tiles";
+    /// <summary>The narrowest a card may get (the cards fill the width in as many columns as fit).</summary>
+    public double CardMin => _viewMode switch { "large" => 330, "small" => 200, _ => 250 };
+    public double PictureHeight => _viewMode switch { "large" => 176, "small" => 92, _ => 132 };
+    /// <summary>Compact view: less space between cards / rows.</summary>
+    public bool Compact
+    {
+        get => _compact;
+        set
+        {
+            if (!Set(ref _compact, value)) return;
+            OnPropertyChanged(nameof(ViewText));
+            try { Services.UiPrefs.Instance.ProgressCompact = value; Services.UiPrefs.Instance.Save(); } catch { }
+        }
+    }
+    public string SortKey
+    {
+        get => _sort;
+        set
+        {
+            if (value == null || !SortChoices.Any(c => c.Key == value) || !Set(ref _sort, value)) return;
+            OnPropertyChanged(nameof(SortText));
+            try { Services.UiPrefs.Instance.ProgressSort = value; Services.UiPrefs.Instance.Save(); } catch { }
+            Rebuild();
+        }
+    }
+    public string SortText => SortChoices.First(c => c.Key == _sort).Name;
+
+    private IEnumerable<ProgressItem> Sorted(IEnumerable<ProgressItem> items, bool completed) => _sort switch
+    {
+        "delivery" => items.OrderBy(i => i.Row.DeliveryDate ?? DateTime.MaxValue).ThenBy(i => i.Row.ApprovedAt),
+        "newest" => items.OrderByDescending(i => i.Row.ApprovedAt),
+        "number" => items.OrderBy(i => long.TryParse(i.Row.OrderNumber, out var n) ? n : long.MaxValue).ThenBy(i => i.Row.OrderNumber),
+        "name" => items.OrderBy(i => i.Row.OrderName, StringComparer.CurrentCultureIgnoreCase),
+        "progress" => items.OrderByDescending(i => i.Percent).ThenBy(i => i.Row.DeliveryDate ?? DateTime.MaxValue),
+        _ => completed ? items.OrderByDescending(i => i.Row.CompletedAt)
+                       : items.OrderBy(i => i.Health == OrderHealth.Delayed ? 0 : 1).ThenBy(i => i.Row.DeliveryDate ?? DateTime.MaxValue).ThenBy(i => i.Row.ApprovedAt),
+    };
 
     // ---- v0.6.9 picture cards (grid) or lines (list), remembered on this PC
     private bool _isGrid;
@@ -35,15 +106,9 @@ public sealed class ProgressViewModel : ObservableObject
     public bool IsGrid
     {
         get => _isGrid;
-        set
-        {
-            if (!Set(ref _isGrid, value)) return;
-            OnPropertyChanged(nameof(IsList));
-            try { Services.UiPrefs.Instance.ProgressGrid = value; Services.UiPrefs.Instance.Save(); } catch { /* not important */ }
-            if (value) _ = LoadPreviewsAsync(Items.ToList());
-        }
+        set { if (value && !_isGrid) ViewMode = "medium"; else if (!value && _isGrid) ViewMode = "list"; }
     }
-    public bool IsList { get => !_isGrid; set { if (value) IsGrid = false; } }   // radio: only a check counts
+    public bool IsList { get => !_isGrid; set { if (value) ViewMode = "list"; } }
 
     /// <summary>The first picture of each order on the cards (loaded only for the grid; cached for the session).</summary>
     private async Task LoadPreviewsAsync(List<ProgressItem> items)
@@ -227,7 +292,7 @@ public sealed class ProgressViewModel : ObservableObject
 
         IEnumerable<ProgressItem> view;
         if (_completedView)
-            view = items.Where(i => i.Row.IsCompleted).OrderByDescending(i => i.Row.CompletedAt);
+            view = Sorted(items.Where(i => i.Row.IsCompleted), true);
         else
         {
             view = ongoing.Where(i => _filter switch
@@ -238,10 +303,8 @@ public sealed class ProgressViewModel : ObservableObject
                 "mine" => i.CanAct,
                 _ => true
             })
-            // most urgent first: delayed, then by delivery date, then oldest approval
-            .OrderBy(i => i.Health == OrderHealth.Delayed ? 0 : 1)
-            .ThenBy(i => i.Row.DeliveryDate ?? DateTime.MaxValue)
-            .ThenBy(i => i.Row.ApprovedAt);
+            ;
+            view = Sorted(view, false);              // v0.6.11 the Sort ▾ menu (default: most urgent first)
         }
         var q = _search.Trim();
         if (q.Length > 0)

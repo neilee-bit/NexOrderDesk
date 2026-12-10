@@ -263,3 +263,18 @@ public sealed class MirrorObject
     [JsonPropertyName("bucket")] public string Bucket { get; set; } = "";
     [JsonPropertyName("name")] public string Name { get; set; } = "";
 }
+
+/// <summary>v0.6.11 the order that already uses an order number.</summary>
+public sealed class OrderNumberOwner
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("order_number")] public string OrderNumber { get; set; } = "";
+    [JsonPropertyName("order_name")] public string OrderName { get; set; } = "";
+    [JsonPropertyName("customer")] public string Customer { get; set; } = "";
+    [JsonPropertyName("status")] public string Status { get; set; } = "";
+    [JsonPropertyName("at")] public DateTimeOffset? At { get; set; }
+    /// <summary>"Cricket club jerseys (Customer A, approved 05 Dec 2026)".</summary>
+    public string Describe => (OrderName.Length > 0 ? OrderName : "(no name)")
+        + " (" + string.Join(", ", new[] { Customer, (Status == "approved" ? "approved " : "sent ") + (At?.ToLocalTime().ToString("dd MMM yyyy") ?? "") }
+                                        .Where(x => x.Trim().Length > 0)) + ")";
+}

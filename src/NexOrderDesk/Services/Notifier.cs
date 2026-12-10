@@ -15,8 +15,21 @@ namespace NexOrderDesk.Services;
 /// The same message is not shown twice; Windows "do not disturb" / presentation / full-screen games are respected; a card never
 /// takes the keyboard from the program you are working in. Clicking a card opens PromoSys at the right place.
 /// </summary>
+/// <summary>v0.6.11 an order notification: a round preview picture, the order number, the order name and the customer - nothing more to read.</summary>
+public sealed record OrderNotice(string Title, string Number, string Name, string Customer, string Preview, Brush Accent, string? OrderId = null, string Text = "")
+{
+    public string NumberText => Number.Length == 0 ? "" : Number.StartsWith('#') ? Number : "#" + Number;
+}
+
 public static class Notifier
 {
+    /// <summary>v0.6.11 the PromoSys notification sound (on by default).</summary>
+    public static bool Sound
+    {
+        get => UiPrefs.Instance.NotifySound;
+        set { if (UiPrefs.Instance.NotifySound == value) return; UiPrefs.Instance.NotifySound = value; UiPrefs.Instance.Save(); Changed?.Invoke(); }
+    }
+
     public static event Action? Changed;
 
     public static bool Enabled
@@ -47,7 +60,7 @@ public static class Notifier
     }
 
     private static readonly List<Window> Shown = new();
-    private static readonly Queue<(string Title, string Text, Brush Accent, Action? Click)> Waiting = new();
+    private static readonly Queue<Action> Waiting = new();
     private static readonly Dictionary<string, DateTime> Recent = new();
 
     /// <summary>Shows a card (unless switched off, the same one was shown in the last 10 minutes, or Windows asks for quiet).</summary>
@@ -60,9 +73,66 @@ public static class Notifier
         if (!test && Recent.ContainsKey(key)) return false;
         Recent[key] = now;
         var item = (title, text, accent ?? NexOrderDesk.ViewModels.StatusBrushes.Green, click);
-        if (Shown.Count >= MaxShown) { Waiting.Enqueue(item); if (Waiting.Count > 20) Waiting.Dequeue(); return true; }
-        Open(item);
+        Queue(() => Open(item));
         return true;
+    }
+
+    /// <summary>v0.6.11 an order card: round picture, number, name, customer; a View button appears when the mouse comes near.</summary>
+    public static bool ShowOrder(OrderNotice n, Action? view = null, string? key = null, bool test = false)
+    {
+        if (!test && (!Enabled || !WindowsAllows())) return false;
+        key ??= n.Title + "|" + n.Number + "|" + n.Name + "|" + n.Text;
+        var now = DateTime.UtcNow;
+        foreach (var k in Recent.Where(r => now - r.Value > TimeSpan.FromMinutes(10)).Select(r => r.Key).ToList()) Recent.Remove(k);
+        if (!test && Recent.ContainsKey(key)) return false;
+        Recent[key] = now;
+        Queue(() => OpenOrder(n, view));
+        return true;
+    }
+
+    private static void Queue(Action open)
+    {
+        PlaySound();
+        if (Shown.Count >= MaxShown) { Waiting.Enqueue(open); if (Waiting.Count > 20) Waiting.Dequeue(); return; }
+        open();
+    }
+
+    // ------------------------------------------------------------------ v0.6.11 the sound
+    private static MediaPlayer? _player;
+    private static DateTime _lastSound;
+    /// <summary>For the self-test: how many times the sound started.</summary>
+    public static int SoundsPlayed { get; private set; }
+
+    /// <summary>Plays notifications_sound once (not more than once a second when several arrive together).</summary>
+    public static void PlaySound(bool force = false)
+    {
+        if (!force && (!Sound || DateTime.UtcNow - _lastSound < TimeSpan.FromSeconds(1))) return;
+        _lastSound = DateTime.UtcNow;
+        SoundsPlayed++;
+        if (Core.SelfTest.IsRunning) return;
+        try
+        {
+            var file = SoundFile();
+            if (file == null) return;
+            _player ??= new MediaPlayer { Volume = 0.8 };
+            _player.Open(new Uri(file));
+            _player.Play();
+        }
+        catch { /* no audio device - the card is enough */ }
+    }
+
+    /// <summary>MediaPlayer needs a file: the sound inside PromoSys is copied once to the local app folder.</summary>
+    private static string? SoundFile()
+    {
+        var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PromoSys");
+        var file = System.IO.Path.Combine(dir, "notify.mp3");
+        var res = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/notify.mp3"));
+        if (res == null) return null;
+        using var src = res.Stream;
+        if (System.IO.File.Exists(file) && new System.IO.FileInfo(file).Length == src.Length) return file;
+        System.IO.Directory.CreateDirectory(dir);
+        using (var dst = System.IO.File.Create(file)) src.CopyTo(dst);
+        return file;
     }
 
     public static void CloseAll()
@@ -74,13 +144,7 @@ public static class Notifier
     // ------------------------------------------------------------------ the card
     private static void Open((string Title, string Text, Brush Accent, Action? Click) n)
     {
-        var w = new Window
-        {
-            WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, ShowActivated = false,
-            Width = 340, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.Manual, Left = -10000, Top = -10000,
-            FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Title = "PromoSys notification",
-        };
-        w.SetResourceReference(Window.BackgroundProperty, "ShellCard");
+        var w = NewCard(340);
         var close = new Button
         {
             Content = "", FontFamily = Core.Ui.IconFont, FontSize = 9, Width = 24, Height = 24, Padding = new Thickness(0),
@@ -116,13 +180,110 @@ public static class Notifier
         w.Content = frame;
         root.MouseLeftButtonUp += (_, _) => { w.Close(); n.Click?.Invoke(); };
 
-        // it closes by itself, but not while the mouse is on it
+        Present(w);
+    }
+
+    private static Window NewCard(double width)
+    {
+        var w = new Window
+        {
+            WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, ShowActivated = false,
+            Width = width, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.Manual, Left = -10000, Top = -10000,
+            FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"), Title = "PromoSys notification",
+        };
+        w.SetResourceReference(Window.BackgroundProperty, "ShellCard");
+        return w;
+    }
+
+    /// <summary>v0.6.11 the order card: 46 px round picture (accent ring) · kind · #number name · customer · ✕ and View on hover.</summary>
+    private static void OpenOrder(OrderNotice n, Action? view)
+    {
+        var w = NewCard(330);
+        // the round preview: the order's first picture, or the PromoSys fox until it arrives
+        var circle = new Grid { Width = 46, Height = 46, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        circle.Children.Add(new Ellipse { Fill = n.Accent, Opacity = 0.14 });
+        var fox = new Viewbox { Margin = new Thickness(11), Child = new Canvas { Width = 1024, Height = 1024 } };
+        var path = new Path { Data = Application.Current.TryFindResource("FoxLogo") as Geometry };
+        path.SetResourceReference(Shape.FillProperty, "LogoFill");
+        ((Canvas)fox.Child).Children.Add(path);
+        circle.Children.Add(fox);
+        var picture = new Ellipse { Visibility = Visibility.Collapsed };
+        circle.Children.Add(picture);
+        circle.Children.Add(new Ellipse { Stroke = n.Accent, StrokeThickness = 2 });
+        if (n.Preview.Length > 0) _ = LoadPictureAsync(n.Preview, picture, fox);
+
+        var kind = new TextBlock { Text = n.Title.ToUpperInvariant(), FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = n.Accent, TextTrimming = TextTrimming.CharacterEllipsis };
+        var line = new TextBlock { FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
+        if (n.NumberText.Length > 0) line.Inlines.Add(new System.Windows.Documents.Run(n.NumberText + "  ") { FontWeight = FontWeights.Bold });
+        line.Inlines.Add(new System.Windows.Documents.Run(n.Name.Length > 0 ? n.Name : n.Text) { FontWeight = FontWeights.SemiBold });
+        line.SetResourceReference(TextBlock.ForegroundProperty, "ShellText");
+        var customer = new TextBlock { Text = n.Customer, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0),
+                                       Visibility = n.Customer.Length > 0 ? Visibility.Visible : Visibility.Collapsed };
+        customer.SetResourceReference(TextBlock.ForegroundProperty, "ShellMuted");
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        texts.Children.Add(kind); texts.Children.Add(line); texts.Children.Add(customer);
+
+        // ✕ and View: shown when the mouse comes near (the card stays open meanwhile)
+        var close = new Button
+        {
+            Content = "\uE711", FontFamily = Core.Ui.IconFont, FontSize = 9, Width = 22, Height = 22, Padding = new Thickness(0), Cursor = Cursors.Hand,
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = "Close", HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        System.Windows.Automation.AutomationProperties.SetName(close, "Close notification");
+        close.SetResourceReference(Control.ForegroundProperty, "ShellFaint");
+        close.Click += (_, e) => { e.Handled = true; FadeOut(w); };
+        var viewButton = new Button { Content = "View", MinWidth = 58, Height = 26, Margin = new Thickness(0, 4, 0, 0), Cursor = Cursors.Hand };
+        if (Application.Current.TryFindResource("BrandButton") is Style bs) viewButton.Style = bs;
+        System.Windows.Automation.AutomationProperties.SetName(viewButton, "View order");
+        viewButton.Click += (_, e) => { e.Handled = true; w.Close(); view?.Invoke(); };
+        var actions = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Opacity = 0, IsHitTestVisible = false };
+        actions.Children.Add(close);
+        if (view != null) actions.Children.Add(viewButton);
+
+        var dock = new DockPanel { Margin = new Thickness(12, 11, 10, 11) };
+        DockPanel.SetDock(circle, Dock.Left); DockPanel.SetDock(actions, Dock.Right);
+        dock.Children.Add(circle); dock.Children.Add(actions); dock.Children.Add(texts);
+        var root = new Grid { Cursor = view != null ? Cursors.Hand : Cursors.Arrow, Background = Brushes.Transparent };
+        root.Children.Add(dock);
+        var frame = new Border { BorderThickness = new Thickness(1), Child = root };
+        frame.SetResourceReference(Border.BorderBrushProperty, "ShellLine");
+        w.Content = frame;
+        root.MouseLeftButtonUp += (_, _) => { w.Close(); view?.Invoke(); };
+        void Reveal(bool on)
+        {
+            actions.IsHitTestVisible = on;
+            if (Core.Motion.Off) { actions.Opacity = on ? 1 : 0; return; }
+            actions.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(on ? 1 : 0, TimeSpan.FromMilliseconds(on ? 120 : 160)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+        }
+        w.MouseEnter += (_, _) => Reveal(true);
+        w.MouseLeave += (_, _) => Reveal(false);
+        Present(w);
+    }
+
+    /// <summary>For the self-test: the open cards.</summary>
+    public static IReadOnlyList<Window> Cards => Shown;
+
+    private static async Task LoadPictureAsync(string key, Ellipse picture, UIElement placeholder)
+    {
+        try
+        {
+            var imgs = await AssetStore.LoadAsync(new[] { key });
+            if (!imgs.TryGetValue(key, out var img)) return;
+            picture.Fill = new ImageBrush(img) { Stretch = Stretch.UniformToFill };
+            picture.Visibility = Visibility.Visible;
+            placeholder.Visibility = Visibility.Collapsed;
+        }
+        catch { /* the fox stays */ }
+    }
+
+    /// <summary>Common to both cards: no keyboard focus, rounded corners, closes by itself (not while the mouse is on it), fades in.</summary>
+    private static void Present(Window w)
+    {
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Seconds) };
         timer.Tick += (_, _) => { if (!w.IsMouseOver) { timer.Stop(); FadeOut(w); } };
         w.SourceInitialized += (_, _) =>
         {
             var h = new WindowInteropHelper(w).Handle;
-            // never takes the keyboard, not in Alt+Tab
             SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x08000000 | 0x00000080);
             int round = 2; try { DwmSetWindowAttribute(h, 33, ref round, 4); } catch { }
         };
@@ -130,7 +291,7 @@ public static class Notifier
         {
             timer.Stop();
             Shown.Remove(w);
-            if (Waiting.Count > 0 && Shown.Count < MaxShown) Open(Waiting.Dequeue());
+            if (Waiting.Count > 0 && Shown.Count < MaxShown) Waiting.Dequeue()();
             Arrange();
         };
         Shown.Add(w);
@@ -138,7 +299,7 @@ public static class Notifier
         w.Show();
         Arrange();
         if (Core.Motion.Off) w.Opacity = 1;
-        else w.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)));
+        else w.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
         timer.Start();
     }
 

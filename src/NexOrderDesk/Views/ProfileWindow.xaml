@@ -121,6 +121,14 @@
                 <UniformGrid x:Name="SecondsBar" Rows="1"/>
               </Border>
               <TextBlock Style="{StaticResource SettingHint}" Text="A notification stays while the mouse is on it. Click it to open PromoSys there." Margin="0,4,0,0"/>
+              <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,12,0">
+                  <TextBlock Style="{StaticResource SettingTitle}" Text="Notification sound"/>
+                  <TextBlock Style="{StaticResource SettingHint}" Text="A short sound with each new notification."/>
+                </StackPanel>
+                <CheckBox x:Name="SoundBox" Grid.Column="1" Style="{StaticResource ToggleSwitch}" Click="OnNotifySound" AutomationProperties.Name="Notification sound"/>
+              </Grid>
               <Button Style="{StaticResource ShellButton}" Content="Send a test notification" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnTestNotify"/>
             </StackPanel>
           </StackPanel>

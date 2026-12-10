@@ -193,6 +193,7 @@ public partial class ProfileWindow : Window
     {
         _showingNotify = true;
         NotifyBox.IsChecked = Notifier.Enabled;
+        SoundBox.IsChecked = Notifier.Sound;
         NotifyOptions.IsEnabled = Notifier.Enabled;
         NotifyOptions.Opacity = Notifier.Enabled ? 1 : 0.5;
         for (int i = 0; i < 4; i++)
@@ -224,10 +225,16 @@ public partial class ProfileWindow : Window
         ShowNotifications();
     }
 
+    private void OnNotifySound(object sender, RoutedEventArgs e)
+    {
+        Notifier.Sound = SoundBox.IsChecked == true;
+        if (Notifier.Sound) Notifier.PlaySound(force: true);
+    }
+
     private void OnTestNotify(object sender, RoutedEventArgs e)
     {
-        Notifier.Show("Test notification", "This is how PromoSys tells you about new orders, Finance checks and payments.",
-                      ViewModels.StatusBrushes.Green, null, "test-" + DateTime.UtcNow.Ticks, test: true);
+        Notifier.ShowOrder(new OrderNotice("Test notification", "1001", "Sample order", "Customer name", "", ViewModels.StatusBrushes.Green),
+                           () => { }, "test-" + DateTime.UtcNow.Ticks, test: true);
         StatusText.Text = Notifier.WindowsAllows() ? "" : "Windows \"Do not disturb\" is on - real notifications wait until it is off.";
     }
 

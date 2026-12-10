@@ -89,6 +89,14 @@ public sealed class PaymentsViewModel : ObservableObject
         DeleteCommand = new RelayCommand(async p => await DeleteAsync(p as PayHistoryItem), _ => !_busy);
         TabCommand = new RelayCommand(p => { if (p is string t) Tab = t; });
         _changed = id => { if (IsVisible) _ = LoadAsync(); };
+        try
+        {
+            var prefs = UiPrefs.Instance;
+            if (ViewChoices.Any(c => c.Key == prefs.PaymentsView)) { _viewMode = prefs.PaymentsView; _isGrid = _viewMode != "list"; }
+            if (SortChoices.Any(c => c.Key == prefs.PaymentsSort)) _sort = prefs.PaymentsSort;
+            _compact = prefs.PaymentsCompact;
+        }
+        catch { }
         Views.PaymentsWindow.PaymentsChanged += _changed;
         PayMenu.TermsChanged += _changed;
     }
@@ -127,8 +135,69 @@ public sealed class PaymentsViewModel : ObservableObject
     public bool ShowLayoutSwitch => IsOrdersTab;
     public string BalanceHeading => _tab == "credit" ? "TO COLLECT" : _tab == "samples" ? "BALANCE" : "BALANCE";
 
-    public bool IsGrid { get => _isGrid; set { if (Set(ref _isGrid, value)) OnPropertyChanged(nameof(IsList)); } }
-    public bool IsList { get => !_isGrid; set { if (value) IsGrid = false; } }   // radio: only a check counts (no ping-pong between views)
+    public bool IsGrid { get => _isGrid; set { if (value) ViewMode = _viewMode == "list" ? "medium" : _viewMode; else ViewMode = "list"; } }
+    public bool IsList { get => !_isGrid; set { if (value) ViewMode = "list"; } }   // radio: only a check counts (no ping-pong between views)
+
+    // ---- v0.6.11 Explorer-style View ▾ and Sort ▾ for the order cards
+    public static readonly MenuChoice[] ViewChoices =
+    {
+        new("large", "Large cards", "\uE739"), new("medium", "Medium cards", "\uE8A9"), new("small", "Small cards", "\uE80A"),
+        new("list", "List", "\uE8FD")
+    };
+    public static readonly MenuChoice[] SortChoices =
+    {
+        new("balance", "Biggest balance first", "\uE8C7"), new("delivery", "Delivery date", "\uE787"), new("due", "Due date (pay after job)", "\uE823"),
+        new("number", "Order number", "\uE8EF"), new("customer", "Customer name", "\uE77B"), new("newest", "Newest orders first", "\uE81C")
+    };
+    private string _viewMode = "medium", _sort = "delivery";
+    private bool _compact;
+    public string ViewMode
+    {
+        get => _viewMode;
+        set
+        {
+            if (!ViewChoices.Any(c => c.Key == value) || !Set(ref _viewMode, value)) return;
+            _isGrid = value != "list";
+            foreach (var n in new[] { nameof(IsGrid), nameof(IsList), nameof(CardWidth), nameof(PictureHeight), nameof(ViewText), nameof(ShowPicture) }) OnPropertyChanged(n);
+            try { UiPrefs.Instance.PaymentsView = value; UiPrefs.Instance.Save(); } catch { }
+        }
+    }
+    public double CardWidth => (_viewMode switch { "large" => 300, "small" => 190, _ => 232 });
+    public double PictureHeight => _viewMode switch { "large" => 176, "small" => 84, _ => 128 };
+    public bool ShowPicture => !_compact;
+    public string ViewText => "View: " + (ViewChoices.FirstOrDefault(c => c.Key == _viewMode)?.Name ?? "") + (_compact ? " · compact" : "");
+    public bool Compact
+    {
+        get => _compact;
+        set
+        {
+            if (!Set(ref _compact, value)) return;
+            OnPropertyChanged(nameof(ShowPicture)); OnPropertyChanged(nameof(ViewText)); OnPropertyChanged(nameof(CardMargin));
+            try { UiPrefs.Instance.PaymentsCompact = value; UiPrefs.Instance.Save(); } catch { }
+        }
+    }
+    public System.Windows.Thickness CardMargin => new(_compact ? 3 : 6);
+    public string SortKey
+    {
+        get => _sort;
+        set
+        {
+            if (!SortChoices.Any(c => c.Key == value) || !Set(ref _sort, value)) return;
+            OnPropertyChanged(nameof(SortText));
+            try { UiPrefs.Instance.PaymentsSort = value; UiPrefs.Instance.Save(); } catch { }
+            Fill(Pending, Sorted(Pending.ToList()));
+        }
+    }
+    public string SortText => "Sort: " + (SortChoices.FirstOrDefault(c => c.Key == _sort)?.Name ?? "");
+    public IEnumerable<PayOrderItem> Sorted(IEnumerable<PayOrderItem> items) => _sort switch
+    {
+        "balance" => items.OrderByDescending(i => i.Row.Balance),
+        "due" => items.OrderBy(i => i.Row.DueDate ?? DateTime.MaxValue).ThenBy(i => i.Row.DeliveryDate ?? DateTime.MaxValue),
+        "number" => items.OrderBy(i => i.Row.OrderNumber.Length == 0).ThenBy(i => long.TryParse(i.Row.OrderNumber, out var n) ? n : long.MaxValue).ThenBy(i => i.Row.OrderNumber, StringComparer.OrdinalIgnoreCase),
+        "customer" => items.OrderBy(i => i.Row.Customer, StringComparer.OrdinalIgnoreCase).ThenBy(i => i.Row.DeliveryDate ?? DateTime.MaxValue),
+        "newest" => items.OrderByDescending(i => i.Row.CreatedAt),
+        _ => items.OrderBy(i => i.Row.DeliveryDate ?? DateTime.MaxValue).ThenBy(i => i.Row.OrderNumber, StringComparer.OrdinalIgnoreCase)
+    };
 
     public string Search { get => _search; set { if (Set(ref _search, value ?? "")) { _searchTimer.Stop(); _searchTimer.Start(); } } }
     public string StatusText { get => _status; private set => Set(ref _status, value); }
@@ -205,19 +274,19 @@ public sealed class PaymentsViewModel : ObservableObject
             switch (_tab)
             {
                 case "pending":
-                    Fill(Pending, (await PromoApi.Instance.PaymentOrdersAsync("pending", q)).Select(r => new PayOrderItem(r)));
+                    Fill(Pending, Sorted((await PromoApi.Instance.PaymentOrdersAsync("pending", q)).Select(r => new PayOrderItem(r))));
                     _ = LoadPreviewsAsync(Pending.ToList());
                     StatusText = Pending.Count == 0 ? "No outstanding balances." : $"{Pending.Count} orders with a balance - Rs {PendingSum} to collect";
                     break;
                 case "credit":
-                    Fill(Pending, (await PromoApi.Instance.PaymentOrdersAsync("credit", q)).Select(r => new PayOrderItem(r)));
+                    Fill(Pending, Sorted((await PromoApi.Instance.PaymentOrdersAsync("credit", q)).Select(r => new PayOrderItem(r))));
                     _ = LoadPreviewsAsync(Pending.ToList());
                     var overdue = Pending.Where(p => p.Row.IsOverdue).ToList();
                     StatusText = Pending.Count == 0 ? "No orders on pay-after-the-job terms with a balance. Set them per customer (Customers) or per order (right-click)."
                         : $"{Pending.Count} orders to collect after the job - Rs {PendingSum}" + (overdue.Count > 0 ? $"  ·  {overdue.Count} overdue: Rs {Money.Text(overdue.Sum(p => p.Row.Balance))}" : "");
                     break;
                 case "samples":
-                    Fill(Pending, (await PromoApi.Instance.PaymentOrdersAsync("samples", q)).Select(r => new PayOrderItem(r)));
+                    Fill(Pending, Sorted((await PromoApi.Instance.PaymentOrdersAsync("samples", q)).Select(r => new PayOrderItem(r))));
                     _ = LoadPreviewsAsync(Pending.ToList());
                     StatusText = Pending.Count == 0 ? "No sample orders. A SAMPLE payment (or Rs 1.00) marks an order as a sample; right-click an order to set it."
                         : $"{Pending.Count} sample orders - nothing to collect";

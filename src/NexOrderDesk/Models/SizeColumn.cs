@@ -53,11 +53,20 @@ public class SizeColumn : ObservableObject
 
     public ICollectionView View { get; }
     /// <summary>All size rows of this column (also the hidden ones).</summary>
-    public IEnumerable<SizeEntry> Entries => View.SourceCollection.OfType<SizeEntry>();
+    public IEnumerable<SizeEntry> Entries => EntriesSource?.Invoke() ?? View.SourceCollection.OfType<SizeEntry>();
+    /// <summary>v0.6.11 the rows that count for this column when its view holds more (the Kids column with KIDS (L/S) under it).</summary>
+    public Func<IEnumerable<SizeEntry>>? EntriesSource { get; init; }
     /// <summary>True when at least one size of this column has a quantity (empty columns are left off the submitted sheet).</summary>
     public bool HasData => Entries.Any(e => e.IsActive && e.HasQuantity);
 
     /// <summary>Set for the "Optional sizes" column: the small + in its header adds another row.</summary>
     public ICommand? AddRowCommand { get; }
     public bool CanAddRows => AddRowCommand != null;
+}
+
+/// <summary>v0.6.11 a sub-heading row inside a size column ("KIDS (L/S)" under the KIDS (S/S) sizes).</summary>
+public sealed class SizeSubHeader
+{
+    public SizeSubHeader(string text) { Text = text; }
+    public string Text { get; }
 }

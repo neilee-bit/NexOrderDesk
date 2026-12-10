@@ -67,6 +67,8 @@ public sealed class SheetDto
     [JsonPropertyName("sizes")] public Dictionary<string, List<SizeDto>> Sizes { get; set; } = new();
     [JsonPropertyName("includeExtra")] public bool IncludeExtraSizes { get; set; }
     [JsonPropertyName("includeKids")] public bool IncludeKids { get; set; }
+    /// <summary>v0.6.11 the KIDS (L/S) sizes (rows in Sizes["kidsLong"]).</summary>
+    [JsonPropertyName("includeKidsLong")] public bool IncludeKidsLong { get; set; }
     [JsonPropertyName("includeBottomPs")] public bool IncludeBottomPs { get; set; }
     [JsonPropertyName("col1")] public string? AdultShortCategory { get; set; }
     [JsonPropertyName("col1Sleeve")] public string? AdultShortSleeve { get; set; }

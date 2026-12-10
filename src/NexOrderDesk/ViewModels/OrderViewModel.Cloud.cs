@@ -388,7 +388,7 @@ public partial class OrderViewModel
             JacketExtras = JacketExtras.Where(p => p.IsSelected).Select(p => p.Name).ToList(),
             Materials = MaterialColors.Select(m => new MaterialDto { Material = m.Material, Note = m.Note, ColorName = m.ColorName, PickedHex = m.PickedHex }).ToList(),
             PrintMethods = PrintMethods.Where(m => m.IsSelected).OrderBy(m => m.SelectionOrder).Select(m => m.Name).ToList(),
-            IncludeExtraSizes = IncludeExtraSizes, IncludeKids = IncludeKids, IncludeBottomPs = IncludeBottomPs,
+            IncludeExtraSizes = IncludeExtraSizes, IncludeKids = IncludeKids, IncludeKidsLong = IncludeKidsLong, IncludeBottomPs = IncludeBottomPs,
             AdultShortCategory = AdultShortColumn.Category, AdultShortSleeve = AdultShortColumn.Sleeve,
             AdultLongCategory = AdultLongColumn.Category, AdultLongSleeve = AdultLongColumn.Sleeve, BottomCategory = BottomAdultColumn.Category,
             FlagUnit = FlagUnit,
@@ -408,7 +408,7 @@ public partial class OrderViewModel
 
     private IEnumerable<(string, ObservableCollection<SizeEntry>)> SizeListsByKey() => new[]
     {
-        ("adultShort", AdultShort), ("adultLong", AdultLong), ("kids", Kids), ("ps", Preschool), ("bottom", BottomSizes), ("optional", OptionalSizes)
+        ("adultShort", AdultShort), ("adultLong", AdultLong), ("kids", Kids), ("kidsLong", KidsLong), ("ps", Preschool), ("bottom", BottomSizes), ("optional", OptionalSizes)
     };
 
     private static List<CanvasItemDto> CaptureCanvas(CanvasDoc doc, Func<ImageSource, string> imageRef) =>
@@ -503,7 +503,7 @@ public partial class OrderViewModel
         RefreshEmb();                                                       // v0.6.1 EMB title / red
 
         // sizes: switch the optional columns on first, then the quantities
-        IncludeExtraSizes = d.IncludeExtraSizes; IncludeKids = d.IncludeKids; IncludeBottomPs = d.IncludeBottomPs;
+        IncludeExtraSizes = d.IncludeExtraSizes; IncludeKids = d.IncludeKids; IncludeKidsLong = d.IncludeKidsLong; IncludeBottomPs = d.IncludeBottomPs;
         if (d.Sizes.TryGetValue("optional", out var opt))
             while (OptionalSizes.Count < Math.Min(opt.Count, DefaultOptionsMaxOptional)) OptionalSizes.Add(new SizeEntry("", "", true, true) { IsActive = d.IncludeExtraSizes });
         foreach (var (key, list) in SizeListsByKey())

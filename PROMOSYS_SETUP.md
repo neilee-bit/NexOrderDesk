@@ -296,3 +296,16 @@ the sections that will be used (no printing method ticked = the workflow is kept
   copy online under `mirror/<same path>` (pictures 640 px JPEG 60, slips 1400 px JPEG 70, PDF slips up to 1.5 MB). PCs that
   cannot reach the server read it. `mirror_expired()` gives the first PC each day the copies older than 90 days to delete
   (storage policy `storage_mirror_delete`).
+
+## 21. New in v0.6.11 - order numbers, KIDS (L/S), Finance list, notifications
+
+- Database: run `cloud/supabase/migrations/0018_v0611.sql`.
+- **One order number per order**: `approve_order` and `update_approved_order` refuse a number that another sent or approved
+  order already has (compared without case / spaces) with "Order number N is already used - it was used before for this order:
+  name (customer)". `order_number_owner(p_number, p_except)` tells the app which order has a number, so the Order Clerk is asked
+  for another number (the next free one is filled in) before the order is approved or submitted.
+- `save_pricing` accepts the new `kidsLong` size group (KIDS (L/S) on the PAYS side). The sheet JSON gets `sizes.kidsLong` and
+  `includeKidsLong`.
+- Notifications use the sound built into PromoSys (copied once to `%LocalAppData%\PromoSys\notify.mp3`); each user can switch it
+  off in My profile → Notifications.
+- View / Sort choices of Finance Checking, Order Progress and Payment Management are remembered per PC (`ui.json`).

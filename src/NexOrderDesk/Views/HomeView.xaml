@@ -65,7 +65,7 @@
           <Button Style="{StaticResource Shortcut}" Background="#1A1F3A5F" BorderBrush="#2F6FDB" Margin="0,0,14,0" Command="{Binding GoCommand}" CommandParameter="products"
                   IsEnabled="{Binding CanSeeProducts}" ToolTip="Products and the price book">
             <StackPanel>
-              <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="&#xE7B8;" Style="{StaticResource ShortIcon}" Foreground="#5B9BFF"/><TextBlock Text="Products" Style="{StaticResource ShortHead}"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="&#xE7B8;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellBlue}"/><TextBlock Text="Products" Style="{StaticResource ShortHead}"/></StackPanel>
               <TextBlock Style="{StaticResource ShortKey}" Foreground="{DynamicResource ShellText}"><Run Text="{Binding Products.ProductCount, Mode=OneWay}"/><Run Text=" Products"/></TextBlock>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding Products.OrdersThisMonth}"/><TextBlock Text="Ordered this month" Style="{StaticResource ShortKey}"/></DockPanel>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding Products.PriceBook.Count}"/><TextBlock Text="Price book" Style="{StaticResource ShortKey}"/></DockPanel>
@@ -73,19 +73,19 @@
           </Button>
           <!-- Reports (red) - Owners / Finance / Admin; others: Quotations -->
           <Grid Margin="0,0,14,0">
-            <Button Style="{StaticResource Shortcut}" Background="#1A3A1418" BorderBrush="#D0414A" Command="{Binding GoCommand}" CommandParameter="reports"
+            <Button Style="{StaticResource Shortcut}" Background="#1AD0414A" BorderBrush="#D0414A" Command="{Binding GoCommand}" CommandParameter="reports"
                     Visibility="{Binding CanSeeReports, Converter={StaticResource BoolToVis}}" ToolTip="Income, payments and outstanding">
               <StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="&#xE9F9;" Style="{StaticResource ShortIcon}" Foreground="#FF6B73"/><TextBlock Text="Reports" Style="{StaticResource ShortHead}"/></StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="&#xE9F9;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellRed}"/><TextBlock Text="Reports" Style="{StaticResource ShortHead}"/></StackPanel>
                 <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding Reports.TodayText}"/><TextBlock Text="Today" Style="{StaticResource ShortKey}"/></DockPanel>
                 <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding Reports.MonthText}"/><TextBlock Text="This month" Style="{StaticResource ShortKey}"/></DockPanel>
                 <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding Reports.OutstandingText}"/><TextBlock Text="Outstanding" Style="{StaticResource ShortKey}"/></DockPanel>
               </StackPanel>
             </Button>
-            <Button Style="{StaticResource Shortcut}" Background="#1A3A1418" BorderBrush="#D0414A" Command="{Binding GoCommand}" CommandParameter="quotes"
+            <Button Style="{StaticResource Shortcut}" Background="#1AD0414A" BorderBrush="#D0414A" Command="{Binding GoCommand}" CommandParameter="quotes"
                     Visibility="{Binding CanSeeReports, Converter={StaticResource InvBoolToVis}}" IsEnabled="{Binding CanSeeQuotes}" ToolTip="Quotations">
               <StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="&#xE8A5;" Style="{StaticResource ShortIcon}" Foreground="#FF6B73"/><TextBlock Text="Quotations" Style="{StaticResource ShortHead}"/></StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="&#xE8A5;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellRed}"/><TextBlock Text="Quotations" Style="{StaticResource ShortHead}"/></StackPanel>
                 <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding QuotesMonth}"/><TextBlock Text="This month" Style="{StaticResource ShortKey}"/></DockPanel>
                 <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding MyDeclinedCount}"/><TextBlock Text="Orders to correct" Style="{StaticResource ShortKey}"/></DockPanel>
                 <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding DraftCount}"/><TextBlock Text="My drafts" Style="{StaticResource ShortKey}"/></DockPanel>
@@ -149,7 +149,7 @@
               <Button Style="{StaticResource ShellButton}" Padding="12,8" Margin="0,0,10,10" MinWidth="150" HorizontalContentAlignment="Left" ToolTip="{Binding Url}"
                       Command="{Binding DataContext.OpenLinkCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE774;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="#5B9BFF" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBlock Text="&#xE774;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource ShellBlue}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                   <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"/>
                 </StackPanel>
               </Button>

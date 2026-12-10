@@ -139,7 +139,8 @@ public partial class OrderViewModel
                 Group("adultShort", AdultShortColumn.Header, AdultShort);
                 Group("adultLong", AdultLongColumn.Header, AdultLong);
             }
-            Group("kids", "Kids", Kids);
+            Group("kids", IncludeKidsLong ? "Kids (S/S)" : "Kids", Kids);
+            Group("kidsLong", "Kids (L/S)", KidsLong);          // v0.6.11
             Group("ps", "Pre-Schools", Preschool);
         }
         else if (IsFlags)

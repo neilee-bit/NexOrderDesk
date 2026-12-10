@@ -65,3 +65,12 @@ public partial class SizeTablePanel : UserControl
         }
     }
 }
+
+/// <summary>v0.6.11 size rows and the "KIDS (L/S)" heading row in the same column.</summary>
+public sealed class SizeRowSelector : DataTemplateSelector
+{
+    public DataTemplate? Row { get; set; }
+    public DataTemplate? Header { get; set; }
+    public override DataTemplate? SelectTemplate(object item, DependencyObject container) =>
+        item is NexOrderDesk.Models.SizeSubHeader ? Header : Row;
+}

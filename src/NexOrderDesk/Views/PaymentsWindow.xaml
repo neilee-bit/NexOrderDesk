@@ -268,7 +268,7 @@
             <StackPanel>
               <TextBlock Text="ORDER NO." Style="{StaticResource Head}"/>
               <Border x:Name="PaysNumberBadge" Background="{DynamicResource Brand}" CornerRadius="6" Padding="10,3" HorizontalAlignment="Left" Margin="0,4,0,12">
-                <TextBlock x:Name="PaysNumber" FontSize="18" FontWeight="ExtraBold" Foreground="#111111"/>
+                <TextBlock x:Name="PaysNumber" FontSize="18" FontWeight="ExtraBold" Foreground="{DynamicResource OnBrand}"/>
               </Border>
               <TextBlock Text="ORDER NAME" Style="{StaticResource Head}"/>
               <TextBlock x:Name="PaysName" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap" Margin="0,3,0,10"/>

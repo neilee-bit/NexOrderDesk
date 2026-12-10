@@ -49,10 +49,16 @@ public partial class MainWindow : Window
         // v0.6.5: the tray icon, and desktop notifications while you work in another program (or PromoSys is in the tray)
         if (!SelfTest.IsRunning) Loaded += (_, _) => TrayIcon.Show(ShowFromTray, () => App.Quit());
         SizeChanged += (_, e) => _vm.SetNarrow(e.NewSize.Width < 1180);      // v0.6.5 small screens: side bar as icons
-        _vm.DesktopNotify += (title, text, accent, section) =>
+        _vm.DesktopNotify += (n, section) =>
         {
             if (IsVisible && IsActive && WindowState != WindowState.Minimized) return;     // you are looking at PromoSys: the in-app message is enough
-            Notifier.Show(title, text, accent, () => { ShowFromTray(); if (section is { } s) _vm.Section = s; });
+            // v0.6.11 round picture, number, name, customer; View (on hover) opens PromoSys at the order
+            Notifier.ShowOrder(n, () =>
+            {
+                ShowFromTray();
+                if (section is { } s) _vm.Section = s;
+                if (n.OrderId is { Length: > 0 } id && section is AppSection.Sheets or AppSection.Finance) _ = _vm.OpenOrderByIdAsync(id, false);
+            });
         };
     }
 

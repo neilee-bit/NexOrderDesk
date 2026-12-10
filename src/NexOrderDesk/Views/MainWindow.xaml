@@ -52,7 +52,7 @@
                 <TextBlock Text="Orders"/>
                 <Border Background="{DynamicResource Brand}" CornerRadius="8" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center"
                         Visibility="{Binding HasIncoming, Converter={StaticResource BoolToVis}}">
-                  <TextBlock Text="{Binding IncomingCount}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource OnBrand}"/>
+                  <TextBlock Text="{Binding IncomingCount}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource OnBrand}"/>
                 </Border>
               </StackPanel>
             </RadioButton>
@@ -135,7 +135,7 @@
                 <Button.Template>
                   <ControlTemplate TargetType="Button">
                     <Border Background="{DynamicResource Brand}" CornerRadius="12" Padding="11,4">
-                      <ContentPresenter TextElement.FontSize="11" TextElement.FontWeight="Bold" TextElement.Foreground="{StaticResource OnBrand}"/>
+                      <ContentPresenter TextElement.FontSize="11" TextElement.FontWeight="Bold" TextElement.Foreground="{DynamicResource OnBrand}"/>
                     </Border>
                   </ControlTemplate>
                 </Button.Template>
@@ -358,6 +358,47 @@
             <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="11" Margin="0,8,0,0" Effect="{DynamicResource SoftShadow}"
                     h:Ui.FadeIn="True">
               <Grid>
+              <!-- v0.6.11 order message: round picture, #number name, customer; ✕ and View when the mouse is on it -->
+              <Grid x:Name="OrderToast" Margin="12,10,10,10" Visibility="{Binding IsOrder, Converter={StaticResource BoolToVis}}" Background="Transparent">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Grid Width="44" Height="44" Margin="0,0,12,0" VerticalAlignment="Center">
+                  <Ellipse Fill="{Binding Accent}" Opacity="0.14"/>
+                  <TextBlock Text="&#xE7B8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Foreground="{Binding Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                             Visibility="{Binding HasPreview, Converter={StaticResource InvBoolToVis}}"/>
+                  <Ellipse Visibility="{Binding HasPreview, Converter={StaticResource BoolToVis}}">
+                    <Ellipse.Fill><ImageBrush ImageSource="{Binding Preview}" Stretch="UniformToFill"/></Ellipse.Fill>
+                  </Ellipse>
+                  <Ellipse Stroke="{Binding Accent}" StrokeThickness="2"/>
+                </Grid>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Kind}" FontSize="9.5" FontWeight="Bold" Foreground="{Binding Accent}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock FontSize="12.5" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0">
+                    <Run Text="{Binding NumberText, Mode=OneWay}" FontWeight="Bold"/><Run Text="  "/><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/>
+                  </TextBlock>
+                  <TextBlock Text="{Binding Customer}" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"
+                             Visibility="{Binding HasCustomer, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0">
+                  <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                      <Setter Property="Opacity" Value="0"/>
+                      <Setter Property="IsHitTestVisible" Value="False"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsMouseOver, ElementName=OrderToast}" Value="True">
+                          <Setter Property="IsHitTestVisible" Value="True"/>
+                          <DataTrigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></DataTrigger.EnterActions>
+                          <DataTrigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/></Storyboard></BeginStoryboard></DataTrigger.ExitActions>
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </StackPanel.Style>
+                  <Button Style="{StaticResource RoundIconButton}" Content="&#xE711;" Width="22" Height="22" FontSize="9" HorizontalAlignment="Right" AutomationProperties.Name="Close message" ToolTip="Close"
+                          CommandParameter="{Binding}" Command="{Binding DataContext.DismissToastCommand, ElementName=RootWindow}"/>
+                  <Button Style="{StaticResource BrandButton}" Content="View" MinWidth="58" Height="26" Margin="0,4,0,0" AutomationProperties.Name="View order"
+                          CommandParameter="{Binding}" Command="{Binding DataContext.ViewToastCommand, ElementName=RootWindow}"/>
+                </StackPanel>
+              </Grid>
+              <Grid Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="4"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <Border Background="{Binding Accent}" CornerRadius="11,0,0,11"/>
                 <StackPanel Grid.Column="1" Margin="12,9,6,10">
@@ -366,6 +407,7 @@
                 </StackPanel>
                 <Button Grid.Column="2" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE711;" Content="" VerticalAlignment="Top" Margin="0,6,6,0" CommandParameter="{Binding}"
                         Command="{Binding DataContext.DismissToastCommand, ElementName=RootWindow}"/>
+              </Grid>
               </Grid>
             </Border>
           </DataTemplate>

@@ -15,7 +15,26 @@ namespace NexOrderDesk.ViewModels;
 public enum AppSection { Progress, Sheets, Finance, Payments, Home, Quotes, Customers, Reports, Tasks, Calendar, Products, WhatsApp }
 
 /// <summary>A short message at the bottom right (approval / rejection / sync problems).</summary>
-public sealed record ToastItem(string Title, string Text, System.Windows.Media.Brush Accent);
+/// <summary>An in-app message (bottom right). v0.6.11: an order message shows a round picture, number, name and customer, and View on hover.</summary>
+public sealed class ToastItem : ObservableObject
+{
+    private System.Windows.Media.ImageSource? _preview;
+    public ToastItem(string title, string text, System.Windows.Media.Brush accent) { Title = title; Text = text; Accent = accent; }
+    public string Title { get; }
+    public string Text { get; }
+    public System.Windows.Media.Brush Accent { get; }
+    public OrderNotice? Order { get; init; }
+    public AppSection? Section { get; init; }
+    public bool IsOrder => Order != null;
+    public bool IsText => Order == null;
+    public string NumberText => Order?.NumberText ?? "";
+    public string Name => Order is { } o ? (o.Name.Length > 0 ? o.Name : o.Text) : "";
+    public string Customer => Order?.Customer ?? "";
+    public bool HasCustomer => Customer.Length > 0;
+    public string Kind => Title.ToUpperInvariant();
+    public System.Windows.Media.ImageSource? Preview { get => _preview; set { if (Set(ref _preview, value)) OnPropertyChanged(nameof(HasPreview)); } }
+    public bool HasPreview => _preview != null;
+}
 
 /// <summary>
 /// The main window: Home (Order Progress first, Order Sheets), Order Clerk / Marketing layouts, the open order tabs, and the
@@ -30,7 +49,23 @@ public partial class MainViewModel : ObservableObject
     private readonly DispatcherTimer _timer;
     private readonly HashSet<long> _toasted = new();
     /// <summary>v0.6.5 a desktop notification (title, text, colour, section to open on click); the window decides when to show it.</summary>
-    public event Action<string, string, System.Windows.Media.Brush, AppSection?>? DesktopNotify;
+    /// <summary>v0.6.11 the order's round picture, number, name and customer; the window shows it with a View button.</summary>
+    public event Action<OrderNotice, AppSection?>? DesktopNotify;
+    /// <summary>v0.6.11 orders looked up for a notification (picture, number, name, customer).</summary>
+    private readonly Dictionary<string, OrderRow> _noticeRows = new();
+
+    private static OrderNotice NoticeFor(string title, OrderRow? r, System.Windows.Media.Brush accent, string fallback = "") =>
+        r == null ? new OrderNotice(title, "", fallback, "", "", accent)
+                  : new OrderNotice(title, r.OrderNumber, r.OrderName.Length > 0 ? r.OrderName : r.OrderTypeName + " order", r.Customer, r.Preview, accent, r.Id);
+
+    private async Task<OrderRow?> NoticeRowAsync(string orderId)
+    {
+        if (string.IsNullOrEmpty(orderId)) return null;
+        if (_noticeRows.TryGetValue(orderId, out var r)) return r;
+        try { r = await PromoApi.Instance.OrderHeaderAsync(orderId); } catch (CloudException) { return null; }
+        if (r != null) { if (_noticeRows.Count > 200) _noticeRows.Clear(); _noticeRows[orderId] = r; }
+        return r;
+    }
     private HashSet<string>? _seenIncoming, _seenFinance;       // null until the first list: what is already there is not "new"
 
     /// <summary>Raises DesktopNotify for the orders in a list that were not there last time.</summary>
@@ -42,10 +77,9 @@ public partial class MainViewModel : ObservableObject
         foreach (var i in now) if (seen.Add(i.Id.ToString())) fresh.Add(i);
         if (fresh.Count == 0) return;
         var first = fresh[0];
-        var text = fresh.Count == 1
-            ? $"{first.Title} {first.OrderNumberText}".Trim() + (first.Row.Customer.Length > 0 ? " - " + first.Row.Customer : "")
-            : $"{fresh.Count} new orders - {first.Title}" + (fresh.Count > 1 ? $" and {fresh.Count - 1} more" : "");
-        DesktopNotify?.Invoke(title, text, accent, section);
+        var n = fresh.Count == 1 ? NoticeFor(title, first.Row, accent)
+            : new OrderNotice(title, "", $"{fresh.Count} new orders", $"{first.Title} and {fresh.Count - 1} more", first.Row.Preview, accent);
+        DesktopNotify?.Invoke(n, section);
     }
     private int _tick;
     private readonly CloudActions _cloud;
@@ -87,6 +121,7 @@ public partial class MainViewModel : ObservableObject
         DeleteMyOrderCommand = new RelayCommand(async p => { if (p is CloudOrderItem i) await DeleteMineAsync(i); });
         RefreshCommand = new RelayCommand(async _ => await RefreshAsync());
         DismissToastCommand = new RelayCommand(p => { if (p is ToastItem t) Toasts.Remove(t); });
+        ViewToastCommand = new RelayCommand(async p => { if (p is ToastItem t) await ViewToastAsync(t); });
 
         _fallback = msg => Application.Current?.Dispatcher.InvokeAsync(() => Toast("Company server", msg, StatusBrushes.Amber));
         FileStore.Fallback += _fallback;
@@ -205,6 +240,44 @@ public partial class MainViewModel : ObservableObject
     // ---------------------------------------------------------------- v0.3 Finance Checking
     public ObservableCollection<CloudOrderItem> FinanceQueue { get; } = new();
     public ObservableCollection<CloudOrderItem> FinanceChecked { get; } = new();
+    public int FinanceCheckedCount => FinanceChecked.Count;
+
+    // ---- v0.6.11 Finance Checking: sort and compact rows (remembered on this PC), "checked recently" folded at the bottom
+    public static readonly (string Key, string Name)[] FinanceSorts =
+    {
+        ("sent", "Date sent (newest first)"), ("sent_old", "Date sent (oldest first)"), ("modified", "Last modified"),
+        ("number", "Order number"), ("delivery", "Delivery date"),
+    };
+    public string FinanceSort
+    {
+        get => Services.UiPrefs.Instance.FinanceSort;
+        set
+        {
+            if (Services.UiPrefs.Instance.FinanceSort == value) return;
+            Services.UiPrefs.Instance.FinanceSort = value; SavePrefs();
+            OnPropertyChanged(); OnPropertyChanged(nameof(FinanceSortText));
+            Replace(FinanceQueue, SortFinance(FinanceQueue.ToList()));
+        }
+    }
+    public string FinanceSortText => FinanceSorts.FirstOrDefault(s => s.Key == FinanceSort).Name ?? FinanceSorts[0].Name;
+    public bool FinanceCompact
+    {
+        get => Services.UiPrefs.Instance.FinanceCompact;
+        set { if (Services.UiPrefs.Instance.FinanceCompact == value) return; Services.UiPrefs.Instance.FinanceCompact = value; SavePrefs(); OnPropertyChanged(); }
+    }
+    private bool _financeCheckedOpen;
+    /// <summary>"Checked recently" is a folded box at the bottom of the list (open = the whole list, in its own scroll box).</summary>
+    public bool FinanceCheckedOpen { get => _financeCheckedOpen; set => Set(ref _financeCheckedOpen, value); }
+    private static void SavePrefs() { try { Services.UiPrefs.Instance.Save(); } catch { /* not important */ } }
+
+    internal IEnumerable<CloudOrderItem> SortFinance(IEnumerable<CloudOrderItem> items) => FinanceSort switch
+    {
+        "sent_old" => items.OrderBy(i => i.Row.SubmittedAt ?? i.Row.UpdatedAt),
+        "modified" => items.OrderByDescending(i => i.Row.UpdatedAt),
+        "number" => items.OrderBy(i => i.Row.OrderNumber.Length == 0).ThenBy(i => long.TryParse(i.Row.OrderNumber, out var n) ? n : long.MaxValue).ThenBy(i => i.Row.OrderNumber),
+        "delivery" => items.OrderBy(i => i.Row.DeliveryDate ?? DateTime.MaxValue),
+        _ => items.OrderByDescending(i => i.Row.SubmittedAt ?? i.Row.UpdatedAt),
+    };
     public int FinanceCount => FinanceQueue.Count;
     public bool HasFinanceQueue => FinanceQueue.Count > 0;
     public bool HasNoFinanceOrder => _financeOrder == null;
@@ -402,6 +475,7 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<CloudOrderItem> Approved { get; } = new();
     public ObservableCollection<CloudOrderItem> ApprovedView { get; } = new();
     public ObservableCollection<ToastItem> Toasts { get; } = new();
+    public ICommand ViewToastCommand { get; }
     public int IncomingCount => Incoming.Count;
     public int ApprovedCount => Approved.Count;
     public int MineUnread => Mine.Count(m => m.HasUnread);
@@ -863,10 +937,13 @@ public partial class MainViewModel : ObservableObject
             }
             if (CanSeeFinance && (_section == AppSection.Finance || _tick % 3 == 0 || FinanceQueue.Count == 0))
             {
-                Replace(FinanceQueue, (await api.FinanceQueueAsync()).Select(r => new CloudOrderItem(r)));
+                Replace(FinanceQueue, SortFinance((await api.FinanceQueueAsync()).Select(r => new CloudOrderItem(r))));
                 NotifyNew(ref _seenFinance, FinanceQueue, "Order to check - payment", AppSection.Finance, StatusBrushes.Amber);
                 if (_section == AppSection.Finance && (_tick % 3 == 0 || FinanceChecked.Count == 0))
+                {
                     Replace(FinanceChecked, (await api.FinanceCheckedAsync()).Select(r => new CloudOrderItem(r)));
+                    OnPropertyChanged(nameof(FinanceCheckedCount));
+                }
                 if (FinanceOrder is { } fo && FinanceQueue.All(q => q.Id != fo.CloudId) && fo.ShowFinanceTools)
                     fo.FinanceStatus = "";                               // checked / changed elsewhere meanwhile: no buttons
             }
@@ -919,8 +996,9 @@ public partial class MainViewModel : ObservableObject
                     };
                     var name = row != null ? $"{row.TypeName} order" + (row.OrderNumberText.Length > 0 ? " " + row.OrderNumberText : "") : "Your order";
                     var accent = e.Kind is "declined" or "payment_rejected" ? StatusBrushes.Red : StatusBrushes.Green;
-                    Toast(title, $"{name}: {e.Message}", accent);
-                    DesktopNotify?.Invoke(title, $"{name}: {e.Message}", accent, AppSection.Sheets);
+                    var notice = NoticeFor(title, row?.Row, accent, name);
+                    OrderToast(notice, AppSection.Sheets, $"{name}: {e.Message}");
+                    DesktopNotify?.Invoke(notice, AppSection.Sheets);
                 }
                 // refresh the open Marketing tabs (status / reason) without touching what is being edited
                 foreach (var t in Tabs.Where(t => t.IsMarketingSheet && t.CloudId != null))
@@ -1052,8 +1130,9 @@ public partial class MainViewModel : ObservableObject
                     "completed" => ("Order completed", StatusBrushes.Green, AppSection.Progress),
                     _ => (e.KindText, StatusBrushes.Blue, AppSection.Progress)
                 };
-                Toast(title, e.Message, accent);
-                DesktopNotify?.Invoke(title, e.Message, accent, section);
+                var notice = NoticeFor(title, await NoticeRowAsync(e.OrderId), accent, e.Message);
+                OrderToast(notice, section, e.Message);
+                DesktopNotify?.Invoke(notice, section);
             }
             await PromoApi.Instance.MarkReadAsync(unread.Select(e => e.Id));
         }
@@ -1096,9 +1175,34 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(HasNoRecords));
     }
 
-    public void Toast(string title, string text, System.Windows.Media.Brush accent)
+    public void Toast(string title, string text, System.Windows.Media.Brush accent) => AddToast(new ToastItem(title, text, accent));
+
+    /// <summary>v0.6.11 an order message: round picture, number, name, customer (the full text stays under the bell); with the sound.</summary>
+    public void OrderToast(OrderNotice n, AppSection? section, string bellText)
     {
-        var t = new ToastItem(title, text, accent);
+        var t = new ToastItem(n.Title, bellText, n.Accent) { Order = n, Section = section };
+        AddToast(t);
+        Notifier.PlaySound();
+        if (n.Preview.Length > 0) _ = LoadToastPictureAsync(t, n.Preview);
+    }
+
+    private static async Task LoadToastPictureAsync(ToastItem t, string key)
+    {
+        try { var imgs = await AssetStore.LoadAsync(new[] { key }); if (imgs.TryGetValue(key, out var img)) t.Preview = img; }
+        catch { /* the fox stays */ }
+    }
+
+    /// <summary>View on an order message: its section, and the order itself where it opens as a sheet.</summary>
+    private async Task ViewToastAsync(ToastItem t)
+    {
+        Toasts.Remove(t);
+        if (t.Section is { } s) Section = s;
+        if (t.Order?.OrderId is { Length: > 0 } id && t.Section is AppSection.Sheets or AppSection.Finance) await OpenOrderByIdAsync(id, false);
+    }
+
+    private void AddToast(ToastItem t)
+    {
+        var (title, text, accent) = (t.Title, t.Text, t.Accent);
         Remember(title, text, accent);                                      // v0.6: kept under the bell
         Toasts.Add(t);
         while (Toasts.Count > 4) Toasts.RemoveAt(0);

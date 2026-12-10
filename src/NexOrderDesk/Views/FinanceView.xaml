@@ -36,6 +36,24 @@
         </StackPanel>
       </Button>
     </DataTemplate>
+    <!-- v0.6.11 compact row: one line (number, name, customer, when) -->
+    <DataTemplate x:Key="FinanceItemCompact" DataType="{x:Type vm:CloudOrderItem}">
+      <Button Style="{StaticResource RowButton}" Margin="0,0,0,3" Command="{Binding DataContext.OpenFinanceOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:FinanceView}}}"
+              CommandParameter="{Binding}" h:AdminMenu.DeleteOrder="True">
+        <Button.ToolTip>
+          <TextBlock><Run Text="{Binding Title, Mode=OneWay}" FontWeight="Bold"/><LineBreak/><Run Text="{Binding Row.Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding DeliveryText, Mode=OneWay}"/></TextBlock>
+        </Button.ToolTip>
+        <DockPanel Margin="8,5,8,5">
+          <TextBlock DockPanel.Dock="Right" Text="{Binding WhenText}" FontSize="10" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center" Margin="6,0,0,0"/>
+          <Ellipse Width="7" Height="7" Fill="{Binding TypeBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <TextBlock Text="{Binding OrderNumberText}" FontSize="11" FontWeight="ExtraBold" Foreground="{DynamicResource ShellRed}" VerticalAlignment="Center" Margin="0,0,6,0"
+                     Visibility="{Binding HasOrderNumber, Converter={StaticResource BoolToVis}}"/>
+          <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+            <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding Row.Customer, Mode=OneWay}" Foreground="{DynamicResource ShellMuted}"/>
+          </TextBlock>
+        </DockPanel>
+      </Button>
+    </DataTemplate>
     <DataTemplate x:Key="CheckedItem" DataType="{x:Type vm:CloudOrderItem}">
       <Border Background="{DynamicResource ShellPanel}" CornerRadius="6" Padding="10,6" Margin="0,0,0,5" h:AdminMenu.DeleteOrder="True">
         <StackPanel>
@@ -53,32 +71,82 @@
     <Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
     <Border Background="{DynamicResource ShellPanel}" BorderBrush="#262626" BorderThickness="0,0,1,0">
       <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="200"/></Grid.RowDefinitions>
-        <DockPanel Margin="14,12,12,8">
-          <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE72C;" Content="" Command="{Binding RefreshCommand}" ToolTip="Refresh now"/>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <DockPanel Margin="14,12,10,4">
+          <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE72C;" Content="" Command="{Binding RefreshCommand}" ToolTip="Refresh now"
+                  AutomationProperties.Name="Refresh"/>
           <TextBlock Text="WAITING FOR FINANCE CHECK" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
-          <Border Background="{DynamicResource ShellRaised}" CornerRadius="7" Padding="6,0" Margin="7,0,0,0" VerticalAlignment="Center">
-            <TextBlock Text="{Binding FinanceCount}" FontSize="10" FontWeight="Bold" Foreground="White"/>
+          <Border Background="{DynamicResource ShellRaised}" CornerRadius="7" Padding="6,0" Margin="7,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left">
+            <TextBlock Text="{Binding FinanceCount}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
           </Border>
         </DockPanel>
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="10,0,8,0">
+        <!-- v0.6.11 sort + compact view -->
+        <DockPanel Grid.Row="1" Margin="10,0,10,8">
+          <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolToggle}" IsChecked="{Binding FinanceCompact, Mode=TwoWay}" Content="&#xE8FD;"
+                        ToolTip="Compact view - one line per order" AutomationProperties.Name="Compact view"/>
+          <Button x:Name="FinanceSortButton" Style="{StaticResource ToolMenuButton}" Click="OnFinanceSort" HorizontalAlignment="Left" ToolTip="Sort the list"
+                  AutomationProperties.Name="Sort">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE8CB;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <TextBlock Text="{Binding FinanceSortText}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="150"/>
+              <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" VerticalAlignment="Center" Margin="6,1,0,0" Opacity="0.7"/>
+            </StackPanel>
+          </Button>
+        </DockPanel>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="10,0,8,0">
           <StackPanel>
-            <ItemsControl ItemsSource="{Binding FinanceQueue}" ItemTemplate="{StaticResource FinanceItem}"/>
+            <ItemsControl ItemsSource="{Binding FinanceQueue}">
+              <ItemsControl.Style>
+                <Style TargetType="ItemsControl">
+                  <Setter Property="ItemTemplate" Value="{StaticResource FinanceItem}"/>
+                  <Style.Triggers><DataTrigger Binding="{Binding FinanceCompact}" Value="True"><Setter Property="ItemTemplate" Value="{StaticResource FinanceItemCompact}"/></DataTrigger></Style.Triggers>
+                </Style>
+              </ItemsControl.Style>
+            </ItemsControl>
             <TextBlock Text="Nothing to check. Every new order comes here: Marketing orders before the Order Clerk, Order Clerk orders as soon as they are added." FontSize="11"
                        Foreground="{DynamicResource ShellFaint}" TextWrapping="Wrap" Margin="4,6,4,0" Visibility="{Binding HasFinanceQueue, Converter={StaticResource InvBoolToVis}}"/>
           </StackPanel>
         </ScrollViewer>
-        <TextBlock Grid.Row="2" Text="CHECKED RECENTLY" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" Margin="14,10,12,6"/>
-        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Padding="10,0,8,8">
-          <ItemsControl ItemsSource="{Binding FinanceChecked}" ItemTemplate="{StaticResource CheckedItem}"/>
-        </ScrollViewer>
+        <!-- v0.6.11 "checked recently" folded into a box at the bottom; open it to see the whole list -->
+        <Border Grid.Row="3" Margin="10,8,10,10" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource ShellLine}" Background="{DynamicResource ShellBg}">
+          <StackPanel>
+            <ToggleButton x:Name="CheckedToggle" IsChecked="{Binding FinanceCheckedOpen, Mode=TwoWay}" Cursor="Hand" Focusable="True" AutomationProperties.Name="Checked recently"
+                          ToolTip="Orders Finance checked recently - click to open or close">
+              <ToggleButton.Template>
+                <ControlTemplate TargetType="ToggleButton">
+                  <Border Background="Transparent" Padding="12,8">
+                    <DockPanel>
+                      <TextBlock x:Name="Chevron" DockPanel.Dock="Right" Text="&#xE70E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" VerticalAlignment="Center"
+                                 Foreground="{DynamicResource ShellMuted}"/>
+                      <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource ShellGreen}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                      <TextBlock FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center">
+                        <Run Text="CHECKED RECENTLY"/><Run Text="  "/><Run Text="{Binding FinanceCheckedCount, Mode=OneWay}" Foreground="{DynamicResource ShellText}"/>
+                      </TextBlock>
+                    </DockPanel>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsChecked" Value="False"><Setter TargetName="Chevron" Property="Text" Value="&#xE70D;"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </ToggleButton.Template>
+            </ToggleButton>
+            <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto" Padding="8,0,6,8" Visibility="{Binding FinanceCheckedOpen, Converter={StaticResource BoolToVis}}">
+              <StackPanel>
+                <ItemsControl ItemsSource="{Binding FinanceChecked}" ItemTemplate="{StaticResource CheckedItem}"/>
+                <TextBlock Text="Nothing checked yet." FontSize="11" Foreground="{DynamicResource ShellFaint}" Margin="4,0,4,4"
+                           Visibility="{Binding FinanceChecked.Count, Converter={StaticResource ZeroToVis}}"/>
+              </StackPanel>
+            </ScrollViewer>
+          </StackPanel>
+        </Border>
       </Grid>
     </Border>
     <Grid Grid.Column="1">
       <ContentControl Content="{Binding FinanceOrder}" Focusable="False"/>
       <!-- v0.6.10 close the open order -->
-      <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE711;" Content="Close order" Height="28" Padding="10,0" FontSize="11.5"
-              HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,14,0" Panel.ZIndex="5" Command="{Binding CloseFinanceOrderCommand}"
+      <!-- v0.6.11 an icon only -->
+      <Button Style="{StaticResource RoundIconButton}" Content="&#xE711;"
+              HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,14,0" Panel.ZIndex="5" Command="{Binding CloseFinanceOrderCommand}"
               Visibility="{Binding HasNoFinanceOrder, Converter={StaticResource InvBoolToVis}}" ToolTip="Close this order" AutomationProperties.Name="Close order"/>
       <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasNoFinanceOrder, Converter={StaticResource BoolToVis}}" MaxWidth="440">
         <TextBlock Text="Finance Checking" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center"/>

@@ -1,4 +1,5 @@
 using System.Windows;
+using NexOrderDesk.Core;
 using System.Windows.Controls;
 using System.Windows.Input;
 using NexOrderDesk.ViewModels;
@@ -14,12 +15,60 @@ public partial class ProgressView : UserControl
     public double CardWidth { get => (double)GetValue(CardWidthProperty); set => SetValue(CardWidthProperty, value); }
     private const double CardMin = 250, CardGap = 12;
 
-    private void OnCardsSize(object sender, SizeChangedEventArgs e)
+    private void OnCardsSize(object sender, SizeChangedEventArgs e) => FitCards();
+
+    // ---- v0.6.11 View ▾ (card sizes, tiles, list, compact) and Sort ▾
+    public static readonly DependencyProperty TileWidthProperty = DependencyProperty.Register(nameof(TileWidth), typeof(double), typeof(ProgressView), new PropertyMetadata(340.0));
+    public double TileWidth { get => (double)GetValue(TileWidthProperty); set => SetValue(TileWidthProperty, value); }
+    public static readonly DependencyProperty CardMarginProperty = DependencyProperty.Register(nameof(CardMargin), typeof(Thickness), typeof(ProgressView), new PropertyMetadata(new Thickness(6)));
+    public Thickness CardMargin { get => (Thickness)GetValue(CardMarginProperty); set => SetValue(CardMarginProperty, value); }
+    private ProgressViewModel? _watched;
+
+    private ProgressViewModel? Pvm => (DataContext as MainViewModel)?.Progress ?? DataContext?.GetType().GetProperty("Progress")?.GetValue(DataContext) as ProgressViewModel;
+
+    private void FitCards()
     {
-        double avail = e.NewSize.Width - SystemParameters.VerticalScrollBarWidth - 2;
-        if (avail <= CardMin) { CardWidth = Math.Max(200, avail - CardGap); return; }
-        int cols = Math.Max(1, (int)(avail / (CardMin + CardGap)));
-        CardWidth = Math.Floor(avail / cols) - CardGap;
+        var vm = Pvm;
+        if (vm != null && !ReferenceEquals(vm, _watched))
+        {
+            if (_watched != null) _watched.PropertyChanged -= OnVmChanged;
+            _watched = vm; vm.PropertyChanged += OnVmChanged;
+        }
+        double min = vm?.CardMin ?? CardMin, gap = vm?.Compact == true ? 6 : CardGap;
+        CardMargin = new Thickness(gap / 2);
+        double avail = CardScroll.ActualWidth - SystemParameters.VerticalScrollBarWidth - 2;
+        if (avail > 0)
+        {
+            if (avail <= min) CardWidth = Math.Max(180, avail - gap);
+            else { int cols = Math.Max(1, (int)(avail / (min + gap))); CardWidth = Math.Floor(avail / cols) - gap; }
+        }
+        double tAvail = TileScroll.ActualWidth - SystemParameters.VerticalScrollBarWidth - 2;
+        if (tAvail > 0)
+        {
+            const double tMin = 330;
+            if (tAvail <= tMin) TileWidth = Math.Max(240, tAvail - gap);
+            else { int cols = Math.Max(1, (int)(tAvail / (tMin + gap))); TileWidth = Math.Floor(tAvail / cols) - gap; }
+        }
+    }
+
+    private void OnVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ProgressViewModel.ViewMode) or nameof(ProgressViewModel.Compact)) Dispatcher.BeginInvoke(FitCards, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void OnTilesSize(object sender, SizeChangedEventArgs e) => FitCards();
+
+    private void OnViewMenu(object sender, RoutedEventArgs e)
+    {
+        if (Pvm is not { } vm || sender is not FrameworkElement fe) return;
+        OptionsMenu.Show(fe, ProgressViewModel.ViewChoices, vm.ViewMode, k => vm.ViewMode = k,
+            new (string, bool, Action<bool>)[] { ("Compact view", vm.Compact, on => vm.Compact = on) });
+    }
+
+    private void OnSortMenu(object sender, RoutedEventArgs e)
+    {
+        if (Pvm is not { } vm || sender is not FrameworkElement fe) return;
+        OptionsMenu.Show(fe, ProgressViewModel.SortChoices, vm.SortKey, k => vm.SortKey = k);
     }
 
     private ProgressViewModel? Vm => (DataContext as MainViewModel)?.Progress;

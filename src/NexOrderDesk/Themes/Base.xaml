@@ -155,6 +155,8 @@
 
   <!-- Bottom action buttons -->
   <Style x:Key="ActionButton" TargetType="Button">
+    <!-- v0.6.11 the text font is a setter (it was fixed in the template, so icon-only buttons showed empty boxes) -->
+    <Setter Property="FontFamily" Value="Segoe UI"/>
     <Setter Property="Background" Value="#F6F6F6"/>
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
@@ -171,7 +173,7 @@
           <Border x:Name="Bd" CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="#E0E0E0"
                   BorderThickness="1" Effect="{DynamicResource SoftShadow}" Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                              RecognizesAccessKey="True" TextElement.FontFamily="Segoe UI"/>
+                              RecognizesAccessKey="True" TextElement.FontFamily="{TemplateBinding FontFamily}"/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.88"/></Trigger>
