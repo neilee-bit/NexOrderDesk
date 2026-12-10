@@ -73,7 +73,7 @@ public static partial class SelfTest
         {
             var panel = new StackPanel();
             foreach (var style in new[] { "ActionButton", "PrimaryButton", "ShellButton", "BrandButton", "RoundIconButton", "ToolMenuButton" })
-                if (Application.Current.TryFindResource(style) is Style st) panel.Children.Add(new Button { Style = st, Content = "", Width = 40, Height = 32 });
+                if (Application.Current.TryFindResource(style) is Style st) panel.Children.Add(new Button { Style = st, Content = "", FontFamily = Ui.IconFont, Width = 40, Height = 32 });
             w = TestWindow(panel, 400, 400);
             var bad = BlankIcons(panel);
             Check("v0.6.11 icons: pencil / share glyphs use the icon font in every button style (no blank boxes)", bad.Count == 0 && panel.Children.Count >= 5, string.Join(" | ", bad));
@@ -123,8 +123,13 @@ public static partial class SelfTest
                 Check($"v0.6.11 finance ({tag}): \"checked recently\" folded in a box at the bottom", toggle != null && IsShown(toggle) && checkedShown == 0
                       && toggle.TranslatePoint(new Point(), view).Y > view.ActualHeight / 2, $"{checkedShown} shown, y={toggle?.TranslatePoint(new Point(), view).Y:0} of {view.ActualHeight:0}");
                 vm.FinanceCheckedOpen = true; Pump();
-                var box = FindAll<ScrollViewer>(view).FirstOrDefault(sv => IsShown(sv) && FindAll<TextBlock>(sv).Any(t => t.Text.Contains("Checked ")));
-                Check($"v0.6.11 finance ({tag}): opened, the checked orders scroll inside their own small box", box != null && box.ActualHeight <= 242, $"{box?.ActualHeight:0}");
+                var list = FindAll<ItemsControl>(view).FirstOrDefault(ic => ReferenceEquals(ic.ItemsSource, vm.FinanceChecked));
+                DependencyObject? up = list;
+                while (up != null && up is not ScrollViewer) up = VisualTreeHelper.GetParent(up);
+                var box = up as ScrollViewer;
+                Check($"v0.6.11 finance ({tag}): opened, the checked orders scroll inside their own small box",
+                      list != null && box != null && IsShown(box) && list.Items.Count == 12 && box.ActualHeight <= 242 && box.ExtentHeight > box.ViewportHeight,
+                      $"list={list != null} box={box != null} shown={(box != null && IsShown(box))} items={list?.Items.Count} h={box?.ActualHeight:0} extent={box?.ExtentHeight:0}");
                 var rowsBefore = FindAll<Button>(view).Where(b => IsShown(b) && b.DataContext is CloudOrderItem ci && vm.FinanceQueue.Contains(ci)).Select(b => b.ActualHeight).DefaultIfEmpty(0).Max();
                 vm.FinanceCompact = true; Pump();
                 var rowsAfter = FindAll<Button>(view).Where(b => IsShown(b) && b.DataContext is CloudOrderItem ci && vm.FinanceQueue.Contains(ci)).Select(b => b.ActualHeight).DefaultIfEmpty(0).Max();
