@@ -159,14 +159,14 @@ begin
     assigned_name = coalesce(v_assignee.display_name, ''),
     needs_approval = coalesce((p->>'needs_approval')::boolean, old.needs_approval)
   where id = v_id returning * into t;
-  if t.title is distinct from old.title then v_changes := v_changes || 'title'; end if;
-  if t.body is distinct from old.body then v_changes := v_changes || 'details'; end if;
-  if t.priority is distinct from old.priority then v_changes := v_changes || ('priority ' || t.priority); end if;
-  if t.category is distinct from old.category then v_changes := v_changes || ('category ' || coalesce(nullif(t.category, ''), 'none')); end if;
-  if t.due_date is distinct from old.due_date then v_changes := v_changes || ('due ' || coalesce(to_char(t.due_date, 'DD Mon'), 'none')); end if;
-  if t.to_department is distinct from old.to_department then v_changes := v_changes || 'section'; end if;
-  if t.order_number is distinct from old.order_number then v_changes := v_changes || 'order'; end if;
-  if t.needs_approval is distinct from old.needs_approval then v_changes := v_changes || (case when t.needs_approval then 'needs approval' else 'no approval' end); end if;
+  if t.title is distinct from old.title then v_changes := array_append(v_changes, 'title'); end if;
+  if t.body is distinct from old.body then v_changes := array_append(v_changes, 'details'); end if;
+  if t.priority is distinct from old.priority then v_changes := array_append(v_changes, ('priority ' || t.priority)); end if;
+  if t.category is distinct from old.category then v_changes := array_append(v_changes, ('category ' || coalesce(nullif(t.category, ''), 'none'))); end if;
+  if t.due_date is distinct from old.due_date then v_changes := array_append(v_changes, ('due ' || coalesce(to_char(t.due_date, 'DD Mon'), 'none'))); end if;
+  if t.to_department is distinct from old.to_department then v_changes := array_append(v_changes, 'section'); end if;
+  if t.order_number is distinct from old.order_number then v_changes := array_append(v_changes, 'order'); end if;
+  if t.needs_approval is distinct from old.needs_approval then v_changes := array_append(v_changes, (case when t.needs_approval then 'needs approval' else 'no approval' end)); end if;
   if cardinality(v_changes) > 0 then perform _task_log(t.id, 'edited', array_to_string(v_changes, ', '), null, null); end if;
   if t.assigned_to is distinct from old.assigned_to then perform _task_log(t.id, 'assigned', coalesce(nullif(t.assigned_name, ''), 'nobody'), null, null); end if;
   return t;
