@@ -175,7 +175,7 @@
     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
     <!-- ============================== left sidebar ============================== -->
-    <Border Width="244" Background="{DynamicResource ShellPanel}" BorderBrush="#262626" BorderThickness="0,0,1,0"
+    <Border Width="244" Background="{DynamicResource ShellPanel}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="0,0,1,0"
             Visibility="{Binding ShowSideList, Converter={StaticResource BoolToVis}}">
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>

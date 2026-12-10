@@ -119,11 +119,11 @@ public static partial class SelfTest
                 var view = new FinanceView { DataContext = vm };
                 w = TestWindow(view);
                 var toggle = Find<ToggleButton>(view, "CheckedToggle");
-                var checkedShown = FindAll<TextBlock>(view).Count(t => IsShown(t) && t.Text.StartsWith("Checked "));
+                var checkedShown = FindAll<TextBlock>(view).Count(t => IsShown(t) && t.Text.Contains("Checked "));
                 Check($"v0.6.11 finance ({tag}): \"checked recently\" folded in a box at the bottom", toggle != null && IsShown(toggle) && checkedShown == 0
                       && toggle.TranslatePoint(new Point(), view).Y > view.ActualHeight / 2, $"{checkedShown} shown, y={toggle?.TranslatePoint(new Point(), view).Y:0} of {view.ActualHeight:0}");
                 vm.FinanceCheckedOpen = true; Pump();
-                var box = FindAll<ScrollViewer>(view).FirstOrDefault(sv => IsShown(sv) && FindAll<TextBlock>(sv).Any(t => t.Text.StartsWith("Checked ")));
+                var box = FindAll<ScrollViewer>(view).FirstOrDefault(sv => IsShown(sv) && FindAll<TextBlock>(sv).Any(t => t.Text.Contains("Checked ")));
                 Check($"v0.6.11 finance ({tag}): opened, the checked orders scroll inside their own small box", box != null && box.ActualHeight <= 242, $"{box?.ActualHeight:0}");
                 var rowsBefore = FindAll<Button>(view).Where(b => IsShown(b) && b.DataContext is CloudOrderItem ci && vm.FinanceQueue.Contains(ci)).Select(b => b.ActualHeight).DefaultIfEmpty(0).Max();
                 vm.FinanceCompact = true; Pump();
@@ -362,6 +362,7 @@ public static partial class SelfTest
                 ShellTheme.Apply(dark); Pump();
                 var tag = dark ? "night" : "day";
                 Notifier.Sound = true;
+                Notifier.ResetSoundPause();
                 int sounds = Notifier.SoundsPlayed;
                 bool viewed = false;
                 Notifier.ShowOrder(new OrderNotice("New order", "1288", "Atthanagalla jerseys", "Sapumal", "", StatusBrushes.Green, "id-1"),

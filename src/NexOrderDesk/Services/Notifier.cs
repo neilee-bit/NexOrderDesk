@@ -102,6 +102,8 @@ public static class Notifier
     private static DateTime _lastSound;
     /// <summary>For the self-test: how many times the sound started.</summary>
     public static int SoundsPlayed { get; private set; }
+    /// <summary>For the self-test: the next notification plays the sound again at once.</summary>
+    internal static void ResetSoundPause() => _lastSound = default;
 
     /// <summary>Plays notifications_sound once (not more than once a second when several arrive together).</summary>
     public static void PlaySound(bool force = false)
