@@ -222,7 +222,15 @@ public sealed class PromoApi
     private static Dictionary<string, object?> A(params (string K, object? V)[] kv) => kv.ToDictionary(x => x.K, x => x.V);
 
     public Task<List<TaskRow>> TasksAsync(bool includeDone, int limit = 300, CancellationToken ct = default) =>
-        Client.GetAsync<List<TaskRow>>("tasks?select=*" + (includeDone ? "" : "&done=eq.false") + $"&order=done.asc,important.desc,created_at.desc&limit={limit}", ct);
+        Client.GetAsync<List<TaskRow>>("tasks?select=*" + (includeDone ? "" : "&done=eq.false") + $"&order=done.asc,position.asc,created_at.desc&limit={limit}", ct);
+    /// <summary>v0.6.12 a card dropped in a column (expected = the column this PC saw it in; someone else moved it → error).</summary>
+    public Task<TaskRow> MoveTaskAsync(string id, string status, double? position, string? expected, CancellationToken ct = default) =>
+        Client.RpcAsync<TaskRow>("move_task", A(("p_id", id), ("p_status", status), ("p_position", position), ("p_expected", expected)), ct);
+    public Task<List<TaskActivityRow>> TaskActivityAsync(string id, CancellationToken ct = default) =>
+        Client.GetAsync<List<TaskActivityRow>>($"task_activity?select=*&task_id=eq.{Q(id)}&order=created_at.asc,id.asc&limit=300", ct);
+    public Task<TaskActivityRow> AddTaskCommentAsync(string id, string text, CancellationToken ct = default) =>
+        Client.RpcAsync<TaskActivityRow>("add_task_comment", A(("p_id", id), ("p_text", text)), ct);
+    public Task<List<TaskPerson>> TaskPeopleAsync(CancellationToken ct = default) => Client.RpcAsync<List<TaskPerson>>("task_people", A(), ct);
     public Task<TaskRow> SaveTaskAsync(object task, CancellationToken ct = default) => Client.RpcAsync<TaskRow>("save_task", A(("p", task)), ct);
     public Task<TaskRow> SetTaskDoneAsync(string id, bool done, CancellationToken ct = default) =>
         Client.RpcAsync<TaskRow>("set_task_done", A(("p_id", id), ("p_done", done)), ct);

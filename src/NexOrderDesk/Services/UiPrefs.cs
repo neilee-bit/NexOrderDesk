@@ -59,6 +59,10 @@ public sealed class UiPrefs
     public string PaymentsSort { get; set; } = "delivery";
     public bool PaymentsCompact { get; set; }
     public bool ProgressCompact { get; set; }
+    /// <summary>v0.6.12 Tasks: "board" or "list", the list sort, ask before moving a card.</summary>
+    public string TasksView { get; set; } = "board";
+    public string TasksSort { get; set; } = "priority";
+    public bool TasksConfirmMoves { get; set; } = true;
 
     public sealed class Signature
     {

@@ -22,6 +22,45 @@ public sealed class TaskRow
     [JsonIgnore] public DateTime? DueDate =>
         DateTime.TryParseExact(DueDateText, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d : null;
     [JsonIgnore] public string ToText => ToDepartment is { Length: > 0 } d ? "To " + DepartmentNames.Of(d) : "To everyone";
+
+    // v0.6.12 the board
+    /// <summary>todo, in_progress, checking, done.</summary>
+    [JsonPropertyName("status")] public string Status { get; set; } = "todo";
+    [JsonPropertyName("category")] public string Category { get; set; } = "";
+    /// <summary>low, medium, high, urgent.</summary>
+    [JsonPropertyName("priority")] public string Priority { get; set; } = "medium";
+    [JsonPropertyName("assigned_to")] public string? AssignedTo { get; set; }
+    [JsonPropertyName("assigned_name")] public string AssignedName { get; set; } = "";
+    [JsonPropertyName("needs_approval")] public bool NeedsApproval { get; set; }
+    [JsonPropertyName("approved_by_name")] public string ApprovedByName { get; set; } = "";
+    [JsonPropertyName("approved_at")] public DateTimeOffset? ApprovedAt { get; set; }
+    [JsonPropertyName("position")] public double Position { get; set; }
+    [JsonPropertyName("updated_at")] public DateTimeOffset? UpdatedAt { get; set; }
+    [JsonPropertyName("comment_count")] public int CommentCount { get; set; }
+
+    public TaskRow Copy() => (TaskRow)MemberwiseClone();
+}
+
+/// <summary>v0.6.12 a line of a task's history: created, moved, edited, assigned, comment, approved, sent back.</summary>
+public sealed class TaskActivityRow
+{
+    [JsonPropertyName("id")] public long Id { get; set; }
+    [JsonPropertyName("task_id")] public string TaskId { get; set; } = "";
+    [JsonPropertyName("kind")] public string Kind { get; set; } = "";
+    [JsonPropertyName("message")] public string Message { get; set; } = "";
+    [JsonPropertyName("from_status")] public string? FromStatus { get; set; }
+    [JsonPropertyName("to_status")] public string? ToStatus { get; set; }
+    [JsonPropertyName("actor_name")] public string ActorName { get; set; } = "";
+    [JsonPropertyName("created_at")] public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>v0.6.12 someone a task can be assigned to.</summary>
+public sealed class TaskPerson
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("display_name")] public string DisplayName { get; set; } = "";
+    [JsonPropertyName("department")] public string Department { get; set; } = "";
+    public override string ToString() => DisplayName;
 }
 
 /// <summary>v0.6 note of a section on an order (why it is late, what it waits for).</summary>
