@@ -126,6 +126,7 @@ public static partial class SelfTest
             Check("v0.6.12 new task window: readable, no blank icons", ContrastIssues((FrameworkElement)edit.Content).Count == 0 && BlankIcons((FrameworkElement)edit.Content).Count == 0,
                   string.Join(" | ", ContrastIssues((FrameworkElement)edit.Content).Take(4)));
             UiShot((FrameworkElement)edit.Content, "tasks_new_window");
+            Check("v0.6.12 new task window: drop-downs show names", edit.PersonBox.SelectedItem?.ToString() == "Isuru Silva" && edit.ColumnBox.SelectedItem?.ToString() == "In Progress" && edit.SectionBox.SelectedItem?.ToString() == "Everyone", $"{edit.PersonBox.SelectedItem} / {edit.ColumnBox.SelectedItem}");
             bool saved = edit.SaveAsync().GetAwaiter().GetResult();
             Check("v0.6.12 new task window closes after saving", !edit.IsVisible, "");
             if (edit.IsVisible) edit.Close();

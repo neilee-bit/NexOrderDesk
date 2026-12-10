@@ -11,6 +11,9 @@ namespace NexOrderDesk.Views;
 /// </summary>
 public sealed class TaskEditWindow : Window
 {
+    /// <summary>A choice in a drop-down (the styled combo shows ToString).</summary>
+    internal sealed record Choice(string Key, string Name) { public override string ToString() => Name; }
+
     private readonly TasksViewModel _vm;
     private bool _modal;
     private readonly TaskItem? _editing;
@@ -71,18 +74,18 @@ public sealed class TaskEditWindow : Window
         CategoryBox.Text = r?.Category ?? "";
         AutomationName(CategoryBox, "Category");
 
-        PersonBox = new ComboBox { Height = 30, DisplayMemberPath = "Value", SelectedValuePath = "Key" };
+        PersonBox = new ComboBox { Height = 30, SelectedValuePath = "Key" };
         PersonBox.SetResourceReference(StyleProperty, "ShellCombo");
-        PersonBox.Items.Add(new KeyValuePair<string, string>("", "Nobody yet"));
-        foreach (var p in vm.People) PersonBox.Items.Add(new KeyValuePair<string, string>(p.Id, p.DisplayName));
+        PersonBox.Items.Add(new Choice("", "Nobody yet"));
+        foreach (var p in vm.People) PersonBox.Items.Add(new Choice(p.Id, p.DisplayName));
         PersonBox.SelectedValue = r?.AssignedTo ?? "";
         if (PersonBox.SelectedIndex < 0) PersonBox.SelectedIndex = 0;
         AutomationName(PersonBox, "Assigned to");
         root.Children.Add(Pair(Field("Category", CategoryBox), Field("Assigned to", PersonBox)));
 
-        SectionBox = new ComboBox { Height = 30, DisplayMemberPath = "Value", SelectedValuePath = "Key" };
+        SectionBox = new ComboBox { Height = 30, SelectedValuePath = "Key" };
         SectionBox.SetResourceReference(StyleProperty, "ShellCombo");
-        foreach (var t in vm.Targets.Count > 0 ? vm.Targets.ToList() : new List<KeyValuePair<string, string>> { new("", "Everyone") }) SectionBox.Items.Add(t);
+        foreach (var t in vm.Targets.Count > 0 ? vm.Targets.ToList() : new List<KeyValuePair<string, string>> { new("", "Everyone") }) SectionBox.Items.Add(new Choice(t.Key, t.Value));
         SectionBox.SelectedValue = r?.ToDepartment ?? "";
         if (SectionBox.SelectedIndex < 0) SectionBox.SelectedIndex = 0;
         AutomationName(SectionBox, "Section");
@@ -95,9 +98,9 @@ public sealed class TaskEditWindow : Window
         DueBox = new DatePicker { SelectedDate = r?.DueDate, Height = 30, VerticalContentAlignment = VerticalAlignment.Center };
         DueBox.SetResourceReference(StyleProperty, "ShellDate");
         AutomationName(DueBox, "Due date");
-        ColumnBox = new ComboBox { Height = 30, DisplayMemberPath = "Value", SelectedValuePath = "Key", IsEnabled = editing == null };
+        ColumnBox = new ComboBox { Height = 30, SelectedValuePath = "Key", IsEnabled = editing == null };
         ColumnBox.SetResourceReference(StyleProperty, "ShellCombo");
-        foreach (var s in TasksViewModel.Statuses) ColumnBox.Items.Add(new KeyValuePair<string, string>(s, TasksViewModel.ColumnName(s)));
+        foreach (var s in TasksViewModel.Statuses) ColumnBox.Items.Add(new Choice(s, TasksViewModel.ColumnName(s)));
         ColumnBox.SelectedValue = r?.Status ?? "todo";
         AutomationName(ColumnBox, "Column");
         root.Children.Add(Pair(Field("Due", DueBox), Field(editing == null ? "Starts in" : "Column (drag the card to move it)", ColumnBox)));
