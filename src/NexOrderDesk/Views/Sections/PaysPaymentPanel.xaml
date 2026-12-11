@@ -82,7 +82,8 @@
               <TextBlock x:Name="KindHint" FontSize="10.5" Foreground="#4B5563" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0"/>
             </DockPanel>
             <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="122"/><ColumnDefinition Width="8"/><ColumnDefinition Width="112"/><ColumnDefinition Width="8"/><ColumnDefinition Width="118"/>
+                <ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <StackPanel><TextBlock Text="DATE" Style="{StaticResource Lbl}"/>
                 <DatePicker x:Name="DateBox" Height="28" FontSize="12" VerticalContentAlignment="Center" SelectedDateFormat="Short" AutomationProperties.Name="Payment date"/></StackPanel>
               <StackPanel Grid.Column="2"><TextBlock Text="AMOUNT (LKR)" Style="{StaticResource Lbl}"/>
@@ -90,9 +91,9 @@
               <StackPanel Grid.Column="4">
                 <DockPanel><TextBlock x:Name="InvoiceHint" DockPanel.Dock="Right" FontSize="9" Foreground="#15803D"/><TextBlock Text="INVOICE NO." Style="{StaticResource Lbl}"/></DockPanel>
                 <TextBox x:Name="RefBox" Style="{StaticResource In}" FontWeight="SemiBold" MaxLength="40" AutomationProperties.Name="Invoice number"/></StackPanel>
+              <StackPanel Grid.Column="6"><TextBlock Text="NOTE" Style="{StaticResource Lbl}"/>
+                <TextBox x:Name="NoteBox" Style="{StaticResource In}" MaxLength="1000" AutomationProperties.Name="Note"/></StackPanel>
             </Grid>
-            <TextBlock Text="NOTE" Style="{StaticResource Lbl}" Margin="0,6,0,3"/>
-            <TextBox x:Name="NoteBox" Style="{StaticResource In}" MaxLength="1000" AutomationProperties.Name="Note"/>
             <DockPanel Margin="0,8,0,0">
               <Button x:Name="SubmitButton" DockPanel.Dock="Right" Height="30" Padding="16,0" Click="OnSubmit" Cursor="Hand" FontSize="12" FontWeight="SemiBold"
                       Background="#F5C518" BorderBrush="#E0B000" Foreground="#1E1E1E">
