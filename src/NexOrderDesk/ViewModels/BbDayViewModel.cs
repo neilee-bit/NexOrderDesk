@@ -87,7 +87,7 @@ public sealed class BbDayViewModel : ObservableObject
             int waiting = day.Work.Select(w => w.Order).Distinct().Count(o => o.Current != null && o.Current.Dept != key);
             var done = stagesToday.Where(s => s.SimEnd != null).Select(s => s.SimEnd!.Value).DefaultIfEmpty().Max();
             string note = !configured ? (key == "embroidery" ? "Enter the embroidery machines, heads and speed in Build Brain settings." : "Not set up in Build Brain settings.")
-                : day.Load > day.Capacity + 0.5 ? $"Short by {(day.Load - day.Capacity) / 60:0.#} h - move work, add overtime or people."
+                : day.Load - day.Capacity >= 6 ? $"Short by {(day.Load - day.Capacity) / 60:0.#} h - move work, add overtime or people."
                 : "";
             Departments.Add(new BbDeptRow
             {
