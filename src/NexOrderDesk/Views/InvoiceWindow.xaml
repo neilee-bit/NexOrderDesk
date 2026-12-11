@@ -1,0 +1,138 @@
+<Window x:Class="NexOrderDesk.Views.InvoiceWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" xmlns:h="clr-namespace:NexOrderDesk.Core"
+        Title="{Binding WindowTitle}" Width="1240" Height="880" MinWidth="980" MinHeight="620" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource ShellBg}" FontFamily="Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
+  <!-- v0.6.14 Payments → Generate invoice: the form on the left (filled from the order), the A4 preview on the letterhead on the right -->
+  <Window.Resources>
+    <Style x:Key="Lbl" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="11"/><Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/><Setter Property="Margin" Value="0,10,0,4"/>
+    </Style>
+    <Style x:Key="Box" TargetType="TextBox" BasedOn="{StaticResource ShellTextBox}">
+      <Setter Property="Height" Value="32"/><Setter Property="IsReadOnly" Value="{Binding CanEdit, Converter={StaticResource InvBool}}"/>
+    </Style>
+  </Window.Resources>
+  <DockPanel Margin="20,16,20,16">
+    <!-- bottom: what happens + actions -->
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE749;" Content="Print" Height="34" Padding="14,0" Margin="0,0,8,0" Click="OnPrint"/>
+        <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xEA90;" Content="Save PDF" Height="34" Padding="14,0" Margin="0,0,8,0" Click="OnPdf"/>
+        <Button x:Name="SaveButton" Style="{StaticResource BrandButton}" Content="{Binding SaveText}" Height="34" Padding="18,0" Margin="0,0,8,0" Click="OnSave"
+                Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}"/>
+        <Button Style="{StaticResource ShellButton}" Content="Close" Height="34" Padding="16,0" Click="OnClose"/>
+      </StackPanel>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap"/>
+        <TextBlock Text="Generating an invoice does not add a payment and does not mark the order as paid." FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,0"/>
+      </StackPanel>
+    </DockPanel>
+
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="470"/><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <!-- the form -->
+      <Border Background="{DynamicResource ShellCard}" CornerRadius="12" Padding="18,6,12,14">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,0,8,0">
+            <TextBlock Text="Letterhead" Style="{StaticResource Lbl}"/>
+            <Border Style="{StaticResource SegGroup}" HorizontalAlignment="Left">
+              <StackPanel Orientation="Horizontal">
+                <RadioButton Style="{StaticResource SegButton}" GroupName="InvLh" Content="{Binding ProName}" IsChecked="{Binding IsPro, Mode=TwoWay}"/>
+                <RadioButton Style="{StaticResource SegButton}" GroupName="InvLh" Content="{Binding IroName}" IsChecked="{Binding IsIro, Mode=TwoWay}"/>
+              </StackPanel>
+            </Border>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
+              <StackPanel>
+                <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding InvoiceHint}" FontSize="10" Foreground="{DynamicResource ShellGreen}" Margin="0,10,0,4" VerticalAlignment="Bottom"/>
+                  <TextBlock Text="Invoice No" Style="{StaticResource Lbl}"/></DockPanel>
+                <TextBox Style="{StaticResource Box}" Text="{Binding InvoiceNo, UpdateSourceTrigger=PropertyChanged}" FontWeight="SemiBold" MaxLength="40" AutomationProperties.Name="Invoice number"/>
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="Issue date" Style="{StaticResource Lbl}"/>
+                <DatePicker Style="{StaticResource ShellDate}" SelectedDate="{Binding IssueDate, Mode=TwoWay}" Height="32" AutomationProperties.Name="Issue date"/>
+              </StackPanel>
+            </Grid>
+            <TextBlock Text="Customer" Style="{StaticResource Lbl}"/>
+            <TextBox Style="{StaticResource Box}" Text="{Binding Customer, UpdateSourceTrigger=PropertyChanged, Delay=300}" AutomationProperties.Name="Customer"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="150"/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <StackPanel><TextBlock Text="Phone" Style="{StaticResource Lbl}"/>
+                <TextBox Style="{StaticResource Box}" Text="{Binding Phone, UpdateSourceTrigger=PropertyChanged, Delay=300}" AutomationProperties.Name="Phone"/></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Text="Title (order / project)" Style="{StaticResource Lbl}"/>
+                <TextBox Style="{StaticResource Box}" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged, Delay=300}" AutomationProperties.Name="Title"/></StackPanel>
+            </Grid>
+            <TextBlock Text="Address" Style="{StaticResource Lbl}"/>
+            <TextBox Style="{StaticResource Box}" Height="52" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top" Text="{Binding Address, UpdateSourceTrigger=PropertyChanged, Delay=300}" AutomationProperties.Name="Address"/>
+
+            <DockPanel Margin="0,14,0,6">
+              <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="+ Add item" Command="{Binding AddItemCommand}" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}"/>
+              <TextBlock Text="Items" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+            </DockPanel>
+            <Grid Margin="0,0,0,4">
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="58"/><ColumnDefinition Width="92"/><ColumnDefinition Width="92"/><ColumnDefinition Width="24"/></Grid.ColumnDefinitions>
+              <TextBlock Text="Description" FontSize="10.5" Foreground="{DynamicResource ShellMuted}"/>
+              <TextBlock Grid.Column="1" Text="Qty" FontSize="10.5" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Right" Margin="0,0,4,0"/>
+              <TextBlock Grid.Column="2" Text="Unit price" FontSize="10.5" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Right" Margin="0,0,4,0"/>
+              <TextBlock Grid.Column="3" Text="Amount" FontSize="10.5" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Right"/>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Items}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:InvoiceItemEdit}">
+                  <Grid Margin="0,0,0,5">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="58"/><ColumnDefinition Width="92"/><ColumnDefinition Width="92"/><ColumnDefinition Width="24"/></Grid.ColumnDefinitions>
+                    <TextBox Style="{StaticResource ShellTextBox}" Height="30" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged, Delay=300}" AutomationProperties.Name="Description"/>
+                    <TextBox Grid.Column="1" Style="{StaticResource ShellTextBox}" Height="30" Margin="4,0,0,0" TextAlignment="Right" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged, Delay=300}" AutomationProperties.Name="Quantity"/>
+                    <TextBox Grid.Column="2" Style="{StaticResource ShellTextBox}" Height="30" Margin="4,0,0,0" TextAlignment="Right" Text="{Binding UnitText, UpdateSourceTrigger=PropertyChanged, Delay=300}" AutomationProperties.Name="Unit price"/>
+                    <TextBlock Grid.Column="3" Text="{Binding AmountText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <Button Grid.Column="4" Style="{StaticResource CloseTabButton}" HorizontalAlignment="Right" ToolTip="Remove this item" AutomationProperties.Name="Remove item" CommandParameter="{Binding}"
+                            Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Background="{DynamicResource ShellPanel}" CornerRadius="10" Padding="14,10" Margin="0,10,0,0">
+              <StackPanel>
+                <DockPanel Margin="0,2"><TextBlock DockPanel.Dock="Right" Text="{Binding SubtotalText}" FontSize="12.5" Foreground="{DynamicResource ShellText}"/>
+                  <TextBlock Text="Sub total" FontSize="12.5" Foreground="{DynamicResource ShellMuted}"/></DockPanel>
+                <DockPanel Margin="0,4"><TextBox DockPanel.Dock="Right" Style="{StaticResource Box}" Width="120" Height="30" TextAlignment="Right" Text="{Binding DiscountText, UpdateSourceTrigger=PropertyChanged, Delay=300}" AutomationProperties.Name="Discount"/>
+                  <TextBlock Text="Discount" FontSize="12.5" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/></DockPanel>
+                <DockPanel Margin="0,4"><TextBox DockPanel.Dock="Right" Style="{StaticResource Box}" Width="120" Height="30" TextAlignment="Right" Text="{Binding ExtraText, UpdateSourceTrigger=PropertyChanged, Delay=300}" AutomationProperties.Name="Additional charges"/>
+                  <TextBlock Text="Additional charges" FontSize="12.5" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/></DockPanel>
+                <Border Height="1" Background="{DynamicResource ShellLine}" Margin="0,6"/>
+                <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding TotalText}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+                  <TextBlock Text="Total" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/></DockPanel>
+                <TextBlock Text="{Binding PaidText}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding DiffersText}" FontSize="11.5" Foreground="{DynamicResource ShellAmber}" Margin="0,4,0,0" TextWrapping="Wrap"
+                           Visibility="{Binding DiffersFromOrder, Converter={StaticResource BoolToVis}}"/>
+                <CheckBox Style="{StaticResource ShellCheck}" Content="Show paid so far and the balance due on the invoice" IsChecked="{Binding ShowPaid}" Margin="0,8,0,0"/>
+              </StackPanel>
+            </Border>
+            <TextBlock Text="Notes (one line = one point)" Style="{StaticResource Lbl}"/>
+            <TextBox Style="{StaticResource Box}" Height="64" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged, Delay=400}" AutomationProperties.Name="Notes"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <!-- A4 preview -->
+      <Border Grid.Column="2" Background="{DynamicResource ShellPanel}" CornerRadius="12">
+        <Grid>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,16">
+            <ItemsControl x:Name="Pages" HorizontalAlignment="Center">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Margin="0,0,0,16" Background="White" BorderBrush="#33000000" BorderThickness="1">
+                    <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.25"/></Border.Effect>
+                    <Image Source="{Binding}" Width="595" Height="842" RenderOptions.BitmapScalingMode="HighQuality"/>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock x:Name="NoLetterhead" Text="No letterhead picture yet - the Admin adds the Pro / Iro letterheads in Admin → Quotations." FontSize="12" Foreground="{DynamicResource ShellAmber}"
+                     HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,4,0,0" Visibility="Collapsed"/>
+        </Grid>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

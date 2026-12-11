@@ -63,6 +63,10 @@ public static class PayMenu
         {
             Views.PaymentsWindow.ShowFor(Application.Current.MainWindow, o.Id, o.Title);
         }, "Add, check, edit or delete the payments of this order"));
+        // v0.6.14 an invoice on the quotation letterheads (Finance / Admin) - no payment is added
+        if (ViewModels.InvoiceEditorViewModel.CanIssue)
+            m.Items.Add(Item("Generate invoice…", "\uE8A5", () => Views.InvoiceWindow.Show(Application.Current.MainWindow, o.Id),
+                "Make the invoice of this order on the Pro / Iro letterhead (preview, PDF, print) - it does not add a payment"));
         m.Items.Add(Item("Order details & PAYS", "", () => { if (OpenOrder != null) _ = OpenOrder(o.Id, true); },
             "Open the order on its PAYS side: unit prices, totals, payment sheet"));
         m.Items.Add(Item("Order sheet", "", () => { if (OpenOrder != null) _ = OpenOrder(o.Id, false); }, "Open the order sheet (sizes, pictures, details)"));

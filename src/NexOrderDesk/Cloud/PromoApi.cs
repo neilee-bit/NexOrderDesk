@@ -446,6 +446,28 @@ public sealed class PromoApi
     public Task<OrderFinance> SavePricingAsync(string orderId, PricingDto pricing, CancellationToken ct = default) =>
         Client.RpcAsync<OrderFinance>("save_pricing", new Dictionary<string, object?> { ["p_order"] = orderId, ["p_pricing"] = pricing.ToJson() }, ct);
 
+    // ------------------------------------------------------------------ v0.6.14 Financial Reports, invoices
+    /// <summary>Every order's money in a period (Finance, Owners, Admin).</summary>
+    public Task<List<FinRow>> FinReportAsync(DateTime from, DateTime to, CancellationToken ct = default) =>
+        Client.RpcAsync<List<FinRow>>("fin_report", new Dictionary<string, object?> { ["p_from"] = from.ToString("yyyy-MM-dd"), ["p_to"] = to.ToString("yyyy-MM-dd") }, ct);
+
+    public async Task<OrderInvoiceRow?> OrderInvoiceAsync(string orderId, CancellationToken ct = default) =>
+        (await Client.GetAsync<List<OrderInvoiceRow>>($"order_invoices?select=*&order_id=eq.{Q(orderId)}", ct).ConfigureAwait(false)).FirstOrDefault();
+
+    /// <summary>Issues (or corrects) the order's invoice - no payment is added and the order is not marked as paid.</summary>
+    public Task<OrderInvoiceRow> SaveOrderInvoiceAsync(string orderId, OrderInvoiceRow inv, CancellationToken ct = default) =>
+        Client.RpcAsync<OrderInvoiceRow>("save_order_invoice", new Dictionary<string, object?>
+        {
+            ["p_order_id"] = orderId,
+            ["p_invoice"] = new Dictionary<string, object?>
+            {
+                ["invoice_no"] = inv.InvoiceNo.Trim(), ["letterhead"] = inv.Letterhead, ["issue_date"] = inv.IssueDate.ToString("yyyy-MM-dd"),
+                ["customer"] = inv.Customer, ["customer_phone"] = inv.CustomerPhone, ["customer_address"] = inv.CustomerAddress, ["title"] = inv.Title,
+                ["items"] = inv.Items.Select(i => new Dictionary<string, object?> { ["description"] = i.Description, ["qty"] = i.Qty, ["unit"] = i.Unit }).ToList(),
+                ["discount"] = inv.Discount, ["extra"] = inv.Extra, ["total"] = inv.Total, ["notes"] = inv.Notes,
+            },
+        }, ct);
+
     public Task<List<PaymentRow>> PaymentsAsync(string orderId, CancellationToken ct = default) =>
         Client.GetAsync<List<PaymentRow>>($"payments?select=*&order_id=eq.{Q(orderId)}&order=created_at.asc", ct);
 

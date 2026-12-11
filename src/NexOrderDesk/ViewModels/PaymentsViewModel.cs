@@ -162,7 +162,20 @@ public sealed class PaymentsViewModel : ObservableObject
             try { UiPrefs.Instance.PaymentsView = value; UiPrefs.Instance.Save(); } catch { }
         }
     }
-    public double CardWidth => (_viewMode switch { "large" => 300, "small" => 190, _ => 232 });
+    private double _area;
+    /// <summary>v0.6.14 the width the cards share (set by the view); the cards widen to fill each line.</summary>
+    public double AreaWidth { get => _area; set { if (Math.Abs(_area - value) < 1) return; _area = value; OnPropertyChanged(nameof(CardWidth)); } }
+    private double BaseCardWidth => _viewMode switch { "large" => 300, "small" => 190, _ => 232 };
+    public double CardWidth
+    {
+        get
+        {
+            double m = CardMargin.Left * 2, b = BaseCardWidth;
+            if (_area < b + m) return b;
+            int cols = Math.Max(1, (int)Math.Floor(_area / (b + m)));
+            return Math.Min(b * 1.3, Math.Floor(_area / cols - m));
+        }
+    }
     public double PictureHeight => _viewMode switch { "large" => 176, "small" => 84, _ => 128 };
     public bool ShowPicture => !_compact;
     public string ViewText => "View: " + (ViewChoices.FirstOrDefault(c => c.Key == _viewMode)?.Name ?? "") + (_compact ? " · compact" : "");
@@ -172,7 +185,7 @@ public sealed class PaymentsViewModel : ObservableObject
         set
         {
             if (!Set(ref _compact, value)) return;
-            OnPropertyChanged(nameof(ShowPicture)); OnPropertyChanged(nameof(ViewText)); OnPropertyChanged(nameof(CardMargin));
+            OnPropertyChanged(nameof(ShowPicture)); OnPropertyChanged(nameof(ViewText)); OnPropertyChanged(nameof(CardMargin)); OnPropertyChanged(nameof(CardWidth));
             try { UiPrefs.Instance.PaymentsCompact = value; UiPrefs.Instance.Save(); } catch { }
         }
     }

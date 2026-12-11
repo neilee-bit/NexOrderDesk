@@ -175,11 +175,11 @@ public partial class TasksView : UserControl
     private void OnExport()
     {
         if (Vm is not { } vm) return;
-        var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "CSV (Excel)|*.csv", FileName = $"PromoSys tasks {DateTime.Now:yyyy-MM-dd}.csv" };
+        var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", FileName = $"PromoSys tasks {DateTime.Now:yyyy-MM-dd}.xlsx" };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
         try
         {
-            File.WriteAllText(dlg.FileName, vm.ExportCsv(), new System.Text.UTF8Encoding(true));
+            vm.ExportExcel(dlg.FileName);
             vm.Status = $"✔  {vm.Items.Count} tasks saved to {Path.GetFileName(dlg.FileName)}";
         }
         catch (Exception ex) { vm.Status = "⚠  " + ex.Message; }

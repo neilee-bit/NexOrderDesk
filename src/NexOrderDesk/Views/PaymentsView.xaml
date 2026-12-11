@@ -74,10 +74,12 @@
 
     <!-- tabs, search, list / grid -->
     <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="0,0,0,1" Padding="16,10">
-      <!-- v0.6.7 the tabs wrap onto a second line on small screens instead of going under the search -->
+      <!-- v0.6.14 the title and the tools on the first line, the tabs on their own line under them (no awkward wrapping) -->
       <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <TextBlock Text="Payment Management" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,18,0"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
           <!-- v0.6.11 Explorer-style Sort ▾ and View ▾ -->
           <StackPanel Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="{Binding ShowLayoutSwitch, Converter={StaticResource BoolToVis}}">
             <Button Style="{StaticResource ToolMenuButton}" Click="OnSortMenu" Margin="0,0,6,0" ToolTip="{Binding SortText}" AutomationProperties.Name="Sort">
@@ -115,8 +117,7 @@
             <TextBlock Text="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
           </Button>
         </StackPanel>
-        <WrapPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,10,0">
-          <TextBlock Text="Payment Management" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,4,18,4"/>
+        <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="-4,10,0,0">
           <RadioButton Style="{StaticResource Tab}" GroupName="PayTab" IsChecked="{Binding IsPendingTab, Mode=TwoWay}">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="Payment Pending"/>
@@ -143,7 +144,7 @@
     <TextBlock Grid.Row="1" Text="{Binding StatusText}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" Margin="18,8,18,4"/>
 
     <!-- ============== Payment Pending: grid ============== -->
-    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="12,0,12,12">
+    <ScrollViewer x:Name="CardScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="12,0,12,12" SizeChanged="OnCardAreaSize">
       <ScrollViewer.Style>
         <Style TargetType="ScrollViewer">
           <Setter Property="Visibility" Value="Collapsed"/>
@@ -169,20 +170,22 @@
                 </ControlTemplate>
               </Button.Template>
               <StackPanel>
-                <Grid Height="{Binding DataContext.PictureHeight, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}">
-                  <Border CornerRadius="10,10,0,0" Background="{DynamicResource ShellRaised}" ClipToBounds="True"
-                          Visibility="{Binding DataContext.ShowPicture, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}, Converter={StaticResource BoolToVis}}">
-                    <Grid>
-                      <TextBlock Text="no picture" FontSize="10" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                 Visibility="{Binding HasPreview, Converter={StaticResource InvBoolToVis}}"/>
-                      <Image Source="{Binding Preview}" Stretch="Uniform" Margin="6"/>
-                    </Grid>
-                  </Border>
-                  <Border Background="#B42318" CornerRadius="6" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8">
+                <!-- v0.6.14 the order number and the payment state sit in their own strip above the picture (they no longer cover it) -->
+                <DockPanel Margin="9,8,9,6" LastChildFill="False">
+                  <Border DockPanel.Dock="Left" Background="#B42318" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
                     <TextBlock Text="{Binding NumberText}" FontSize="12" FontWeight="ExtraBold" Foreground="White"/>
                   </Border>
-                  <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource PayState}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"/>
-                </Grid>
+                  <ContentPresenter DockPanel.Dock="Right" Content="{Binding}" ContentTemplate="{StaticResource PayState}" VerticalAlignment="Center"/>
+                </DockPanel>
+                <Border Height="{Binding DataContext.PictureHeight, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}}" Margin="8,0,8,0"
+                        CornerRadius="7" Background="{DynamicResource ShellRaised}" ClipToBounds="True"
+                        Visibility="{Binding DataContext.ShowPicture, RelativeSource={RelativeSource AncestorType={x:Type local:PaymentsView}}, Converter={StaticResource BoolToVis}}">
+                  <Grid>
+                    <TextBlock Text="no picture" FontSize="10" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding HasPreview, Converter={StaticResource InvBoolToVis}}"/>
+                    <Image Source="{Binding Preview}" Stretch="Uniform" Margin="6"/>
+                  </Grid>
+                </Border>
                 <StackPanel Margin="11,8,11,10">
                   <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
                   <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
@@ -203,11 +206,12 @@
                           Visibility="{Binding HasTerms, Converter={StaticResource BoolToVis}}" ToolTip="{Binding TermsTip}">
                     <TextBlock Text="{Binding TermsText}" FontSize="9.5" FontWeight="Bold" Foreground="{Binding TermsBrush}"/>
                   </Border>
-                  <DockPanel Margin="0,6,0,0">
-                    <TextBlock DockPanel.Dock="Right" FontSize="10" Foreground="{DynamicResource ShellFaint}"><Run Text="Delivery "/><Run Text="{Binding DeliveryText, Mode=OneWay}"/></TextBlock>
-                    <Ellipse Width="7" Height="7" Fill="{Binding ProductionBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                    <TextBlock Text="{Binding ProductionText}" FontSize="10" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis"/>
+                  <!-- v0.6.14 production and delivery on their own lines (nothing cut off on narrow cards) -->
+                  <DockPanel Margin="0,7,0,0" ToolTip="{Binding ProductionText}">
+                    <Ellipse Width="7" Height="7" Fill="{Binding ProductionBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBlock Text="{Binding ProductionText}" FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis"/>
                   </DockPanel>
+                  <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellFaint}" Margin="13,2,0,0"><Run Text="Delivery "/><Run Text="{Binding DeliveryText, Mode=OneWay}"/></TextBlock>
                 </StackPanel>
               </StackPanel>
             </Button>

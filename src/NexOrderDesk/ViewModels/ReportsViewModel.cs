@@ -49,6 +49,16 @@ public sealed class ReportsViewModel : ObservableObject
     }
 
     public Action<string, string>? OpenOrder { get; set; }
+
+    /// <summary>v0.6.14 Reports → Financial reports.</summary>
+    public FinancialReportsViewModel Financial { get; } = new();
+    private bool _showFinancial;
+    public bool ShowFinancial
+    {
+        get => _showFinancial;
+        set { if (Set(ref _showFinancial, value)) { OnPropertyChanged(nameof(ShowIncome)); if (value && !Financial.IsLoaded) _ = Financial.LoadAsync(); } }
+    }
+    public bool ShowIncome { get => !_showFinancial; set { if (value) ShowFinancial = false; } }
     public Action<string>? OpenCustomer { get; set; }
 
     public bool IsBusy { get => _busy; private set => Set(ref _busy, value); }
@@ -171,26 +181,46 @@ public sealed class ReportsViewModel : ObservableObject
         OnPropertyChanged(nameof(PaymentsTotalText));
     }
 
-    /// <summary>Saves the shown payments and the income table as a CSV file (Excel opens it).</summary>
+    /// <summary>v0.6.14 saves the income, the payments shown and the outstanding balances as a formatted Excel workbook.</summary>
     private void Export()
     {
-        var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "CSV (Excel)|*.csv", FileName = $"PromoSys report {DateTime.Today:yyyy-MM-dd}.csv" };
+        var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", FileName = $"PromoSys report {DateTime.Today:yyyy-MM-dd}.xlsx" };
         if (dlg.ShowDialog() != true) return;
-        var sb = new StringBuilder();
-        static string C(string s) => "\"" + s.Replace("\"", "\"\"") + "\"";
-        sb.AppendLine(ChartTitle);
-        sb.AppendLine("Period,Received (verified),Waiting,Payments,New orders,Order value");
-        foreach (var b in Bars) sb.AppendLine($"{C(b.Label)},{b.Row.Received},{b.Row.Waiting},{b.Row.Payments},{b.Row.Orders},{b.Row.OrderValue}");
-        sb.AppendLine();
-        sb.AppendLine("Payments");
-        sb.AppendLine("Payment No,Paid on,Order,Order name,Customer,Kind,Amount,Status,Invoice No,Entered by");
-        foreach (var p in Payments)
-            sb.AppendLine($"{p.PaymentNo},{p.PaidOnText},{C(p.OrderNumber)},{C(p.OrderName)},{C(p.Customer)},{p.Kind},{p.Amount},{p.Status},{C(p.Reference)},{C(p.CreatedByName)}");
-        sb.AppendLine();
-        sb.AppendLine("Outstanding");
-        sb.AppendLine("Customer,Orders,Total,Paid,Balance");
-        foreach (var o in Outstanding) sb.AppendLine($"{C(o.Customer)},{o.Orders},{o.Total},{o.Paid},{o.Pending}");
-        try { System.IO.File.WriteAllText(dlg.FileName, sb.ToString(), new UTF8Encoding(true)); Status = "✔  Saved " + System.IO.Path.GetFileName(dlg.FileName); }
+        try { WriteExcel(dlg.FileName); Status = "✔  Saved " + System.IO.Path.GetFileName(dlg.FileName); }
         catch (System.IO.IOException ex) { Status = "⚠  " + ex.Message; }
+    }
+
+    internal void WriteExcel(string path)
+    {
+        var made = "Generated " + DateTime.Now.ToString("dd MMM yyyy, hh:mm tt") + " by " + AppSession.UserName;
+        var bars = Bars.Reverse().ToList();
+        var income = new Services.XlsxSheet
+        {
+            Name = ChartTitle, Title = ChartTitle, Subtitle = $"{_from:dd MMM yyyy} - {_to:dd MMM yyyy}   ·   {made}",
+            Columns = new Services.XlsxColumn[] { new("Period", 18), new("Received (verified)", 0, Services.XlsxKind.Money), new("Waiting for Finance", 0, Services.XlsxKind.Money),
+                      new("Payments", 0, Services.XlsxKind.Number), new("New orders", 0, Services.XlsxKind.Number), new("Order value", 0, Services.XlsxKind.Money) },
+            Rows = bars.Select(b => new object?[] { b.Label, b.Row.Received, b.Row.Waiting, b.Row.Payments, b.Row.Orders, b.Row.OrderValue }),
+            Totals = new object?[] { $"Total ({bars.Count} periods)", bars.Sum(b => b.Row.Received), bars.Sum(b => b.Row.Waiting), bars.Sum(b => b.Row.Payments), bars.Sum(b => b.Row.Orders), bars.Sum(b => b.Row.OrderValue) },
+        };
+        var pays = Payments.ToList();
+        var payments = new Services.XlsxSheet
+        {
+            Name = "Payments", Title = "Payments", Subtitle = (PayFilter == "all" ? "All payments" : PayFilter switch { "verified" => "Verified payments", "waiting" => "Waiting for Finance", _ => "Rejected payments" })
+                                                         + (Search.Length > 0 ? $"   ·   search \"{Search}\"" : "") + "   ·   " + made,
+            Columns = new Services.XlsxColumn[] { new("Payment No", 0, Services.XlsxKind.Number), new("Paid On", 0, Services.XlsxKind.Date), new("Order", 0), new("Order Name", 28), new("Customer", 26),
+                      new("Type", 0), new("Amount", 0, Services.XlsxKind.Money), new("Status", 0), new("Invoice No", 0), new("Entered By", 0) },
+            Rows = pays.Select(p => new object?[] { p.PaymentNo, p.PaidOn, p.OrderNumber, p.OrderName, p.Customer, p.Kind switch { "advance" => "ADV", "full" => "FULL", "sample" => "SAMPLE", _ => p.Kind },
+                                                    p.Amount, p.Status switch { "approved" => "Verified", "rejected" => "Rejected", _ => "Waiting" }, p.Reference, p.CreatedByName }),
+            Totals = new object?[] { $"Total ({pays.Count} payments)", null, null, null, null, null, pays.Sum(p => p.Amount), null, null, null },
+        };
+        var outs = Outstanding.ToList();
+        var outstanding = new Services.XlsxSheet
+        {
+            Name = "Outstanding", Title = "Outstanding balances by customer", Subtitle = made,
+            Columns = new Services.XlsxColumn[] { new("Customer", 30), new("Orders", 0, Services.XlsxKind.Number), new("Total", 0, Services.XlsxKind.Money), new("Paid", 0, Services.XlsxKind.Money), new("Balance", 0, Services.XlsxKind.Money) },
+            Rows = outs.Select(o => new object?[] { o.Customer, o.Orders, o.Total, o.Paid, o.Pending }),
+            Totals = new object?[] { $"Total ({outs.Count} customers)", outs.Sum(o => o.Orders), outs.Sum(o => o.Total), outs.Sum(o => o.Paid), outs.Sum(o => o.Pending) },
+        };
+        Services.XlsxWriter.WriteBook(path, "PromoSys report", new[] { income, payments, outstanding });
     }
 }

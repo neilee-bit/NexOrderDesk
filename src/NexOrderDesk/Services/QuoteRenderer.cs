@@ -13,7 +13,7 @@ namespace NexOrderDesk.Services;
 /// area (set by the Admin). Long quotations continue on more pages (the table header is repeated). The same pages are the
 /// preview, the PDF (main) and the PNG pictures.
 /// </summary>
-public static class QuoteRenderer
+public static partial class QuoteRenderer
 {
     public const double A4W = 793.7, A4H = 1122.5;
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -30,7 +30,6 @@ public static class QuoteRenderer
     /// <summary>The pages of a quotation (each A4, in 1/96 inch).</summary>
     public static List<FrameworkElement> BuildPages(QuotationRow q, LetterheadDef lh, ImageSource? letterhead)
     {
-        double areaX = lh.X * A4W, areaY = lh.Y * A4H, areaW = Math.Max(200, lh.W * A4W), areaH = Math.Max(200, lh.H * A4H);
 
         // ---- blocks in reading order (v0.6 letter layout: customer, date, Dear Sir, centred title, table, terms, regards + account)
         var blocks = new List<(FrameworkElement El, bool IsRow)>();
@@ -44,6 +43,13 @@ public static class QuoteRenderer
         bool showPay = q.ShowPayment && lh.Payment.Trim().Length > 0;
         blocks.Add((Closing(q, showPay ? AccountBox(lh) : null), false));
 
+        return Layout(blocks, TableHeader, q.QuoteNo, lh, letterhead);
+    }
+
+    /// <summary>Lays blocks out on letterhead pages (the table header is repeated on a new page; the footer on the last page).</summary>
+    private static List<FrameworkElement> Layout(List<(FrameworkElement El, bool IsRow)> blocks, Func<FrameworkElement> tableHeader, string label, LetterheadDef lh, ImageSource? letterhead)
+    {
+        double areaX = lh.X * A4W, areaY = lh.Y * A4H, areaW = Math.Max(200, lh.W * A4W), areaH = Math.Max(200, lh.H * A4H);
         var bottom = new StackPanel();
         if (lh.Footer.Trim().Length > 0) bottom.Children.Add(Text(lh.Footer.Trim(), 8.5, FontWeights.Normal, Brushes.Gray, new Thickness(0, 6, 0, 0), TextAlignment.Center, Sans));
         double bottomH = bottom.Children.Count > 0 ? Measure(bottom, areaW) : 0;
@@ -61,7 +67,7 @@ public static class QuoteRenderer
             if (cur.Count > 0 && used + h > Limit(lastBlock) + 0.5)
             {
                 pages.Add(cur); cur = new(); used = 0;
-                if (isRow) { var th = TableHeader(); cur.Add(th); used += Measure(th, areaW); }
+                if (isRow) { var th = tableHeader(); cur.Add(th); used += Measure(th, areaW); }
             }
             cur.Add(el); used += h;
         }
@@ -86,7 +92,7 @@ public static class QuoteRenderer
                 area.Children.Add(bottom);
             }
             if (pages.Count > 1)
-                area.Children.Add(new TextBlock { Text = $"{q.QuoteNo}  ·  page {p + 1} of {pages.Count}", FontFamily = Sans, FontSize = 8, Foreground = Brushes.Gray,
+                area.Children.Add(new TextBlock { Text = $"{label}  ·  page {p + 1} of {pages.Count}", FontFamily = Sans, FontSize = 8, Foreground = Brushes.Gray,
                                                   HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom });
             page.Children.Add(area);
             page.Measure(new Size(A4W, A4H)); page.Arrange(new Rect(0, 0, A4W, A4H)); page.UpdateLayout();

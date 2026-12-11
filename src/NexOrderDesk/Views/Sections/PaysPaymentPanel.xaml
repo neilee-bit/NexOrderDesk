@@ -1,0 +1,236 @@
+<UserControl x:Class="NexOrderDesk.Views.Sections.PaysPaymentPanel" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:NexOrderDesk.Views" Foreground="#1E1E1E" AllowDrop="True" PreviewDragOver="OnDragOver" PreviewDrop="OnDrop" PreviewKeyDown="OnKey">
+  <!-- v0.6.14 PAYS → Payment: add a payment with its slip right on the sheet (Finance can verify at once), and every payment of the order below.
+       The totals and the balance above update as soon as a payment is added, verified or deleted. Never printed. -->
+  <UserControl.Resources>
+    <Style x:Key="Lbl" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="9"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="#6B7280"/><Setter Property="Margin" Value="0,0,0,3"/>
+    </Style>
+    <Style x:Key="In" TargetType="TextBox">
+      <Setter Property="FontSize" Value="12"/><Setter Property="Height" Value="28"/><Setter Property="Padding" Value="7,0"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="BorderBrush" Value="#C9CDD3"/><Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="#1E1E1E"/>
+      <Style.Triggers>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#2563EB"/></Trigger>
+        <Trigger Property="IsReadOnly" Value="True"><Setter Property="Background" Value="#F3F4F6"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Kind" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,5,0"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Bd" CornerRadius="11" Padding="11,2" Background="#F1EFEA" BorderBrush="#E2DED5" BorderThickness="1">
+              <TextBlock x:Name="Tx" Text="{TemplateBinding Content}" FontSize="10.5" FontWeight="SemiBold" Foreground="#3F3F46"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#E26D0E"/></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="#E26D0E"/><Setter TargetName="Bd" Property="BorderBrush" Value="#E26D0E"/><Setter TargetName="Tx" Property="Foreground" Value="White"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="ColH" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="9.5"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="#4B5563"/><Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="RowIcon" TargetType="Button">
+      <Setter Property="Width" Value="26"/><Setter Property="Height" Value="24"/><Setter Property="Margin" Value="3,0,0,0"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/><Setter Property="FontSize" Value="11"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="5" Background="White" BorderBrush="#D5D8DD" BorderThickness="1">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#6B7280"/></Trigger></ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+
+  <Border Background="White" BorderBrush="#E3E5E8" BorderThickness="1" CornerRadius="8">
+    <DockPanel>
+      <!-- banner -->
+      <Border DockPanel.Dock="Top" Background="{DynamicResource BannerBrush}" CornerRadius="7,7,0,0" Height="28">
+        <DockPanel Margin="12,0">
+          <TextBlock x:Name="Summary" DockPanel.Dock="Right" FontSize="10" FontWeight="SemiBold" Foreground="#1E1E1E" VerticalAlignment="Center"/>
+          <TextBlock Text="&#xE8C7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="#1E1E1E" VerticalAlignment="Center" Margin="0,0,8,0"/>
+          <TextBlock Text="Payment" FontSize="13.5" FontWeight="ExtraBold" Foreground="#1E1E1E" VerticalAlignment="Center"/>
+        </DockPanel>
+      </Border>
+
+      <Grid Margin="12,8,12,8">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <!-- not online yet -->
+        <TextBlock x:Name="NotOnline" Grid.RowSpan="3" Text="Payments are added once the order is online (submitted or saved as a draft)." FontSize="11" Foreground="#6B7280"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+
+        <!-- the new payment -->
+        <Grid x:Name="EntryArea">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="190"/></Grid.ColumnDefinitions>
+          <StackPanel>
+            <DockPanel Margin="0,0,0,6">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Type" FontSize="10" Foreground="#6B7280" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <RadioButton x:Name="KindAuto" Style="{StaticResource Kind}" Content="Auto" GroupName="PaysKind" IsChecked="True" Checked="OnKindChanged"
+                             ToolTip="ADV or FULL is chosen from the amount and the balance; Rs 1.00 or less = SAMPLE"/>
+                <RadioButton x:Name="KindAdv" Style="{StaticResource Kind}" Content="ADV" GroupName="PaysKind" Checked="OnKindChanged"/>
+                <RadioButton x:Name="KindFull" Style="{StaticResource Kind}" Content="FULL" GroupName="PaysKind" Checked="OnKindChanged"/>
+                <RadioButton x:Name="KindSample" Style="{StaticResource Kind}" Content="SAMPLE" GroupName="PaysKind" Checked="OnKindChanged"/>
+              </StackPanel>
+              <TextBlock x:Name="KindHint" FontSize="10.5" Foreground="#4B5563" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0"/>
+            </DockPanel>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <StackPanel><TextBlock Text="DATE" Style="{StaticResource Lbl}"/>
+                <DatePicker x:Name="DateBox" Height="28" FontSize="12" VerticalContentAlignment="Center" SelectedDateFormat="Short" AutomationProperties.Name="Payment date"/></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Text="AMOUNT (LKR)" Style="{StaticResource Lbl}"/>
+                <TextBox x:Name="AmountBox" Style="{StaticResource In}" FontWeight="Bold" TextAlignment="Right" TextChanged="OnAmountChanged" AutomationProperties.Name="Amount"/></StackPanel>
+              <StackPanel Grid.Column="4">
+                <DockPanel><TextBlock x:Name="InvoiceHint" DockPanel.Dock="Right" FontSize="9" Foreground="#15803D"/><TextBlock Text="INVOICE NO." Style="{StaticResource Lbl}"/></DockPanel>
+                <TextBox x:Name="RefBox" Style="{StaticResource In}" FontWeight="SemiBold" MaxLength="40" AutomationProperties.Name="Invoice number"/></StackPanel>
+            </Grid>
+            <TextBlock Text="NOTE" Style="{StaticResource Lbl}" Margin="0,6,0,3"/>
+            <TextBox x:Name="NoteBox" Style="{StaticResource In}" MaxLength="1000" AutomationProperties.Name="Note"/>
+            <DockPanel Margin="0,8,0,0">
+              <Button x:Name="SubmitButton" DockPanel.Dock="Right" Height="30" Padding="16,0" Click="OnSubmit" Cursor="Hand" FontSize="12" FontWeight="SemiBold"
+                      Background="#F5C518" BorderBrush="#E0B000" Foreground="#1E1E1E">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" CornerRadius="8" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                        <ContentPresenter VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#FFD43B"/></Trigger>
+                      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.55"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Button.Template>
+              </Button>
+              <StackPanel x:Name="VerifyRow" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                <CheckBox x:Name="VerifyNowBox" Style="{StaticResource ToggleSwitch}" IsChecked="True" Click="OnVerifyNow" VerticalAlignment="Center" AutomationProperties.Name="Verified by Finance"/>
+                <TextBlock Text="I checked this payment (Finance) - it counts as paid now." FontSize="10.5" Foreground="#3F3F46" VerticalAlignment="Center" Margin="8,0,10,0" TextWrapping="Wrap"/>
+              </StackPanel>
+            </DockPanel>
+          </StackPanel>
+          <!-- slips -->
+          <Border Grid.Column="2" CornerRadius="8" BorderBrush="#C9CDD3" BorderThickness="1.2" Background="#FBFBFC">
+            <Border.Style><Style TargetType="Border"><Setter Property="Effect" Value="{x:Null}"/></Style></Border.Style>
+            <Grid>
+              <Button x:Name="AddSlipButton" Click="OnAddSlip" Background="Transparent" BorderThickness="0" Cursor="Hand" Focusable="False" ToolTip="Add the payment slip (picture or PDF)">
+                <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+                <StackPanel x:Name="SlipPrompt" HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <TextBlock Text="&#xEB9F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="22" Foreground="#6B7280" HorizontalAlignment="Center"/>
+                  <TextBlock Text="Add Slip" FontSize="13" FontWeight="Bold" Foreground="#1E1E1E" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                  <TextBlock Text="pictures or PDF · drop here · Ctrl+V" FontSize="9.5" Foreground="#6B7280" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                </StackPanel>
+              </Button>
+              <ScrollViewer x:Name="SlipScroll" VerticalScrollBarVisibility="Auto" Margin="4" Visibility="Collapsed">
+                <ItemsControl x:Name="SlipList">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type v:SlipItem}">
+                      <Border Width="78" Height="62" Margin="2" CornerRadius="5" BorderBrush="#D5D8DD" BorderThickness="1" Background="White" ToolTip="{Binding Name}">
+                        <Grid>
+                          <Image Source="{Binding Thumb}" Stretch="UniformToFill"/>
+                          <TextBlock Text="PDF" FontSize="12" FontWeight="Bold" Foreground="#B42318" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     Visibility="{Binding IsPdf, Converter={StaticResource BoolToVis}}"/>
+                          <Button Style="{StaticResource CloseTabButton}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="1" Click="OnRemoveSlip" Tag="{Binding}" ToolTip="Remove"/>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+              <Button x:Name="MoreSlipButton" Content="+ more" FontSize="10" Height="20" Padding="6,0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4" Click="OnAddSlip" Visibility="Collapsed"/>
+            </Grid>
+          </Border>
+        </Grid>
+
+        <!-- every payment of the order -->
+        <Border x:Name="ListArea" Grid.Row="2" BorderBrush="#E3E5E8" BorderThickness="1" CornerRadius="6">
+          <DockPanel>
+            <Border DockPanel.Dock="Top" Background="#F4F5F7" CornerRadius="5,5,0,0" Height="24">
+              <Grid Margin="8,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="22"/><ColumnDefinition Width="96"/><ColumnDefinition Width="70"/><ColumnDefinition Width="88"/><ColumnDefinition Width="70"/>
+                  <ColumnDefinition Width="*"/><ColumnDefinition Width="58"/><ColumnDefinition Width="96"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="#" Style="{StaticResource ColH}"/>
+                <TextBlock Grid.Column="1" Text="Payment / Invoice" Style="{StaticResource ColH}"/>
+                <TextBlock Grid.Column="2" Text="Date" Style="{StaticResource ColH}"/>
+                <TextBlock Grid.Column="3" Text="Amount" Style="{StaticResource ColH}" HorizontalAlignment="Right" Margin="0,0,10,0"/>
+                <TextBlock Grid.Column="4" Text="Type" Style="{StaticResource ColH}"/>
+                <TextBlock Grid.Column="5" Text="Note / Finance" Style="{StaticResource ColH}"/>
+                <TextBlock Grid.Column="6" Text="Slip" Style="{StaticResource ColH}"/>
+                <TextBlock Grid.Column="7" Text="Check" Style="{StaticResource ColH}" HorizontalAlignment="Right"/>
+              </Grid>
+            </Border>
+            <Grid>
+              <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="Rows">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type v:PaymentLine}">
+                      <Border BorderBrush="#EEF0F2" BorderThickness="0,0,0,1" Padding="8,4">
+                        <Grid>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="22"/><ColumnDefinition Width="96"/><ColumnDefinition Width="70"/><ColumnDefinition Width="88"/><ColumnDefinition Width="70"/>
+                            <ColumnDefinition Width="*"/><ColumnDefinition Width="58"/><ColumnDefinition Width="96"/>
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Text="{Binding Index}" FontSize="11" Foreground="#6B7280" VerticalAlignment="Center"/>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <Border Background="#B42318" CornerRadius="4" Padding="6,0" HorizontalAlignment="Left">
+                              <TextBlock Text="{Binding Row.PaymentNo}" FontSize="11" FontWeight="Bold" Foreground="White"/>
+                            </Border>
+                            <TextBlock Text="{Binding InvoiceText}" FontSize="9.5" Foreground="#4B5563" Margin="0,1,0,0"/>
+                          </StackPanel>
+                          <TextBlock Grid.Column="2" Text="{Binding DateText}" FontSize="11" Foreground="#1E1E1E" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="3" Text="{Binding AmountText}" FontSize="12" FontWeight="Bold" Foreground="#1E1E1E" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                          <StackPanel Grid.Column="4" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding KindText}" FontSize="10.5" FontWeight="Bold" Foreground="{Binding KindBrush}"/>
+                            <TextBlock Text="{Binding StatusText}" FontSize="9.5" Foreground="{Binding ReviewBrush}"/>
+                          </StackPanel>
+                          <StackPanel Grid.Column="5" VerticalAlignment="Center" Margin="0,0,6,0">
+                            <TextBlock Text="{Binding NoteText}" FontSize="11" Foreground="#1E1E1E" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding ReviewText}" FontSize="9.5" Foreground="{Binding ReviewBrush}" TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                          <Button Grid.Column="6" Click="OnOpenSlip" Tag="{Binding}" Cursor="Hand" HorizontalAlignment="Left" Width="50" Height="30" Focusable="False" ToolTip="Open the slip">
+                            <Button.Template>
+                              <ControlTemplate TargetType="Button">
+                                <Border CornerRadius="4" BorderBrush="#D5D8DD" BorderThickness="1" Background="#F9FAFB" ClipToBounds="True">
+                                  <Grid>
+                                    <Image Source="{Binding Thumb}" Stretch="UniformToFill"/>
+                                    <TextBlock Text="{Binding SlipLabel}" FontSize="9" FontWeight="Bold" Foreground="#B42318" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                  </Grid>
+                                </Border>
+                              </ControlTemplate>
+                            </Button.Template>
+                          </Button>
+                          <StackPanel Grid.Column="7" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Style="{StaticResource RowIcon}" Content="&#xE73E;" Foreground="#15803D" Click="OnVerify" Tag="{Binding}" ToolTip="Verify (the amount and the slip are correct)"
+                                    Visibility="{Binding CanReview, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Verify payment"/>
+                            <Button Style="{StaticResource RowIcon}" Content="&#xE711;" Foreground="#B42318" Click="OnReject" Tag="{Binding}" ToolTip="Reject"
+                                    Visibility="{Binding CanReview, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Reject payment"/>
+                            <Button Style="{StaticResource RowIcon}" Content="&#xE70F;" Foreground="#1E1E1E" Click="OnEdit" Tag="{Binding}" ToolTip="Edit"
+                                    Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Edit payment"/>
+                            <Button Style="{StaticResource RowIcon}" Content="&#xE74D;" Foreground="#B42318" Click="OnDelete" Tag="{Binding}" ToolTip="Delete"
+                                    Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Delete payment"/>
+                          </StackPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+              <TextBlock x:Name="EmptyText" Text="No payments yet." FontSize="11" Foreground="#9AA0A6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </DockPanel>
+  </Border>
+</UserControl>

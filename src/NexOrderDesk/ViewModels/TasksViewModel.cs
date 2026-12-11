@@ -587,6 +587,18 @@ public sealed class TasksViewModel : ObservableObject
                 C(t.Row.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")), C(t.Row.DoneAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? ""), C(t.Row.Body)));
         return sb.ToString();
     }
+
+    /// <summary>v0.6.14 the shown tasks as a formatted Excel sheet.</summary>
+    public void ExportExcel(string path)
+    {
+        var items = Items.ToList();
+        Services.XlsxWriter.Write(path, "Tasks", "Tasks", $"{items.Count} tasks   ·   generated {DateTime.Now:dd MMM yyyy, hh:mm tt} by {AppSession.UserName}",
+            new Services.XlsxColumn[] { new("Title", 30), new("Column", 0), new("Priority", 0), new("Category", 0), new("Assigned To", 0), new("Section", 0), new("Order", 0),
+                new("Due", 0, Services.XlsxKind.Date), new("Needs Approval", 0), new("Created By", 0), new("Created", 0, Services.XlsxKind.Date), new("Done", 0, Services.XlsxKind.Date), new("Details", 40) },
+            items.Select(t => new object?[] { t.Row.Title, t.StatusName, t.PriorityName, t.Row.Category, t.Row.AssignedName, t.SectionText, t.Row.OrderNumber, t.Row.DueDate,
+                t.Row.NeedsApproval ? "Yes" : "No", t.Row.CreatedByName, t.Row.CreatedAt.LocalDateTime, t.Row.DoneAt?.LocalDateTime, t.Row.Body }),
+            new object?[] { $"Total ({items.Count} tasks)" });
+    }
 }
 
 /// <summary>What the New task / Edit task window gives back.</summary>

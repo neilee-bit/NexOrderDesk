@@ -1,0 +1,208 @@
+<UserControl x:Class="NexOrderDesk.Views.FinancialReportsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:h="clr-namespace:NexOrderDesk.Core" xmlns:c="clr-namespace:NexOrderDesk.Cloud">
+  <!-- v0.6.14 Reports → Financial reports (Finance, Owners, Admin): five reports with compact filters, sorting, totals, Print and Excel -->
+  <UserControl.Resources>
+    <Style x:Key="ReportHead" TargetType="DataGridColumnHeader">
+      <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="ContentTemplate">
+        <Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></Setter.Value>
+      </Setter>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="DataGridColumnHeader">
+            <Grid>
+              <Border x:Name="Bd" Background="{DynamicResource ShellCardHover}" BorderBrush="{DynamicResource ShellMuted}" BorderThickness="0,0,0,1.5" Padding="8,7,8,6">
+                <DockPanel>
+                  <TextBlock x:Name="Arrow" DockPanel.Dock="Right" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Margin="4,0,0,0"
+                             VerticalAlignment="Center" Foreground="{DynamicResource BrandText}" Text="&#xE74A;" Visibility="Collapsed"/>
+                  <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Bottom"/>
+                </DockPanel>
+              </Border>
+              <Thumb x:Name="PART_RightHeaderGripper" HorizontalAlignment="Right" Width="6" Cursor="SizeWE" Opacity="0"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger>
+              <Trigger Property="SortDirection" Value="Ascending"><Setter TargetName="Arrow" Property="Visibility" Value="Visible"/></Trigger>
+              <Trigger Property="SortDirection" Value="Descending"><Setter TargetName="Arrow" Property="Visibility" Value="Visible"/><Setter TargetName="Arrow" Property="Text" Value="&#xE74B;"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="ReportHeadRight" TargetType="DataGridColumnHeader" BasedOn="{StaticResource ReportHead}">
+      <Setter Property="HorizontalContentAlignment" Value="Right"/>
+      <Setter Property="ContentTemplate">
+        <Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Right"/></DataTemplate></Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="ReportRow" TargetType="DataGridRow">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+      <Style.Triggers>
+        <Trigger Property="ItemsControl.AlternationIndex" Value="1"><Setter Property="Background" Value="{DynamicResource ShellPanel}"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource ShellHover}"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource ShellSelect}"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="ReportCell" TargetType="DataGridCell">
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="DataGridCell">
+            <Border Background="Transparent" Padding="8,5,8,5"><ContentPresenter VerticalAlignment="Top"/></Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="{DynamicResource ShellText}"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="CellText" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="CellNum" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="TextAlignment" Value="Right"/>
+      <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+    </Style>
+    <Style x:Key="CellOutstanding" TargetType="TextBlock" BasedOn="{StaticResource CellNum}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding HasOutstanding}" Value="True">
+          <Setter Property="Foreground" Value="{DynamicResource ShellRed}"/><Setter Property="FontWeight" Value="SemiBold"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="CellDue" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsOverdue}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ShellRed}"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="ReportNav" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,0,2"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Bd" CornerRadius="8" Padding="12,9" Background="Transparent">
+              <TextBlock x:Name="Tx" Text="{TemplateBinding Content}" FontSize="12.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellSelect}"/>
+                <Setter TargetName="Tx" Property="Foreground" Value="{DynamicResource ShellText}"/><Setter TargetName="Tx" Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="FilterLabel" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="10.5"/><Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/><Setter Property="Margin" Value="0,0,0,3"/>
+    </Style>
+  </UserControl.Resources>
+
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+    <!-- the reports -->
+    <Border Background="{DynamicResource ShellCard}" CornerRadius="12" Padding="8,10" VerticalAlignment="Top">
+      <StackPanel>
+        <TextBlock Text="Financial reports" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource ShellMuted}" Margin="12,2,0,8"/>
+        <RadioButton Style="{StaticResource ReportNav}" GroupName="FinReport" Content="Sales report - invoice wise" IsChecked="{Binding IsSales, Mode=TwoWay}"/>
+        <RadioButton Style="{StaticResource ReportNav}" GroupName="FinReport" Content="Discounts &amp; additional payments" IsChecked="{Binding IsDiscounts, Mode=TwoWay}"/>
+        <RadioButton Style="{StaticResource ReportNav}" GroupName="FinReport" Content="Invoice payment history" IsChecked="{Binding IsHistory, Mode=TwoWay}"/>
+        <RadioButton Style="{StaticResource ReportNav}" GroupName="FinReport" Content="Completed orders" IsChecked="{Binding IsCompleted, Mode=TwoWay}"/>
+        <Border Height="1" Background="{DynamicResource ShellLine}" Margin="10,8"/>
+        <RadioButton Style="{StaticResource ReportNav}" GroupName="FinReport" Content="Matching" IsChecked="{Binding IsMatching, Mode=TwoWay}"
+                     ToolTip="Orders, invoices, payments and receipts that do not agree"/>
+      </StackPanel>
+    </Border>
+
+    <DockPanel Grid.Column="2">
+      <!-- title -->
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+          <Button x:Name="PrintButton" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE749;" Content="Print" Padding="12,6" Margin="0,0,8,0" Click="OnPrint"/>
+          <Button x:Name="ExcelButton" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE896;" Content="Export to Excel" Padding="12,6" Click="OnExcel"/>
+        </StackPanel>
+        <StackPanel>
+          <TextBlock Text="{Binding ReportTitle}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+          <TextBlock Text="{Binding ReportHint}" FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+      </DockPanel>
+
+      <!-- compact filters -->
+      <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+        <StackPanel Margin="0,0,10,6"><TextBlock Text="From" Style="{StaticResource FilterLabel}"/>
+          <DatePicker Style="{StaticResource ShellDate}" SelectedDate="{Binding From, Mode=TwoWay}" Width="128" Height="30" AutomationProperties.Name="From"/></StackPanel>
+        <StackPanel Margin="0,0,10,6"><TextBlock Text="To" Style="{StaticResource FilterLabel}"/>
+          <DatePicker Style="{StaticResource ShellDate}" SelectedDate="{Binding To, Mode=TwoWay}" Width="128" Height="30" AutomationProperties.Name="To"/></StackPanel>
+        <StackPanel Margin="0,0,16,6" VerticalAlignment="Bottom">
+          <Button Style="{StaticResource BrandButton}" Content="Generate" Height="30" Padding="18,0" Command="{Binding GenerateCommand}"/></StackPanel>
+        <StackPanel Margin="0,0,10,6" Visibility="{Binding IsHistory, Converter={StaticResource BoolToVis}}"><TextBlock Text="Invoice" Style="{StaticResource FilterLabel}"/>
+          <ComboBox x:Name="InvoiceBox" Style="{StaticResource ShellCombo}" Width="300" Height="30" ItemsSource="{Binding Invoices}" SelectedItem="{Binding Invoice, Mode=TwoWay}"
+                    IsTextSearchEnabled="True" TextSearch.TextPath="InvoiceNo" AutomationProperties.Name="Invoice">
+            <ComboBox.ItemTemplate>
+              <DataTemplate DataType="{x:Type c:FinRow}">
+                <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding InvoiceNo, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding OrderName, Mode=OneWay}"/></TextBlock>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox></StackPanel>
+        <StackPanel Margin="0,0,10,6"><TextBlock Text="Customer, invoice or order" Style="{StaticResource FilterLabel}"/>
+          <TextBox Style="{StaticResource ShellTextBox}" Width="210" Height="30" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Search"/></StackPanel>
+        <StackPanel Margin="0,0,10,6" Visibility="{Binding ShowLineFilter, Converter={StaticResource BoolToVis}}"><TextBlock Text="Product line" Style="{StaticResource FilterLabel}"/>
+          <Button Style="{StaticResource ToolMenuButton}" Height="30" Padding="10,0" Click="OnLineMenu" AutomationProperties.Name="Product line">
+            <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding LineText}" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" VerticalAlignment="Center" Margin="8,1,0,0" Opacity="0.7"/></StackPanel>
+          </Button></StackPanel>
+        <StackPanel Margin="0,0,10,6"><TextBlock Text="Show" Style="{StaticResource FilterLabel}"/>
+          <Button Style="{StaticResource ToolMenuButton}" Height="30" Padding="10,0" Click="OnStatusMenu" AutomationProperties.Name="Show">
+            <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding StatusText}" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" VerticalAlignment="Center" Margin="8,1,0,0" Opacity="0.7"/></StackPanel>
+          </Button></StackPanel>
+      </WrapPanel>
+
+      <!-- matching summary -->
+      <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding MatchSummary}" Margin="0,0,0,10" Visibility="{Binding HasMatchSummary, Converter={StaticResource BoolToVis}}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border CornerRadius="11" Padding="10,3" Margin="0,0,6,6" Background="{DynamicResource ShellAmberTint}">
+              <TextBlock Text="{Binding}" FontSize="11.5" Foreground="{DynamicResource ShellText}"/>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <!-- totals + note -->
+      <StackPanel DockPanel.Dock="Bottom" Margin="2,10,0,0">
+        <TextBlock Text="{Binding TotalsText}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding Note}" FontSize="10.5" FontStyle="Italic" Foreground="{DynamicResource ShellFaint}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+      </StackPanel>
+
+      <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="10" Padding="0,0,0,2" MinHeight="260">
+        <Grid>
+          <DataGrid x:Name="Table" ItemsSource="{Binding Lines}" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
+                    HeadersVisibility="Column" RowHeaderWidth="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource ShellLine}"
+                    Background="Transparent" RowBackground="Transparent" AlternatingRowBackground="Transparent" BorderThickness="0" AlternationCount="2"
+                    CanUserReorderColumns="False" CanUserResizeRows="False" CanUserSortColumns="True" CanUserAddRows="False" CanUserDeleteRows="False"
+                    EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+                    ScrollViewer.HorizontalScrollBarVisibility="Auto" MouseDoubleClick="OnRowDoubleClick"
+                    ColumnHeaderStyle="{StaticResource ReportHead}" RowStyle="{StaticResource ReportRow}" CellStyle="{StaticResource ReportCell}"
+                    Foreground="{DynamicResource ShellText}" FontSize="12" Margin="1,1,1,0" ToolTip="Double-click a line to open the order's payments"/>
+          <TextBlock Text="{Binding EmptyText}" FontSize="13" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
+          <TextBlock Text="Loading…" FontSize="13" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+        </Grid>
+      </Border>
+    </DockPanel>
+  </Grid>
+</UserControl>

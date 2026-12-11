@@ -273,7 +273,7 @@ public partial class OrderViewModel
 
     private void RaiseCloudUi()
     {
-        foreach (var n in new[] { nameof(IsMarketingSheet), nameof(IsClerkReview), nameof(ShowHeaderBar), nameof(ShowMarketingBar),
+        foreach (var n in new[] { nameof(ShowPaysPaymentsButton), nameof(CanUsePayments), nameof(IsMarketingSheet), nameof(IsClerkReview), nameof(ShowHeaderBar), nameof(ShowMarketingBar),
                      nameof(ShowReviewTools), nameof(ShowSubmitEdit), nameof(CanEditSheet), nameof(ShowPrintPdf), nameof(ShowFinance), nameof(FinanceEditable),
                      nameof(FinanceReadOnly), nameof(MarketingStatusText), nameof(MarketingStatusBrush), nameof(IsDeclined), nameof(DeclinedText), nameof(TabTitle),
                      nameof(ModeBadge), nameof(HasModeBadge), nameof(SubmittedByText), nameof(ShowShareConfirmation), nameof(OrderNumberLocked), nameof(CanFinanceSetNumber),

@@ -12,10 +12,10 @@
       <Setter Property="FontSize" Value="11.5"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="#1E1E1E"/>
     </Style>
     <Style x:Key="FieldLabel" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="8.5"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="#8A8F98"/><Setter Property="Margin" Value="0,6,0,1"/>
+      <Setter Property="FontSize" Value="8.5"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="#8A8F98"/><Setter Property="Margin" Value="0,4,0,1"/>
     </Style>
     <Style x:Key="FieldValue" TargetType="Border">
-      <Setter Property="Background" Value="#F6F7F8"/><Setter Property="CornerRadius" Value="5"/><Setter Property="Padding" Value="7,4"/>
+      <Setter Property="Background" Value="#F6F7F8"/><Setter Property="CornerRadius" Value="5"/><Setter Property="Padding" Value="7,3"/>
     </Style>
     <Style x:Key="MoneyBox" TargetType="TextBox">
       <Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="TextAlignment" Value="Right"/>
@@ -29,7 +29,7 @@
   </UserControl.Resources>
 
   <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="6"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="6"/><RowDefinition Height="47*"/><RowDefinition Height="6"/><RowDefinition Height="53*"/></Grid.RowDefinitions>
 
     <!-- banner: PAYS + front / back switch + payment status -->
     <Border Background="{DynamicResource BannerBrush}">
@@ -51,11 +51,12 @@
     </Border>
 
     <!-- ================================ FRONT: order details, size groups, pricing ================================ -->
-    <Grid Grid.Row="2" Margin="10,0,10,8" >
+    <Grid Grid.Row="2" Margin="10,0,10,0" >
       <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
 
       <!-- delivery / order details (from the front of the sheet; nothing to type twice) -->
       <Border Style="{StaticResource PaysCard}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
           <TextBlock Text="Order Details" Style="{StaticResource CardTitle}"/>
           <Grid>
@@ -143,6 +144,7 @@
             </ItemsControl>
           </StackPanel>
         </StackPanel>
+        </ScrollViewer>
       </Border>
 
       <!-- order items: each size group with its sizes and total -->
@@ -204,15 +206,16 @@
       <!-- pricing & summary -->
       <Border Grid.Column="4" Style="{StaticResource PaysCard}">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Text="Pricing &amp; Summary (LKR)" Style="{StaticResource CardTitle}" Margin="0,0,0,6"/>
-          <!-- payments button + indicators -->
-          <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-              <s:PayBadge Kind="advance" Status="{Binding AdvBadgeStatus}" Margin="0,0,4,0" Visibility="{Binding HasAdvPayment, Converter={StaticResource BoolToVis}}"/>
-              <s:PayBadge Kind="full" Status="{Binding FullBadgeStatus}" Margin="0,0,4,0" Visibility="{Binding HasFullPayment, Converter={StaticResource BoolToVis}}"/>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <s:PayBadge Kind="advance" Status="{Binding AdvBadgeStatus}" Margin="4,0,0,0" Visibility="{Binding HasAdvPayment, Converter={StaticResource BoolToVis}}"/>
+              <s:PayBadge Kind="full" Status="{Binding FullBadgeStatus}" Margin="4,0,0,0" Visibility="{Binding HasFullPayment, Converter={StaticResource BoolToVis}}"/>
             </StackPanel>
-            <Button HorizontalAlignment="Right" Style="{StaticResource PrimaryButton}" Height="26" Padding="14,0" FontSize="11" Command="{Binding PaymentsCommand}"
-                    Visibility="{Binding CanUsePayments, Converter={StaticResource BoolToVis}}"
+            <TextBlock Text="Pricing &amp; Summary (LKR)" Style="{StaticResource CardTitle}"/>
+          </DockPanel>
+          <!-- payments button: only before the order is online (it saves the draft first); afterwards the Payment section below is used -->
+          <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0" Visibility="{Binding ShowPaysPaymentsButton, Converter={StaticResource BoolToVis}}">
+            <Button HorizontalAlignment="Right" Style="{StaticResource PrimaryButton}" Height="24" Padding="12,0" FontSize="11" Command="{Binding PaymentsCommand}"
                     ToolTip="Payments: add advance / full payments with their slips (PDF or pictures); Finance verifies them">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="&#xE8C7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,6,0"/><TextBlock Text="{Binding PaymentsButtonText}"/>
@@ -229,9 +232,10 @@
             </Border.Style>
             <DockPanel>
               <TextBlock DockPanel.Dock="Right" Text="{Binding BalanceText}" FontSize="15" FontWeight="ExtraBold" Foreground="White"/>
-              <TextBlock Text="Balance" FontSize="12" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding BalanceLabel}" FontSize="12" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
             </DockPanel>
           </Border>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel>
             <Grid Margin="0,0,0,3">
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="34"/><ColumnDefinition Width="78"/><ColumnDefinition Width="72"/></Grid.ColumnDefinitions>
@@ -301,9 +305,12 @@
               <Run Text="Price entered before v0.4: "/><Run Text="{Binding OldPriceText, Mode=OneWay}" FontWeight="Bold"/>
             </TextBlock>
           </StackPanel>
+          </ScrollViewer>
         </DockPanel>
       </Border>
     </Grid>
 
+    <!-- v0.6.14 Payment: add and check payments right here - the totals above follow at once -->
+    <s:PaysPaymentPanel Grid.Row="4" Margin="10,0,10,8"/>
   </Grid>
 </UserControl>

@@ -233,6 +233,20 @@ public static class SheetOutput
         }
     }
 
+    /// <summary>v0.6.14 prints ready pages (invoices) on A4 portrait.</summary>
+    public static void PrintPages(List<PageSpec> pages, string title)
+    {
+        if (pages.Count == 0) return;
+        try
+        {
+            var pd = new PrintDialog();
+            ApplyTicket(pd, PrintLayout.Half);
+            if (pd.ShowDialog() != true) return;
+            pd.PrintDocument(new SpecPaginator(pages), title);
+        }
+        catch (Exception ex) { MessageBox.Show("Could not print: " + ex.Message, "Print"); }
+    }
+
     private static void ApplyTicket(PrintDialog pd, PrintLayout layout)
     {
         try

@@ -174,11 +174,16 @@ public partial class OrderViewModel
     public decimal Paid { get => _paid; set { if (Set(ref _paid, value)) RaiseTotals(); } }
     public decimal PendingPaid { get => _pendingPaid; set { if (Set(ref _pendingPaid, value)) RaiseTotals(); } }
     public decimal Balance => Math.Max(0, OrderTotal - _paid);
+    /// <summary>v0.6.14 what the balance bar says (no price yet, fully paid, paid more than the total).</summary>
+    public string BalanceLabel => OrderTotal <= 0 ? (_paid > 0 ? "Paid - add the unit prices" : "No price yet")
+                                : _paid > OrderTotal + 0.004m ? "Paid more than the total" : IsFullyPaid ? "Fully paid" : "Balance";
     public string SubtotalText => Money.Text(Subtotal);
     public string TotalText => Money.Text(OrderTotal);
     public string PaidText => Money.Text(_paid);
     public string PendingPaidText => Money.Text(_pendingPaid);
-    public string BalanceText => Money.Text(Balance);
+    public string BalanceText => OrderTotal <= 0 ? (_paid > 0 ? Money.Text(_paid) : "—") : _paid > OrderTotal + 0.004m ? "+ " + Money.Text(_paid - OrderTotal) : Money.Text(Balance);
+    /// <summary>v0.6.14 the old Payments button shows only before the order is online (afterwards: the Payment section on PAYS).</summary>
+    public bool ShowPaysPaymentsButton => CanUsePayments && CloudId == null;
     public bool HasPendingPaid => _pendingPaid > 0;
     /// <summary>unpaid, partial, full.</summary>
     public string PayStatus { get => _payStatus; set { if (Set(ref _payStatus, value ?? "unpaid")) RaiseTotals(); } }
@@ -190,7 +195,7 @@ public partial class OrderViewModel
     {
         foreach (var n in new[] { nameof(Subtotal), nameof(SubtotalText), nameof(OrderTotal), nameof(TotalText), nameof(Balance), nameof(BalanceText),
                      nameof(PaidText), nameof(PendingPaidText), nameof(HasPendingPaid), nameof(IsFullyPaid), nameof(PayStatusText),
-                     nameof(PaysQuantity), nameof(Discount), nameof(Extra) })
+                     nameof(PaysQuantity), nameof(Discount), nameof(Extra), nameof(BalanceLabel), nameof(ShowPaysPaymentsButton) })
             OnPropertyChanged(n);
     }
 

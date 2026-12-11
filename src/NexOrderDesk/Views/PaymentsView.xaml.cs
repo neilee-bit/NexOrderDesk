@@ -17,6 +17,12 @@ public partial class PaymentsView : UserControl
             new (string, bool, Action<bool>)[] { ("Compact view (no pictures)", vm.Compact, on => vm.Compact = on) });
     }
 
+    /// <summary>v0.6.14 the cards share the full width (no empty strip on the right).</summary>
+    private void OnCardAreaSize(object sender, SizeChangedEventArgs e)
+    {
+        if (DataContext is PaymentsViewModel vm) vm.AreaWidth = Math.Max(0, CardScroll.ActualWidth - 24 - 14);
+    }
+
     private void OnSortMenu(object sender, RoutedEventArgs e)
     {
         if (DataContext is not PaymentsViewModel vm || sender is not FrameworkElement fe) return;

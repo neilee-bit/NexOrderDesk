@@ -114,6 +114,8 @@ public partial class MainViewModel
         Tasks.NewForMe += t => Toast(t.Important ? "Important task" : "New task", $"{t.CreatedByName}: {t.Title}" + (t.OrderNumber.Length > 0 ? $" (#{t.OrderNumber})" : ""),
                                      t.Important ? StatusBrushes.Red : StatusBrushes.Amber);
         Reports.OpenOrder = (id, number) => _ = ViewOrderByIdAsync(id);
+        // v0.6.14 Financial reports: a double-click opens the order's payments (where Finance acts)
+        Reports.Financial.OpenOrder = (id, title) => Views.PaymentsWindow.ShowFor(System.Windows.Application.Current?.MainWindow, id, title);
         Reports.OpenCustomer = name => { Section = AppSection.Customers; CustomersPage.Select(name); };
         CustomersPage.OpenOrder = r => _ = ViewOrderAsync(r);
         CustomersPage.DeleteOrder = DeleteOrderAsync;

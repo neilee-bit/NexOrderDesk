@@ -49,6 +49,7 @@ public static partial class SelfTest
             Step("promosys v0.6.12: Tasks board"); PromoV0612();
             Step("promosys v0.6.13: Build Brain, workload calendar, sheet edit rule"); PromoV0613();
             Step("promosys v0.6.14: orders that could not be sent are never lost"); PromoV0614(s);
+            Step("promosys v0.6.14: calendar counts, pressing units, departments, financial reports, invoices, PAYS payments"); PromoV0614Features(s);
             Step("coordinator / T-shirt"); Coordinator(s, SheetLayout.Tops);
             Step("coordinator / jacket"); Coordinator(s, SheetLayout.Jacket);
             Step("print-pdf / T-shirt"); PrintPdfVisibility(s, SheetLayout.Tops);
