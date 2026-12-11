@@ -51,6 +51,34 @@
       </Border>
       <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel DataContext="{Binding}">
+          <!-- v0.6.14 pressing capacity: garment-equivalent units for the whole department -->
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Pressing capacity" Style="{StaticResource CardTitle}"/>
+              <TextBlock Text="The whole sublimation pressing department (8 AM - 5 PM, breaks included) presses this many garment-equivalent units a day. It is not multiplied by the number of operators. A short day or a holiday gets its share of the day." Style="{StaticResource Hint}" Margin="0,0,0,10"/>
+              <WrapPanel>
+                <StackPanel Margin="0,0,14,6"><TextBlock Text="Conservative / day" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.ConservativeUnits}" AutomationProperties.Name="Conservative units a day"/></StackPanel>
+                <StackPanel Margin="0,0,14,6"><TextBlock Text="Planning target / day" Style="{StaticResource Label}" Foreground="{DynamicResource ShellText}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.PlanUnits}" AutomationProperties.Name="Planning target units a day" ToolTip="The units Build Brain plans with (kept between the conservative and the upper value)"/></StackPanel>
+                <StackPanel Margin="0,0,14,6"><TextBlock Text="Upper / day" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.UpperUnits}" AutomationProperties.Name="Upper units a day"/></StackPanel>
+              </WrapPanel>
+              <TextBlock Text="UNITS PER GARMENT (complexity)" Style="{StaticResource Label}" Margin="0,8,0,4"/>
+              <ItemsControl ItemsSource="{Binding PressFactors}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:BbPressFactor}">
+                    <StackPanel Margin="0,0,14,6"><TextBlock Text="{Binding Name}" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Value}" AutomationProperties.Name="{Binding Name}"/></StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <WrapPanel>
+                <StackPanel Margin="0,0,14,6"><TextBlock Text="Flags: units / sq ft" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.UnitsPerSqFt}"/></StackPanel>
+                <StackPanel Margin="0,0,14,6"><TextBlock Text="Set-up units / order" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.SetupUnits}"/></StackPanel>
+                <StackPanel Margin="0,0,14,6"><TextBlock Text="Extra for a sample" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.SampleSetupUnits}"/></StackPanel>
+              </WrapPanel>
+              <TextBlock Text="Example at 400 a day: 100 units is comfortable, 350 busy, 400 full, 450 more than the day can press." Style="{StaticResource Hint}" Margin="0,4,0,0"/>
+            </StackPanel>
+          </Border>
+
           <!-- working calendar -->
           <Border Style="{StaticResource Card}">
             <StackPanel>
@@ -98,8 +126,10 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <WrapPanel Margin="0,4,0,0">
-                <ComboBox Style="{StaticResource ShellCombo}" ItemsSource="{Binding Source={x:Static vm:BuildBrainViewModel.DeptKeys}}" DisplayMemberPath="Value" SelectedValuePath="Key"
-                          SelectedValue="{Binding NewDowntimeDept}" Width="190" Height="28" Margin="0,0,6,6" AutomationProperties.Name="Department"/>
+                <ComboBox Style="{StaticResource ShellCombo}" ItemsSource="{Binding Source={x:Static vm:BuildBrainViewModel.DeptKeys}}" SelectedValuePath="Key"
+                          SelectedValue="{Binding NewDowntimeDept}" Width="190" Height="28" Margin="0,0,6,6" AutomationProperties.Name="Department">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Value}"/></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
                 <DatePicker Style="{StaticResource ShellDate}" SelectedDate="{Binding NewDowntimeFrom}" Width="130" Height="28" Margin="0,0,6,6"/>
                 <DatePicker Style="{StaticResource ShellDate}" SelectedDate="{Binding NewDowntimeTo}" Width="130" Height="28" Margin="0,0,6,6"/>
                 <TextBox Style="{StaticResource Num}" Text="{Binding NewDowntimeUnits}" Width="50" Margin="0,0,6,6" AutomationProperties.Name="Units out" ToolTip="People or machines not available"/>
@@ -136,34 +166,6 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-            </StackPanel>
-          </Border>
-
-          <!-- v0.6.14 pressing capacity: garment-equivalent units for the whole department -->
-          <Border Style="{StaticResource Card}">
-            <StackPanel>
-              <TextBlock Text="Pressing capacity" Style="{StaticResource CardTitle}"/>
-              <TextBlock Text="The whole sublimation pressing department (8 AM - 5 PM, breaks included) presses this many garment-equivalent units a day. It is not multiplied by the number of operators. A short day or a holiday gets its share of the day." Style="{StaticResource Hint}" Margin="0,0,0,10"/>
-              <WrapPanel>
-                <StackPanel Margin="0,0,14,6"><TextBlock Text="Conservative / day" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.ConservativeUnits}" AutomationProperties.Name="Conservative units a day"/></StackPanel>
-                <StackPanel Margin="0,0,14,6"><TextBlock Text="Planning target / day" Style="{StaticResource Label}" Foreground="{DynamicResource ShellText}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.PlanUnits}" AutomationProperties.Name="Planning target units a day" ToolTip="The units Build Brain plans with (kept between the conservative and the upper value)"/></StackPanel>
-                <StackPanel Margin="0,0,14,6"><TextBlock Text="Upper / day" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.UpperUnits}" AutomationProperties.Name="Upper units a day"/></StackPanel>
-              </WrapPanel>
-              <TextBlock Text="UNITS PER GARMENT (complexity)" Style="{StaticResource Label}" Margin="0,8,0,4"/>
-              <ItemsControl ItemsSource="{Binding PressFactors}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="{x:Type vm:BbPressFactor}">
-                    <StackPanel Margin="0,0,14,6"><TextBlock Text="{Binding Name}" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Value}" AutomationProperties.Name="{Binding Name}"/></StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <WrapPanel>
-                <StackPanel Margin="0,0,14,6"><TextBlock Text="Flags: units / sq ft" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.UnitsPerSqFt}"/></StackPanel>
-                <StackPanel Margin="0,0,14,6"><TextBlock Text="Set-up units / order" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.SetupUnits}"/></StackPanel>
-                <StackPanel Margin="0,0,14,6"><TextBlock Text="Extra for a sample" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.SampleSetupUnits}"/></StackPanel>
-              </WrapPanel>
-              <TextBlock Text="Example at 400 a day: 100 units is comfortable, 350 busy, 400 full, 450 more than the day can press." Style="{StaticResource Hint}" Margin="0,4,0,0"/>
             </StackPanel>
           </Border>
 

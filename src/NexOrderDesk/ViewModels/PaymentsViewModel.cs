@@ -173,7 +173,7 @@ public sealed class PaymentsViewModel : ObservableObject
             double m = CardMargin.Left * 2, b = BaseCardWidth;
             if (_area < b + m) return b;
             int cols = Math.Max(1, (int)Math.Floor(_area / (b + m)));
-            return Math.Min(b * 1.3, Math.Floor(_area / cols - m));
+            return Math.Min(Math.Round(b * 1.12), Math.Floor(_area / cols - m));
         }
     }
     public double PictureHeight => _viewMode switch { "large" => 176, "small" => 84, _ => 128 };

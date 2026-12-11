@@ -84,7 +84,7 @@ public static partial class SelfTest
             var sewer = new Profile { Id = "v0614-sew", DisplayName = "Nimali", Department = "sewing", CanViewProgress = true, StagePermissions = new() { "sewing_bundling" }, Active = true };
             var designer = new Profile { Id = "v0614-des", DisplayName = "Designer 01", Department = "design", CanViewProgress = true, StagePermissions = new() { "design" }, Active = true };
             var clerk = new Profile { Id = "v0614-clerk", Department = "order_clerk", CanViewSheets = true, SheetRole = "clerk", CanViewProgress = true, StagePermissions = new() { "printing" }, Active = true };
-            OrderRow Row(string no, string stage, string status = "in_production") => new() { Id = "r" + no, OrderNumber = no, Status = "approved", ProductionStatus = status, CurrentStage = stage,
+            OrderRow Row(string no, string stage, string status = "in_production") => new() { Id = "r" + no, OrderNumber = no, Status = "approved", ProductionStatus = status, CurrentStage = stage, PrintMethods = "Sublimation",
                 WorkflowStages = new() { "order_received", "design", "printing", "fabric_cutting", "sublimation_pressing", "sewing_bundling", "qc_packing", "final_approval" } };
             var atPrint = Row("1", "printing"); var atSew = Row("2", "sewing_bundling"); var atDesign = Row("3", "design");
             Check("v0.6.14 departments: a printing employee sees orders before / at printing, not after it", printer.IsDeptWorker && printer.IsRelevant(atPrint) && printer.IsRelevant(atDesign) && !printer.IsRelevant(atSew), "");
@@ -155,7 +155,7 @@ public static partial class SelfTest
             AppSession.SignedIn(new Profile { Id = "v0614-fin", DisplayName = "Iresha", Department = "finance", CanFinanceCheck = true, Active = true });
             var fr = new FinancialReportsViewModel { From = t.AddDays(-30), To = t };
             fr.SetRows(fin);
-            Check("v0.6.14 sales report: every invoice with total, advance and balance", fr.Lines.Count == 3 && fr.TotalsText.Contains("121,570.00") && fr.TotalsText.Contains("Balance: Rs 21,400.00"), fr.TotalsText);
+            Check("v0.6.14 sales report: every invoice with total, advance and balance", fr.Lines.Count == 3 && fr.TotalsText.Contains("122,070.00") && fr.TotalsText.Contains("Advance: Rs 61,700.00") && fr.TotalsText.Contains("Balance: Rs 21,400.00"), fr.TotalsText);
             fr.StatusFilter = "balance";
             Check("v0.6.14 sales report: status filter (with a balance)", fr.Lines.Count == 2, $"{fr.Lines.Count}");
             fr.StatusFilter = ""; fr.Search = "ramanayake";

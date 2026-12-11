@@ -29,7 +29,7 @@
   </UserControl.Resources>
 
   <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="6"/><RowDefinition Height="47*"/><RowDefinition Height="6"/><RowDefinition Height="53*"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="6"/><RowDefinition Height="50*"/><RowDefinition Height="6"/><RowDefinition Height="50*"/></Grid.RowDefinitions>
 
     <!-- banner: PAYS + front / back switch + payment status -->
     <Border Background="{DynamicResource BannerBrush}">
@@ -107,7 +107,7 @@
                     <Style.Triggers><DataTrigger Binding="{Binding CustomerNumber}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
                   </Style>
                 </Border.Style>
-                <TextBlock Text="⚠ Customer number missing" FontSize="10" FontWeight="Bold" Foreground="#B91C1C"/>
+                <TextBlock Text="⚠ Customer number missing" FontSize="10" FontWeight="Bold" Foreground="#B91C1C" TextWrapping="Wrap"/>
               </Border>
             </StackPanel>
           </Border>

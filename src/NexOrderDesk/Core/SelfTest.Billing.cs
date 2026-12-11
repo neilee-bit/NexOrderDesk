@@ -196,11 +196,12 @@ public static partial class SelfTest
             XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
             XDocument sheet; using (var s = zip.GetEntry("xl/worksheets/sheet1.xml")!.Open()) sheet = XDocument.Load(s);
             var sheetRows = sheet.Descendants(ns + "row").ToList();
-            Check("v0.6.6 excel: title, note, headings, 6 invoices, total", sheetRows.Count == 3 + 6 + 1, sheetRows.Count.ToString());
-            var heads = sheetRows[2].Descendants(ns + "t").Select(t => t.Value).ToList();
+            // v0.6.14 layout: company, title, period / note, a spacer, the headings (row 5), the invoices, the total
+            Check("v0.6.6 excel: company, title, note, headings, 6 invoices, total", sheetRows.Count == 5 + 6 + 1, sheetRows.Count.ToString());
+            var heads = sheetRows[4].Descendants(ns + "t").Select(t => t.Value).ToList();
             Check("v0.6.6 excel: headings of the Customer History Report", heads.SequenceEqual(new[] { "Customer Name", "Contact Number", "Invoice No", "Invoice Amount", "Paid Amount", "Deductions / Additions", "Final Amount", "Outstanding" }),
                   string.Join(",", heads));
-            var anupama = sheetRows.Skip(3).FirstOrDefault(r => r.Descendants(ns + "t").Any(t => t.Value.StartsWith("Anupama")));
+            var anupama = sheetRows.Skip(5).FirstOrDefault(r => r.Descendants(ns + "t").Any(t => t.Value.StartsWith("Anupama")));
             var nums = anupama?.Elements(ns + "c").Where(c => c.Attribute("t") == null).Select(c => (string?)c.Element(ns + "v")).ToList();
             Check("v0.6.6 excel: money as numbers", nums != null && nums.Contains("160000") && nums.Contains("100000"), nums == null ? "-" : string.Join(",", nums));
             Check("v0.6.6 excel: total row adds up (SUBTOTAL)", sheetRows[^1].Descendants(ns + "f").Count() == 5, sheetRows[^1].ToString().Length.ToString());
