@@ -35,7 +35,7 @@ public partial class FinancialReportsView : UserControl
             {
                 Header = c.Header, Binding = new Binding(c.Path), SortMemberPath = c.Sort ?? c.Path,
                 Width = c.Width >= 2 ? new DataGridLength(c.Width, DataGridLengthUnitType.Star) : new DataGridLength(1, DataGridLengthUnitType.Auto),
-                MinWidth = c.Width >= 2 ? 150 : c.IsRight ? 96 : 80,
+                MinWidth = c.Width >= 2 ? 110 : c.IsRight ? 84 : 66,
                 ElementStyle = (Style)Resources[c.IsRight ? "CellNum" : "CellText"],
             };
             if (c.IsRight) col.HeaderStyle = (Style)Resources["ReportHeadRight"];

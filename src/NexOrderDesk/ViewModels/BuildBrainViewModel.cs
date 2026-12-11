@@ -381,12 +381,14 @@ public sealed class BuildBrainViewModel : ObservableObject
             static int Urgency(BbOrderPlan o) => o.Risk switch { "critical" => 0, "rush" => 1, "busy" => 2, _ => 3 };
             var now = withStage.Where(o => o.Current?.Stage == stage).OrderBy(Urgency).ThenBy(o => o.Priority).Select(o => Row(o, true)).ToList();
             var next = withStage.Where(o => o.Current?.Stage != stage).OrderBy(o => o.Priority).Take(15).Select(o => Row(o, false)).ToList();
-            int todayOrders = day.Work.Where(w => w.Minutes > 0.01).Select(w => w.Order).Distinct().Count();
+            // today = what is planned today and what is already waiting here
+            int todayOrders = day.Work.Where(w => w.Minutes > 0.01).Select(w => w.Order).Union(now.Select(r => r.Plan)).Distinct().Count();
             string todayText = key == "pressing"
                 ? $"Today: {todayOrders} order{(todayOrders == 1 ? "" : "s")} · about {plan.PressUnits(day.Load):0} of {plan.PressUnits(day.Capacity):0} pressing units"
                 : $"Today: {todayOrders} order{(todayOrders == 1 ? "" : "s")} planned";
-            var lvl = day.Load > 0.5 ? plan.Config.Thresholds.Level(day.Utilization) : "none";
-            WorkDepts.Add(new BbWorkDept { Key = key, Name = name, TodayText = todayText, Status = BbSimple.DeptStatus(plan, key, today), StatusBrush = BbColors.Solid(lvl), Now = now, Next = next });
+            var lvl = day.Load > 0.5 ? plan.Config.Thresholds.Level(day.Utilization) : now.Count > 0 ? "low" : "none";
+            var status = day.Load > 0.5 || now.Count == 0 ? BbSimple.DeptStatus(plan, key, today) : "Light";
+            WorkDepts.Add(new BbWorkDept { Key = key, Name = name, TodayText = todayText, Status = status, StatusBrush = BbColors.Solid(lvl), Now = now, Next = next });
         }
     }
 
