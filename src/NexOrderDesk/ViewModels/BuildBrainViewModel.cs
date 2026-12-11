@@ -169,7 +169,13 @@ public sealed class BuildBrainViewModel : ObservableObject
     public string SettingsStatus { get => _settingsStatus; private set => Set(ref _settingsStatus, value); }
 
     // ---- tabs
-    private void SetTab(string t) { _tab = t; foreach (var n in new[] { nameof(TabOverview), nameof(TabDesign), nameof(TabSettings) }) OnPropertyChanged(n); if (t == "settings" && _draft == null) LoadDraft(); }
+    private void SetTab(string t)
+    {
+        _tab = t;
+        foreach (var n in new[] { nameof(TabOverview), nameof(TabDesign), nameof(TabSettings) }) OnPropertyChanged(n);
+        if (t == "settings" && _draft == null) LoadDraft();
+        else Refresh();
+    }
     public bool TabOverview { get => _tab == "overview"; set { if (value) SetTab("overview"); } }
     public bool TabDesign { get => _tab == "design"; set { if (value) SetTab("design"); } }
     public bool TabSettings { get => _tab == "settings"; set { if (value) SetTab("settings"); } }
