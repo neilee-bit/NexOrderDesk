@@ -340,17 +340,32 @@ public sealed class CloudActions : ICloudActions
     /// <summary>The Order Clerk pressed Submit on an own sheet (or after Edit on an approved one): put it online.</summary>
     public async Task AfterLocalSubmitAsync(OrderViewModel o)
     {
-        if (!AppSession.IsOnline || !AppSession.CanUseClerk || o.IsMarketingSheet || o.IsCloudBusy) return;
+        if (!AppSession.CanUseClerk || o.IsMarketingSheet) return;
+        if (o.IsCloudBusy) { o.ShowStatus("Still sending the last change - press Send into production again in a moment", 10); return; }
         if (o.OrderNumber.Trim().Length == 0) { o.ShowStatus("Saved on this PC - enter an order number to send it into production", 10); return; }
+        if (!AppSession.IsOnline) { NotSent(o, "PromoSys is offline (no internet)."); return; }
         // v0.6.11 a number another order already has is not sent: change it first (the sheet opens again when cancelled)
-        if (!await OrderNumberGuard.EnsureFreeAsync(o, () => Api.NextOrderNumberAsync())) { o.SetEditable(true); return; }
+        bool free;
+        try { free = await OrderNumberGuard.EnsureFreeAsync(o, () => Api.NextOrderNumberAsync()); }
+        catch (Exception ex) { NotSent(o, ex.Message, ex); return; }
+        if (!free) { o.SetEditable(true); return; }
         o.IsCloudBusy = true;
+        AppLog.Write($"Sending order #{o.OrderNumber} into production");
         try
         {
             o.CloudId ??= Guid.NewGuid().ToString();          // the PDF is filed under the order id (company server folder)
-            var (pdfPath, fileName) = await UploadPdfAsync(o, o.LastPdfPath);
+            // v0.6.14 the PDF and pictures never stop the order: a problem storing them is reported, the order still goes into production
+            string? pdfPath = null, fileName = null, filesProblem = null;
             var sheet = o.CaptureSheet(AssetStore.Register);
-            await AssetStore.UploadAsync(sheet.ImageHashes());
+            try { (pdfPath, fileName) = await UploadPdfAsync(o, o.LastPdfPath); }
+            catch (Exception ex) { filesProblem = "the PDF could not be stored (" + ex.Message + ")"; AppLog.Write($"#{o.OrderNumber} PDF not stored", ex); }
+            try { await AssetStore.UploadAsync(sheet.ImageHashes()); }
+            catch (Exception ex)
+            {
+                filesProblem = (filesProblem == null ? "" : filesProblem + "; ") + "some pictures could not be stored yet (" + ex.Message + ")";
+                AppLog.Write($"#{o.OrderNumber} pictures not stored", ex);
+                RetryPictures(sheet.ImageHashes().ToList());
+            }
             var header = o.Header();
             var json = sheet.ToJson();
             OrderRow row;
@@ -371,6 +386,13 @@ public sealed class CloudActions : ICloudActions
             }
             o.CloudUpdatedAt = row.UpdatedAt;
             o.OrderDate ??= row.ApprovedAt ?? DateTimeOffset.Now;
+            // v0.6.14 sent: nothing waits on this PC any more
+            AppLog.Write($"Order #{row.OrderNumber} is online ({row.Status})");
+            o.SendFailed = false;
+            UnsentStore.Remove(o);
+            if (filesProblem != null && !SelfTest.IsRunning)
+                MessageBox.Show(Application.Current.MainWindow, $"Order #{row.OrderNumber} is in production and everyone can see it, but {filesProblem}.\n\nPromoSys keeps trying to store the pictures. If the PDF is missing, open the order and press Edit → Submit once more later.",
+                    AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Information);
             // v0.6.5: the order is in Payments and goes to Finance; unit prices the Order Clerk typed are saved with it
             try { await SavePricingAsync(o); } catch (CloudException) { /* prices can be saved later with Save prices */ }
             if (o.Customer.Trim().Length > 0) _ = CustomerStore.RegisterQuietlyAsync(o.Customer, o.CustomerNumber);
@@ -380,9 +402,67 @@ public sealed class CloudActions : ICloudActions
         catch (Exception ex)
         {
             if (o.CloudStatus != "approved") o.CloudId = null;   // not online: Submit again later sends it
-            Fail(o, "Saved on this PC, but it could not be sent into production", ex);
+            NotSent(o, ex is CloudException ? ex.Message : ex.Message + " (" + ex.GetType().Name + ")", ex);
         }
         finally { o.IsCloudBusy = false; }
+    }
+
+    /// <summary>
+    /// v0.6.14 the order is NOT in production: a red banner with "Send into production" on the sheet, a clear warning, the
+    /// sheet kept on this PC (it opens again at the next start) and an automatic new try every 2 minutes.
+    /// </summary>
+    private void NotSent(OrderViewModel o, string reason, Exception? ex = null)
+    {
+        AppLog.Write($"Order #{o.OrderNumber} NOT sent into production: {reason}", ex);
+        bool first = !o.SendFailed;
+        o.SendFailedText = $"Order #{o.OrderNumber} is saved on this PC but NOT in production - other sections cannot see it yet. {reason}";
+        o.SendFailed = true;
+        UnsentStore.Save(o, reason);
+        o.ShowStatus("⚠  Not sent into production - press Send into production", 15);
+        if (first && !SelfTest.IsRunning)
+            MessageBox.Show(Application.Current.MainWindow,
+                $"Order #{o.OrderNumber} was saved on this PC, but it is NOT in production yet - other sections cannot see it.\n\n{reason}\n\n" +
+                "PromoSys tries again every 2 minutes. You can also press \"Send into production\" on the sheet. The order stays safe on this PC until it is sent.",
+                AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning);
+        Retry.Add(o);
+        if (!_retryTimer.IsEnabled) _retryTimer.Start();
+    }
+
+    private readonly HashSet<OrderViewModel> Retry = new();
+    private System.Windows.Threading.DispatcherTimer? _retryTimerField;
+    private System.Windows.Threading.DispatcherTimer _retryTimer
+    {
+        get
+        {
+            if (_retryTimerField != null) return _retryTimerField;
+            _retryTimerField = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(2) };
+            _retryTimerField.Tick += async (_, _) =>
+            {
+                foreach (var o in Retry.ToList())
+                {
+                    if (!o.SendFailed || o.IsEditable || o.CloudStatus == "approved") { Retry.Remove(o); continue; }
+                    if (o.IsCloudBusy || !AppSession.IsOnline) continue;
+                    await AfterLocalSubmitAsync(o);
+                    if (!o.SendFailed) Retry.Remove(o);
+                }
+                if (Retry.Count == 0) _retryTimerField!.Stop();
+            };
+            return _retryTimerField;
+        }
+    }
+
+    /// <summary>Pictures that could not be stored: tried again in the background until they are.</summary>
+    private static void RetryPictures(List<string> hashes)
+    {
+        _ = Task.Run(async () =>
+        {
+            for (int i = 0; i < 30; i++)
+            {
+                await Task.Delay(TimeSpan.FromMinutes(2)).ConfigureAwait(false);
+                try { await AssetStore.UploadAsync(hashes).ConfigureAwait(false); AppLog.Write($"{hashes.Count} waiting picture(s) stored"); return; }
+                catch (Exception ex) { AppLog.Write("Waiting pictures still not stored", ex); }
+            }
+        });
     }
 
     /// <summary>Makes the order PDF (or uses the one Submit just saved) and stores it in Documents (company server or online).</summary>

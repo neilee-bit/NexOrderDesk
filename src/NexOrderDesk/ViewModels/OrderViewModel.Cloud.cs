@@ -203,6 +203,17 @@ public partial class OrderViewModel
     public bool ShowReviewTools => IsClerkReview && _cloudStatus == "submitted" && !AwaitingFinance;
     public bool ShowSubmitEdit => !ShowReviewTools && !IsFinanceReview && !AwaitingFinance && CanEditSheet;
 
+    // ---- v0.6.14 an Order Clerk sheet that is saved here but NOT in production (the send failed)
+    private bool _sendFailed;
+    private string _sendFailedText = "";
+    /// <summary>The file that keeps it on this PC until it is sent (UnsentStore).</summary>
+    public string? UnsentKey { get; set; }
+    public bool SendFailed { get => _sendFailed; set { if (Set(ref _sendFailed, value)) CommandManager.InvalidateRequerySuggested(); } }
+    public string SendFailedText { get => _sendFailedText; set => Set(ref _sendFailedText, value); }
+    private ICommand? _sendAgain;
+    /// <summary>"Send into production" on the red banner.</summary>
+    public ICommand SendAgainCommand => _sendAgain ??= new RelayCommand(async _ => { if (Cloud != null) await Cloud.AfterLocalSubmitAsync(this); }, _ => !IsCloudBusy && !IsEditable);
+
     // ---- v0.6.13 who may edit an order sheet: the Admin, the Order Clerk, Finance (its own pencil) and Marketing
     //      (Marketing only the orders they submitted). Other sections (Design, Printing, Production...) only view sheets.
     private string? _cloudCreatedBy;

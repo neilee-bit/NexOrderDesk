@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.IO;
 using System.Text.Json;
 using NexOrderDesk.Cloud;
@@ -242,8 +243,10 @@ public static class FileStore
                 _ = CloudMirror.UploadAsync(bucket, relPath, data);          // v0.6.10 small copy for online-only PCs (90 days)
                 return LanPrefix + bucket + "/" + relPath;
             }
-            catch (CloudException ex) when (ex.IsOffline)
+            catch (Exception ex) when (ex is CloudException or IOException or HttpRequestException or TaskCanceledException or UnauthorizedAccessException)
             {
+                // v0.6.14 any company-server problem (not reachable, slow, full, refused) falls back - it never stops an order
+                AppLog.Write($"Company server could not store {bucket}/{relPath} ({data.Length / 1024} KB)", ex);
                 TryWakeServer();
                 if (data.Length <= OnlineFallbackMax && AppSession.IsOnline)
                 {

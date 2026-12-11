@@ -102,6 +102,28 @@
     <!-- PromoSys: advance payment sheet (Marketing; the Order Clerk can view it) - never printed -->
     <s:PaysSheetView Visibility="{Binding IsAdvanceSide, Converter={StaticResource BoolToVis}}"/>
 
+    <!-- v0.6.14: saved on this PC but NOT in production (the send failed) - never printed -->
+    <Border VerticalAlignment="Top" Margin="40,52,40,0" CornerRadius="8" Background="#FFF1F1" BorderBrush="#E5484D" BorderThickness="1.5" Padding="14,9,12,10"
+            Panel.ZIndex="26" Effect="{DynamicResource SoftShadow}">
+      <Border.Style>
+        <Style TargetType="Border">
+          <Setter Property="Visibility" Value="{Binding SendFailed, Converter={StaticResource BoolToVis}}"/>
+          <Style.Triggers><Trigger Property="h:OutputMode.IsPrint" Value="True"><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+        </Style>
+      </Border.Style>
+      <DockPanel>
+        <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="15" Background="#E5484D" VerticalAlignment="Top" Margin="0,0,12,0">
+          <TextBlock Text="!" Foreground="White" FontSize="18" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" FontSize="11" Height="28" Padding="14,0" Margin="12,0,0,0" VerticalAlignment="Center"
+                h:Ui.Icon="&#xE724;" Content="Send into production" Command="{Binding SendAgainCommand}" AutomationProperties.Name="Send into production"/>
+        <StackPanel>
+          <TextBlock Text="NOT IN PRODUCTION YET" FontSize="12" FontWeight="ExtraBold" Foreground="#B42318"/>
+          <TextBlock Text="{Binding SendFailedText}" FontSize="12.5" FontWeight="SemiBold" Foreground="#1E1E1E" TextWrapping="Wrap" Margin="0,3,0,0" MaxHeight="80"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
     <!-- v0.4: declined order - large, readable banner with the reason (Marketing; never printed) -->
     <Border VerticalAlignment="Top" Margin="40,52,40,0" CornerRadius="8" Background="#FFF1F1" BorderBrush="#E5484D" BorderThickness="1.5" Padding="14,9,10,10"
             Panel.ZIndex="25" Effect="{DynamicResource SoftShadow}">

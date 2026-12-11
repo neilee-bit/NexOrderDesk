@@ -747,7 +747,7 @@ public partial class OrderViewModel : ObservableObject
     // ---- status line (submit result) ----
     public string StatusText { get => _status; private set { if (Set(ref _status, value)) OnPropertyChanged(nameof(HasStatus)); } }
     public bool HasStatus => _status.Length > 0;
-    public string? LastPdfPath { get; private set; }
+    public string? LastPdfPath { get; internal set; }
     public ICommand OpenDocumentsCommand { get; }
     public void ShowStatus(string text, int seconds = 8)
     {

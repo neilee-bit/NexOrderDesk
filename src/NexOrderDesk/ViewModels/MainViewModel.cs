@@ -631,6 +631,13 @@ public partial class MainViewModel : ObservableObject
 
     private void CloseTab(OrderViewModel o)
     {
+        if (o.SendFailed)
+        {
+            // v0.6.14 it stays safe on this PC and opens again at the next start
+            if (MessageBox.Show($"Order #{o.OrderNumber} is NOT in production yet - other sections cannot see it.\n\nClose it anyway? It stays saved on this PC and opens again the next time PromoSys starts.",
+                    "Close order", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK) RemoveTab(o);
+            return;
+        }
         var r = MessageBox.Show(o.IsMarketingSheet && o.CloudStatus is "submitted" or "approved"
                 ? $"Close this order? It is saved online - you can open it again from My orders."
                 : $"Close order {o.TabTitle}?\nUnsaved changes will be lost.",
@@ -1048,6 +1055,7 @@ public partial class MainViewModel : ObservableObject
         try { await LoadCatalogAsync(); } catch (CloudException) { }
         try { if (await CentralSync.PullAsync() is { } note) SyncNote(note); } catch (CloudException) { }
         await RefreshAsync();
+        await ReopenUnsentAsync();
         _ = Task.Run(async () =>
         {
             await OrderArchive.DailyBackupAsync();
@@ -1056,6 +1064,44 @@ public partial class MainViewModel : ObservableObject
     }
 
     private void SyncNote(string note) => Toast("Admin update", note, StatusBrushes.Green);
+
+    /// <summary>
+    /// v0.6.14 orders the Order Clerk submitted on this PC that never reached production (the send failed, the tab or
+    /// PromoSys was closed): opened again with the red "NOT in production yet" banner and "Send into production".
+    /// </summary>
+    internal async Task ReopenUnsentAsync()
+    {
+        if (!AppSession.CanUseClerk) return;
+        foreach (var e in UnsentStore.All())
+        {
+            if (Tabs.Any(t => t.UnsentKey == e.Key)) continue;
+            try
+            {
+                // already online (sent from another PC, or the answer was lost): nothing to do
+                if (e.OrderNumber.Trim().Length > 0 && await PromoApi.Instance.OrderNumberOwnerAsync(e.OrderNumber.Trim(), null) is { } owner
+                    && owner.OrderName.Trim().Equals(e.OrderName.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    try { System.IO.File.Delete(System.IO.Path.Combine(UnsentStore.Dir, e.Key + ".json")); } catch { }
+                    continue;
+                }
+                var dto = SheetDto.FromJson(e.Sheet) ?? new SheetDto();
+                var images = await AssetStore.LoadAsync(dto.ImageHashes());
+                var type = Settings.OrderTypes.FirstOrDefault(t => t.Id == e.OrderTypeId) ?? Settings.OrderTypes.First();
+                var o = MakeOrder(type, 0);
+                o.ApplySheet(dto, images, includeHeader: true);
+                o.OrderNumber = e.OrderNumber; o.OrderName = e.OrderName; o.Customer = e.Customer; o.CustomerNumber = e.CustomerNumber;
+                if (e.Coordinator.Length > 0) o.Coordinator = PickCoordinator(e.Coordinator);
+                o.LastPdfPath = e.Pdf != null && System.IO.File.Exists(e.Pdf) ? e.Pdf : null;
+                o.UnsentKey = e.Key;
+                o.SetEditable(false);
+                o.SendFailedText = $"Order #{e.OrderNumber} was submitted on {e.SavedAt.ToLocalTime():dd MMM HH:mm} but did NOT reach production - other sections cannot see it. Last problem: {e.Error}";
+                o.SendFailed = true;
+                Tabs.Add(o);
+                Toast("Order not in production", $"#{e.OrderNumber} {e.OrderName} was saved on this PC but not sent - open Order sheets and press Send into production.", StatusBrushes.Red);
+            }
+            catch (Exception ex) { AppLog.Write($"Unsent order #{e.OrderNumber} could not be opened again", ex); }
+        }
+    }
 
     private static async Task LoadCatalogAsync()
     {
