@@ -180,10 +180,10 @@ public static partial class SelfTest
             var calVm = new CalendarViewModel { Plan = () => svc.Plan, OpenOrder = id => opened = id };
             calVm.Month = mon; calVm.Rebuild();
             var cell = calVm.Days.First(d => d.Date == mon);
-            Check("v0.6.13 calendar: colour and % come from the busiest department", cell.HasWork && cell.Level == cfg.Thresholds.Level(svc.Plan!.Heat(mon).Util) && cell.UtilText.EndsWith("%")
-                  && cell.Tip.Contains("Busiest"), $"{cell.Level} {cell.UtilText}");
-            Check("v0.6.13 calendar: legend by capacity (no 'All done', '1-3 open', 'Over 3 open')", calVm.Legend.Count == 6 && calVm.Legend.Any(l => l.Text.StartsWith("Over 100"))
-                  && calVm.Legend.All(l => !l.Text.Contains("open") && !l.Text.Contains("All done")), string.Join(" | ", calVm.Legend.Select(l => l.Text)));
+            Check("v0.6.14 calendar: colour from the busiest department, the number is the orders scheduled (no %)", cell.HasWork && cell.Level == cfg.Thresholds.Level(svc.Plan!.Heat(mon).Util)
+                  && cell.Count == svc.Plan.OrdersOn(mon).Count && cell.Count >= 1 && !cell.Tip.Contains('%'), $"{cell.Level} {cell.CountText} | {cell.Tip}");
+            Check("v0.6.14 calendar: simple legend without numbers", calVm.Legend.Select(l => l.Text).SequenceEqual(new[] { "No work", "Light", "Normal", "Busy", "Very busy", "Over capacity" }),
+                  string.Join(" | ", calVm.Legend.Select(l => l.Text)));
             Check("v0.6.13 calendar: Sundays and past days are grey", calVm.Days.Where(d => d.Date.DayOfWeek == DayOfWeek.Sunday || d.Date < mon).All(d => d.Level == "none"), "");
             calVm.DeptFilter = "sewing";
             Check("v0.6.13 calendar: department filter shows that department only", calVm.Days.First(d => d.Date == mon).Utilization == svc.Plan.Heat(mon, "sewing").Util, "");
@@ -201,8 +201,8 @@ public static partial class SelfTest
                 var mc = new MonthCalendar { DataContext = calVm, Compact = true, Width = 420 };
                 w = TestWindow(new Border { Child = mc, Padding = new Thickness(16) }, 460, 520);
                 var texts = Texts(mc);
-                Check($"v0.6.13 Home calendar ({tag}): no old legend or order counts", !texts.Any(t => t is "All done" or "1-3 open" or "Over 3 open / late") && texts.Any(t => t.EndsWith("%"))
-                      && texts.Contains("Overall"), string.Join(" | ", texts.Take(60)));
+                Check($"v0.6.14 Home calendar ({tag}): order counts, no percentages", !texts.Any(t => t is "All done" or "1-3 open" or "Over 3 open / late") && !texts.Any(t => t.Contains('%'))
+                      && texts.Contains("All departments") && texts.Contains(cell.CountText), string.Join(" | ", texts.Take(60)));
                 var bad = ContrastIssues(mc);
                 Check($"v0.6.13 Home calendar readable ({tag})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
                 Check($"v0.6.13 Home calendar ({tag}): no blank icon boxes", BlankIcons(mc).Count == 0, string.Join(" | ", BlankIcons(mc)));
@@ -214,8 +214,8 @@ public static partial class SelfTest
                 win.Show(); Pump(); Pump();
                 var panel = (FrameworkElement)win.Content;
                 var dt = Texts(panel);
-                Check($"v0.6.13 day breakdown ({tag}): departments and orders shown", dt.Contains("Sublimation printing") && dt.Contains("Sewing") && dt.Contains("QC & packing")
-                      && dt.Any(t => t.Contains("950")), string.Join(" | ", dt.Take(40)));
+                Check($"v0.6.14 day popup ({tag}): orders scheduled, orders per department, the order list, no percentages", dt.Contains(dayVm.CountText) && dt.Contains("Sublimation printing")
+                      && dt.Any(t => t.Contains("950") && t.Contains("T-Shirt") && t.Contains("pcs")) && !dt.Any(t => t.Contains('%')), string.Join(" | ", dt.Take(40)));
                 bad = ContrastIssues(panel);
                 Check($"v0.6.13 day breakdown readable ({tag})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
                 UiShot(panel, "build_brain_day_" + tag);
@@ -226,22 +226,27 @@ public static partial class SelfTest
                 bbVm.Refresh();
                 var view = new BuildBrainView { DataContext = bbVm };
                 w = TestWindow(view, 1300, 900);
-                Check($"v0.6.13 Build Brain overview ({tag}): risk and load", bbVm.CriticalCount >= 1 && bbVm.LoadRows.Count == 7 && bbVm.RiskRows.Any(r => r.Plan.Order.OrderNumber == "950"),
-                      $"{bbVm.CriticalCount} critical");
+                Check($"v0.6.14 Build Brain ({tag}): 3 summaries, department status, schedule, attention with reason and next action", bbVm.AttentionCount >= 1 && bbVm.DeptStatuses.Count == 7
+                      && bbVm.Schedule.Count == 6 && bbVm.Attention.Any(r => r.Plan.Order.OrderNumber == "950" && r.Reason.Length > 0 && r.Action.Length > 0)
+                      && !Texts(view).Any(t => t.Contains('%')), $"{bbVm.AttentionCount} attention · {bbVm.ProductionStatusText}");
                 bad = ContrastIssues(view);
                 Check($"v0.6.13 Build Brain overview readable ({tag})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
                 UiShot(view, "build_brain_overview_" + tag);
                 svc.SetForTest(cfg, dsg.Concat(heavy).ToList(), mon);
-                bbVm.TabDesign = true; Pump(); Pump();
+                bbVm.Refresh(); bbVm.ShowDesign = true; Pump(); Pump();
                 Check($"v0.6.13 design schedule ({tag}): designers with today's jobs", bbVm.Designers.Count == 2 && bbVm.Designers.Sum(d => d.Jobs.Count) + bbVm.Upcoming.Count >= 2, bbVm.DesignSummary);
                 bad = ContrastIssues(view);
                 Check($"v0.6.13 design schedule readable ({tag})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
                 UiShot(view, "build_brain_design_" + tag);
-                bbVm.TabSettings = true; Pump(); Pump();
-                Check($"v0.6.13 settings ({tag}): departments and standards to edit", bbVm.DeptEdits.Count == 7 && bbVm.StdEdits.Count > 30 && bbVm.InitialCount > 0, $"{bbVm.StdEdits.Count} standards");
-                bad = ContrastIssues(view);
-                Check($"v0.6.13 settings readable ({tag})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
-                UiShot(view, "build_brain_settings_" + tag);
+                w.Close(); w = null;
+                bbVm.OpenSettings();
+                var setView = new BuildBrainSettingsView { DataContext = bbVm };
+                w = TestWindow(setView, 1200, 900);
+                Check($"v0.6.14 Admin → Build Brain settings ({tag}): departments, standards, pressing capacity", bbVm.DeptEdits.Count == 7 && bbVm.StdEdits.Count > 30 && bbVm.InitialCount > 0
+                      && bbVm.PressFactors.Count == 5 && Texts(setView).Contains("Pressing capacity"), $"{bbVm.StdEdits.Count} standards");
+                bad = ContrastIssues(setView);
+                Check($"v0.6.14 Build Brain settings readable ({tag})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
+                UiShot(setView, "build_brain_settings_" + tag);
                 bbVm.StdEdits.First(s => s.Category == "jacket" && s.Dept == "sewing").PerUnit = 35;
                 Check("v0.6.13 settings: an edited standard is marked 'Set by Admin'", bbVm.StdEdits.First(s => s.Category == "jacket" && s.Dept == "sewing").SourceText == "Set by Admin", "");
                 w.Close(); w = null;

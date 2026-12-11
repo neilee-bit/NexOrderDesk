@@ -21,6 +21,8 @@
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Default options" Padding="14,0" IsChecked="{Binding TabOptions, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Customers" Padding="14,0" IsChecked="{Binding TabCustomers, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Quotations" Padding="14,0" IsChecked="{Binding TabQuotes, Mode=TwoWay}"/>
+          <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Build Brain" Padding="14,0" IsChecked="{Binding TabBuildBrain, Mode=TwoWay}"
+                       ToolTip="Production configuration: workforce, machines, pressing capacity, standards, working hours, holidays"/>
         </StackPanel>
       </Border>
     </StackPanel>
@@ -268,6 +270,9 @@
         </StackPanel>
       </Grid>
     </Border>
+
+    <!-- ============================== v0.6.14 Build Brain → Production configuration (Admin only) ============================== -->
+    <local:BuildBrainSettingsView x:Name="BbSettings" Grid.Row="1" Visibility="{Binding TabBuildBrain, Converter={StaticResource BoolToVis}}"/>
 
     <!-- ============================== v0.5 Quotations: letterheads + AI assistant ============================== -->
     <local:QuoteSettingsPanel Grid.Row="1" Visibility="{Binding TabQuotes, Converter={StaticResource BoolToVis}}"/>

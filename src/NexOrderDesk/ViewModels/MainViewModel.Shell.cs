@@ -76,6 +76,9 @@ public partial class MainViewModel
     public bool IsReportsSection { get => _section == AppSection.Reports; set { if (value) Section = AppSection.Reports; else OnPropertyChanged(); } }
     public bool IsTasksSection { get => _section == AppSection.Tasks; set { if (value) Section = AppSection.Tasks; else OnPropertyChanged(); } }
     public bool IsCalendarSection { get => _section == AppSection.Calendar; set { if (value) Section = AppSection.Calendar; else OnPropertyChanged(); } }
+    /// <summary>v0.6.14 a department employee sees "My work" (their section's orders) instead of the factory overview.</summary>
+    public string BuildBrainNavText => AppSession.User?.IsDeptWorker == true ? "My work" : "Build Brain";
+    public string BuildBrainNavTip => AppSession.User?.IsDeptWorker == true ? "My work - the orders at my section today and coming next" : "Build Brain - production status, schedule and orders needing attention";
     /// <summary>v0.6.13 Build Brain: everyone who follows production (and the Admin).</summary>
     public bool CanSeeBuildBrain => AppSession.User is { Active: true } u && (u.IsAdmin || u.SeesProgress || u.Department == "owner");
     public bool IsBuildBrainSection { get => _section == AppSection.BuildBrain; set { if (value) Section = AppSection.BuildBrain; else OnPropertyChanged(); } }
@@ -138,9 +141,11 @@ public partial class MainViewModel
         if (row != null) OpenDetail(row);
     }
 
+    /// <summary>v0.6.14 a department employee's Home lists the orders of their own sections.</summary>
+    public string ActiveOrdersTitle => AppSession.User?.IsDeptWorker == true ? "My orders - most urgent first" : "Active orders";
     /// <summary>The Home "Active orders" rows: the most urgent orders in production.</summary>
     public IEnumerable<ProgressItem> ActiveOrders =>
-        Progress.AllRows.Where(r => !r.IsCompleted).Select(r => new ProgressItem(r, AppSession.User, DateTime.Today))
+        Progress.AllRows.Where(r => !r.IsCompleted && (AppSession.User == null || AppSession.User.IsRelevant(r))).Select(r => new ProgressItem(r, AppSession.User, DateTime.Today))
             .OrderBy(i => i.Health == OrderHealth.Delayed ? 0 : 1).ThenBy(i => i.Row.DeliveryDate ?? DateTime.MaxValue).Take(8);
 
     /// <summary>Orders to deliver today (Home, right panel).</summary>
@@ -211,7 +216,7 @@ public partial class MainViewModel
     {
         AppSection.Home => "Home", AppSection.Sheets => "Orders", AppSection.Progress => "Active orders", AppSection.Quotes => "Quotations",
         AppSection.Payments => "Payments", AppSection.Finance => "Finance check", AppSection.Customers => "Customers", AppSection.Reports => "Reports",
-        AppSection.Tasks => "Tasks", AppSection.Calendar => "Calendar", AppSection.BuildBrain => "Build Brain", AppSection.Products => "Products", AppSection.WhatsApp => "WhatsApp", _ => "",
+        AppSection.Tasks => "Tasks", AppSection.Calendar => "Calendar", AppSection.BuildBrain => BuildBrainNavText, AppSection.Products => "Products", AppSection.WhatsApp => "WhatsApp", _ => "",
     };
 
     // ------------------------------------------------------------------ connection ring around the profile picture

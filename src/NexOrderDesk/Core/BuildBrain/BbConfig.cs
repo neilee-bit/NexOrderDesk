@@ -23,6 +23,8 @@ public sealed class BbConfig
     [JsonPropertyName("design")] public BbDesignRules Design { get; set; } = new();
     [JsonPropertyName("rush")] public BbRushRules Rush { get; set; } = new();
     [JsonPropertyName("embroidery")] public BbEmbroidery Embroidery { get; set; } = new();
+    /// <summary>v0.6.14 pressing is planned in garment-equivalent units per day for the whole department (not per operator).</summary>
+    [JsonPropertyName("pressing")] public BbPressing Pressing { get; set; } = new();
     /// <summary>Extra minutes per jacket / bottom feature (pocket, zip, hood, cuff, rib, piping...) as a share: 0.08 = +8 % each.</summary>
     [JsonPropertyName("featureFactor")] public double FeatureFactor { get; set; } = 0.08;
     /// <summary>Working days the finished order should be ready before the delivery date.</summary>
@@ -55,6 +57,8 @@ public sealed class BbConfig
                 foreach (var (dep, s) in map) cm.TryAdd(dep, s);
             }
             foreach (var (cat, v) in d.PaperSqFt) c.PaperSqFt.TryAdd(cat, v);
+            c.Pressing ??= new();
+            foreach (var (cat, v) in d.Pressing.Factors) c.Pressing.Factors.TryAdd(cat, v);
             return c;
         }
         catch (JsonException) { return d; }
@@ -112,6 +116,34 @@ public sealed class BbConfig
         };
         return c;
     }
+}
+
+/// <summary>
+/// v0.6.14 sublimation pressing capacity: the whole department presses about 300-500 garment-equivalent units in a
+/// working day (8 AM - 5 PM, breaks already included) - it is NOT multiplied by the three operators. Each garment counts
+/// as its complexity factor (a standard short sleeve T-shirt = 1 unit; long sleeves, jackets, bottoms count more because
+/// they need more transfers); flags count by their area. A shorter day or a holiday gets its share of the day.
+/// </summary>
+public sealed class BbPressing
+{
+    [JsonPropertyName("conservativeUnits")] public double ConservativeUnits { get; set; } = 300;
+    /// <summary>The daily units the plan uses (between the conservative and the upper value).</summary>
+    [JsonPropertyName("planUnits")] public double PlanUnits { get; set; } = 400;
+    [JsonPropertyName("upperUnits")] public double UpperUnits { get; set; } = 500;
+    /// <summary>Units per garment by category (pressing operations / transfers it needs).</summary>
+    [JsonPropertyName("factors")] public Dictionary<string, double> Factors { get; set; } = new()
+    {
+        ["tshirt_ss"] = 1.0, ["tshirt_ls"] = 1.3, ["jacket"] = 2.5, ["bottoms"] = 1.5, ["dtf"] = 0.5,
+    };
+    /// <summary>Flags: units per square foot of printed area.</summary>
+    [JsonPropertyName("unitsPerSqFt")] public double UnitsPerSqFt { get; set; } = 0.5;
+    /// <summary>Set-up units once per order (heat-press setting, lay-out) and extra for a sample.</summary>
+    [JsonPropertyName("setupUnits")] public double SetupUnits { get; set; } = 5;
+    [JsonPropertyName("sampleSetupUnits")] public double SampleSetupUnits { get; set; } = 5;
+
+    /// <summary>The planning units kept between the conservative and the upper capacity.</summary>
+    public double Effective => Math.Clamp(PlanUnits, Math.Min(ConservativeUnits, UpperUnits), Math.Max(ConservativeUnits, UpperUnits));
+    public double Factor(string cat) => Factors.TryGetValue(cat, out var f) ? f : 1.0;
 }
 
 public sealed class BbWorkday

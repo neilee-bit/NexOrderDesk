@@ -111,8 +111,8 @@
               </StackPanel>
             </RadioButton>
             <!-- v0.6.9 the calendar is on Home only (no side bar entry) -->
-            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE9D9;" Content="Build Brain" IsChecked="{Binding IsBuildBrainSection, Mode=TwoWay}"
-                         Visibility="{Binding CanSeeBuildBrain, Converter={StaticResource BoolToVis}}" ToolTip="Build Brain - production planning, delivery risk and the design schedule"/>
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE9D9;" Content="{Binding BuildBrainNavText}" IsChecked="{Binding IsBuildBrainSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeBuildBrain, Converter={StaticResource BoolToVis}}" ToolTip="{Binding BuildBrainNavTip}"/>
           </StackPanel>
         </ScrollViewer>
       </DockPanel>

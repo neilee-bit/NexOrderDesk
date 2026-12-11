@@ -15,9 +15,23 @@ public partial class AdminWindow : Window
         NexOrderDesk.Core.WindowFrame.Attach(this);
         DataContext = _vm;
         _vm.ShowCode = (name, code) => PromptWindow.ShowCode(this, name, code);
+        // v0.6.14 Build Brain production configuration (the database saves it for the Admin only)
+        _vm.BuildBrainOpened = () =>
+        {
+            if (BbSettings.DataContext is not BuildBrainViewModel bb) BbSettings.DataContext = bb = new BuildBrainViewModel();
+            bb.OpenSettings();
+        };
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e) => await _vm.LoadAsync();
     private void OnClose(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>Opens Admin settings at the Build Brain tab.</summary>
+    public static void ShowBuildBrain(Window? owner)
+    {
+        var w = new AdminWindow { Owner = owner };
+        w._vm.TabBuildBrain = true;
+        w.ShowDialog();
+    }
 
 }

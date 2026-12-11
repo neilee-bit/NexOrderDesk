@@ -21,10 +21,8 @@ public static class BbColors
         "high" => Make(Hex(level), 0x47), "full" => Make(Hex(level), 0x52), _ => Make(Hex(level), 0x5C),
     };
     public static Brush Solid(string level) => Make(Hex(level), 0xFF);
-    public static string Name(string level) => level switch
-    {
-        "low" => "Low", "moderate" => "Moderate", "high" => "High", "full" => "Nearly full", "over" => "Over capacity", _ => "No outstanding work",
-    };
+    /// <summary>v0.6.14 plain names (no percentages): No work · Light · Normal · Busy · Very busy · Over capacity.</summary>
+    public static string Name(string level) => BbSimple.LevelName(level);
     private static Brush Make(string hex, byte alpha)
     {
         var c = (Color)ColorConverter.ConvertFromString(hex);
@@ -32,7 +30,7 @@ public static class BbColors
     }
 }
 
-/// <summary>A day of the month grid: how full the busiest department is (Build Brain), not how many orders there are.</summary>
+/// <summary>A day of the month grid: the number of orders scheduled that day, coloured by how busy production is (Build Brain).</summary>
 public sealed class DayCell
 {
     public DateTime Date { get; init; }
@@ -51,7 +49,14 @@ public sealed class DayCell
     public bool Closed { get; init; }
     public string Holiday { get; init; } = "";
     public bool HasWork => Level != "none";
-    public string UtilText => HasWork ? (Utilization >= 999 ? "!" : $"{Utilization:0}%") : "";
+    /// <summary>v0.6.14 unique active orders scheduled on the day (the number shown in the day; never a percentage).</summary>
+    public int Count { get; init; }
+    public bool HasCount => Count > 0;
+    public string CountText => Count > 99 ? "99+" : Count.ToString();
+    /// <summary>Dark numbers on yellow / orange, white on the others (readable).</summary>
+    public Brush BadgeFore => Level is "high" or "full" ? DarkInk : Brushes.White;
+    private static readonly Brush DarkInk = MakeInk();
+    private static Brush MakeInk() { var b = new SolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1A)); b.Freeze(); return b; }
     public Brush Fill => BbColors.Fill(Level);
     public Brush Edge => BbColors.Edge(Level);
     public string Tip { get; init; } = "";
@@ -105,8 +110,8 @@ public sealed class CalendarViewModel : ObservableObject
     // ---- department filter (Overall = the busiest department of each day)
     public static readonly MenuChoice[] DeptChoices = new[] { new MenuChoice("", "Overall (busiest department)", ""), new MenuChoice("-", "") }
         .Concat(BbConfig.DeptOrder.Select(d => new MenuChoice(d.Key, d.Name, ""))).ToArray();
-    public string DeptFilter { get => _dept; set { if (Set(ref _dept, value ?? "")) { OnPropertyChanged(nameof(DeptFilterText)); Rebuild(); if (_selected != null) Select(_selected.Date); } } }
-    public string DeptFilterText => _dept.Length == 0 ? "Overall" : BbConfig.DeptName(_dept);
+    public string DeptFilter { get => _dept; set { _deptChosen = true; if (Set(ref _dept, value ?? "")) { OnPropertyChanged(nameof(DeptFilterText)); Rebuild(); if (_selected != null) Select(_selected.Date); } } }
+    public string DeptFilterText => _dept.Length == 0 ? "All departments" : BbConfig.DeptName(_dept);
     public bool IsLoaded => Plan() != null;
     public string StatusText => Plan() == null ? (BuildBrainService.Instance.Status is { Length: > 0 } s ? s : "Build Brain is loading the production plan…") : "";
 
@@ -124,7 +129,14 @@ public sealed class CalendarViewModel : ObservableObject
     public ICommand OpenDayCommand { get; }
     public ICommand SelectDayCommand { get; }
 
-    public async Task LoadAsync() { await BuildBrainService.Instance.EnsureAsync(30); Rebuild(); if (_selected != null) Select(_selected.Date); }
+    private bool _deptChosen;
+    public async Task LoadAsync()
+    {
+        // v0.6.14 a department employee sees their own section's orders first (they can still pick All departments)
+        if (!_deptChosen && AppSession.User is { IsDeptWorker: true } u && BbConfig.DeptOrder.FirstOrDefault(d => u.HasStage(d.Stage)).Key is { } mine)
+        { _deptChosen = true; _dept = mine; OnPropertyChanged(nameof(DeptFilter)); OnPropertyChanged(nameof(DeptFilterText)); }
+        await BuildBrainService.Instance.EnsureAsync(30); Rebuild(); if (_selected != null) Select(_selected.Date);
+    }
 
     public void Rebuild()
     {
@@ -141,13 +153,7 @@ public sealed class CalendarViewModel : ObservableObject
             Days.Add(MakeCell(plan, d, d.Month == first.Month, tasks.Count(t => t.DueDate == d)));
         }
         Legend.Clear();
-        var th = plan?.Config.Thresholds ?? new BbThresholds();
-        Legend.Add(new("none", "No work"));
-        Legend.Add(new("low", $"Low ≤{th.Low:0}%"));
-        Legend.Add(new("moderate", $"Moderate ≤{th.Moderate:0}%"));
-        Legend.Add(new("high", $"High ≤{th.High:0}%"));
-        Legend.Add(new("full", $"Nearly full ≤{th.Full:0}%"));
-        Legend.Add(new("over", $"Over {th.Full:0}%"));
+        foreach (var l in new[] { "none", "low", "moderate", "high", "full", "over" }) Legend.Add(new(l, BbColors.Name(l)));
         OnPropertyChanged(nameof(MonthText)); OnPropertyChanged(nameof(ClockText)); OnPropertyChanged(nameof(IsLoaded)); OnPropertyChanged(nameof(StatusText));
     }
 
@@ -158,20 +164,15 @@ public sealed class CalendarViewModel : ObservableObject
         bool closed = !cal.IsWorkingDay(d);
         var (util, dept, load) = plan.Heat(d, _dept.Length > 0 ? _dept : null);
         string level = closed || d < plan.Today ? "none" : plan.Config.Thresholds.Level(util);
+        if (level == "none" && !closed && d >= plan.Today && plan.OrdersOn(d, _dept.Length > 0 ? _dept : null).Count > 0) level = "low";
+        int count = closed || d < plan.Today ? 0 : plan.OrdersOn(d, _dept.Length > 0 ? _dept : null).Count;
         string tip;
         if (closed) tip = $"{d:dddd d MMMM}\n{(cal.HolidayName(d) is { Length: > 0 } h ? h : "Not a working day")}";
-        else if (level == "none") tip = $"{d:dddd d MMMM}\nNo outstanding scheduled work" + (_dept.Length > 0 ? $" in {BbConfig.DeptName(_dept)}" : "") + "\nClick for the department breakdown";
-        else
-        {
-            var lines = BbConfig.DeptOrder.Where(x => plan.Config.Dept(x.Key)?.Configured ?? false)
-                .Select(x => (x.Name, Day: plan.Day(x.Key, d))).Where(x => x.Day.Load > 0.5)
-                .OrderByDescending(x => x.Day.Utilization).Take(5)
-                .Select(x => $"{x.Name}: {x.Day.Load / 60:0.#} h of {x.Day.Capacity / 60:0.#} h · {Math.Min(999, x.Day.Utilization):0}%");
-            tip = $"{d:dddd d MMMM} - {BbColors.Name(level)}\nBusiest: {BbConfig.DeptName(dept)} {Math.Min(999, util):0}%\n" + string.Join("\n", lines) + "\nClick for the department breakdown";
-        }
+        else if (count == 0) tip = $"{d:dddd d MMMM}\nNo outstanding work" + (_dept.Length > 0 ? $" in {BbConfig.DeptName(_dept)}" : "");
+        else tip = $"{d:dddd d MMMM}\n{count} order{(count == 1 ? "" : "s")} scheduled · {BbColors.Name(level)}\nClick to see them";
         return new DayCell
         {
-            Date = d, InMonth = inMonth, Tasks = tasks, Utilization = util, Dept = dept, LoadHours = load / 60, Level = level, Closed = closed,
+            Date = d, InMonth = inMonth, Tasks = tasks, Count = count, Utilization = util, Dept = dept, LoadHours = load / 60, Level = level, Closed = closed,
             Holiday = cal.HolidayName(d), Tip = tip,
         };
     }

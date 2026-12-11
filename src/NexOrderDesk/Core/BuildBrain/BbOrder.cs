@@ -64,6 +64,13 @@ public sealed class BbWork
     public bool HasQuantities => TotalPieces > 0;
     public string MainCategory => Flags > 0 ? "flag" : Pieces.Count == 0 ? "tshirt_ss" : Pieces.OrderByDescending(p => p.Value).First().Key;
 
+    /// <summary>v0.6.14 the garment in one or two words (T-Shirt, Jacket, Flags…).</summary>
+    public string GarmentText => MainCategory switch
+    {
+        "tshirt_ss" or "tshirt_ls" => "T-Shirt", "jacket" => "Jacket", "bottoms" => "Bottoms", "flag" => "Flags", "dtf" => "DTF", _ => "Order",
+    };
+    public string PiecesText => TotalPieces > 0 ? $"{TotalPieces} pcs" : "no quantities yet";
+
     public string Summary
     {
         get

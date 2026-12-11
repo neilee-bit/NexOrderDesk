@@ -7,39 +7,95 @@ using NexOrderDesk.Core.BuildBrain;
 using NexOrderDesk.Services;
 namespace NexOrderDesk.ViewModels;
 
-/// <summary>An order with its delivery risk (Build Brain overview).</summary>
+/// <summary>An order with its delivery risk (Ready for printing list).</summary>
 public sealed class BbRiskRow
 {
     public BbOrderPlan Plan { get; init; } = null!;
     public string NumberText => Plan.Order.NumberText;
     public string Title => Plan.Order.Title;
     public string Customer => Plan.Order.Customer;
-    public string RiskName => Plan.RiskName;
-    public Brush RiskBrush => BbRisk.Brush(Plan.Risk);
+    public string RiskName => BbSimple.Status(Plan, DateTime.Today);
+    public Brush RiskBrush => BbColors.Solid(BbSimple.StatusLevel(RiskName));
     public string DeliveryText => Plan.Order.DeliveryDate is { } d ? d.ToString("ddd dd MMM") : "-";
     public string PredictedText => Plan.Predicted is { } p ? p.ToString("ddd dd MMM") : "-";
     public string StageText => Plan.Current is { } c ? Workflow.NameOf(c.Stage) : "";
-    public string WorkText => $"{Plan.Order.Work.Summary} · {Plan.RemainingMinutes / 60:0.#} h of work open";
-    public string Reasons => string.Join("\n", Plan.Reasons);
+    public string WorkText => Plan.Order.Work.Summary;
+    public string Reasons => BbSimple.Explain(Plan, BuildBrainService.Instance.Plan ?? new BbPlan { Config = BbConfig.Defaults(), Calendar = new BbCalendar(BbConfig.Defaults()), Today = DateTime.Today }).Reason;
 }
 
-/// <summary>A cell of the department × day load grid.</summary>
-public sealed class BbLoadCell
-{
-    public DateTime Date { get; init; }
-    public string Level { get; init; } = "none";
-    public double Utilization { get; init; }
-    public bool Configured { get; init; }
-    public string Text => !Configured ? "–" : Level == "none" ? "" : Utilization >= 999 ? "!" : $"{Utilization:0}";
-    public Brush Fill => BbColors.Fill(Level);
-    public Brush Edge => BbColors.Edge(Level);
-    public string Tip { get; init; } = "";
-}
-
-public sealed class BbLoadRow
+/// <summary>v0.6.14 a department and its simple status today ("Printing - Busy").</summary>
+public sealed class BbDeptStatusRow
 {
     public string Name { get; init; } = "";
-    public List<BbLoadCell> Cells { get; init; } = new();
+    public string Status { get; init; } = "";
+    public string Level { get; init; } = "none";
+    public int Orders { get; init; }
+    public string OrdersText => Orders == 0 ? "" : $"{Orders} order{(Orders == 1 ? "" : "s")} today";
+    public Brush LevelBrush => BbColors.Solid(Level);
+}
+
+/// <summary>v0.6.14 one production day of the schedule ("Friday – 11 December: Design 3 orders, Printing 4 orders").</summary>
+public sealed class BbScheduleDay : ObservableObject
+{
+    private bool _show;
+    public BbScheduleDay() { ToggleCommand = new RelayCommand(_ => ShowDetails = !ShowDetails); }
+    public DateTime Date { get; init; }
+    public string Title => (Date == DateTime.Today ? "Today · " : Date == DateTime.Today.AddDays(1) ? "Tomorrow · " : "") + Date.ToString("dddd – d MMMM");
+    public List<BbDeptCount> Lines { get; init; } = new();
+    public bool HasLines => Lines.Count > 0;
+    public List<string> Details { get; init; } = new();
+    public bool ShowDetails { get => _show; set => Set(ref _show, value); }
+    public ICommand ToggleCommand { get; }
+}
+
+/// <summary>v0.6.14 an order that needs attention: a headline, a short reason and the next action (details for the Admin).</summary>
+public sealed class BbAttentionRow : ObservableObject
+{
+    private bool _show;
+    public BbAttentionRow() { ToggleCommand = new RelayCommand(_ => ShowDetails = !ShowDetails); }
+    public BbOrderPlan Plan { get; init; } = null!;
+    public DateTime Today { get; init; }
+    public string Header => $"{Plan.Order.NumberText} – {Plan.Order.Title}";
+    public string Headline => BbSimple.Headline(Plan, Today);
+    public Brush HeadBrush => BbColors.Solid(BbSimple.StatusLevel(BbSimple.Status(Plan, Today)));
+    public string Reason { get; init; } = "";
+    public string Action { get; init; } = "";
+    public string Due => Plan.Order.DeliveryDate is { } d ? $"Due {d:ddd dd MMM}" : "No delivery date";
+    public string Details => string.Join("\n", Plan.Reasons);
+    public bool ShowDetails { get => _show; set => Set(ref _show, value); }
+    public ICommand ToggleCommand { get; }
+}
+
+/// <summary>v0.6.14 an order in a department worker's list (My work).</summary>
+public sealed class BbWorkRow
+{
+    public BbOrderPlan Plan { get; init; } = null!;
+    public string Stage { get; init; } = "";
+    public DateTime Today { get; init; }
+    public bool IsHere { get; init; }
+    public string Line => $"{Plan.Order.NumberText} – {Plan.Order.Title} – {Plan.Order.Work.GarmentText} – {Plan.Order.Work.PiecesText}";
+    public string Detail { get; init; } = "";
+    public string DueText => Plan.Order.DeliveryDate is { } d ? $"Due {d:ddd dd MMM}" : "No delivery date";
+    public string WhereText => IsHere ? "Here now" : Plan.Current is { } c ? "Now at " + Workflow.NameOf(c.Stage) : "";
+    public string Status => BbSimple.Status(Plan, Today);
+    public Brush StatusBrush => BbColors.Solid(BbSimple.StatusLevel(Status));
+    public bool Blocked => Plan.Order.FinanceHold;
+    public bool CanDone => IsHere && !Blocked && AppSession.User is { } u && (u.IsAdmin || u.HasStage(Stage));
+    public string DoneText => $"{Workflow.NameOf(Stage)} done";
+}
+
+/// <summary>v0.6.14 one of a worker's departments: today's amount and the orders here now and coming next.</summary>
+public sealed class BbWorkDept
+{
+    public string Key { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string TodayText { get; init; } = "";
+    public string Status { get; init; } = "";
+    public Brush StatusBrush { get; init; } = Brushes.Gray;
+    public List<BbWorkRow> Now { get; init; } = new();
+    public List<BbWorkRow> Next { get; init; } = new();
+    public bool HasNow => Now.Count > 0;
+    public bool HasNext => Next.Count > 0;
 }
 
 /// <summary>A design job in the daily design schedule.</summary>
@@ -60,7 +116,7 @@ public sealed class BbDesignRow
     public Brush PriorityBrush => Job.PriorityName == "High" ? BbColors.Solid("over") : Job.PriorityName == "Medium" ? BbColors.Solid("full") : BbColors.Solid("low");
     public string Designer => Job.Designer;
     public bool Short => Job.Short;
-    public string ShortText => Job.Short ? "Design capacity shortage: planned finish is after the print-ready deadline." : "";
+    public string ShortText => Job.Short ? "Will not be ready in time - move other design work or get help." : "";
     public bool Blocked => Job.Blocked;
     public string DeliveryText => Job.Plan.Order.DeliveryDate is { } d ? $"Delivery {d:ddd dd MMM}" : "No delivery date";
 }
@@ -132,23 +188,37 @@ public sealed class BbDayToggle
     }
 }
 
+/// <summary>v0.6.14 pressing units per garment of one category (Settings).</summary>
+public sealed class BbPressFactor
+{
+    private readonly BbPressing _p;
+    public BbPressFactor(BbPressing p, string cat) { _p = p; Category = cat; }
+    public string Category { get; }
+    public string Name => BbConfig.CategoryName(Category);
+    public double Value { get => _p.Factor(Category); set => _p.Factors[Category] = Math.Clamp(value, 0, 50); }
+}
+
 /// <summary>
-/// v0.6.13 Build Brain section: delivery risk of every order in production with the reasons, the department load of the
-/// coming working days, the automatic daily design schedule (from Order Progress: Design done there = done here, one
-/// source of truth), and the Admin's settings (factory, standards, calendar, rules, what finished orders say).
+/// v0.6.14 Build Brain, simple: the Admin sees three summaries (in production, needing attention, production status),
+/// each department's status, the coming production days and the orders needing attention with a short reason and the
+/// next action ("View details" for the figures). A department employee sees "My work": the orders at their section now
+/// and coming next, today's amount and the completion action. The settings live in Admin → Build Brain (Admin only).
+/// The engine still does every calculation in the background.
 /// </summary>
 public sealed class BuildBrainViewModel : ObservableObject
 {
-    private string _tab = "overview", _riskFilter = "risk", _status = "", _settingsStatus = "";
+    private string _status = "", _settingsStatus = "";
     private BbConfig? _draft;
-    private bool _saving;
+    private bool _saving, _showDesign;
 
     public BuildBrainViewModel()
     {
-        OpenOrderCommand = new RelayCommand(p => { var id = p switch { BbRiskRow r => r.Plan.Order.Id, BbDesignRow d => d.Job.Plan.Order.Id, _ => null }; if (id != null) OpenOrder?.Invoke(id); });
-        OpenDayCommand = new RelayCommand(p => { if (p is BbLoadCell c) OpenDay?.Invoke(c.Date); });
+        OpenOrderCommand = new RelayCommand(p => { var id = p switch { BbRiskRow r => r.Plan.Order.Id, BbDesignRow d => d.Job.Plan.Order.Id, BbAttentionRow a => a.Plan.Order.Id, BbWorkRow w => w.Plan.Order.Id, _ => null }; if (id != null) OpenOrder?.Invoke(id); });
+        OpenDayCommand = new RelayCommand(p => { if (p is BbScheduleDay d) OpenDay?.Invoke(d.Date); });
         RefreshCommand = new RelayCommand(async _ => await BuildBrainService.Instance.RefreshAsync());
         DesignDoneCommand = new RelayCommand(async p => { if (p is BbDesignRow r) await DesignDoneAsync(r); }, p => CanCompleteDesign && p is BbDesignRow { Blocked: false });
+        StageDoneCommand = new RelayCommand(async p => { if (p is BbWorkRow r) await StageDoneAsync(r); }, p => p is BbWorkRow { CanDone: true });
+        ToggleDesignCommand = new RelayCommand(_ => ShowDesign = !ShowDesign);
         SaveCommand = new RelayCommand(async _ => await SaveAsync(), _ => _draft != null && !_saving && IsAdmin);
         DiscardCommand = new RelayCommand(_ => { _draft = null; LoadDraft(); SettingsStatus = "Changes discarded."; });
         ResetCommand = new RelayCommand(_ => { _draft = BbConfig.Defaults(); FillDraft(); SettingsStatus = "Starting values loaded - Save to use them for every PC."; });
@@ -157,42 +227,41 @@ public sealed class BuildBrainViewModel : ObservableObject
         RemoveHolidayCommand = new RelayCommand(p => { if (p is BbHoliday h && _draft != null) { _draft.Holidays.Remove(h); Holidays.Remove(h); } });
         AddDowntimeCommand = new RelayCommand(_ => AddDowntime());
         RemoveDowntimeCommand = new RelayCommand(p => { if (p is BbDowntime d && _draft != null) { _draft.Downtime.Remove(d); Downtime.Remove(d); } });
-        RiskFilterCommand = new RelayCommand(p => { if (p is string f) { _riskFilter = f; OnPropertyChanged(nameof(RiskFilter)); FillRisk(); } });
     }
 
     public Action<string>? OpenOrder { get; set; }
     public Action<DateTime>? OpenDay { get; set; }
 
     public bool IsAdmin => AppSession.User?.IsAdmin == true;
+    /// <summary>A department employee: "My work" instead of the factory overview.</summary>
+    public bool IsWorkerView => AppSession.User?.IsDeptWorker == true;
+    public bool IsManagerView => !IsWorkerView;
+    public string PageTitle => IsWorkerView ? "My work" : "Build Brain";
     public bool CanCompleteDesign => AppSession.User is { } u && (u.IsAdmin || u.HasStage(Workflow.Design));
+    /// <summary>The design schedule shows for the Admin / managers (collapsed) and for designers.</summary>
+    public bool ShowsDesignSchedule => IsManagerView || AppSession.User?.HasStage(Workflow.Design) == true;
+    public bool ShowDesign { get => _showDesign; set => Set(ref _showDesign, value); }
     public string Status { get => _status; private set => Set(ref _status, value); }
     public string SettingsStatus { get => _settingsStatus; private set => Set(ref _settingsStatus, value); }
 
-    // ---- tabs
-    private void SetTab(string t)
-    {
-        _tab = t;
-        foreach (var n in new[] { nameof(TabOverview), nameof(TabDesign), nameof(TabSettings) }) OnPropertyChanged(n);
-        if (t == "settings" && _draft == null) LoadDraft();
-        else Refresh();
-    }
-    public bool TabOverview { get => _tab == "overview"; set { if (value) SetTab("overview"); } }
-    public bool TabDesign { get => _tab == "design"; set { if (value) SetTab("design"); } }
-    public bool TabSettings { get => _tab == "settings"; set { if (value) SetTab("settings"); } }
+    /// <summary>Admin → Build Brain opens the production configuration.</summary>
+    public void OpenSettings() { if (_draft == null) LoadDraft(); }
 
-    // ---- overview
+    // ---- the Admin's page
     public int InProduction { get; private set; }
-    public int CriticalCount { get; private set; }
-    public int RushCount { get; private set; }
-    public int BusyCount { get; private set; }
-    public int NormalCount { get; private set; }
-    public string BusiestText { get; private set; } = "";
-    public string RiskFilter => _riskFilter;
-    public ObservableCollection<BbRiskRow> RiskRows { get; } = new();
-    public bool HasRiskRows => RiskRows.Count > 0;
-    public ObservableCollection<BbLoadRow> LoadRows { get; } = new();
-    public ObservableCollection<string> LoadDays { get; } = new();
+    public int AttentionCount { get; private set; }
+    public string ProductionStatusText { get; private set; } = "";
+    public Brush ProductionStatusBrush { get; private set; } = BbColors.Solid("none");
+    public ObservableCollection<BbDeptStatusRow> DeptStatuses { get; } = new();
+    public ObservableCollection<BbScheduleDay> Schedule { get; } = new();
+    public ObservableCollection<BbAttentionRow> Attention { get; } = new();
+    public bool HasAttention => Attention.Count > 0;
     public string PlanText { get; private set; } = "";
+
+    // ---- My work (department employees)
+    public ObservableCollection<BbWorkDept> WorkDepts { get; } = new();
+    public bool HasWorkDepts => WorkDepts.Count > 0;
+    public bool ShowNoSections => IsWorkerView && !HasWorkDepts;
 
     // ---- design schedule
     public ObservableCollection<BbDesignerCard> Designers { get; } = new();
@@ -210,6 +279,8 @@ public sealed class BuildBrainViewModel : ObservableObject
     public ICommand OpenDayCommand { get; }
     public ICommand RefreshCommand { get; }
     public ICommand DesignDoneCommand { get; }
+    public ICommand StageDoneCommand { get; }
+    public ICommand ToggleDesignCommand { get; }
     public ICommand SaveCommand { get; }
     public ICommand DiscardCommand { get; }
     public ICommand ResetCommand { get; }
@@ -218,7 +289,6 @@ public sealed class BuildBrainViewModel : ObservableObject
     public ICommand RemoveHolidayCommand { get; }
     public ICommand AddDowntimeCommand { get; }
     public ICommand RemoveDowntimeCommand { get; }
-    public ICommand RiskFilterCommand { get; }
 
     /// <summary>Shows Build Brain's current plan.</summary>
     public void Refresh()
@@ -227,49 +297,111 @@ public sealed class BuildBrainViewModel : ObservableObject
         Status = BuildBrainService.Instance.Status;
         if (plan == null) return;
         var ops = plan.Orders;
-        InProduction = ops.Count;
-        CriticalCount = ops.Count(o => o.Risk == "critical");
-        RushCount = ops.Count(o => o.Risk == "rush");
-        BusyCount = ops.Count(o => o.Risk == "busy");
-        NormalCount = ops.Count(o => o.Risk == "normal");
-        var week = plan.Calendar.WorkingDays(plan.Today, plan.Today.AddDays(9)).Take(6).ToList();
-        var busiest = BbConfig.DeptOrder.Where(d => plan.Config.Dept(d.Key)?.Configured ?? false)
-            .Select(d => (d.Name, Load: week.Sum(x => plan.Day(d.Key, x).Load), Cap: week.Sum(x => plan.Day(d.Key, x).Capacity)))
-            .Where(x => x.Cap > 0).OrderByDescending(x => x.Load / x.Cap).FirstOrDefault();
-        BusiestText = busiest.Name == null ? "-" : $"{busiest.Name} {busiest.Load / busiest.Cap * 100:0}%";
-        PlanText = $"Planned {plan.MadeAt.ToLocalTime():HH:mm} from {ops.Count} orders in production · {BuildBrainService.Instance.SavedText}";
-        FillRisk();
+        var today = plan.Calendar.OnOrAfter(plan.Today);
+        InProduction = ops.Count(o => o.Risk != "done");
+        var attention = ops.Where(o => BbSimple.Status(o, plan.Today) is "Needs attention" or "Delayed").ToList();
+        AttentionCount = attention.Count;
 
-        LoadDays.Clear(); LoadRows.Clear();
-        var days = plan.Calendar.WorkingDays(plan.Today, plan.Today.AddDays(30)).Take(12).ToList();
-        foreach (var d in days) LoadDays.Add(d.ToString("ddd dd"));
+        // production status: the worst department today, in words
+        DeptStatuses.Clear();
+        string worst = "none"; string worstName = "";
+        var rank = new[] { "none", "low", "moderate", "high", "full", "over" };
         foreach (var (key, name, _) in BbConfig.DeptOrder)
         {
+            var day = plan.Day(key, today);
             bool cfg = plan.Config.Dept(key)?.Configured ?? false;
-            LoadRows.Add(new BbLoadRow
+            string lvl = cfg && day.Load > 0.5 ? plan.Config.Thresholds.Level(day.Utilization) : "none";
+            DeptStatuses.Add(new BbDeptStatusRow { Name = name, Status = BbSimple.DeptStatus(plan, key, today), Level = lvl,
+                Orders = day.Work.Where(w => w.Minutes > 0.01).Select(w => w.Order).Distinct().Count() });
+            if (Array.IndexOf(rank, lvl) > Array.IndexOf(rank, worst)) { worst = lvl; worstName = name; }
+        }
+        ProductionStatusText = worst switch
+        {
+            "over" => $"{worstName}: over capacity",
+            "full" => $"{worstName}: very busy",
+            "high" => $"Busy - {worstName}",
+            "none" => InProduction == 0 ? "No orders in production" : "Running normally",
+            _ => "Running normally",
+        };
+        ProductionStatusBrush = BbColors.Solid(worst == "moderate" || worst == "none" ? "low" : worst);
+        PlanText = $"Updated {plan.MadeAt.ToLocalTime():HH:mm}";
+
+        // the coming production days
+        Schedule.Clear();
+        foreach (var d in plan.Calendar.WorkingDays(today, today.AddDays(21)).Take(6))
+        {
+            var lines = new List<BbDeptCount>(); var details = new List<string>();
+            foreach (var (key, name, _) in BbConfig.DeptOrder)
             {
-                Name = name,
-                Cells = days.Select(d =>
-                {
-                    var x = plan.Day(key, d);
-                    var lvl = cfg ? plan.Config.Thresholds.Level(x.Utilization) : "none";
-                    return new BbLoadCell
-                    {
-                        Date = d, Configured = cfg, Utilization = x.Utilization, Level = lvl,
-                        Tip = cfg ? $"{name} · {d:ddd dd MMM}\n{x.Load / 60:0.#} h of {x.Capacity / 60:0.#} h ({Math.Min(999, x.Utilization):0}%)\n{x.Work.Select(w => w.Order).Distinct().Count()} order(s) · click for the day" : $"{name} is not set up in Build Brain settings",
-                    };
-                }).ToList(),
-            });
+                var day = plan.Day(key, d);
+                int n = day.Work.Where(w => w.Minutes > 0.01).Select(w => w.Order).Distinct().Count();
+                if (n == 0) continue;
+                var lvl = plan.Config.Thresholds.Level(day.Utilization);
+                lines.Add(new BbDeptCount { Name = name, Orders = n, Level = lvl == "none" ? "low" : lvl, Status = BbSimple.LevelName(lvl) });
+                details.Add(key == "pressing"
+                    ? $"{name}: {plan.PressUnits(day.Load):0} of {plan.PressUnits(day.Capacity):0} pressing units"
+                    : $"{name}: {day.Load / 60:0.#} h planned of {day.Capacity / 60:0.#} h available");
+            }
+            Schedule.Add(new BbScheduleDay { Date = d, Lines = lines, Details = details });
         }
 
-        // design schedule
+        // orders needing attention: short and actionable
+        Attention.Clear();
+        foreach (var op in attention.OrderBy(o => BbSimple.Status(o, plan.Today) == "Delayed" ? 0 : 1).ThenBy(o => o.Priority))
+        {
+            var (reason, action) = BbSimple.Explain(op, plan);
+            Attention.Add(new BbAttentionRow { Plan = op, Today = plan.Today, Reason = reason, Action = action });
+        }
+
+        FillWork(plan, today);
+        FillDesign(plan, today);
+        foreach (var n in new[] { nameof(InProduction), nameof(AttentionCount), nameof(ProductionStatusText), nameof(ProductionStatusBrush), nameof(PlanText), nameof(HasAttention),
+                                  nameof(HasOverdue), nameof(HasBlocked), nameof(HasUpcoming), nameof(HasReady), nameof(DesignSummary), nameof(IsAdmin), nameof(CanCompleteDesign),
+                                  nameof(IsWorkerView), nameof(IsManagerView), nameof(PageTitle), nameof(ShowsDesignSchedule), nameof(HasWorkDepts), nameof(ShowNoSections), nameof(ShowDesign) })
+            OnPropertyChanged(n);
+        if (_draft != null) FillHistory();
+    }
+
+    /// <summary>My work: for each of the employee's sections, the orders there now and coming next (most urgent first).</summary>
+    private void FillWork(BbPlan plan, DateTime today)
+    {
+        WorkDepts.Clear();
+        var me = AppSession.User;
+        if (me is not { IsDeptWorker: true }) return;
+        foreach (var (key, name, stage) in BbConfig.DeptOrder.Where(d => me.HasStage(d.Stage)))
+        {
+            var day = plan.Day(key, today);
+            var withStage = plan.Orders.Where(o => o.Remaining.Any(s => s.Stage == stage)).ToList();
+            BbWorkRow Row(BbOrderPlan o, bool here)
+            {
+                var st = o.Remaining.First(s => s.Stage == stage);
+                string detail = key == "pressing" ? $"About {plan.PressUnits(st.Minutes):0} pressing units" : o.Order.Work.Summary;
+                return new BbWorkRow { Plan = o, Stage = stage, Today = plan.Today, IsHere = here, Detail = detail };
+            }
+            static int Urgency(BbOrderPlan o) => o.Risk switch { "critical" => 0, "rush" => 1, "busy" => 2, _ => 3 };
+            var now = withStage.Where(o => o.Current?.Stage == stage).OrderBy(Urgency).ThenBy(o => o.Priority).Select(o => Row(o, true)).ToList();
+            var next = withStage.Where(o => o.Current?.Stage != stage).OrderBy(o => o.Priority).Take(15).Select(o => Row(o, false)).ToList();
+            int todayOrders = day.Work.Where(w => w.Minutes > 0.01).Select(w => w.Order).Distinct().Count();
+            string todayText = key == "pressing"
+                ? $"Today: {todayOrders} order{(todayOrders == 1 ? "" : "s")} · about {plan.PressUnits(day.Load):0} of {plan.PressUnits(day.Capacity):0} pressing units"
+                : $"Today: {todayOrders} order{(todayOrders == 1 ? "" : "s")} planned";
+            var lvl = day.Load > 0.5 ? plan.Config.Thresholds.Level(day.Utilization) : "none";
+            WorkDepts.Add(new BbWorkDept { Key = key, Name = name, TodayText = todayText, Status = BbSimple.DeptStatus(plan, key, today), StatusBrush = BbColors.Solid(lvl), Now = now, Next = next });
+        }
+    }
+
+    private void FillDesign(BbPlan plan, DateTime today)
+    {
         Designers.Clear(); Upcoming.Clear(); Overdue.Clear(); Blocked.Clear(); ReadyForPrinting.Clear();
-        var today = plan.Calendar.OnOrAfter(plan.Today);
         var rows = plan.Design.Select(j => new BbDesignRow { Job = j, Today = today }).ToList();
         var dept = plan.Config.Dept("design");
         double avail = plan.Calendar.DayMinutes(today) * (dept?.Efficiency ?? 0.75) / 60;
-        foreach (var name in rows.Select(r => r.Designer).Concat(Enumerable.Range(0, Math.Max(1, dept?.Workers ?? 2))
-                     .Select(i => dept?.People.ElementAtOrDefault(i) is { Length: > 0 } n ? n : $"Designer {i + 1:00}")).Distinct())
+        var names = rows.Select(r => r.Designer).Concat(Enumerable.Range(0, Math.Max(1, dept?.Workers ?? 2))
+                         .Select(i => dept?.People.ElementAtOrDefault(i) is { Length: > 0 } n ? n : $"Designer {i + 1:00}")).Distinct().ToList();
+        // a designer sees their own day first (by name), the Admin sees everyone
+        var meName = AppSession.User?.DisplayName ?? "";
+        if (IsWorkerView && names.Any(n => n.Equals(meName, StringComparison.OrdinalIgnoreCase))) names = names.Where(n => n.Equals(meName, StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var name in names)
         {
             var mine = rows.Where(r => r.Designer == name && !r.Blocked && r.TodayHours > 0.01).OrderByDescending(r => r.Job.PriorityName == "High").ThenBy(r => r.Job.Deadline).ToList();
             Designers.Add(new BbDesignerCard { Name = name, TodayHours = mine.Sum(r => r.TodayHours), AvailableHours = avail, Jobs = mine });
@@ -277,28 +409,11 @@ public sealed class BuildBrainViewModel : ObservableObject
         foreach (var r in rows.Where(r => !r.Blocked && r.TodayHours <= 0.01).OrderBy(r => r.Job.Days.Keys.FirstOrDefault())) Upcoming.Add(r);
         foreach (var r in rows.Where(r => r.Job.Overdue(plan.Today))) Overdue.Add(r);
         foreach (var r in rows.Where(r => r.Blocked)) Blocked.Add(r);
-        foreach (var op in ops.Where(o => o.Current?.Dept == "printing" && o.Stages.Any(s => s.Dept == "design" && s.Done)).OrderBy(o => o.Priority))
+        foreach (var op in plan.Orders.Where(o => o.Current?.Dept == "printing" && o.Stages.Any(s => s.Dept == "design" && s.Done)).OrderBy(o => o.Priority))
             ReadyForPrinting.Add(new BbRiskRow { Plan = op });
-        double total = rows.Sum(r => r.Job.Minutes) / 60;
-        DesignSummary = $"{rows.Count} order(s) need design · {total:0.#} h of design work · {Designers.Count} designer(s) × {avail:0.#} h a day";
-
-        foreach (var n in new[] { nameof(InProduction), nameof(CriticalCount), nameof(RushCount), nameof(BusyCount), nameof(NormalCount), nameof(BusiestText), nameof(PlanText),
-                                  nameof(HasOverdue), nameof(HasBlocked), nameof(HasUpcoming), nameof(HasReady), nameof(DesignSummary), nameof(IsAdmin), nameof(CanCompleteDesign) })
-            OnPropertyChanged(n);
-        if (_draft == null && TabSettings) LoadDraft();
-        else if (TabSettings) FillHistory();
-    }
-
-    private void FillRisk()
-    {
-        var plan = BuildBrainService.Instance.Plan;
-        RiskRows.Clear();
-        if (plan == null) return;
-        var rank = new Dictionary<string, int> { ["critical"] = 0, ["rush"] = 1, ["busy"] = 2, ["normal"] = 3 };
-        foreach (var op in plan.Orders.Where(o => _riskFilter == "all" || (_riskFilter == "risk" ? o.Risk is "critical" or "rush" or "busy" : o.Risk == _riskFilter))
-                     .OrderBy(o => rank.TryGetValue(o.Risk, out var r) ? r : 9).ThenBy(o => o.Priority))
-            RiskRows.Add(new BbRiskRow { Plan = op });
-        OnPropertyChanged(nameof(HasRiskRows));
+        int todayJobs = Designers.Sum(d => d.Jobs.Count);
+        DesignSummary = $"{rows.Count} order{(rows.Count == 1 ? "" : "s")} need design · {todayJobs} planned for today";
+        if (IsWorkerView && AppSession.User?.HasStage(Workflow.Design) == true) _showDesign = true;
     }
 
     private async Task DesignDoneAsync(BbDesignRow r)
@@ -314,6 +429,20 @@ public sealed class BuildBrainViewModel : ObservableObject
         catch (CloudException ex) { Status = "⚠  " + ex.Message; }
     }
 
+    /// <summary>My work: the employee marks their section done (the same as in Order Progress).</summary>
+    private async Task StageDoneAsync(BbWorkRow r)
+    {
+        if (System.Windows.MessageBox.Show(System.Windows.Application.Current?.MainWindow!, $"Mark {Workflow.NameOf(r.Stage)} of {r.Plan.Order.NumberText} {r.Plan.Order.Title} as done?\n\nThe order goes on to the next section.",
+                r.DoneText, System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
+        try
+        {
+            await PromoApi.Instance.CompleteStageAsync(r.Plan.Order.Id, r.Stage);
+            Status = $"✔  {r.DoneText}: {r.Plan.Order.NumberText}.";
+            await BuildBrainService.Instance.RefreshAsync();
+        }
+        catch (CloudException ex) { Status = "⚠  " + ex.Message; }
+    }
+
     // ------------------------------------------------------------------ settings (Admin)
     public BbConfig? Draft => _draft;
     public ObservableCollection<BbDeptEdit> DeptEdits { get; } = new();
@@ -322,6 +451,7 @@ public sealed class BuildBrainViewModel : ObservableObject
     public ObservableCollection<BbHoliday> Holidays { get; } = new();
     public ObservableCollection<BbDowntime> Downtime { get; } = new();
     public ObservableCollection<BbHistoryEdit> HistoryRows { get; } = new();
+    public ObservableCollection<BbPressFactor> PressFactors { get; } = new();
     public ObservableCollection<KeyValuePair<string, string>> PaperRows { get; } = new();
     public bool HasHistory => HistoryRows.Count > 0;
     public int InitialCount => StdEdits.Count(s => s.IsInitial);
@@ -352,7 +482,10 @@ public sealed class BuildBrainViewModel : ObservableObject
         StdEdits.Clear();
         foreach (var (cat, _) in BbConfig.Categories)
             foreach (var (dept, _, _) in BbConfig.DeptOrder)
-                if (c.Standards.TryGetValue(cat, out var m) && m.TryGetValue(dept, out var s)) StdEdits.Add(new BbStdEdit(cat, dept, s));
+                if (dept != "pressing" && c.Standards.TryGetValue(cat, out var m) && m.TryGetValue(dept, out var s)) StdEdits.Add(new BbStdEdit(cat, dept, s));
+        // v0.6.14 pressing is planned in units (its own card)
+        PressFactors.Clear();
+        foreach (var cat in new[] { "tshirt_ss", "tshirt_ls", "jacket", "bottoms", "dtf" }) PressFactors.Add(new BbPressFactor(c.Pressing, cat));
         DayToggles.Clear();
         foreach (var (d, n) in new[] { (1, "Mon"), (2, "Tue"), (3, "Wed"), (4, "Thu"), (5, "Fri"), (6, "Sat"), (0, "Sun") }) DayToggles.Add(new BbDayToggle(c, d, n));
         Holidays.Clear(); foreach (var h in c.Holidays.OrderBy(h => h.Date)) Holidays.Add(h);
@@ -372,6 +505,16 @@ public sealed class BuildBrainViewModel : ObservableObject
     private void UseHistory(BbHistoryEdit h)
     {
         if (_draft == null) return;
+        if (h.Row.Dept == "pressing")
+        {
+            // pressing: finished orders tell how many units the department really presses (kept between conservative and upper)
+            var pp = _draft.Pressing;
+            double fp = Math.Clamp(h.Row.Factor, 0.25, 4);
+            pp.PlanUnits = Math.Round(Math.Clamp(pp.PlanUnits / fp, pp.ConservativeUnits, pp.UpperUnits), 0);
+            OnPropertyChanged(nameof(Draft));
+            SettingsStatus = $"Pressing planning target {pp.PlanUnits:0} units a day in the draft - press Save to use it.";
+            return;
+        }
         var cat = h.Row.Category;
         if (!_draft.Standards.TryGetValue(cat, out var m) || !m.TryGetValue(h.Row.Dept, out var s)) return;
         double f = Math.Clamp(h.Row.Factor, 0.25, 4);
@@ -404,6 +547,9 @@ public sealed class BuildBrainViewModel : ObservableObject
     private async Task SaveAsync()
     {
         if (_draft == null) return;
+        var pr = _draft.Pressing;
+        if (pr.ConservativeUnits <= 0 || pr.UpperUnits < pr.ConservativeUnits || pr.PlanUnits < pr.ConservativeUnits || pr.PlanUnits > pr.UpperUnits)
+        { SettingsStatus = "⚠  Pressing: the planning target must be between the conservative and the upper units a day."; return; }
         _saving = true;
         try
         {

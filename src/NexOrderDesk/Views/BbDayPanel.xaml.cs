@@ -14,8 +14,8 @@ public sealed class BuildBrainDayWindow : Window
 {
     private BuildBrainDayWindow(BbDayViewModel vm)
     {
-        Title = vm.Date.ToString("dddd d MMMM") + " - Production overview";
-        Width = 560; Height = 760; MinWidth = 420; MinHeight = 400;
+        Title = vm.Date.ToString("dddd, d MMMM");
+        Width = 520; Height = 620; MinWidth = 400; MinHeight = 360;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false;
         SetResourceReference(BackgroundProperty, "ShellBg");
         FontFamily = new System.Windows.Media.FontFamily("Segoe UI");

@@ -25,6 +25,9 @@ public sealed class BbCalendar
         int min = DayMinutes(d);
         if (min <= 0) return 0;
         int units = Units(dept, d);
+        // v0.6.14 pressing: the department's daily units (one figure for the whole department) on a share of the day;
+        // in "minutes" a pressing unit is FullDay / PlanUnits, so the capacity of a day is its working minutes
+        if (deptKey == "pressing") return dept.Units <= 0 ? 0 : min * Math.Min(1.0, units / (double)dept.Units);
         return units * (min * dept.Efficiency + (_c.UseOvertime ? dept.OvertimeMinutes : 0));
     }
 
@@ -183,6 +186,15 @@ public sealed class BbPlan
         return d;
     }
 
+    /// <summary>v0.6.14 the unique active orders with work scheduled on a day (an order in three departments counts once).</summary>
+    public List<BbOrderPlan> OrdersOn(DateTime date, string? dept = null) =>
+        Days.Values.Where(d => d.Date == date.Date && (dept is not { Length: > 0 } || d.Dept == dept))
+            .SelectMany(d => d.Work).Where(w => w.Minutes > 0.01 && !w.Order.Order.IsCompleted).Select(w => w.Order).Distinct()
+            .OrderBy(o => o.Priority).ToList();
+
+    /// <summary>v0.6.14 pressing load / capacity in garment-equivalent units.</summary>
+    public double PressUnits(double minutes) => minutes / Math.Max(0.0001, BbEngine.PressMinutesPerUnit(Config));
+
     /// <summary>The busiest configured department on a day (utilization %, its key); dept = a filter (one department).</summary>
     public (double Util, string Dept, double Load) Heat(DateTime date, string? dept = null)
     {
@@ -268,6 +280,7 @@ public static class BbEngine
         var parts = new List<string>();
         double total = setup;
         if (setup > 0) parts.Add($"{setup:0.#} min set-up");
+        if (dept == "pressing") return Pressing(cfg, o);
         if (o.IsSample)
         {
             double extra = cfg.Std("sample", dept).Setup;
@@ -306,6 +319,36 @@ public static class BbEngine
         }
         if (!w.HasQuantities) parts.Add("no quantities on the sheet yet");
         return (total, string.Join(" + ", parts), false);
+    }
+
+    /// <summary>A pressing unit in plan minutes: a full working day holds the department's planned units.</summary>
+    public static double PressMinutesPerUnit(BbConfig cfg) =>
+        cfg.Workday.Minutes(DayOfWeek.Monday) is > 0 and var full ? full / Math.Max(1, cfg.Pressing.Effective) : 480.0 / Math.Max(1, cfg.Pressing.Effective);
+
+    /// <summary>v0.6.14 garment-equivalent pressing units of an order.</summary>
+    public static double PressUnits(BbConfig cfg, BbOrder o, out string basis)
+    {
+        var w = o.Work; var p = cfg.Pressing;
+        var parts = new List<string>();
+        double units = 0;
+        foreach (var (cat, qty) in w.Pieces.Where(x => x.Value > 0))
+        {
+            double f = p.Factor(cat);
+            units += qty * f;
+            parts.Add(f == 1 ? $"{qty} {BbConfig.CategoryName(cat).ToLowerInvariant()}" : $"{qty} × {f:0.##} ({BbConfig.CategoryName(cat).ToLowerInvariant()})");
+        }
+        if (w.FlagSqFt > 0) { units += w.FlagSqFt * p.UnitsPerSqFt; parts.Add($"{w.FlagSqFt:0.#} sq ft × {p.UnitsPerSqFt:0.##}"); }
+        if (units > 0 || w.HasQuantities) { units += p.SetupUnits; if (p.SetupUnits > 0) parts.Add($"{p.SetupUnits:0} set-up"); }
+        if (o.IsSample && p.SampleSetupUnits > 0) { units += p.SampleSetupUnits; parts.Add($"{p.SampleSetupUnits:0} sample set-up"); }
+        basis = $"{units:0} pressing units" + (parts.Count > 0 ? " (" + string.Join(" + ", parts) + ")" : "") + $" of {p.Effective:0} a day";
+        if (!w.HasQuantities) basis += " - no quantities on the sheet yet";
+        return units;
+    }
+
+    private static (double, string, bool) Pressing(BbConfig cfg, BbOrder o)
+    {
+        var units = PressUnits(cfg, o, out var basis);
+        return (units * PressMinutesPerUnit(cfg), basis, false);
     }
 
     private static (double, string, bool) Embroidery(BbConfig cfg, BbWork w)
@@ -599,5 +642,100 @@ public static class BbEngine
                 EstimateHours = g.Average(x => x.Est) / 60, ActualHours = g.Average(x => x.Act) / 60, Factor = median,
             };
         }).OrderBy(r => Array.FindIndex(BbConfig.DeptOrder, d => d.Key == r.Dept)).ThenBy(r => r.Category).ToList();
+    }
+}
+
+/// <summary>
+/// v0.6.14 Build Brain in plain words: a simple status for each order and department, the short reason and the next
+/// action - the calculations stay in the engine; people only see what to do.
+/// </summary>
+public static class BbSimple
+{
+    /// <summary>On schedule · Busy · Needs attention · Delayed · Done.</summary>
+    public static string Status(BbOrderPlan op, DateTime today) => op.Risk switch
+    {
+        "done" => "Done",
+        "critical" => op.Order.DeliveryDate is { } d && (d < today || op.Predicted is not { } p || p > d) ? "Delayed" : "Needs attention",
+        "rush" => "Needs attention",
+        "busy" => "Busy",
+        _ => "On schedule",
+    };
+
+    /// <summary>The heat level a status is shown with.</summary>
+    public static string StatusLevel(string status) => status switch
+    {
+        "Delayed" => "over", "Needs attention" => "full", "Busy" => "high", "Done" => "none", _ => "low",
+    };
+
+    /// <summary>The headline of an order needing attention ("Critical: Delivery at risk").</summary>
+    public static string Headline(BbOrderPlan op, DateTime today) => Status(op, today) switch
+    {
+        "Delayed" => "Critical: Delivery at risk",
+        "Needs attention" => "Needs attention",
+        "Busy" => "Busy",
+        "Done" => "Done",
+        _ => "On schedule",
+    };
+
+    private static string Low(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
+
+    /// <summary>A short reason and the next action for an order.</summary>
+    public static (string Reason, string Action) Explain(BbOrderPlan op, BbPlan plan)
+    {
+        var today = plan.Today;
+        var cur = op.Current;
+        string dept = cur?.DeptName ?? "";
+        if (op.Risk == "done") return ("All production work is done.", "Deliver the order.");
+        if (op.Order.FinanceHold) return ("Waiting for Finance to approve the order.", "Ask Finance to check the payment (FIN. OK).");
+        if (op.Order.DeliveryDate is not { } delivery) return ("The order has no delivery date.", "Add the delivery date to the order.");
+        var late = op.Remaining.FirstOrDefault(x => !x.NotConfigured && x.SimEnd != null && x.LatestEnd != default && x.SimEnd > x.LatestEnd);
+        var shortage = op.Remaining.FirstOrDefault(x => !x.NotConfigured && x.Minutes > x.FreeBeforeDeadline + 0.5);
+        var notSet = op.Remaining.FirstOrDefault(x => x.NotConfigured);
+        switch (op.Risk)
+        {
+            case "critical":
+                if (delivery < today) return ($"The delivery date has passed - {Low(dept)} is not finished.", $"Complete {Low(dept)} and agree a new delivery date with the customer.");
+                if (shortage != null && shortage != cur) return ($"{shortage.DeptName} workload is higher than the available capacity.", "Move some orders to the next available production day or approve additional capacity.");
+                return ($"{dept} has not been completed.", $"Complete {Low(dept)}.");
+            case "rush":
+                if (late != null) return ($"{late.DeptName} is behind schedule.", $"Review the {Low(late.DeptName)} queue.");
+                if (shortage != null) return ($"{shortage.DeptName} workload is higher than the available capacity.", "Move some orders to the next available production day or approve additional capacity.");
+                return ("There is no spare time before delivery.", $"Keep {Low(dept)} moving today.");
+            case "busy":
+                if (cur != null && op.WaitingDays > plan.Config.Rush.MaxWaitDays) return ($"Waiting in {Low(dept)} for {op.WaitingDays} days.", $"Start {Low(dept)}.");
+                return ($"{dept} is busy on the planned days.", $"Keep {Low(dept)} moving.");
+        }
+        if (notSet != null) return ($"{notSet.DeptName} is not set up in Build Brain settings.", "Ask the Admin to enter its capacity.");
+        return ("On schedule.", cur != null ? $"Next: {Low(dept)}." : "");
+    }
+
+    /// <summary>A department's day in words: No active jobs · Light · Normal · Busy · Very busy · Over capacity.</summary>
+    public static string DeptStatus(BbPlan plan, string dept, DateTime date)
+    {
+        if (!(plan.Config.Dept(dept)?.Configured ?? false)) return plan.Orders.Any(o => o.Remaining.Any(s => s.Dept == dept)) ? "Not set up" : "No active jobs";
+        var d = plan.Day(dept, date);
+        if (d.Load <= 0.5) return "No active jobs";
+        return LevelName(plan.Config.Thresholds.Level(d.Utilization));
+    }
+
+    public static string LevelName(string level) => level switch
+    {
+        "low" => "Light", "moderate" => "Normal", "high" => "Busy", "full" => "Very busy", "over" => "Over capacity", _ => "No work",
+    };
+
+    /// <summary>A plain sentence about a department's load on a day (no percentages).</summary>
+    public static string DeptSentence(BbPlan plan, string dept, DateTime date)
+    {
+        var d = plan.Day(dept, date);
+        var name = BbConfig.DeptName(dept);
+        if (d.Load <= 0.5) return $"No {Low(name)} work planned.";
+        var level = plan.Config.Thresholds.Level(d.Utilization);
+        return level switch
+        {
+            "over" => $"{name} workload is higher than the day's available capacity. Move some orders to the next available production day or approve additional capacity.",
+            "full" => $"{name} is at full planned capacity.",
+            "high" => $"{name} is busy.",
+            _ => $"{name} has room for more work.",
+        };
     }
 }

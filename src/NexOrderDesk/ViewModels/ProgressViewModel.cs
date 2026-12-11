@@ -281,7 +281,8 @@ public sealed class ProgressViewModel : ObservableObject
     {
         var me = AppSession.User;
         var today = DateTime.Today;
-        var items = _all.Select(r => new ProgressItem(r, me, today)).ToList();
+        // v0.6.14 a department employee sees the orders of their own sections only
+        var items = _all.Where(r => me == null || me.IsRelevant(r)).Select(r => new ProgressItem(r, me, today)).ToList();
         var ongoing = items.Where(i => !i.Row.IsCompleted).ToList();
         OngoingCount = ongoing.Count;
         DelayedCount = ongoing.Count(i => i.Health == OrderHealth.Delayed);

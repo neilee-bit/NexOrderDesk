@@ -44,6 +44,12 @@ public sealed class Profile
     [JsonIgnore] public bool CanManageUsers => Active && (IsAdmin || IsSectionLeader);
     [JsonIgnore] public bool SeesFinance => Active && (IsAdmin || CanFinanceCheck);
     public bool HasStage(string key) => Active && StagePermissions.Contains(key);
+    /// <summary>v0.6.14 an ordinary production employee (a department's own work only - no office, finance or admin role).</summary>
+    [JsonIgnore] public bool IsDeptWorker => Active && !IsAdmin && !CanUseClerk && !CanUseMarketing && !CanFinanceCheck && Department != Workflow.OwnerDept
+                                            && !IsProductionManager && StagePermissions.Count > 0;
+    /// <summary>v0.6.14 an order a department worker needs: it goes through one of their sections and has not passed it yet.</summary>
+    public bool IsRelevant(OrderRow r) =>
+        !IsDeptWorker || r.Stages.Any(s => StagePermissions.Contains(s) && (r.IsCompleted || string.IsNullOrEmpty(r.CurrentStage) || Workflow.SeqOf(s) >= Workflow.SeqOf(r.CurrentStage)));
     [JsonIgnore] public string CodeHintText => CodeHint.Length > 0 ? "…" + CodeHint : "";
     /// <summary>Department name for lists (filled by the Admin window).</summary>
     [JsonIgnore] public string DepartmentLabel { get; set; } = "";

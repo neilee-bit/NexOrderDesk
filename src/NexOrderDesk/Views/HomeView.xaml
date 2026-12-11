@@ -107,7 +107,7 @@
         <DockPanel Margin="0,36,0,14">
           <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All orders" FontSize="13" Command="{Binding GoCommand}" CommandParameter="progress"
                   Visibility="{Binding CanSeeProgress, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center"/>
-          <TextBlock Text="Active orders" Style="{StaticResource Head2}"/>
+          <TextBlock Text="{Binding ActiveOrdersTitle}" Style="{StaticResource Head2}"/>
         </DockPanel>
         <ItemsControl ItemsSource="{Binding ActiveOrders}">
           <ItemsControl.ItemTemplate>

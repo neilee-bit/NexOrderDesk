@@ -41,11 +41,15 @@ public sealed partial class AdminViewModel
     private void SetTab(string t)
     {
         _tab = t;
-        foreach (var n in new[] { nameof(TabUsers), nameof(TabWorkflows), nameof(TabStorage), nameof(TabOptions), nameof(TabCustomers), nameof(TabQuotes) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(TabUsers), nameof(TabWorkflows), nameof(TabStorage), nameof(TabOptions), nameof(TabCustomers), nameof(TabQuotes), nameof(TabBuildBrain) }) OnPropertyChanged(n);
+        if (t == "buildbrain") BuildBrainOpened?.Invoke();
         if (t == "storage") OnPropertyChanged(nameof(ArchiveText));
         if (t == "customers") _ = LoadCustomersAsync();
     }
     public bool TabUsers { get => _tab == "users"; set { if (value) SetTab("users"); } }
+    /// <summary>v0.6.14 Admin → Build Brain (only the full Admin sees the tab bar).</summary>
+    public bool TabBuildBrain { get => _tab == "buildbrain"; set { if (value && IsFullAdmin) SetTab("buildbrain"); } }
+    public Action? BuildBrainOpened { get; set; }
     public bool TabWorkflows { get => _tab == "workflows"; set { if (value) SetTab("workflows"); } }
     public bool TabStorage { get => _tab == "storage"; set { if (value) SetTab("storage"); } }
     public bool TabOptions { get => _tab == "options"; set { if (value) SetTab("options"); } }
