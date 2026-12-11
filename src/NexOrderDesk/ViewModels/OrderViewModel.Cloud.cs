@@ -201,7 +201,14 @@ public partial class OrderViewModel
     public bool ShowHeaderBar => true;
     public bool ShowMarketingBar => IsMarketingSheet;
     public bool ShowReviewTools => IsClerkReview && _cloudStatus == "submitted" && !AwaitingFinance;
-    public bool ShowSubmitEdit => !ShowReviewTools && !IsFinanceReview && !AwaitingFinance;
+    public bool ShowSubmitEdit => !ShowReviewTools && !IsFinanceReview && !AwaitingFinance && CanEditSheet;
+
+    // ---- v0.6.13 who may edit an order sheet: the Admin, the Order Clerk, Finance (its own pencil) and Marketing
+    //      (Marketing only the orders they submitted). Other sections (Design, Printing, Production...) only view sheets.
+    private string? _cloudCreatedBy;
+    /// <summary>Who submitted the online order (set when it is loaded).</summary>
+    public string? CloudCreatedBy { get => _cloudCreatedBy; set { if (Set(ref _cloudCreatedBy, value)) RaiseCloudUi(); } }
+    public bool CanEditSheet => EditRules.CanEdit(Cloud != null, _cloudId, _cloudCreatedBy, _mode, AppSession.User);
     /// <summary>v0.5: a Marketing order the Order Clerk can already see, but Finance has not checked yet (no Approve).</summary>
     public bool AwaitingFinance => IsClerkReview && _cloudStatus == "submitted" && _financeStatus == "pending";
     public bool ShowPrintPdf => !IsEditable && !UsesMarketingHeader && !PrintWaitsForFinance;
@@ -256,7 +263,7 @@ public partial class OrderViewModel
     private void RaiseCloudUi()
     {
         foreach (var n in new[] { nameof(IsMarketingSheet), nameof(IsClerkReview), nameof(ShowHeaderBar), nameof(ShowMarketingBar),
-                     nameof(ShowReviewTools), nameof(ShowSubmitEdit), nameof(ShowPrintPdf), nameof(ShowFinance), nameof(FinanceEditable),
+                     nameof(ShowReviewTools), nameof(ShowSubmitEdit), nameof(CanEditSheet), nameof(ShowPrintPdf), nameof(ShowFinance), nameof(FinanceEditable),
                      nameof(FinanceReadOnly), nameof(MarketingStatusText), nameof(MarketingStatusBrush), nameof(IsDeclined), nameof(DeclinedText), nameof(TabTitle),
                      nameof(ModeBadge), nameof(HasModeBadge), nameof(SubmittedByText), nameof(ShowShareConfirmation), nameof(OrderNumberLocked), nameof(CanFinanceSetNumber),
                      nameof(IsFinanceReview), nameof(UsesMarketingHeader), nameof(NumberColumnWidth), nameof(CustomerNoColumnWidth),
@@ -559,4 +566,23 @@ public static class StatusBrushes
     public static readonly Brush Green = Frozen("#2E9E5B"), Red = Frozen("#E5484D"), Amber = Frozen("#F5A524"), Grey = Frozen("#8A8F98"),
         Yellow = Frozen("#FFC914"), Blue = Frozen("#3B82F6"), Purple = Frozen("#8B5CF6");
     private static Brush Frozen(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); return b; }
+}
+
+/// <summary>v0.6.13 the order-sheet edit rule (one place, tested by the self-test).</summary>
+public static class EditRules
+{
+    /// <summary>
+    /// A new sheet, or offline: yes. Online orders: the Admin and the Order Clerk; Marketing only the orders they submitted
+    /// themselves; Finance corrects orders with its own pencil (Finance Checking); every other section only views.
+    /// </summary>
+    public static bool CanEdit(bool online, string? cloudId, string? createdBy, SheetMode mode, Profile? me)
+    {
+        if (!online || cloudId == null) return true;
+        if (me == null || !me.Active) return false;
+        if (me.IsAdmin) return true;
+        if (mode == SheetMode.FinanceReview) return false;
+        if (me.CanUseClerk && mode != SheetMode.Marketing) return true;
+        if (me.CanUseMarketing && mode == SheetMode.Marketing) return createdBy != null && createdBy == me.Id;
+        return false;
+    }
 }

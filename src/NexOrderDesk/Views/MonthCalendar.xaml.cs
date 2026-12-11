@@ -2,10 +2,15 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using NexOrderDesk.Core;
 using NexOrderDesk.ViewModels;
 namespace NexOrderDesk.Views;
 
-/// <summary>v0.6 month calendar (Home panel and the Calendar section). Click selects a day, double-click opens its orders.</summary>
+/// <summary>
+/// v0.6.13 month calendar = Build Brain's production workload heatmap (Home panel and the Calendar section).
+/// Home (compact): a click opens the day's department breakdown. Calendar section: a click shows it beside the month,
+/// a double-click opens it in its own window.
+/// </summary>
 public partial class MonthCalendar : UserControl
 {
     public static readonly DependencyProperty CompactProperty = DependencyProperty.Register(nameof(Compact), typeof(bool), typeof(MonthCalendar), new PropertyMetadata(false,
@@ -27,7 +32,13 @@ public partial class MonthCalendar : UserControl
     private void OnDayDown(object sender, MouseButtonEventArgs e)
     {
         if (DataContext is not CalendarViewModel vm || (sender as FrameworkElement)?.DataContext is not DayCell d) return;
-        if (e.ClickCount >= 2) vm.OpenDayCommand.Execute(d);
+        if (Compact || e.ClickCount >= 2) vm.OpenDayCommand.Execute(d);
         else vm.SelectDayCommand.Execute(d);
+    }
+
+    private void OnDeptMenu(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not CalendarViewModel vm || sender is not FrameworkElement fe) return;
+        OptionsMenu.Show(fe, CalendarViewModel.DeptChoices, vm.DeptFilter, k => vm.DeptFilter = k);
     }
 }

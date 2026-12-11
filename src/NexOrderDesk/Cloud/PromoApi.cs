@@ -586,6 +586,14 @@ public sealed class PromoApi
     public Task<int> SuggestNumberAsync(CancellationToken ct = default) =>
         Client.RpcAsync<int>("suggest_order_number", new Dictionary<string, object?>(), ct);
 
+    // ---- v0.6.13 Build Brain
+    public async Task<BbConfigRow?> BbConfigAsync(CancellationToken ct = default) =>
+        (await Client.GetAsync<List<BbConfigRow>>("bb_config?select=*&id=eq.1", ct).ConfigureAwait(false)).FirstOrDefault();
+    public Task<BbConfigRow> BbSaveConfigAsync(System.Text.Json.JsonElement config, int version, CancellationToken ct = default) =>
+        Client.RpcAsync<BbConfigRow>("bb_save_config", A(("p_config", config), ("p_version", version)), ct);
+    public Task<List<NexOrderDesk.Core.BuildBrain.BbOrder>> BbOrdersAsync(int historyDays = 120, CancellationToken ct = default) =>
+        Client.RpcAsync<List<NexOrderDesk.Core.BuildBrain.BbOrder>>("bb_orders", A(("p_history_days", historyDays)), ct);
+
     public Task<OrderRow> CompleteStageAsync(string orderId, string stage, CancellationToken ct = default) =>
         Client.RpcAsync<OrderRow>("complete_stage", new Dictionary<string, object?> { ["p_order"] = orderId, ["p_stage"] = stage }, ct);
 

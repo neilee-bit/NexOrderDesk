@@ -76,6 +76,9 @@ public partial class MainViewModel
     public bool IsReportsSection { get => _section == AppSection.Reports; set { if (value) Section = AppSection.Reports; else OnPropertyChanged(); } }
     public bool IsTasksSection { get => _section == AppSection.Tasks; set { if (value) Section = AppSection.Tasks; else OnPropertyChanged(); } }
     public bool IsCalendarSection { get => _section == AppSection.Calendar; set { if (value) Section = AppSection.Calendar; else OnPropertyChanged(); } }
+    /// <summary>v0.6.13 Build Brain: everyone who follows production (and the Admin).</summary>
+    public bool CanSeeBuildBrain => AppSession.User is { Active: true } u && (u.IsAdmin || u.SeesProgress || u.Department == "owner");
+    public bool IsBuildBrainSection { get => _section == AppSection.BuildBrain; set { if (value) Section = AppSection.BuildBrain; else OnPropertyChanged(); } }
     public bool IsProductsSection { get => _section == AppSection.Products; set { if (value) Section = AppSection.Products; else OnPropertyChanged(); } }
 
     public ReportsViewModel Reports { get; } = new();
@@ -89,7 +92,22 @@ public partial class MainViewModel
     {
         Calendar.Orders = () => CanSeeProgress ? Progress.AllRows : Mine.Select(m => m.Row);
         Calendar.TaskRows = () => Tasks.All.Select(t => t.Row);
-        Calendar.DayOpened = day => Views.CalendarDayWindow.Show(this, day);
+        // v0.6.13 Build Brain: the calendar is its workload heatmap; a day opens its department breakdown
+        Calendar.DayOpened = day =>
+        {
+            if (BuildBrainService.Instance.Plan is { } plan)
+                Views.BuildBrainDayWindow.Show(System.Windows.Application.Current.MainWindow, new BbDayViewModel(plan, day, Calendar.DeptFilter, id => _ = OpenProgressByIdAsync(id)));
+            else _ = BuildBrainService.Instance.RefreshAsync();
+        };
+        Calendar.OpenOrder = id => _ = OpenProgressByIdAsync(id);
+        BuildBrain.OpenOrder = id => _ = OpenProgressByIdAsync(id);
+        BuildBrain.OpenDay = day => Calendar.DayOpened?.Invoke(day);
+        BuildBrainService.Instance.Changed += () =>
+        {
+            Calendar.Rebuild();
+            if (Calendar.Selected is { } sel) Calendar.Select(sel.Date);
+            BuildBrain.Refresh();
+        };
         Tasks.NewForMe += t => Toast(t.Important ? "Important task" : "New task", $"{t.CreatedByName}: {t.Title}" + (t.OrderNumber.Length > 0 ? $" (#{t.OrderNumber})" : ""),
                                      t.Important ? StatusBrushes.Red : StatusBrushes.Amber);
         Reports.OpenOrder = (id, number) => _ = ViewOrderByIdAsync(id);
@@ -98,11 +116,26 @@ public partial class MainViewModel
         CustomersPage.DeleteOrder = DeleteOrderAsync;
         Progress.Updated += () =>
         {
+            // v0.6.13 an order added / changed / cancelled or a stage done → Build Brain plans again (only when something changed)
+            var sig = string.Join("|", Progress.AllRows.Select(r => $"{r.Id}:{r.UpdatedAt.Ticks}:{r.CurrentStage}:{r.ProductionStatus}:{r.DeliveryDateText}"));
+            if (sig != _bbSignature) { _bbSignature = sig; BuildBrainService.Instance.RequestRefresh(); }
             Calendar.Rebuild();
             OnPropertyChanged(nameof(ActiveOrders)); OnPropertyChanged(nameof(DeliveringToday)); OnPropertyChanged(nameof(DeliveringTodayCount));
         };
         _themeChanged = () => { OnPropertyChanged(nameof(IsNight)); OnPropertyChanged(nameof(ThemeGlyph)); };
         ShellTheme.Changed += _themeChanged;
+    }
+
+    private string _bbSignature = "";
+    /// <summary>v0.6.13 Build Brain section (production intelligence).</summary>
+    public BuildBrainViewModel BuildBrain { get; } = new();
+
+    /// <summary>Opens an order's Order Progress details (from Build Brain).</summary>
+    public async Task OpenProgressByIdAsync(string id)
+    {
+        var row = Progress.AllRows.FirstOrDefault(r => r.Id == id);
+        if (row == null) try { row = await PromoApi.Instance.OrderHeaderAsync(id); } catch (CloudException) { }
+        if (row != null) OpenDetail(row);
     }
 
     /// <summary>The Home "Active orders" rows: the most urgent orders in production.</summary>
@@ -117,7 +150,7 @@ public partial class MainViewModel
     /// <summary>Called by the Section setter: what each new section loads when it opens.</summary>
     private void OnSectionShown(AppSection s)
     {
-        foreach (var n in new[] { nameof(IsCustomersSection), nameof(IsReportsSection), nameof(IsTasksSection), nameof(IsCalendarSection), nameof(IsProductsSection), nameof(IsWhatsAppSection), nameof(SectionTitle) })
+        foreach (var n in new[] { nameof(IsCustomersSection), nameof(IsReportsSection), nameof(IsTasksSection), nameof(IsCalendarSection), nameof(IsBuildBrainSection), nameof(IsProductsSection), nameof(IsWhatsAppSection), nameof(SectionTitle) })
             OnPropertyChanged(n);
         // v0.6.4: switching back to a section shows what it already has; its data is loaded again only when it is a little old
         // (the sections that change often are kept up to date by the background sync anyway)
@@ -126,6 +159,7 @@ public partial class MainViewModel
             case AppSection.Reports: if (Stale("reports", 90)) _ = Reports.LoadAsync(); break;
             case AppSection.Tasks: if (Stale("tasks", 30)) _ = Tasks.LoadAsync(); break;
             case AppSection.Calendar: if (Stale("calendar", 120)) _ = Calendar.LoadAsync(); break;
+            case AppSection.BuildBrain: BuildBrain.Refresh(); _ = BuildBrainService.Instance.EnsureAsync(60); break;
             case AppSection.Customers: if (Stale("customers", 120)) _ = CustomersPage.LoadAsync(); break;
             case AppSection.Products: if (Stale("products", 120)) _ = Products.LoadAsync(); break;
         }
@@ -167,6 +201,7 @@ public partial class MainViewModel
         AppSection.Reports when !CanSeeReports => AppSection.Home,
         AppSection.Customers when !CanSeeCustomers => AppSection.Home,
         AppSection.Calendar when !CanSeeCalendar => AppSection.Home,
+        AppSection.BuildBrain when !CanSeeBuildBrain => AppSection.Home,
         AppSection.Products when !CanSeeProducts => AppSection.Home,
         AppSection.WhatsApp when !CanSeeWhatsApp => AppSection.Home,
         _ => value,
@@ -176,7 +211,7 @@ public partial class MainViewModel
     {
         AppSection.Home => "Home", AppSection.Sheets => "Orders", AppSection.Progress => "Active orders", AppSection.Quotes => "Quotations",
         AppSection.Payments => "Payments", AppSection.Finance => "Finance check", AppSection.Customers => "Customers", AppSection.Reports => "Reports",
-        AppSection.Tasks => "Tasks", AppSection.Calendar => "Calendar", AppSection.Products => "Products", AppSection.WhatsApp => "WhatsApp", _ => "",
+        AppSection.Tasks => "Tasks", AppSection.Calendar => "Calendar", AppSection.BuildBrain => "Build Brain", AppSection.Products => "Products", AppSection.WhatsApp => "WhatsApp", _ => "",
     };
 
     // ------------------------------------------------------------------ connection ring around the profile picture

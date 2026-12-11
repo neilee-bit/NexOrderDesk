@@ -1,0 +1,445 @@
+<UserControl x:Class="NexOrderDesk.Views.BuildBrainView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" xmlns:bb="clr-namespace:NexOrderDesk.Core.BuildBrain" xmlns:h="clr-namespace:NexOrderDesk.Core">
+  <!-- v0.6.13 Build Brain: delivery risk, department load, the automatic daily design schedule and the Admin's settings -->
+  <UserControl.Resources>
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource ShellCard}"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="16,12"/>
+      <Setter Property="Margin" Value="0,0,0,12"/><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="{DynamicResource ShellLine}"/>
+    </Style>
+    <Style x:Key="CardTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="13.5"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{DynamicResource ShellText}"/><Setter Property="Margin" Value="0,0,0,8"/>
+    </Style>
+    <Style x:Key="Label" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="10"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/><Setter Property="Margin" Value="0,0,0,3"/>
+    </Style>
+    <Style x:Key="Hint" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="11"/><Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/><Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Num" TargetType="TextBox" BasedOn="{StaticResource ShellTextBox}">
+      <Setter Property="Width" Value="72"/><Setter Property="Height" Value="28"/><Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+    <Style x:Key="StatValue" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+    </Style>
+    <Style x:Key="StatLabel" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="10.5"/><Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/>
+    </Style>
+    <Style x:Key="RowButton" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,0,8"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="{DynamicResource ShellPanel}" CornerRadius="10" Padding="12,9" BorderThickness="1" BorderBrush="Transparent"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger></ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <DataTemplate x:Key="RiskTemplate" DataType="{x:Type vm:BbRiskRow}">
+      <Button Style="{StaticResource RowButton}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Title}" ToolTip="Open the order's progress details"
+              Command="{Binding DataContext.OpenOrderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+        <StackPanel>
+          <DockPanel>
+            <Border DockPanel.Dock="Right" CornerRadius="5" Padding="7,1" BorderThickness="1" BorderBrush="{Binding RiskBrush}" VerticalAlignment="Center" Margin="8,0,0,0">
+              <TextBlock Text="{Binding RiskName}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+            </Border>
+            <TextBlock FontSize="13" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis">
+              <Run Text="{Binding NumberText, Mode=OneWay}" FontWeight="Bold"/><Run Text="  "/><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold"/>
+            </TextBlock>
+          </DockPanel>
+          <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
+            <Run Text="{Binding Customer, Mode=OneWay}"/><Run Text="  ·  Delivery "/><Run Text="{Binding DeliveryText, Mode=OneWay}"/><Run Text="  ·  Predicted ready "/><Run Text="{Binding PredictedText, Mode=OneWay}"/><Run Text="  ·  At "/><Run Text="{Binding StageText, Mode=OneWay}"/>
+          </TextBlock>
+          <TextBlock Text="{Binding WorkText}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding Reasons}" FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Button>
+    </DataTemplate>
+
+    <DataTemplate x:Key="DesignTemplate" DataType="{x:Type vm:BbDesignRow}">
+      <Border Background="{DynamicResource ShellPanel}" CornerRadius="10" Padding="11,9" Margin="0,0,0,7">
+        <StackPanel>
+          <DockPanel>
+            <Border DockPanel.Dock="Right" CornerRadius="5" Padding="6,1" BorderThickness="1" BorderBrush="{Binding PriorityBrush}" VerticalAlignment="Center" Margin="6,0,0,0">
+              <TextBlock Text="{Binding PriorityName}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+            </Border>
+            <Button Style="{StaticResource LinkButton}" Command="{Binding DataContext.OpenOrderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                    HorizontalAlignment="Left" ToolTip="Open the order's progress details">
+              <TextBlock FontSize="12.5" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis">
+                <Run Text="{Binding NumberText, Mode=OneWay}" FontWeight="Bold"/><Run Text="  "/><Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold"/>
+              </TextBlock>
+            </Button>
+          </DockPanel>
+          <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,2,0,0">
+            <Run Text="{Binding Product, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Customer, Mode=OneWay}"/>
+          </TextBlock>
+          <TextBlock FontSize="11" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap" Margin="0,3,0,0">
+            <Run Text="Estimated "/><Run Text="{Binding HoursText, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding DeadlineText, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding FinishText, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Designer, Mode=OneWay}"/>
+          </TextBlock>
+          <TextBlock Text="{Binding ShortText}" FontSize="11" Foreground="{DynamicResource ShellRed}" TextWrapping="Wrap" Margin="0,3,0,0"
+                     Visibility="{Binding Short, Converter={StaticResource BoolToVis}}"/>
+          <Button Style="{StaticResource ShellButton}" Content="Design done" HorizontalAlignment="Left" Height="26" Padding="10,0" Margin="0,7,0,0"
+                  Command="{Binding DataContext.DesignDoneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                  Visibility="{Binding DataContext.CanCompleteDesign, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
+                  ToolTip="Marks Design as done in Order Progress too (one record for both)" AutomationProperties.Name="Design done"/>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid Margin="30,4,26,18">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <DockPanel Margin="0,0,0,14">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+        <Border Style="{StaticResource SegGroup}" Margin="0,0,8,0">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton Style="{StaticResource SegButton}" GroupName="BbTab" Content="Overview" IsChecked="{Binding TabOverview, Mode=TwoWay}"/>
+            <RadioButton Style="{StaticResource SegButton}" GroupName="BbTab" Content="Design schedule" IsChecked="{Binding TabDesign, Mode=TwoWay}"/>
+            <RadioButton Style="{StaticResource SegButton}" GroupName="BbTab" Content="Settings" IsChecked="{Binding TabSettings, Mode=TwoWay}"
+                         Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"/>
+          </StackPanel>
+        </Border>
+        <Button Style="{StaticResource ShellButton}" Command="{Binding RefreshCommand}" Width="32" Height="30" Padding="0" ToolTip="Plan again now" AutomationProperties.Name="Refresh">
+          <TextBlock Text="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"/>
+        </Button>
+      </StackPanel>
+      <StackPanel>
+        <TextBlock Text="Build Brain" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+        <TextBlock Text="{Binding PlanText}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding Status}" FontSize="11.5" Foreground="{DynamicResource ShellRed}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+      </StackPanel>
+    </DockPanel>
+
+    <!-- ================= overview ================= -->
+    <ScrollViewer x:Name="OverviewPane" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding TabOverview, Converter={StaticResource BoolToVis}}">
+      <StackPanel>
+        <WrapPanel Margin="0,0,0,4">
+          <Border Style="{StaticResource Card}" Margin="0,0,10,10" MinWidth="120"><StackPanel><TextBlock Text="{Binding InProduction}" Style="{StaticResource StatValue}"/><TextBlock Text="In production" Style="{StaticResource StatLabel}"/></StackPanel></Border>
+          <Border Style="{StaticResource Card}" Margin="0,0,10,10" MinWidth="120"><StackPanel><TextBlock Text="{Binding CriticalCount}" Style="{StaticResource StatValue}" Foreground="{DynamicResource ShellRed}"/><TextBlock Text="Critical - late" Style="{StaticResource StatLabel}"/></StackPanel></Border>
+          <Border Style="{StaticResource Card}" Margin="0,0,10,10" MinWidth="120"><StackPanel><TextBlock Text="{Binding RushCount}" Style="{StaticResource StatValue}" Foreground="{DynamicResource ShellAmber}"/><TextBlock Text="Rush - no buffer" Style="{StaticResource StatLabel}"/></StackPanel></Border>
+          <Border Style="{StaticResource Card}" Margin="0,0,10,10" MinWidth="120"><StackPanel><TextBlock Text="{Binding BusyCount}" Style="{StaticResource StatValue}"/><TextBlock Text="Busy" Style="{StaticResource StatLabel}"/></StackPanel></Border>
+          <Border Style="{StaticResource Card}" Margin="0,0,10,10" MinWidth="120"><StackPanel><TextBlock Text="{Binding NormalCount}" Style="{StaticResource StatValue}" Foreground="{DynamicResource ShellBlue}"/><TextBlock Text="Normal" Style="{StaticResource StatLabel}"/></StackPanel></Border>
+          <Border Style="{StaticResource Card}" Margin="0,0,10,10" MinWidth="200"><StackPanel><TextBlock Text="{Binding BusiestText}" Style="{StaticResource StatValue}" FontSize="16" Margin="0,3,0,2"/><TextBlock Text="Busiest department, next 6 working days" Style="{StaticResource StatLabel}"/></StackPanel></Border>
+        </WrapPanel>
+
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="Department load - next working days (% of available time)" Style="{StaticResource CardTitle}"/>
+            <Grid Margin="0,0,0,4">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding LoadDays}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center"/></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding LoadRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:BbLoadRow}">
+                  <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:BbLoadCell}">
+                          <Button Margin="2" Height="28" Cursor="Hand" ToolTip="{Binding Tip}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Tip}"
+                                  Command="{Binding DataContext.OpenDayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                            <Button.Template>
+                              <ControlTemplate TargetType="Button">
+                                <Border CornerRadius="5" Background="{DynamicResource ShellPanel}" BorderThickness="1" BorderBrush="{Binding Edge}">
+                                  <Border CornerRadius="4" Background="{Binding Fill}">
+                                    <TextBlock Text="{Binding Text}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                  </Border>
+                                </Border>
+                              </ControlTemplate>
+                            </Button.Template>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <DockPanel Margin="0,0,0,8">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Style="{StaticResource LinkButton}" Content="At risk" Command="{Binding RiskFilterCommand}" CommandParameter="risk" Margin="0,0,10,0"/>
+                <Button Style="{StaticResource LinkButton}" Content="Critical" Command="{Binding RiskFilterCommand}" CommandParameter="critical" Margin="0,0,10,0"/>
+                <Button Style="{StaticResource LinkButton}" Content="Rush" Command="{Binding RiskFilterCommand}" CommandParameter="rush" Margin="0,0,10,0"/>
+                <Button Style="{StaticResource LinkButton}" Content="All orders" Command="{Binding RiskFilterCommand}" CommandParameter="all"/>
+              </StackPanel>
+              <TextBlock Text="Delivery risk - why each order is at risk" Style="{StaticResource CardTitle}" Margin="0"/>
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding RiskRows}" ItemTemplate="{StaticResource RiskTemplate}"/>
+            <TextBlock Text="No orders in this list." Style="{StaticResource Hint}" Visibility="{Binding HasRiskRows, Converter={StaticResource InvBoolToVis}}"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- ================= design schedule ================= -->
+    <ScrollViewer x:Name="DesignPane" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding TabDesign, Converter={StaticResource BoolToVis}}">
+      <StackPanel>
+        <TextBlock Text="{Binding DesignSummary}" Style="{StaticResource Hint}" Margin="0,0,0,10"/>
+        <TextBlock Text="Made automatically from Order Progress: an order is here while its Design is not done. Mark Design done here or in Order Progress - both show the same." Style="{StaticResource Hint}" Margin="0,0,0,12"/>
+        <ItemsControl ItemsSource="{Binding Designers}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:BbDesignerCard}">
+              <Border Style="{StaticResource Card}" Width="420" Margin="0,0,12,12" VerticalAlignment="Top">
+                <StackPanel>
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding LoadText}" FontSize="11" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+                  </DockPanel>
+                  <Border Height="4" CornerRadius="2" Background="{DynamicResource ShellRaised}" Margin="0,8,0,10">
+                    <Border CornerRadius="2" Background="{DynamicResource Brand}" RenderTransformOrigin="0,0.5">
+                      <Border.RenderTransform><ScaleTransform ScaleX="{Binding BarValue}"/></Border.RenderTransform>
+                    </Border>
+                  </Border>
+                  <TextBlock Text="TODAY" Style="{StaticResource Label}"/>
+                  <ItemsControl ItemsSource="{Binding Jobs}" ItemTemplate="{StaticResource DesignTemplate}"/>
+                  <TextBlock Text="Nothing planned for today." Style="{StaticResource Hint}" Visibility="{Binding HasJobs, Converter={StaticResource InvBoolToVis}}"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border Style="{StaticResource Card}" Visibility="{Binding HasOverdue, Converter={StaticResource BoolToVis}}">
+          <StackPanel><TextBlock Text="Overdue - print-ready date passed" Style="{StaticResource CardTitle}" Foreground="{DynamicResource ShellRed}"/><ItemsControl ItemsSource="{Binding Overdue}" ItemTemplate="{StaticResource DesignTemplate}"/></StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}" Visibility="{Binding HasUpcoming, Converter={StaticResource BoolToVis}}">
+          <StackPanel><TextBlock Text="Upcoming design work" Style="{StaticResource CardTitle}"/><ItemsControl ItemsSource="{Binding Upcoming}" ItemTemplate="{StaticResource DesignTemplate}"/></StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}" Visibility="{Binding HasReady, Converter={StaticResource BoolToVis}}">
+          <StackPanel><TextBlock Text="Ready for printing" Style="{StaticResource CardTitle}"/><ItemsControl ItemsSource="{Binding ReadyForPrinting}" ItemTemplate="{StaticResource RiskTemplate}"/></StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}" Visibility="{Binding HasBlocked, Converter={StaticResource BoolToVis}}">
+          <StackPanel><TextBlock Text="Blocked - waiting for Finance (FIN. OK)" Style="{StaticResource CardTitle}"/><ItemsControl ItemsSource="{Binding Blocked}" ItemTemplate="{StaticResource DesignTemplate}"/></StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- ================= settings (Admin) ================= -->
+    <DockPanel x:Name="SettingsPane" Grid.Row="1" Visibility="{Binding TabSettings, Converter={StaticResource BoolToVis}}">
+      <Border DockPanel.Dock="Bottom" Padding="0,10,0,0">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button Style="{StaticResource ShellButton}" Content="Starting values" Command="{Binding ResetCommand}" Margin="0,0,8,0" Height="32" ToolTip="Load the starting values into the form (Save to use them)"/>
+            <Button Style="{StaticResource ShellButton}" Content="Discard" Command="{Binding DiscardCommand}" Margin="0,0,8,0" Height="32"/>
+            <Button Style="{StaticResource BrandButton}" Content="Save for every PC" Command="{Binding SaveCommand}" Height="32" Padding="16,0"/>
+          </StackPanel>
+          <TextBlock Text="{Binding SettingsStatus}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+      </Border>
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel DataContext="{Binding}">
+          <!-- working calendar -->
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Working calendar" Style="{StaticResource CardTitle}"/>
+              <WrapPanel>
+                <StackPanel Margin="0,0,14,8"><TextBlock Text="START" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Workday.Start}"/></StackPanel>
+                <StackPanel Margin="0,0,14,8"><TextBlock Text="END" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Workday.End}"/></StackPanel>
+                <StackPanel Margin="0,0,14,8"><TextBlock Text="BREAKS (MIN)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Workday.BreakMinutes}"/></StackPanel>
+                <StackPanel Margin="0,0,14,8"><TextBlock Text="SATURDAY (MIN, 0 = FULL)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Workday.SaturdayMinutes}"/></StackPanel>
+                <StackPanel Margin="0,0,14,8"><TextBlock Text="READY BEFORE DELIVERY (DAYS)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.DeliveryBufferDays}"/></StackPanel>
+              </WrapPanel>
+              <TextBlock Text="WORKING DAYS" Style="{StaticResource Label}"/>
+              <ItemsControl ItemsSource="{Binding DayToggles}" Margin="0,0,0,8">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate DataType="{x:Type vm:BbDayToggle}"><CheckBox Style="{StaticResource ShellCheck}" Content="{Binding Name}" IsChecked="{Binding IsOn}" Margin="0,0,12,0"/></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <CheckBox Style="{StaticResource ShellCheck}" Content="Count each department's overtime in its capacity" IsChecked="{Binding Draft.UseOvertime}" Margin="0,0,0,10"/>
+              <TextBlock Text="HOLIDAYS" Style="{StaticResource Label}"/>
+              <ItemsControl ItemsSource="{Binding Holidays}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type bb:BbHoliday}">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                      <TextBlock Text="{Binding Date, StringFormat=ddd dd MMM yyyy}" Width="120" FontSize="12" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding Name}" Width="200" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
+                      <Button Style="{StaticResource LinkButton}" Content="Remove" Command="{Binding DataContext.RemoveHolidayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
+                <DatePicker Style="{StaticResource ShellDate}" SelectedDate="{Binding NewHolidayDate}" Width="140" Height="28" Margin="0,0,6,0"/>
+                <TextBox Style="{StaticResource ShellTextBox}" Text="{Binding NewHolidayName}" Width="200" Height="28" Margin="0,0,6,0" AutomationProperties.Name="Holiday name"/>
+                <Button Style="{StaticResource ShellButton}" Content="Add holiday" Command="{Binding AddHolidayCommand}" Height="28"/>
+              </StackPanel>
+              <TextBlock Text="LEAVE, MAINTENANCE AND BREAKDOWNS (PEOPLE OR MACHINES NOT AVAILABLE)" Style="{StaticResource Label}"/>
+              <ItemsControl ItemsSource="{Binding Downtime}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type bb:BbDowntime}">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                      <TextBlock Text="{Binding Dept}" Width="100" FontSize="12" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
+                      <TextBlock FontSize="12" Foreground="{DynamicResource ShellMuted}" Width="260" VerticalAlignment="Center"><Run Text="{Binding From, StringFormat=dd MMM, Mode=OneWay}"/><Run Text=" - "/><Run Text="{Binding To, StringFormat=dd MMM, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding Units, Mode=OneWay}"/><Run Text=" out · "/><Run Text="{Binding Note, Mode=OneWay}"/></TextBlock>
+                      <Button Style="{StaticResource LinkButton}" Content="Remove" Command="{Binding DataContext.RemoveDowntimeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <WrapPanel Margin="0,4,0,0">
+                <ComboBox Style="{StaticResource ShellCombo}" ItemsSource="{Binding Source={x:Static vm:BuildBrainViewModel.DeptKeys}}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                          SelectedValue="{Binding NewDowntimeDept}" Width="190" Height="28" Margin="0,0,6,6" AutomationProperties.Name="Department"/>
+                <DatePicker Style="{StaticResource ShellDate}" SelectedDate="{Binding NewDowntimeFrom}" Width="130" Height="28" Margin="0,0,6,6"/>
+                <DatePicker Style="{StaticResource ShellDate}" SelectedDate="{Binding NewDowntimeTo}" Width="130" Height="28" Margin="0,0,6,6"/>
+                <TextBox Style="{StaticResource Num}" Text="{Binding NewDowntimeUnits}" Width="50" Margin="0,0,6,6" AutomationProperties.Name="Units out" ToolTip="People or machines not available"/>
+                <TextBox Style="{StaticResource ShellTextBox}" Text="{Binding NewDowntimeNote}" Width="180" Height="28" Margin="0,0,6,6" AutomationProperties.Name="Note"/>
+                <Button Style="{StaticResource ShellButton}" Content="Add" Command="{Binding AddDowntimeCommand}" Height="28" Margin="0,0,0,6"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- departments -->
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Departments - people, machines and efficiency" Style="{StaticResource CardTitle}"/>
+              <TextBlock Text="Capacity of a day = people (machines limited by operators) × working minutes × efficiency. Efficiency is the share of the day that is real production (breaks, set-ups and checks take the rest)." Style="{StaticResource Hint}" Margin="0,0,0,10"/>
+              <ItemsControl ItemsSource="{Binding DeptEdits}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:BbDeptEdit}">
+                    <Border Background="{DynamicResource ShellPanel}" CornerRadius="10" Padding="12,9" Margin="0,0,0,8">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" Margin="0,0,0,6"/>
+                        <WrapPanel>
+                          <StackPanel Margin="0,0,12,6"><TextBlock Text="{Binding WorkersLabel}" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding D.Workers}"/></StackPanel>
+                          <StackPanel Margin="0,0,12,6" Visibility="{Binding IsMachine, Converter={StaticResource BoolToVis}}"><TextBlock Text="Machines" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding D.Machines}"/></StackPanel>
+                          <StackPanel Margin="0,0,12,6" Visibility="{Binding IsPrinting, Converter={StaticResource BoolToVis}}"><TextBlock Text="Width (ft)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding D.MachineWidthFt}"/></StackPanel>
+                          <StackPanel Margin="0,0,12,6" Visibility="{Binding IsPrinting, Converter={StaticResource BoolToVis}}"><TextBlock Text="Sq ft / hour / machine" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding D.SqFtPerHour}"/></StackPanel>
+                          <StackPanel Margin="0,0,12,6"><TextBlock Text="Efficiency %" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding EfficiencyPct}"/></StackPanel>
+                          <StackPanel Margin="0,0,12,6"><TextBlock Text="Max per order" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding D.MaxPerOrder}" ToolTip="Most people or machines on one order at a time (0 = all)"/></StackPanel>
+                          <StackPanel Margin="0,0,12,6"><TextBlock Text="Overtime min / person" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding D.OvertimeMinutes}"/></StackPanel>
+                          <StackPanel Margin="0,0,12,6" Visibility="{Binding IsDesign, Converter={StaticResource BoolToVis}}"><TextBlock Text="Designer names (comma separated)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource ShellTextBox}" Width="260" Height="28" Text="{Binding PeopleText}"/></StackPanel>
+                        </WrapPanel>
+                        <TextBox Style="{StaticResource ShellTextBox}" Height="28" Text="{Binding D.Note}" AutomationProperties.Name="Note" ToolTip="Note"/>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- embroidery -->
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Embroidery machines" Style="{StaticResource CardTitle}"/>
+              <TextBlock Text="Build Brain does not guess embroidery times: until the heads, speed and stitches are entered (and the Embroidery department has machines and operators above), embroidery work is shown as &quot;not set up&quot;. Runs = pieces ÷ heads per machine; each run = stitches ÷ speed + colour changes + hooping." Style="{StaticResource Hint}" Margin="0,0,0,10"/>
+              <WrapPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Heads / machine" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Embroidery.Heads}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Stitches / minute" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Embroidery.StitchesPerMinute}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Stitches / placement" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Embroidery.DefaultStitches}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Placements" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Embroidery.Placements}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Thread colours" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Embroidery.Colors}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Colour change (min)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Embroidery.ColorChangeMinutes}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Hooping (min)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Embroidery.HoopMinutes}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Set-up (min)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Embroidery.SetupMinutes}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Digitizing (min)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Embroidery.DigitizingMinutes}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Trim &amp; finish / piece" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Embroidery.FinishingMinutes}"/></StackPanel>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- standards -->
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Production standards (minutes)" Style="{StaticResource CardTitle}"/>
+              <TextBlock Text="{Binding InitialText}" Style="{StaticResource Hint}" Foreground="{DynamicResource ShellAmber}" Margin="0,0,0,4"/>
+              <TextBlock Text="Work = set-up once per order + minutes per piece (flags: per sq ft) × complexity. Jackets and bottoms add the feature share below for each pocket, zip, hood, cuff, rib, drawstring... Samples add their own set-up whatever the quantity. Printing = paper ÷ machine speed." Style="{StaticResource Hint}" Margin="0,0,0,10"/>
+              <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="200"/><ColumnDefinition Width="90"/><ColumnDefinition Width="90"/><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="PRODUCT" Style="{StaticResource Label}"/><TextBlock Grid.Column="1" Text="DEPARTMENT" Style="{StaticResource Label}"/>
+                <TextBlock Grid.Column="2" Text="SET-UP" Style="{StaticResource Label}"/><TextBlock Grid.Column="3" Text="PER UNIT" Style="{StaticResource Label}"/>
+                <TextBlock Grid.Column="4" Text="UNIT" Style="{StaticResource Label}"/><TextBlock Grid.Column="5" Text="SOURCE" Style="{StaticResource Label}"/>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding StdEdits}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:BbStdEdit}">
+                    <Grid Margin="0,0,0,3">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="200"/><ColumnDefinition Width="90"/><ColumnDefinition Width="90"/><ColumnDefinition Width="110"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding CategoryName}" FontSize="12" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Text="{Binding DeptName}" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
+                      <TextBox Grid.Column="2" Style="{StaticResource Num}" Text="{Binding Setup}"/>
+                      <TextBox Grid.Column="3" Style="{StaticResource Num}" Text="{Binding PerUnit}" IsEnabled="{Binding PerUnitEditable}"/>
+                      <TextBlock Grid.Column="4" Text="{Binding UnitText}" FontSize="11" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="5" Text="{Binding SourceText}" FontSize="11" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="SUBLIMATION PAPER PER PIECE (SQ FT)" Style="{StaticResource Label}" Margin="0,10,0,3"/>
+              <WrapPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Short sleeve" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding PaperSs}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Long sleeve" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding PaperLs}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Jacket" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding PaperJacket}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Bottoms" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding PaperBottoms}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Feature share (0.08 = +8 %)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.FeatureFactor}"/></StackPanel>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- rules -->
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Planning rules" Style="{StaticResource CardTitle}"/>
+              <TextBlock Text="DESIGN: WORKING DAYS BETWEEN PRINT-READY AND PRINTING" Style="{StaticResource Label}"/>
+              <WrapPanel Margin="0,0,0,8">
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Big T-shirt order from (pcs)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Design.BigOrderPieces}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Big order (days)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Design.BigOrderBufferDays}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Small order (days)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Design.SmallOrderBufferDays}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Jacket (days)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Design.JacketBufferDays}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="+1 day from features" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Design.JacketComplexFeatures}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Other (days)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Design.OtherBufferDays}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Layout min / size" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Design.PerSizeMinutes}"/></StackPanel>
+              </WrapPanel>
+              <TextBlock Text="CALENDAR COLOURS (% OF AVAILABLE TIME)" Style="{StaticResource Label}"/>
+              <WrapPanel Margin="0,0,0,8">
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Low up to" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Thresholds.Low}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Moderate up to" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Thresholds.Moderate}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="High up to" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Thresholds.High}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Nearly full up to" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Thresholds.Full}"/></StackPanel>
+              </WrapPanel>
+              <TextBlock Text="DELIVERY RISK" Style="{StaticResource Label}"/>
+              <WrapPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Busy from % full" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Rush.BusyUtilization}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Busy: spare days up to" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Rush.BusySlackDays}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Rush: spare days up to" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Rush.RushSlackDays}"/></StackPanel>
+                <StackPanel Margin="0,0,12,6"><TextBlock Text="Point out waiting over (days)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Rush.MaxWaitDays}"/></StackPanel>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- history -->
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="What finished orders say" Style="{StaticResource CardTitle}"/>
+              <TextBlock Text="For each section of the orders finished in the last 120 days: the working time from the previous section's Done to its own Done, against today's estimate. It includes waiting, so it is the most the section took - Build Brain never changes a standard by itself: press Use to put the suggestion in the form, check it, then Save." Style="{StaticResource Hint}" Margin="0,0,0,10"/>
+              <ItemsControl ItemsSource="{Binding HistoryRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:BbHistoryEdit}">
+                    <DockPanel Margin="0,0,0,5">
+                      <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Use" Height="26" Padding="12,0" CommandParameter="{Binding}"
+                              Command="{Binding DataContext.UseHistoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                      <TextBlock FontSize="12" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap" VerticalAlignment="Center">
+                        <Run Text="{Binding DeptName, Mode=OneWay}" FontWeight="SemiBold"/><Run Text=" · "/><Run Text="{Binding CategoryName, Mode=OneWay}"/><Run Text="  -  "/><Run Text="{Binding Text, Mode=OneWay}" Foreground="{DynamicResource ShellMuted}"/>
+                      </TextBlock>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="No finished orders with stage times yet." Style="{StaticResource Hint}" Visibility="{Binding HasHistory, Converter={StaticResource InvBoolToVis}}"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</UserControl>

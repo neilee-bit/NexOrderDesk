@@ -216,3 +216,12 @@ public sealed class InvoiceChangeRow
     [JsonIgnore] public string ByText => $"{ByName} · {At.ToLocalTime():dd-MMM-yy HH:mm}" + (Note.Length > 0 ? " · " + Note : "");
 }
 
+
+/// <summary>v0.6.13 the Build Brain settings row.</summary>
+public sealed class BbConfigRow
+{
+    [System.Text.Json.Serialization.JsonPropertyName("config")] public System.Text.Json.JsonElement? Config { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("version")] public int Version { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("updated_at")] public DateTimeOffset UpdatedAt { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("updated_by_name")] public string UpdatedByName { get; set; } = "";
+}

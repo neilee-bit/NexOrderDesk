@@ -322,3 +322,16 @@ the sections that will be used (no printing method ticked = the workflow is kept
   the section, managers; a task that needs approval goes to Done only by a manager or the writer; `p_expected` refuses a card
   someone else moved meanwhile), `add_task_comment`, `delete_task` (writer or manager), `task_people()`.
 - Managers = Admin, Owners department, section leaders.
+
+## 23. New in v0.6.13 - Build Brain
+
+- Database: run `cloud/supabase/migrations/0020_v0613.sql`.
+- `bb_config` (one row) holds the Build Brain settings as JSON; only the Admin saves them (`bb_save_config(p_config, p_version)`,
+  refused when someone saved meanwhile). Empty = the app's starting values.
+- `bb_orders(p_history_days)` returns the approved orders not completed plus the ones completed in the last days (their stage
+  times are the history), with the workload parts of the sheet (sizes, flag sizes, jacket / bottom details) and the time of each
+  stage event. It runs with the caller's rights (row level security).
+- The app plans on each PC (Core/BuildBrain): no plan is stored, so it is never out of date - it is made again when Order
+  Progress changes and when the settings change.
+- Order sheets: the Edit button shows only for the Admin, the Order Clerk and the Marketing person who sent the order
+  (`update_approved_order` already allows only the Order Clerk; Finance corrects with `finance_update_order`).

@@ -12,7 +12,7 @@ using NexOrderDesk.Services;
 using NexOrderDesk.Views;
 namespace NexOrderDesk.ViewModels;
 
-public enum AppSection { Progress, Sheets, Finance, Payments, Home, Quotes, Customers, Reports, Tasks, Calendar, Products, WhatsApp }
+public enum AppSection { Progress, Sheets, Finance, Payments, Home, Quotes, Customers, Reports, Tasks, Calendar, Products, WhatsApp, BuildBrain }
 
 /// <summary>A short message at the bottom right (approval / rejection / sync problems).</summary>
 /// <summary>An in-app message (bottom right). v0.6.11: an order message shows a round picture, number, name and customer, and View on hover.</summary>
@@ -717,7 +717,8 @@ public partial class MainViewModel : ObservableObject
             SheetMode.ClerkReview => row.Status == "submitted",
             _ => false
         };
-        o.SetEditable(editable);
+        o.CloudCreatedBy = row.CreatedBy;                       // v0.6.13 only the Admin, Order Clerk and the Marketing person who sent it edit
+        o.SetEditable(editable && o.CanEditSheet);
         if (row.Status == "declined" && mode == SheetMode.Marketing) o.ShowStatus("Declined: " + row.DeclineReason, 15);
         return o;
     }

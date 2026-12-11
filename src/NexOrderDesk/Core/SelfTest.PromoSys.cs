@@ -428,20 +428,17 @@ public static partial class SelfTest
               && !Services.LoginStore.MayStaySignedIn(staff), $"{expired} {fresh}");
         Check("owners: see sheets, approved, history and finance", owner.CanViewSheets && owner.CanViewApproved && owner.CanViewHistory && owner.CanFinanceCheck && !owner.IsAdmin, "");
 
-        // calendar: Monday first; more than 3 open orders on a day = danger; all done = done
-        var cal = new CalendarViewModel();
+        // calendar: Monday first; v0.6.13 the colours come from Build Brain's workload (PromoV0613 tests them), never from order counts
+        var cal = new CalendarViewModel { Plan = () => null };
         var target = DateTime.Today.AddDays(10);
         var rows = new List<OrderRow>();
         for (int i = 0; i < 4; i++) rows.Add(new OrderRow { Id = "c" + i, OrderNumber = "70" + i, Status = "approved", DeliveryDateText = target.ToString("yyyy-MM-dd") });
-        rows.Add(new OrderRow { Id = "d1", OrderNumber = "711", Status = "approved", ProductionStatus = "completed", DeliveryDateText = target.AddDays(1).ToString("yyyy-MM-dd") });
-        rows.Add(new OrderRow { Id = "o1", OrderNumber = "712", Status = "approved", DeliveryDateText = target.AddDays(2).ToString("yyyy-MM-dd") });
         cal.Orders = () => rows;
         cal.Month = target;
         cal.Rebuild();
         DayCell? Cell(DateTime d) => cal.Days.FirstOrDefault(c => c.Date == d.Date);
         Check("calendar: weeks start on Monday", cal.Days.Count >= 35 && cal.Days[0].Date.DayOfWeek == DayOfWeek.Monday && CalendarViewModel.WeekDays[6] == "SUN", "");
-        Check("calendar: 4 open orders = danger, all done = done, 1 order = ok", Cell(target)?.Level == "danger" && Cell(target.AddDays(1))?.Level == "done"
-              && Cell(target.AddDays(2))?.Level == "ok", $"{Cell(target)?.Level} {Cell(target.AddDays(1))?.Level} {Cell(target.AddDays(2))?.Level}");
+        Check("calendar: 4 orders due on a day do not colour it (no workload plan = grey)", Cell(target)?.Level == "none", Cell(target)?.Level ?? "-");
         Check("calendar: the day's orders", cal.OrdersOn(target).Count == 4, "");
 
         // Additional quantity: same details, size quantities cleared, new number

@@ -147,7 +147,7 @@ public partial class OrderViewModel : ObservableObject
 
         SubmitCommand = new RelayCommand(_ => Submit(), _ => IsEditable && !IsCloudBusy);
         // PromoSys: an approved Marketing order is locked for Marketing (the Order Clerk can still correct it)
-        EditCommand = new RelayCommand(_ => IsEditable = true, _ => !IsEditable && !IsCloudBusy && !(IsMarketingSheet && CloudStatus == "approved"));
+        EditCommand = new RelayCommand(_ => IsEditable = true, _ => !IsEditable && !IsCloudBusy && !(IsMarketingSheet && CloudStatus == "approved") && CanEditSheet);
     }
 
     private bool CanOutput()
