@@ -304,6 +304,7 @@ public partial class MainViewModel
             foreach (var n in Notices) n.Touch();
             if (!value) { MarkAllNoticesRead(); }
             UnseenNotices = value ? 0 : Notices.Count(n => n.Unread);
+            CommandManager.InvalidateRequerySuggested();
         }
     }
     public ICommand ToggleNoticesCommand => _noticesCmd ??= new RelayCommand(_ => NoticesOpen = !NoticesOpen);
@@ -348,6 +349,7 @@ public partial class MainViewModel
         SaveNotices();
         UnseenNotices = _noticesOpen ? 0 : Notices.Count(n => n.Unread);
         OnPropertyChanged(nameof(HasNotices));
+        CommandManager.InvalidateRequerySuggested();
     }
 
     private void Regroup()
