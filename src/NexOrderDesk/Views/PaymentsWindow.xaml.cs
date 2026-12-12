@@ -26,7 +26,7 @@ public sealed class PaymentLine : ObservableObject
     public string NoteText => Row.Note;
     /// <summary>v0.5: the reference field is the invoice number.</summary>
     public string InvoiceText => Row.Reference.Length > 0 ? "INV " + Row.Reference : "";
-    public string StatusText => IsQueued ? (Queued!.VerifyNow ? "Verified on Submit" : "Goes with the order") : Row.Status switch { "approved" => "Verified", "rejected" => "Rejected", _ => "Waiting for Finance" };
+    public string StatusText => IsQueued ? "On Submit" : Row.Status switch { "approved" => "Verified", "rejected" => "Rejected", _ => "Waiting for Finance" };
     /// <summary>v0.6.14 ADV / FULL / SAMPLE with its colour (PAYS payment list).</summary>
     public string KindText => Row.IsSample ? "SAMPLE" : Row.IsFull ? "FULL" : "ADV";
     public Brush KindBrush => Row.IsSample ? new SolidColorBrush(Color.FromRgb(0x0E, 0x74, 0x90)) : Row.IsFull ? new SolidColorBrush(Color.FromRgb(0x15, 0x80, 0x3D)) : new SolidColorBrush(Color.FromRgb(0x6D, 0x28, 0xD9));

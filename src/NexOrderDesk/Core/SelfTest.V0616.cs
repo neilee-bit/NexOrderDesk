@@ -38,7 +38,7 @@ public static partial class SelfTest
                   o.HasQueuedPayments && o.WaitingPaid == 12000 && o.Balance == 30000 - 12000 && o.BalanceText == Money.Text(18000) && o.HasPendingPaid && o.HasAdvPayment,
                   $"{o.WaitingPaid} {o.BalanceText}");
             texts = Texts(live);
-            Check("v0.6.16 PAYS before Submit: listed as NEW - goes with the order", texts.Contains("NEW") && texts.Contains("Goes with the order") && texts.Any(t => t.Contains("12,000.00")),
+            Check("v0.6.16 PAYS before Submit: listed as NEW - goes with the order", texts.Contains("NEW") && texts.Contains("On Submit") && texts.Any(t => t.Contains("12,000.00")),
                   string.Join(" | ", texts.TakeLast(25)));
             panel.AddToSheetForTest(18000, null, "Balance", 1); Pump();
             Check("v0.6.16 PAYS before Submit: the second payment pays it off (Auto = FULL)", o.Balance == 0 && o.QueuedPayments[1].Row.IsFull && o.BalanceLabel == "Paid - waiting for Finance",
@@ -68,7 +68,9 @@ public static partial class SelfTest
             t.RefreshPriceLines();
             var other = t.PriceLines.FirstOrDefault(l => l.Key == "optional");
             Check("v0.6.16 sizes: PAYS prices the other sizes as their own line", other is { Qty: 32 } && other.Label == "Other sizes", other?.Qty.ToString() ?? "-");
-            UiShot(FindAll<SizeTablePanel>(tl).First(), "sizes_other_editing");
+            var tw = TestWindow(new SizeTablePanel { DataContext = t }, 620, 420);
+            UiShot((FrameworkElement)tw.Content, "sizes_other_editing");
+            tw.Close();
 
             var dto = t.CaptureSheet(img => AssetStore.Register(img));
             var back = SheetDto.FromJson(System.Text.Json.JsonDocument.Parse(dto.ToJson().GetRawText()).RootElement)!;
@@ -81,7 +83,9 @@ public static partial class SelfTest
             var sub = Host(b2); Pump();
             var stexts = Texts(sub);
             Check("v0.6.16 sizes: the submitted sheet shows them", stexts.Contains("Other sizes") && stexts.Contains("3B") && stexts.Contains("18B"), string.Join(" | ", stexts.Take(40)));
-            UiShot(FindAll<SizeTablePanel>(sub).First(), "sizes_other_submitted");
+            var sw = TestWindow(new SizeTablePanel { DataContext = b2 }, 620, 300);
+            UiShot((FrameworkElement)sw.Content, "sizes_other_submitted");
+            sw.Close();
 
             t.RemoveOtherSizesCommand.Execute(null); Pump();
             Check("v0.6.16 sizes: × takes the column away", !t.IncludeOtherSizes && t.SizeColumns.All(c => c.Header != "Other sizes") && t.TotalQuantity == 5, t.TotalQuantity.ToString());
