@@ -54,6 +54,7 @@ public sealed class CloudActions : ICloudActions
             o.CloudId = row.Id; o.CloudStatus = row.Status; o.DeclineReason = row.DeclineReason; o.CloudUpdatedAt = row.UpdatedAt;
             o.OrderCreatedAt = row.CreatedAt;
             await SavePricingAsync(o);
+            await SendQueuedAsync(o);
             if (o.Customer.Trim().Length > 0) _ = CustomerStore.RegisterQuietlyAsync(o.Customer, o.CustomerNumber);
             if (row.Coordinator.Length > 0) o.Coordinator = row.Coordinator;
             o.SetEditable(false);
@@ -106,6 +107,7 @@ public sealed class CloudActions : ICloudActions
             var row = await Api.SaveMarketingAsync(o.CloudId, o.Header(), sheet.ToJson(), o.Price.Trim(), adv.ToJson(), submit: false);
             o.CloudId = row.Id; o.CloudStatus = row.Status; o.CloudUpdatedAt = row.UpdatedAt; o.OrderCreatedAt = row.CreatedAt;
             await SavePricingAsync(o);
+            await SendQueuedAsync(o);
             if (!quiet) o.ShowStatus(row.Status == "draft" ? "✔  Draft saved - it is in Draft Orders (not sent yet)" : "✔  Saved", 6);
             await RefreshQuietly(_refresh);
         }
@@ -115,6 +117,20 @@ public sealed class CloudActions : ICloudActions
 
     /// <summary>v0.4 PAYS Payments window. A Marketing order that is not online yet is saved as a draft first.</summary>
     /// <summary>v0.6.15 PAYS → Payment: a Marketing sheet is saved as a draft first so the payment has its order online. False = not possible.</summary>
+    /// <summary>
+    /// v0.6.16 the payments added on PAYS before Submit go to Finance now that the order is online. A problem never stops
+    /// the order: the payments stay on the sheet and the Payment section sends them the next time it is opened.
+    /// </summary>
+    private static async Task SendQueuedAsync(OrderViewModel o)
+    {
+        if (!o.HasQueuedPayments) return;
+        var (sent, problem) = await QueuedPaymentSender.SendAsync(o);
+        if (problem != null && !SelfTest.IsRunning)
+            MessageBox.Show(Application.Current.MainWindow, $"The order is online, but {o.QueuedPayments.Count} payment(s) could not be sent to Finance yet:\n\n{problem}\n\n" +
+                "They stay in the Payment section on PAYS and are sent when you open it again.", AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning);
+        else if (sent > 0) o.ShowStatus($"✔  The order is online and {sent} payment(s) went to Finance with it", 9);
+    }
+
     public async Task<bool> EnsureOnlineForPaymentAsync(OrderViewModel o)
     {
         if (!AppSession.IsOnline) { o.ShowStatus("Sign in to add payments", 8); return false; }
@@ -411,6 +427,7 @@ public sealed class CloudActions : ICloudActions
                     AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Information);
             // v0.6.5: the order is in Payments and goes to Finance; unit prices the Order Clerk typed are saved with it
             try { await SavePricingAsync(o); } catch (CloudException) { /* prices can be saved later with Save prices */ }
+            await SendQueuedAsync(o);
             if (o.Customer.Trim().Length > 0) _ = CustomerStore.RegisterQuietlyAsync(o.Customer, o.CustomerNumber);
             _ = OrderArchive.SaveAsync(header, row.Id, json, pdfPath, fileName, o.OrderDate.Value);
             await RefreshQuietly(_refresh);

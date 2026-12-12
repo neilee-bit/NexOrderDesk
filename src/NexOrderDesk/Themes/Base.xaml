@@ -153,6 +153,30 @@
     </Setter>
   </Style>
 
+  <!-- v0.6.16 a small pill button (same look as PillToggle) -->
+  <Style x:Key="PillButton" TargetType="Button">
+    <Setter Property="FontSize" Value="10"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Bd" CornerRadius="10" Background="#F6F6F6" BorderBrush="#DCDCDC" BorderThickness="1" Effect="{DynamicResource SoftShadow}">
+            <Viewbox StretchDirection="DownOnly" Margin="5,1">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Viewbox>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#EBEBEB"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#DEDEDE"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.5"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- Bottom action buttons -->
   <Style x:Key="ActionButton" TargetType="Button">
     <!-- v0.6.11 the text font is a setter (it was fixed in the template, so icon-only buttons showed empty boxes) -->

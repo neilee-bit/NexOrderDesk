@@ -25,7 +25,8 @@ public partial class PaysPaymentPanel : UserControl
     private OrderViewModel? _order;
     private string? _loadedFor;
     private string _suggested = "";
-    private bool _busy;
+    private bool _busy, _sending;
+    private List<PaymentRow> _serverRows = new();
 
     public PaysPaymentPanel()
     {
@@ -53,8 +54,9 @@ public partial class PaysPaymentPanel : UserControl
 
     private void OnOrderChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(OrderViewModel.CloudId) or nameof(OrderViewModel.CanUsePayments)) { ShowState(); if (IsVisible) _ = EnsureLoadedAsync(); }
+        if (e.PropertyName is nameof(OrderViewModel.CloudId) or nameof(OrderViewModel.CanUsePayments) or nameof(OrderViewModel.IsEditable)) { ShowState(); if (IsVisible) _ = EnsureLoadedAsync(); }
         else if (e.PropertyName is nameof(OrderViewModel.OrderTotal) or nameof(OrderViewModel.PaidText) or nameof(OrderViewModel.PendingPaidText)) { UpdateKindHint(); ShowSummary(); }
+        else if (e.PropertyName is nameof(OrderViewModel.HasQueuedPayments)) { ShowLines(); ShowSummary(); }
     }
 
     private void OnChangedElsewhere(string orderId)
@@ -63,34 +65,64 @@ public partial class PaysPaymentPanel : UserControl
     }
 
     private bool Online => _order is { CloudId: not null, CanUsePayments: true };
-    /// <summary>v0.6.15 a Marketing sheet not yet online can take a payment too (it is saved as a draft first).</summary>
-    private bool CanStart => Online || _order is { CanUsePayments: true, IsMarketingSheet: true } && AppSession.IsOnline;
-    private static bool CanAdd => AppSession.IsAdmin || AppSession.CanUseClerk || AppSession.CanUseMarketing || AppSession.CanFinance;
+    /// <summary>
+    /// v0.6.16 before Submit (the order is not online yet) payments are added here too: they stay with the sheet, count in
+    /// the balance at once, and go to Finance with their slips when the order is submitted.
+    /// </summary>
+    private bool QueueMode => _order is { Cloud: not null, CloudId: null } && CanAdd;
+    private static bool CanAdd => AppSession.IsAdmin || AppSession.CanUseClerk || AppSession.CanUseMarketing || AppSession.CanFinance || SelfTest.IsRunning;
 
     private void ShowState()
     {
-        bool on = Online || SelfTest.IsRunning && _order != null;
-        bool start = on || CanStart;
-        NotOnline.Text = _order?.CanUsePayments == true ? "Submit the order first - payments belong to an order online." : "Payments are added once the order is online.";
+        bool on = Online || SelfTest.IsRunning && _order != null && _order.CloudId != null;
+        bool start = on || QueueMode;
+        NotOnline.Text = _order?.CloudId != null ? "Payments are added by Marketing, the Order Clerk, Finance or the Admin." : "Sign in to add payments.";
         NotOnline.Visibility = start ? Visibility.Collapsed : Visibility.Visible;
         EntryArea.Visibility = start && CanAdd ? Visibility.Visible : Visibility.Collapsed;
-        ListArea.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ListArea.Visibility = start ? Visibility.Visible : Visibility.Collapsed;
+        ShowSubmitText();
+        ShowLines();
         ShowSummary();
     }
 
     private void ShowSummary()
     {
         if (_order == null) { Summary.Text = ""; return; }
-        Summary.Text = _order.Payments.Count == 0 ? "" :
-            $"{_order.Payments.Count(p => !p.IsRejected)} payment(s)  ·  verified Rs {_order.PaidText}" + (_order.HasPendingPaid ? $"  ·  waiting Rs {_order.PendingPaidText}" : "");
+        int n = _order.Payments.Count(p => !p.IsRejected) + _order.QueuedPayments.Count;
+        Summary.Text = n == 0 ? "" :
+            $"{n} payment(s)  ·  verified Rs {_order.PaidText}" + (_order.HasPendingPaid ? $"  ·  waiting Rs {_order.PendingPaidText}" : "")
+            + (_order.HasQueuedPayments ? $"  ·  {_order.QueuedPayments.Count} go with the order" : "");
     }
 
     private async Task EnsureLoadedAsync()
     {
-        if (!Online || SelfTest.IsRunning || _order?.CloudId is not { } id || _loadedFor == id) return;
+        if (SelfTest.IsRunning || _order == null) return;
+        if (QueueMode)
+        {
+            if (_loadedFor == "queue" || !AppSession.IsOnline) return;
+            _loadedFor = "queue";
+            try { await SuggestInvoiceAsync(); } catch (CloudException) { }
+            return;
+        }
+        if (!Online || _order.CloudId is not { } id || _loadedFor == id) return;
         _loadedFor = id;
+        await SendWaitingAsync();
         await ReloadAsync();
         await SuggestInvoiceAsync();
+    }
+
+    /// <summary>Payments that could not go with the order (e.g. no internet at that moment) are sent now.</summary>
+    private async Task SendWaitingAsync()
+    {
+        if (_order is not { HasQueuedPayments: true } || _sending) return;
+        _sending = true;
+        try
+        {
+            var (sent, problem) = await QueuedPaymentSender.SendAsync(_order);
+            if (sent > 0) _order.ShowStatus($"✔  {sent} payment(s) sent to Finance", 8);
+            if (problem != null) _order.ShowStatus("⚠  Payments not sent yet: " + problem, 10);
+        }
+        finally { _sending = false; }
     }
 
     /// <summary>Payments and the order's paid / waiting amounts from the server; PAYS recalculates from them.</summary>
@@ -112,11 +144,22 @@ public partial class PaysPaymentPanel : UserControl
 
     private void Show(List<PaymentRow> rows)
     {
+        _serverRows = rows;
         _order?.SetPayments(rows);
-        var lines = rows.Select((r, i) => new PaymentLine(r, i + 1)).ToList();
+        ShowLines();
+    }
+
+    /// <summary>The payments online, then the ones still waiting on this sheet.</summary>
+    private void ShowLines()
+    {
+        if (Rows == null) return;
+        var lines = _serverRows.Select((r, i) => new PaymentLine(r, i + 1)).ToList();
+        if (_order != null)
+            foreach (var q in _order.QueuedPayments)
+                lines.Add(new PaymentLine(q.Row, lines.Count + 1) { Queued = q, Thumb = q.Slips.FirstOrDefault(x => x.Thumb != null)?.Thumb });
         Rows.ItemsSource = lines;
         EmptyText.Visibility = lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var l in lines) _ = LoadThumbAsync(l);
+        foreach (var l in lines.Where(l => !l.IsQueued)) _ = LoadThumbAsync(l);
     }
 
     /// <summary>Self-test: these payments, no cloud.</summary>
@@ -171,7 +214,7 @@ public partial class PaysPaymentPanel : UserControl
     private decimal? Amount => Money.Parse(AmountBox.Text);
     private bool VerifyNow => AppSession.CanFinance && VerifyNowBox.IsChecked == true;
     private void OnVerifyNow(object sender, RoutedEventArgs e) => ShowSubmitText();
-    private void ShowSubmitText() => SubmitButton.Content = VerifyNow ? "Add verified payment" : "Send to Finance";
+    private void ShowSubmitText() => SubmitButton.Content = VerifyNow ? "Add verified payment" : QueueMode ? "Add payment" : "Send to Finance";
     private void OnKindChanged(object sender, RoutedEventArgs e) => UpdateKindHint();
     private void OnAmountChanged(object sender, TextChangedEventArgs e) => UpdateKindHint();
 
@@ -180,7 +223,7 @@ public partial class PaysPaymentPanel : UserControl
     {
         if (KindHint == null || _order == null) return;
         var a = Amount ?? 0;
-        decimal total = _order.OrderTotal, paid = _order.Paid, waiting = _order.PendingPaid;
+        decimal total = _order.OrderTotal, paid = _order.Paid, waiting = _order.WaitingPaid;
         bool sample = KindSample.IsChecked == true || (KindAuto.IsChecked == true && a > 0 && a <= 1);
         if (sample) { KindHint.Text = a <= 0 ? "SAMPLE: free - nothing is owed." : $"SAMPLE (Rs {Money.Text(a)}) - nothing is owed."; return; }
         bool full = KindFull.IsChecked == true || (KindAuto.IsChecked == true && total > 0 && paid + waiting + a >= total);
@@ -266,10 +309,6 @@ public partial class PaysPaymentPanel : UserControl
     {
         if (_busy || _order == null) return;
         var owner = Window.GetWindow(this);
-        // v0.6.15 a Marketing sheet not yet online is saved as a draft first (no separate Payments window any more)
-        if ((_order.CloudId == null || (_order.IsMarketingSheet && _order.IsEditable)) && _order.Cloud != null && !await _order.Cloud.EnsureOnlineForPaymentAsync(_order)) return;
-        if (_order.CloudId is not { } orderId) return;
-        _loadedFor = orderId;
         var amount = Amount;
         bool isSample = KindSample.IsChecked == true;
         if (isSample && amount is null) amount = 0;
@@ -281,21 +320,20 @@ public partial class PaysPaymentPanel : UserControl
                 AppInfo.ProductName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         string? kind = KindAdv.IsChecked == true ? "advance" : KindFull.IsChecked == true ? "full" : isSample ? "sample" : null;
         bool verifyNow = VerifyNow;
+        if (_order.CloudId == null)
+        {
+            // v0.6.16 not submitted yet: the payment stays with the sheet and goes to Finance with the order
+            if (!QueueMode) { MessageBox.Show(owner, "Sign in to add payments.", AppInfo.ProductName); return; }
+            AddToSheet(amount.Value, date, kind, verifyNow);
+            return;
+        }
+        var orderId = _order.CloudId;
+        _loadedFor = orderId;
         _busy = true; SubmitButton.IsEnabled = false; SubmitButton.Content = "Sending…";
         try
         {
             var p = await PromoApi.Instance.AddPaymentAsync(orderId, _clientKey, amount.Value, date, PaymentsWindow.CanTypeInvoice ? RefBox.Text.Trim() : "", NoteBox.Text.Trim(), kind);
-            if (_slips.Count > 0)
-            {
-                var files = new List<AttachmentInfo>();
-                foreach (var s in _slips)
-                {
-                    var rel = $"{orderId}/payments/P{p.PaymentNo}/{Guid.NewGuid():N}_{CloudActions.StorageSafe(s.Name)}";
-                    var stored = await FileStore.SaveAsync("attachments", rel, s.Data, s.ContentType);
-                    files.Add(new AttachmentInfo { Name = s.Name, Path = stored, Size = s.Data.LongLength, ContentType = s.ContentType, AddedAt = DateTimeOffset.UtcNow });
-                }
-                await PromoApi.Instance.SetPaymentFilesAsync(p.Id, files);
-            }
+            await QueuedPaymentSender.UploadSlipsAsync(orderId, p, _slips.ToList());
             if (verifyNow && p.IsPending)
             {
                 try { p = await PromoApi.Instance.ReviewPaymentAsync(p.Id, true, ""); }
@@ -317,9 +355,58 @@ public partial class PaysPaymentPanel : UserControl
         finally { _busy = false; SubmitButton.IsEnabled = true; ShowSubmitText(); }
     }
 
+    /// <summary>v0.6.16 the payment is kept with the sheet; PAYS recalculates the balance at once.</summary>
+    private void AddToSheet(decimal amount, DateTime date, string? kind, bool verifyNow)
+    {
+        if (_order == null) return;
+        decimal total = _order.OrderTotal;
+        // what Auto will make of it (the server decides the same when it is sent)
+        string shown = kind ?? (amount <= 1 ? "sample" : total > 0 && _order.Paid + _order.WaitingPaid + amount >= total ? "full" : "advance");
+        var me = AppSession.User;
+        var q = new QueuedPayment
+        {
+            ClientKey = _clientKey,
+            KindArg = kind,
+            VerifyNow = verifyNow,
+            Slips = _slips.ToList(),
+            Row = new PaymentRow
+            {
+                Id = "queued-" + _clientKey.ToString("N"), Kind = shown, Amount = amount, PaidOnText = date.ToString("yyyy-MM-dd"),
+                Reference = PaymentsWindow.CanTypeInvoice ? RefBox.Text.Trim() : "", Note = NoteBox.Text.Trim(), Status = "queued",
+                CreatedBy = me?.Id, CreatedByName = me?.DisplayName ?? "", CreatedAt = DateTimeOffset.Now,
+            },
+        };
+        _order.QueuePayment(q);
+        _clientKey = Guid.NewGuid();
+        _slips.Clear(); ShowSlips();
+        AmountBox.Text = ""; NoteBox.Text = ""; KindAuto.IsChecked = true;
+        if (RefBox.Text.Trim() == _suggested && _suggested.Length > 0 && long.TryParse(_suggested, out var n))
+        { _suggested = (n + 1).ToString(new string('0', _suggested.Length)); RefBox.Text = _suggested; }      // the next one for a second payment
+        else if (PaymentsWindow.CanTypeInvoice) RefBox.Text = "";
+        ShowLines(); ShowSummary(); UpdateKindHint();
+        _order.ShowStatus($"✔  Payment of Rs {Money.Text(amount)} added - it goes to Finance with the order when you press Submit", 9);
+    }
+
+    /// <summary>Self-test: add a payment to a sheet that is not submitted yet.</summary>
+    internal void AddToSheetForTest(decimal amount, string? kind, string note, int slips)
+    {
+        for (int i = 0; i < slips; i++) _slips.Add(new SlipItem { Name = $"slip{i + 1}.png", Data = new byte[] { 1, 2, 3 }, ContentType = "image/png" });
+        NoteBox.Text = note;
+        AddToSheet(amount, DateTime.Today, kind, false);
+    }
+
     // ------------------------------------------------------------------ row actions
     private void OnOpenSlip(object sender, RoutedEventArgs e)
     {
+        if ((sender as FrameworkElement)?.Tag is PaymentLine { Queued: { } q } && q.Slips.Count > 0)
+        {
+            // still on this PC: shown from a temporary copy
+            var dir = Path.Combine(Path.GetTempPath(), "PromoSys", "slips", q.ClientKey.ToString("N"));
+            Directory.CreateDirectory(dir);
+            var files = q.Slips.Select(x => { var f = Path.Combine(dir, CloudActions.StorageSafe(x.Name)); File.WriteAllBytes(f, x.Data); return ViewerFile.Local(f, x.Name); }).ToList();
+            FileViewerWindow.OpenMany(files);
+            return;
+        }
         if ((sender as FrameworkElement)?.Tag is not PaymentLine l || l.Row.Files.Count == 0) return;
         FileViewerWindow.OpenMany(l.Row.Files.Select(f => CloudActions.StoredFile("attachments", f.Path, f.Name)).ToList());
     }
@@ -357,6 +444,14 @@ public partial class PaysPaymentPanel : UserControl
     private async void OnDelete(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not PaymentLine l) return;
+        if (l.Queued is { } q)
+        {
+            if (MessageBox.Show(Window.GetWindow(this), $"Remove the payment of Rs {Money.Text(q.Row.Amount)} from this sheet?", "Remove payment",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            _order?.UnqueuePayment(q);
+            ShowLines(); ShowSummary(); UpdateKindHint();
+            return;
+        }
         if (MessageBox.Show(Window.GetWindow(this), PaymentsWindow.DeleteQuestion(l.Row), "Delete payment", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         try
         {

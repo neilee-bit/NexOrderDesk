@@ -626,11 +626,11 @@ public partial class OrderViewModel : ObservableObject
 
     private IEnumerable<SizeEntry> AllSizes => !IsGarment ? Enumerable.Empty<SizeEntry>() : IsBottoms
         ? BottomSizes.Concat(OptionalSizes).Concat(Kids).Concat(Preschool)
-        : AdultShort.Concat(AdultLong).Concat(Kids).Concat(KidsLong).Concat(Preschool);
+        : AdultShort.Concat(AdultLong).Concat(Kids).Concat(KidsLong).Concat(Preschool).Concat(OptionalSizes);
 
     private IEnumerable<ObservableCollection<SizeEntry>> SizeLists => !IsGarment ? Array.Empty<ObservableCollection<SizeEntry>>() : IsBottoms
         ? new[] { BottomSizes, OptionalSizes, Kids, Preschool }
-        : new[] { AdultShort, AdultLong, Kids, KidsLong, Preschool };
+        : new[] { AdultShort, AdultLong, Kids, KidsLong, Preschool, OptionalSizes };
 
     /// <summary>Rows each size column is divided into: full list while editing, tighter once submitted (only filled sizes show).</summary>
     public int SizeRowCount
@@ -638,7 +638,7 @@ public partial class OrderViewModel : ObservableObject
         get
         {
             if (IsEditable)
-                return IsBottoms ? Math.Max(BottomSizes.Count, _includeExtra ? OptionalSizes.Count : 0) : 12;
+                return IsBottoms ? Math.Max(BottomSizes.Count, _includeExtra ? OptionalSizes.Count : 0) : Math.Max(12, _includeOther ? OptionalSizes.Count : 0);
             return Math.Max(6, SizeLists.Select(l => l.Count(x => x.IsActive && x.HasQuantity)).DefaultIfEmpty(0).Max());
         }
     }
@@ -664,13 +664,56 @@ public partial class OrderViewModel : ObservableObject
             foreach (var e in list) { e.IsActive = value; if (!value) { e.Quantity = null; if (e.IsCustom) e.Label = ""; } }
             var col = SizeColumns.FirstOrDefault(c => c.View == view);
             if (value && col == null)
-                SizeColumns.Add(IsBottoms ? new SizeColumn("Optional sizes", view, AddOptionalSizeCommand) : new SizeColumn("PS (S/S)", view));
+                SizeColumns.Add(IsBottoms ? new SizeColumn("Optional sizes", view, AddOptionalSizeCommand) { RemoveCommand = RemoveOtherSizesCommand } : new SizeColumn("PS (S/S)", view));
             else if (!value && col != null) SizeColumns.Remove(col);
             view.Refresh();
             OnPropertyChanged(nameof(TotalQuantity)); OnPropertyChanged(nameof(SizeRowCount));
         }
     }
-    public string ExtraSizesText => IsBottoms ? "+ Other sizes" : "+ PS sizes";
+    /// <summary>v0.6.16 short labels: "PS+" (pre-school sizes), "KLS+" (kids long sleeve).</summary>
+    public string ExtraSizesText => IsBottoms ? "+ Other sizes" : "PS+";
+
+    private bool _includeOther;
+    private SizeColumn? _otherColumn;
+    /// <summary>
+    /// v0.6.16 tops and jackets: an "Other sizes" column for sizes that are not on the sheet (3B to 18B, 28, 30, K-M ...):
+    /// the size is typed in, then its quantity. The small "+ Size" button under the table adds it (and then more rows).
+    /// </summary>
+    public bool IncludeOtherSizes
+    {
+        get => _includeOther;
+        set
+        {
+            if (IsBottoms || !IsGarment || !Set(ref _includeOther, value)) return;
+            foreach (var e in OptionalSizes) { e.IsActive = value; if (!value) { e.Quantity = null; e.Label = ""; } }
+            _otherColumn ??= new SizeColumn("Other sizes", OptionalSizesView, AddOptionalSizeCommand) { RemoveCommand = RemoveOtherSizesCommand };
+            if (value && !SizeColumns.Contains(_otherColumn)) SizeColumns.Add(_otherColumn);
+            else if (!value) SizeColumns.Remove(_otherColumn);
+            OptionalSizesView.Refresh();
+            OnPropertyChanged(nameof(TotalQuantity)); OnPropertyChanged(nameof(SizeRowCount));
+            RefreshPriceLines();
+        }
+    }
+
+    private ICommand? _addSizeCmd, _removeOtherCmd;
+    /// <summary>v0.6.16 "+ Size": shows the Other sizes column, or adds one more row to it.</summary>
+    public ICommand AddSizeCommand => _addSizeCmd ??= new RelayCommand(_ =>
+    {
+        bool shown = IsBottoms ? _includeExtra : _includeOther;
+        if (!shown) { if (IsBottoms) IncludeExtraSizes = true; else IncludeOtherSizes = true; return; }
+        // a free row first (sizes typed but not all used yet); otherwise one more row
+        if (OptionalSizes.Any(e => e.IsActive && e.Label.Trim().Length == 0)) return;
+        if (AddOptionalSizeCommand.CanExecute(null)) AddOptionalSizeCommand.Execute(null);
+    }, _ => IsEditable && IsGarment);
+    public ICommand RemoveOtherSizesCommand => _removeOtherCmd ??= new RelayCommand(_ =>
+    {
+        if (OptionalSizes.Any(e => e.IsActive && e.HasQuantity) && !SelfTest.IsRunning &&
+            System.Windows.MessageBox.Show("Take the Other sizes column away? Its sizes and quantities are cleared.", AppInfo.ProductName,
+                System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
+        if (IsBottoms) IncludeExtraSizes = false; else IncludeOtherSizes = false;
+        while (OptionalSizes.Count > DefaultOptions.OptionalRowsStart) OptionalSizes.RemoveAt(OptionalSizes.Count - 1);
+    }, _ => IsEditable);
+    public bool ShowAddSize => IsGarment;
 
     private bool _includeKids;
     private bool _includeBottomPs;

@@ -62,6 +62,9 @@ public class SizeColumn : ObservableObject
     /// <summary>Set for the "Optional sizes" column: the small + in its header adds another row.</summary>
     public ICommand? AddRowCommand { get; }
     public bool CanAddRows => AddRowCommand != null;
+    /// <summary>v0.6.16 the small × in the "Other sizes" header takes the column away again.</summary>
+    public ICommand? RemoveCommand { get; init; }
+    public bool CanRemove => RemoveCommand != null;
 }
 
 /// <summary>v0.6.11 a sub-heading row inside a size column ("KIDS (L/S)" under the KIDS (S/S) sizes).</summary>

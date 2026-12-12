@@ -17,30 +17,36 @@ public sealed class PaymentLine : ObservableObject
     public PaymentLine(PaymentRow row, int index) { Row = row; Index = index; }
     public PaymentRow Row { get; }
     public int Index { get; }
+    /// <summary>v0.6.16 a payment still on the sheet (the order is not submitted yet).</summary>
+    public NexOrderDesk.Services.QueuedPayment? Queued { get; init; }
+    public bool IsQueued => Queued != null;
+    public string NoText => IsQueued ? "NEW" : Row.PaymentNo.ToString();
     public string DateText => Money.ShortDate(Row.PaidOn);
     public string AmountText => Money.Text(Row.Amount);
     public string NoteText => Row.Note;
     /// <summary>v0.5: the reference field is the invoice number.</summary>
     public string InvoiceText => Row.Reference.Length > 0 ? "INV " + Row.Reference : "";
-    public string StatusText => Row.Status switch { "approved" => "Verified", "rejected" => "Rejected", _ => "Waiting for Finance" };
+    public string StatusText => IsQueued ? (Queued!.VerifyNow ? "Verified on Submit" : "Goes with the order") : Row.Status switch { "approved" => "Verified", "rejected" => "Rejected", _ => "Waiting for Finance" };
     /// <summary>v0.6.14 ADV / FULL / SAMPLE with its colour (PAYS payment list).</summary>
     public string KindText => Row.IsSample ? "SAMPLE" : Row.IsFull ? "FULL" : "ADV";
     public Brush KindBrush => Row.IsSample ? new SolidColorBrush(Color.FromRgb(0x0E, 0x74, 0x90)) : Row.IsFull ? new SolidColorBrush(Color.FromRgb(0x15, 0x80, 0x3D)) : new SolidColorBrush(Color.FromRgb(0x6D, 0x28, 0xD9));
-    public string ReviewText => Row.Status switch
+    public string ReviewText => IsQueued ? "Added on this PC - sent to Finance when the order is submitted" : Row.Status switch
     {
         "approved" => $"Verified by {Row.ReviewedByName} · {Row.ReviewedAt?.ToLocalTime():dd-MMM-yy HH:mm}",
         "rejected" => $"Rejected by {Row.ReviewedByName}: {Row.ReviewNote}",
         _ => $"Added by {Row.CreatedByName} · {Row.CreatedAt.ToLocalTime():dd-MMM-yy HH:mm}"
     };
-    public Brush ReviewBrush => Row.IsRejected ? Brushes.Firebrick : Row.IsApproved ? new SolidColorBrush(Color.FromRgb(0x15, 0x80, 0x3D)) : Brushes.Gray;
-    public bool HasFiles => Row.Files.Count > 0;
-    public string SlipLabel => Thumb != null ? "" : !HasFiles ? "no slip" : Row.Files.Count > 1 ? $"{Row.Files.Count} files" : PaymentsWindow.IsPdf(Row.Files[0].Name) ? "PDF" : "FILE";
+    public Brush ReviewBrush => IsQueued ? new SolidColorBrush(Color.FromRgb(0xB4, 0x53, 0x09)) : Row.IsRejected ? Brushes.Firebrick : Row.IsApproved ? new SolidColorBrush(Color.FromRgb(0x15, 0x80, 0x3D)) : Brushes.Gray;
+    private int FileCount => Queued?.Slips.Count ?? Row.Files.Count;
+    private string FirstName => Queued?.Slips.FirstOrDefault()?.Name ?? Row.Files.FirstOrDefault()?.Name ?? "";
+    public bool HasFiles => FileCount > 0;
+    public string SlipLabel => Thumb != null ? "" : !HasFiles ? "no slip" : FileCount > 1 ? $"{FileCount} files" : PaymentsWindow.IsPdf(FirstName) ? "PDF" : "FILE";
     public ImageSource? Thumb { get => _thumb; set { if (Set(ref _thumb, value)) OnPropertyChanged(nameof(SlipLabel)); } }
-    public bool CanReview => Row.IsPending && (AppSession.User?.CanFinanceCheck == true || AppSession.IsAdmin);
+    public bool CanReview => !IsQueued && Row.IsPending && (AppSession.User?.CanFinanceCheck == true || AppSession.IsAdmin);
     /// <summary>v0.6.8 Finance and the Admin delete any payment; the person who added one, while it is not verified.</summary>
-    public bool CanDelete => AppSession.IsAdmin || AppSession.CanFinance || (Row.CreatedBy == AppSession.User?.Id && !Row.IsApproved);
+    public bool CanDelete => IsQueued || AppSession.IsAdmin || AppSession.CanFinance || (Row.CreatedBy == AppSession.User?.Id && !Row.IsApproved);
     /// <summary>v0.6.9 Finance and the Admin change any payment; the person who added one, while it waits.</summary>
-    public bool CanEdit => AppSession.IsAdmin || AppSession.CanFinance || (Row.CreatedBy == AppSession.User?.Id && Row.IsPending);
+    public bool CanEdit => !IsQueued && (AppSession.IsAdmin || AppSession.CanFinance || (Row.CreatedBy == AppSession.User?.Id && Row.IsPending));
 }
 
 /// <summary>v0.6.10 one price line on the PAYS side of the Payments window.</summary>

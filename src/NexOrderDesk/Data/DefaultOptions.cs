@@ -167,5 +167,5 @@ public static class DefaultOptions
     /// <summary>Bottoms / shorts adult sizes - the full range like the T-shirt sheet (2.9; was XS-4XL).</summary>
     public static string[] BottomSizes => new[] { "4XS","3XS","2XS","XS","S","M","L","XL","2XL","3XL","4XL","5XL" };
     /// <summary>Blank optional-size rows that appear with "+ Other sizes" on the bottoms sheet.</summary>
-    public const int OptionalRowsStart = 4, OptionalRowsMax = 12;
+    public const int OptionalRowsStart = 4, OptionalRowsMax = 20;   // v0.6.16 up to 20 other sizes (e.g. 3B to 18B)
 }

@@ -4,6 +4,7 @@ using System.Windows.Input;
 using NexOrderDesk.Cloud;
 using NexOrderDesk.Core;
 using NexOrderDesk.Models;
+using NexOrderDesk.Services;
 namespace NexOrderDesk.ViewModels;
 
 /// <summary>One size group on PAYS: its quantity (from the size table), the unit price Marketing enters and the amount.</summary>
@@ -142,6 +143,7 @@ public partial class OrderViewModel
             Group("kids", IncludeKidsLong ? "Kids (S/S)" : "Kids", Kids);
             Group("kidsLong", "Kids (L/S)", KidsLong);          // v0.6.11
             Group("ps", "Pre-Schools", Preschool);
+            if (!IsBottoms) Group("optional", "Other sizes", OptionalSizes);      // v0.6.16 typed sizes (3B to 18B ...)
         }
         else if (IsFlags)
         {
@@ -173,29 +175,50 @@ public partial class OrderViewModel
     /// <summary>Payments verified by Finance / waiting for Finance (from the server).</summary>
     public decimal Paid { get => _paid; set { if (Set(ref _paid, value)) RaiseTotals(); } }
     public decimal PendingPaid { get => _pendingPaid; set { if (Set(ref _pendingPaid, value)) RaiseTotals(); } }
-    public decimal Balance => Math.Max(0, OrderTotal - _paid);
+    /// <summary>
+    /// v0.6.16 payments added on PAYS before the order is submitted: kept with the sheet, sent to Finance (with their slips)
+    /// once the order is online. They count as "waiting for Finance" straight away.
+    /// </summary>
+    public System.Collections.ObjectModel.ObservableCollection<QueuedPayment> QueuedPayments { get; } = new();
+    public bool HasQueuedPayments => QueuedPayments.Count > 0;
+    public decimal QueuedPaid => QueuedPayments.Where(q => !q.Row.IsSample).Sum(q => q.Row.Amount);
+    /// <summary>Waiting for Finance: sent and not yet checked, plus the ones still on this sheet.</summary>
+    public decimal WaitingPaid => _pendingPaid + QueuedPaid;
+    /// <summary>Everything paid so far (verified + waiting) - the balance is calculated from it as soon as a payment is added.</summary>
+    public decimal Covered => _paid + WaitingPaid;
+
+    public void QueuePayment(QueuedPayment q) { QueuedPayments.Add(q); AfterQueueChange(); }
+    public void UnqueuePayment(QueuedPayment q) { if (QueuedPayments.Remove(q)) AfterQueueChange(); }
+    private void AfterQueueChange()
+    {
+        RaiseTotals();
+        foreach (var n in new[] { nameof(HasQueuedPayments), nameof(QueuedPaid), nameof(HasAdvPayment), nameof(HasFullPayment), nameof(PaymentsButtonText) }) OnPropertyChanged(n);
+    }
+
+    public decimal Balance => Math.Max(0, OrderTotal - Covered);
     /// <summary>v0.6.14 what the balance bar says (no price yet, fully paid, paid more than the total).</summary>
-    public string BalanceLabel => OrderTotal <= 0 ? (_paid > 0 ? "Paid - add the unit prices" : "No price yet")
-                                : _paid > OrderTotal + 0.004m ? "Paid more than the total" : IsFullyPaid ? "Fully paid" : "Balance";
+    public string BalanceLabel => OrderTotal <= 0 ? (Covered > 0 ? "Paid - add the unit prices" : "No price yet")
+                                : Covered > OrderTotal + 0.004m ? "Paid more than the total" : IsFullyPaid ? "Fully paid"
+                                : Balance <= 0.004m ? "Paid - waiting for Finance" : "Balance";
     public string SubtotalText => Money.Text(Subtotal);
     public string TotalText => Money.Text(OrderTotal);
     public string PaidText => Money.Text(_paid);
-    public string PendingPaidText => Money.Text(_pendingPaid);
-    public string BalanceText => OrderTotal <= 0 ? (_paid > 0 ? Money.Text(_paid) : "—") : _paid > OrderTotal + 0.004m ? "+ " + Money.Text(_paid - OrderTotal) : Money.Text(Balance);
+    public string PendingPaidText => Money.Text(WaitingPaid);
+    public string BalanceText => OrderTotal <= 0 ? (Covered > 0 ? Money.Text(Covered) : "—") : Covered > OrderTotal + 0.004m ? "+ " + Money.Text(Covered - OrderTotal) : Money.Text(Balance);
     /// <summary>v0.6.14 the old Payments button shows only before the order is online (afterwards: the Payment section on PAYS).</summary>
     public bool ShowPaysPaymentsButton => CanUsePayments && CloudId == null;
-    public bool HasPendingPaid => _pendingPaid > 0;
+    public bool HasPendingPaid => WaitingPaid > 0;
     /// <summary>unpaid, partial, full.</summary>
     public string PayStatus { get => _payStatus; set { if (Set(ref _payStatus, value ?? "unpaid")) RaiseTotals(); } }
     public bool IsFullyPaid => _payStatus == "full" || (OrderTotal > 0 && _paid >= OrderTotal);
-    public string PayStatusText => IsFullyPaid ? "FULL PAYMENT COMPLETED" : _pendingPaid > 0 ? "PAYMENT WAITING FOR FINANCE"
+    public string PayStatusText => IsFullyPaid ? "FULL PAYMENT COMPLETED" : WaitingPaid > 0 ? "PAYMENT WAITING FOR FINANCE"
                                    : _paid > 0 ? "PAY. PENDING - balance due" : OrderTotal > 0 ? "PAY. PENDING" : "No price yet";
 
     private void RaiseTotals()
     {
         foreach (var n in new[] { nameof(Subtotal), nameof(SubtotalText), nameof(OrderTotal), nameof(TotalText), nameof(Balance), nameof(BalanceText),
                      nameof(PaidText), nameof(PendingPaidText), nameof(HasPendingPaid), nameof(IsFullyPaid), nameof(PayStatusText),
-                     nameof(PaysQuantity), nameof(Discount), nameof(Extra), nameof(BalanceLabel), nameof(ShowPaysPaymentsButton) })
+                     nameof(PaysQuantity), nameof(Discount), nameof(Extra), nameof(BalanceLabel), nameof(ShowPaysPaymentsButton), nameof(Covered), nameof(WaitingPaid) })
             OnPropertyChanged(n);
     }
 
@@ -211,8 +234,8 @@ public partial class OrderViewModel
 
     // ---- payments (ADV purple / FULL green), loaded with the order
     public ObservableCollection<PaymentRow> Payments { get; } = new();
-    public bool HasAdvPayment => Payments.Any(p => !p.IsFull && !p.IsRejected);
-    public bool HasFullPayment => Payments.Any(p => p.IsFull && !p.IsRejected);
+    public bool HasAdvPayment => Payments.Any(p => !p.IsFull && !p.IsRejected) || QueuedPayments.Any(q => !q.Row.IsFull);
+    public bool HasFullPayment => Payments.Any(p => p.IsFull && !p.IsRejected) || QueuedPayments.Any(q => q.Row.IsFull);
     /// <summary>Indicator state: "approved" once Finance verified one, else "pending" (a submission is not a verified payment).</summary>
     public string AdvBadgeStatus => Payments.Any(p => !p.IsFull && p.IsApproved) ? "approved" : "pending";
     public string FullBadgeStatus => Payments.Any(p => p.IsFull && p.IsApproved) ? "approved" : "pending";

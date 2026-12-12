@@ -109,9 +109,21 @@
                       </StackPanel>
                     </StackPanel>
                   </Viewbox>
+                  <!-- v0.6.16 "Other sizes" column: × takes it away again -->
+                  <Button Content="×" Width="16" Height="16" FontSize="11" HorizontalAlignment="Left" Margin="4,0,0,0" Command="{Binding RemoveCommand}"
+                          ToolTip="Take the Other sizes column away" AutomationProperties.Name="Remove other sizes">
+                    <Button.Style>
+                      <Style TargetType="Button" BasedOn="{StaticResource ActionButton}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding CanRemove}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                          <Trigger Property="h:OutputMode.IsActive" Value="True"><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Button.Style>
+                  </Button>
                   <!-- "Optional sizes" column: + adds another row -->
                   <Button Content="+" Width="16" Height="16" FontSize="11" HorizontalAlignment="Right" Margin="0,0,4,0" Command="{Binding AddRowCommand}"
-                          ToolTip="Add another optional size row">
+                          ToolTip="Add another size row" AutomationProperties.Name="Add a size row">
                     <Button.Style>
                       <Style TargetType="Button" BasedOn="{StaticResource ActionButton}">
                         <Style.Triggers>
@@ -141,15 +153,20 @@
                           IsChecked="{Binding IncludeKids, Mode=TwoWay}" ToolTip="Add the Kids column (K3XS to K3XL)"
                           Visibility="{Binding ShowKidsToggle, Converter={StaticResource BoolToVis}}"/>
             <!-- v0.6.11 KIDS (L/S) like the PS sizes button -->
-            <ToggleButton Style="{StaticResource PillToggle}" Content="+ Kids L/S" Width="64" Height="16" FontSize="8.5" Margin="0,0,4,0"
+            <ToggleButton Style="{StaticResource PillToggle}" Content="KLS+" Width="34" Height="16" FontSize="8.5" Margin="0,0,4,0"
                           IsChecked="{Binding IncludeKidsLong, Mode=TwoWay}" ToolTip="Add the KIDS (L/S) sizes (K3XS to K3XL). On the submitted sheet they go under KIDS (S/S) when there is room."
                           Visibility="{Binding ShowKidsLongToggle, Converter={StaticResource BoolToVis}}"/>
-            <ToggleButton Style="{StaticResource PillToggle}" Content="+ PS" Width="44" Height="16" FontSize="8.5" Margin="0,0,4,0"
+            <ToggleButton Style="{StaticResource PillToggle}" Content="PS+" Width="30" Height="16" FontSize="8.5" Margin="0,0,4,0"
                           IsChecked="{Binding IncludeBottomPs, Mode=TwoWay}" ToolTip="Add the pre-school column (P4XS to PXL)"
                           Visibility="{Binding IsBottoms, Converter={StaticResource BoolToVis}}"/>
-            <ToggleButton Style="{StaticResource PillToggle}" Content="{Binding ExtraSizesText}" Width="72" Height="16" FontSize="8.5"
+            <ToggleButton Style="{StaticResource PillToggle}" Content="{Binding ExtraSizesText}" Width="30" Height="16" FontSize="8.5" Margin="0,0,4,0"
                           IsChecked="{Binding IncludeExtraSizes, Mode=TwoWay}" ToolTip="{Binding ExtraSizesTip}"
                           Visibility="{Binding IsBottoms, Converter={StaticResource InvBoolToVis}}"/>
+            <!-- v0.6.16 + Size: an Other sizes column for sizes not on the sheet (3B to 18B ...); pressed again it adds a row -->
+            <Button x:Name="AddSizeButton" Style="{StaticResource PillButton}" Content="+ Size" Width="40" Height="16" FontSize="8.5"
+                    Command="{Binding AddSizeCommand}" AutomationProperties.Name="Add a size"
+                    ToolTip="Add other sizes and their quantities (e.g. 3B to 18B, 28, 30). Press again for another row."
+                    Visibility="{Binding ShowAddSize, Converter={StaticResource BoolToVis}}"/>
           </StackPanel>
         </Grid>
       </Border>

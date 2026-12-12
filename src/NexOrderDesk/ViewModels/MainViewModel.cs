@@ -638,7 +638,9 @@ public partial class MainViewModel : ObservableObject
                     "Close order", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK) RemoveTab(o);
             return;
         }
-        var r = MessageBox.Show(o.IsMarketingSheet && o.CloudStatus is "submitted" or "approved"
+        var r = MessageBox.Show(o.HasQueuedPayments
+                ? $"Close order {o.TabTitle}?\n\n{o.QueuedPayments.Count} payment(s) on its PAYS sheet have not been sent to Finance yet - they go with the order when you press Submit. Closing it now loses them."
+                : o.IsMarketingSheet && o.CloudStatus is "submitted" or "approved"
                 ? $"Close this order? It is saved online - you can open it again from My orders."
                 : $"Close order {o.TabTitle}?\nUnsaved changes will be lost.",
             "Close order", MessageBoxButton.OKCancel, MessageBoxImage.Question);
