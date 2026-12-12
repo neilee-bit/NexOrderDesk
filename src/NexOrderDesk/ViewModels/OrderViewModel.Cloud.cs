@@ -36,6 +36,8 @@ public interface ICloudActions
     Task FinanceReviewAsync(OrderViewModel o, bool ok);
     /// <summary>v0.4 PAYS: the payments of the order (advance / full, slips, Finance verification).</summary>
     Task OpenPaymentsAsync(OrderViewModel o);
+    /// <summary>v0.6.15 PAYS → Payment: makes sure the order is online (a Marketing sheet is saved as a draft first).</summary>
+    Task<bool> EnsureOnlineForPaymentAsync(OrderViewModel o);
     /// <summary>v0.4 Marketing: save online as a draft (not sent).</summary>
     Task SaveDraftAsync(OrderViewModel o, bool quiet);
     /// <summary>v0.6.1: a new sheet with the same details (pictures, materials, styles) and empty size quantities.</summary>

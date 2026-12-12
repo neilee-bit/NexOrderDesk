@@ -142,19 +142,31 @@ public sealed class CustomersViewModel : ObservableObject
     }, _ => CanSeeMoney && _selected != null);
     public ICommand ReceiveCommand => _receiveCmd ??= new RelayCommand(async p =>
     {
-        if (p is CustomerInvoiceRow inv && InvoiceTools.ReceivePayment(Application.Current?.MainWindow, inv)) { await LoadOrdersAsync(); Status = $"✔ Payment received for invoice {inv.InvoiceNo.TrimStart('0')}"; }
+        // v0.6.15 a payment is added to the order itself (the invoice line comes from the order)
+        if (p is CustomerInvoiceRow { OrderId: { } id } inv) { Views.PaymentsWindow.ShowFor(Application.Current?.MainWindow, id, inv.OrderTitle + "  ·  " + inv.Customer); await LoadOrdersAsync(); }
     }, _ => CanSeeMoney);
     public ICommand EditInvoiceCommand => _editInvCmd ??= new RelayCommand(async p =>
     {
-        if (p is CustomerInvoiceRow inv && InvoiceTools.Edit(Application.Current?.MainWindow, inv)) { await LoadOrdersAsync(); Status = $"✔ Invoice {inv.InvoiceNo.TrimStart('0')} corrected"; }
-    }, _ => CanSeeMoney);
+        if (p is CustomerInvoiceRow { OrderId: { } id }) { Views.InvoiceWindow.Show(Application.Current?.MainWindow, id); await LoadOrdersAsync(); }
+    }, _ => InvoiceEditorViewModel.CanIssue);
     public ICommand StatementCommand => _statementCmd ??= new RelayCommand(_ =>
     {
         if (_selected is not { } c) return;
         try { InvoiceTools.Statement(Application.Current?.MainWindow, c.Name, c.Phone, c.TermsText, Invoices.ToList()); }
         catch (Exception ex) { Status = "The statement could not be saved: " + ex.Message; }
     }, _ => Invoices.Count > 0);
-    private ICommand? _termsCmd, _receiveCmd, _editInvCmd, _statementCmd;
+    private ICommand? _termsCmd, _receiveCmd, _editInvCmd, _statementCmd, _mergeCmd;
+    /// <summary>v0.6.15 Finance / Admin merge a duplicate customer into the selected one.</summary>
+    public bool CanMerge => AppSession.User is { Active: true } u && (u.IsAdmin || u.CanFinanceCheck);
+    public ICommand MergeCommand => _mergeCmd ??= new RelayCommand(async _ =>
+    {
+        if (_selected is not { } c) return;
+        var msg = Views.MergeCustomersWindow.Show(Application.Current?.MainWindow, c);
+        if (msg == null) return;
+        Fill(); Select(c.Name);
+        await LoadOrdersAsync();
+        Status = msg;
+    }, _ => CanMerge && _selected != null);
 
     public async Task LoadAsync()
     {
@@ -189,7 +201,17 @@ public sealed class CustomersViewModel : ObservableObject
         {
             var rowsTask = PromoApi.Instance.OrdersOfCustomerAsync(c.Name);
             List<CustomerInvoiceRow> invoices = new();
-            if (CanSeeMoney) { try { invoices = await PromoApi.Instance.CustomerInvoicesAsync(c.Id); } catch (CloudException) { } }
+            if (CanSeeMoney)
+            {
+                // v0.6.15 the customer's invoices and outstanding come from their PromoSys orders
+                try
+                {
+                    var all = await PromoApi.Instance.OrderBillingAsync();
+                    invoices = all.Where(i => i.CustomerId == c.Id || (i.CustomerId == null && i.Customer.Trim().Equals(c.Name.Trim(), StringComparison.OrdinalIgnoreCase)))
+                                  .OrderByDescending(i => i.InvoiceDate).ToList();
+                }
+                catch (CloudException) { }
+            }
             List<CustomerOrderRow> money = new();
             if (CanSeeMoney) { try { money = await PromoApi.Instance.CustomerOrdersAsync(c.Name); } catch (CloudException) { } }
             var rows = await rowsTask;
@@ -197,11 +219,7 @@ public sealed class CustomersViewModel : ObservableObject
             var byId = money.ToDictionary(m => m.OrderId);
             foreach (var r in rows) Orders.Add(new CustomerOrderItem(r, byId.GetValueOrDefault(r.Id)));
             foreach (var i in invoices) Invoices.Add(i);
-            if (invoices.Count > 0)
-            {
-                try { foreach (var ch in await PromoApi.Instance.InvoiceChangesForAsync(invoices.Select(i => i.InvoiceNo))) InvoiceChanges.Add(ch); }
-                catch (CloudException) { /* history is optional */ }
-            }
+
         }
         catch (CloudException ex) { Status = ex.Message; }
         finally { IsBusy = false; Raise(); }

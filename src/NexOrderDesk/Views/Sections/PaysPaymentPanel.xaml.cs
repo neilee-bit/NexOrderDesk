@@ -63,13 +63,17 @@ public partial class PaysPaymentPanel : UserControl
     }
 
     private bool Online => _order is { CloudId: not null, CanUsePayments: true };
+    /// <summary>v0.6.15 a Marketing sheet not yet online can take a payment too (it is saved as a draft first).</summary>
+    private bool CanStart => Online || _order is { CanUsePayments: true, IsMarketingSheet: true } && AppSession.IsOnline;
     private static bool CanAdd => AppSession.IsAdmin || AppSession.CanUseClerk || AppSession.CanUseMarketing || AppSession.CanFinance;
 
     private void ShowState()
     {
         bool on = Online || SelfTest.IsRunning && _order != null;
-        NotOnline.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
-        EntryArea.Visibility = on && CanAdd ? Visibility.Visible : Visibility.Collapsed;
+        bool start = on || CanStart;
+        NotOnline.Text = _order?.CanUsePayments == true ? "Submit the order first - payments belong to an order online." : "Payments are added once the order is online.";
+        NotOnline.Visibility = start ? Visibility.Collapsed : Visibility.Visible;
+        EntryArea.Visibility = start && CanAdd ? Visibility.Visible : Visibility.Collapsed;
         ListArea.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         ShowSummary();
     }
@@ -260,8 +264,12 @@ public partial class PaysPaymentPanel : UserControl
 
     private async void OnSubmit(object sender, RoutedEventArgs e)
     {
-        if (_busy || _order?.CloudId is not { } orderId) return;
+        if (_busy || _order == null) return;
         var owner = Window.GetWindow(this);
+        // v0.6.15 a Marketing sheet not yet online is saved as a draft first (no separate Payments window any more)
+        if ((_order.CloudId == null || (_order.IsMarketingSheet && _order.IsEditable)) && _order.Cloud != null && !await _order.Cloud.EnsureOnlineForPaymentAsync(_order)) return;
+        if (_order.CloudId is not { } orderId) return;
+        _loadedFor = orderId;
         var amount = Amount;
         bool isSample = KindSample.IsChecked == true;
         if (isSample && amount is null) amount = 0;

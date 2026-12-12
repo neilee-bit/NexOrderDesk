@@ -7,10 +7,50 @@ using NexOrderDesk.Core;
 using NexOrderDesk.Services;
 namespace NexOrderDesk.ViewModels;
 
-/// <summary>One line of the notification list (the bell).</summary>
-public sealed record NoticeItem(string Title, string Text, Brush Accent, DateTime At)
+/// <summary>One line of the notification list (the bell). v0.6.15: read / unread, an icon, the time in words, grouped by day.</summary>
+public sealed class NoticeItem : ObservableObject
 {
-    public string TimeText => At.Date == DateTime.Today ? At.ToString("HH:mm") : At.ToString("dd MMM HH:mm");
+    private bool _read;
+    private string _group = "";
+    public NoticeItem(string title, string text, Brush accent, DateTime at) { Title = title; Text = text; Accent = accent; At = at; }
+    public string Title { get; }
+    public string Text { get; }
+    public Brush Accent { get; }
+    public DateTime At { get; }
+    public string? OrderId { get; init; }
+    public AppSection? Section { get; init; }
+    public bool Read { get => _read; set { if (Set(ref _read, value)) OnPropertyChanged(nameof(Unread)); } }
+    public bool Unread => !_read;
+    /// <summary>"Today", "Yesterday" or "Earlier" on the first line of each day.</summary>
+    public string GroupHeader { get => _group; set { if (Set(ref _group, value)) OnPropertyChanged(nameof(HasGroup)); } }
+    public bool HasGroup => _group.Length > 0;
+    public string Group => At.Date == DateTime.Today ? "Today" : At.Date == DateTime.Today.AddDays(-1) ? "Yesterday" : "Earlier";
+    public string TimeText
+    {
+        get
+        {
+            var ago = DateTime.Now - At;
+            if (ago.TotalMinutes < 1) return "now";
+            if (ago.TotalMinutes < 60) return $"{(int)ago.TotalMinutes} min";
+            if (At.Date == DateTime.Today) return At.ToString("h:mm tt");
+            return At.Date == DateTime.Today.AddDays(-1) ? At.ToString("h:mm tt") : At.ToString("dd MMM");
+        }
+    }
+    public string Glyph
+    {
+        get
+        {
+            var t = Title.ToLowerInvariant();
+            if (t.Contains("reject") || t.Contains("declined") || t.Contains("correct") || t.Contains("not answering")) return "\uE7BA";
+            if (t.Contains("payment") || t.Contains("paid")) return "\uE8C7";
+            if (t.Contains("approved") || t.Contains("ok") || t.Contains("completed") || t.Contains("verified")) return "\uE73E";
+            if (t.Contains("sublimation") || t.Contains("new order") || t.Contains("order to")) return "\uE7B8";
+            if (t.Contains("server") || t.Contains("file")) return "\uE8B7";
+            return "\uEA8F";
+        }
+    }
+    public bool CanOpen => OrderId != null || Section != null;
+    public void Touch() => OnPropertyChanged(nameof(TimeText));
 }
 
 /// <summary>A search result in the top bar.</summary>
@@ -254,16 +294,91 @@ public partial class MainViewModel
     public int UnseenNotices { get => _unseenNotices; private set { if (Set(ref _unseenNotices, value)) OnPropertyChanged(nameof(HasUnseenNotices)); } }
     public bool HasUnseenNotices => _unseenNotices > 0;
     public bool HasNotices => Notices.Count > 0;
-    public bool NoticesOpen { get => _noticesOpen; set { if (Set(ref _noticesOpen, value) && value) UnseenNotices = 0; } }
-    public ICommand ToggleNoticesCommand => _noticesCmd ??= new RelayCommand(_ => NoticesOpen = !NoticesOpen);
-
-    private void Remember(string title, string text, Brush accent)
+    /// <summary>v0.6.15 opening the bell marks everything read (kept on this PC, so read messages do not come back).</summary>
+    public bool NoticesOpen
     {
-        Notices.Insert(0, new NoticeItem(title, text, accent, DateTime.Now));
-        while (Notices.Count > 40) Notices.RemoveAt(Notices.Count - 1);
-        if (!_noticesOpen) UnseenNotices++;
+        get => _noticesOpen;
+        set
+        {
+            if (!Set(ref _noticesOpen, value)) return;
+            foreach (var n in Notices) n.Touch();
+            if (!value) { MarkAllNoticesRead(); }
+            UnseenNotices = value ? 0 : Notices.Count(n => n.Unread);
+        }
+    }
+    public ICommand ToggleNoticesCommand => _noticesCmd ??= new RelayCommand(_ => NoticesOpen = !NoticesOpen);
+    public ICommand MarkAllReadCommand => _markAllCmd ??= new RelayCommand(_ => MarkAllNoticesRead(), _ => Notices.Any(n => n.Unread));
+    public ICommand ClearNoticesCommand => _clearNoticesCmd ??= new RelayCommand(async _ =>
+    {
+        Notices.Clear(); SaveNotices(); UnseenNotices = 0; OnPropertyChanged(nameof(HasNotices));
+        // the server's unread messages are marked read too, so they never pop up again on any PC
+        if (AppSession.User is { } me && AppSession.IsOnline)
+        {
+            try { var ids = (await PromoApi.Instance.UnreadAsync(me.Id)).Select(e => e.Id).ToList(); if (ids.Count > 0) await PromoApi.Instance.MarkReadAsync(ids); foreach (var m in Mine) m.HasUnread = false; OnPropertyChanged(nameof(MineUnread)); }
+            catch (CloudException) { }
+        }
+    }, _ => Notices.Count > 0);
+    public ICommand OpenNoticeCommand => _openNoticeCmd ??= new RelayCommand(async p =>
+    {
+        if (p is not NoticeItem n) return;
+        n.Read = true; SaveNotices();
+        NoticesOpen = false;
+        if (n.Section is { } sec) Section = sec;
+        if (n.OrderId is { Length: > 0 } id)
+        {
+            if (n.Section is AppSection.Sheets or AppSection.Finance) await OpenOrderByIdAsync(id, false);
+            else if (n.Section is AppSection.Progress) await OpenProgressByIdAsync(id);
+        }
+    });
+    private ICommand? _markAllCmd, _clearNoticesCmd, _openNoticeCmd;
+
+    private void MarkAllNoticesRead()
+    {
+        if (!Notices.Any(n => n.Unread)) return;
+        foreach (var n in Notices) n.Read = true;
+        SaveNotices();
+        UnseenNotices = 0;
+    }
+
+    private void Remember(string title, string text, Brush accent, string? orderId = null, AppSection? section = null)
+    {
+        Notices.Insert(0, new NoticeItem(title, text, accent, DateTime.Now) { OrderId = orderId, Section = section, Read = _noticesOpen });
+        while (Notices.Count > 60) Notices.RemoveAt(Notices.Count - 1);
+        Regroup();
+        SaveNotices();
+        UnseenNotices = _noticesOpen ? 0 : Notices.Count(n => n.Unread);
         OnPropertyChanged(nameof(HasNotices));
     }
+
+    private void Regroup()
+    {
+        string last = "";
+        foreach (var n in Notices) { n.GroupHeader = n.Group != last ? n.Group : ""; last = n.Group; }
+    }
+
+    /// <summary>The bell's list of this user from this PC (at sign-in).</summary>
+    private void LoadNotices()
+    {
+        if (AppSession.User is not { } me) return;
+        NoticeStore.Load(me.Id);
+        Notices.Clear();
+        foreach (var s in NoticeStore.Items)
+        {
+            Brush accent;
+            try { accent = (Brush)new BrushConverter().ConvertFromString(s.Accent)!; } catch { accent = StatusBrushes.Green; }
+            Notices.Add(new NoticeItem(s.Title, s.Text, accent, s.At)
+                { OrderId = s.OrderId, Section = Enum.TryParse<AppSection>(s.Section, out var sec) ? sec : null, Read = s.Read });
+        }
+        Regroup();
+        UnseenNotices = Notices.Count(n => n.Unread);
+        OnPropertyChanged(nameof(HasNotices));
+    }
+
+    private void SaveNotices() => NoticeStore.Put(Notices.Select(n => new NoticeStore.Saved
+    {
+        Title = n.Title, Text = n.Text, Accent = n.Accent is SolidColorBrush b ? b.Color.ToString() : "#22C55E", At = n.At,
+        OrderId = n.OrderId, Section = n.Section?.ToString(), Read = n.Read,
+    }));
 
     // ------------------------------------------------------------------ search (orders, quotations, customers, tasks)
     public ObservableCollection<SearchHit> SearchHits { get; } = new();

@@ -10,13 +10,6 @@
         <Button Style="{StaticResource TopIconButton}" Width="26" Height="26" Content="&#xE76B;" Command="{Binding PrevCommand}" ToolTip="Previous month" AutomationProperties.Name="Previous month"/>
         <Button Style="{StaticResource LinkButton}" Content="{Binding MonthText}" FontSize="11.5" Command="{Binding TodayCommand}" ToolTip="Back to today" Margin="2,0" VerticalAlignment="Center"/>
         <Button Style="{StaticResource TopIconButton}" Width="26" Height="26" Content="&#xE76C;" Command="{Binding NextCommand}" ToolTip="Next month" AutomationProperties.Name="Next month"/>
-        <Button x:Name="DeptButton" Style="{StaticResource ToolMenuButton}" Height="24" Padding="8,0" Margin="8,0,0,0" Click="OnDeptMenu" AutomationProperties.Name="Department"
-                ToolTip="All departments, or the orders of one department">
-          <StackPanel Orientation="Horizontal">
-            <TextBlock Text="{Binding DeptFilterText}" FontSize="11" VerticalAlignment="Center"/>
-            <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" VerticalAlignment="Center" Margin="6,1,0,0" Opacity="0.7"/>
-          </StackPanel>
-        </Button>
       </StackPanel>
     </DockPanel>
     <!-- week days -->
@@ -67,17 +60,33 @@
     </ItemsControl>
     <TextBlock Text="{Binding StatusText}" FontSize="10.5" Foreground="{DynamicResource ShellMuted}" Margin="2,8,0,0" TextWrapping="Wrap"
                Visibility="{Binding IsLoaded, Converter={StaticResource InvBoolToVis}}"/>
-    <!-- legend: plain words, no numbers -->
-    <ItemsControl ItemsSource="{Binding Legend}" Margin="2,10,0,0">
-      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-      <ItemsControl.ItemTemplate>
-        <DataTemplate DataType="{x:Type vm:HeatLegend}">
-          <StackPanel Orientation="Horizontal" Margin="0,0,10,3">
-            <Border Width="9" Height="9" CornerRadius="2" Background="{Binding Swatch}" Margin="0,0,5,0" VerticalAlignment="Center"/>
-            <TextBlock Text="{Binding Text}" FontSize="10" Foreground="{DynamicResource ShellMuted}"/>
-          </StackPanel>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
+    <!-- legend (plain words) and, for the Admin / managers only, a small department filter icon (v0.6.15: no button in the
+         header that could be cut off; a department employee always sees their own section) -->
+    <DockPanel Margin="2,10,0,0">
+      <Button x:Name="DeptButton" DockPanel.Dock="Right" Style="{StaticResource TopIconButton}" Width="26" Height="24" VerticalAlignment="Top" Margin="6,-4,0,0"
+              Click="OnDeptMenu" AutomationProperties.Name="Department filter" Visibility="{Binding CanChooseDept, Converter={StaticResource BoolToVis}}"
+              ToolTip="{Binding DeptFilterTip}">
+        <Grid>
+          <TextBlock Text="&#xE71C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <Ellipse Width="6" Height="6" Fill="{DynamicResource Brand}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,-4,0"
+                   Visibility="{Binding IsDeptFiltered, Converter={StaticResource BoolToVis}}"/>
+        </Grid>
+      </Button>
+      <StackPanel>
+        <TextBlock Text="{Binding DeptFilterText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellMuted}" Margin="0,0,0,4"
+                   Visibility="{Binding IsDeptFiltered, Converter={StaticResource BoolToVis}}"/>
+        <ItemsControl ItemsSource="{Binding Legend}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:HeatLegend}">
+              <StackPanel Orientation="Horizontal" Margin="0,0,10,3">
+                <Border Width="9" Height="9" CornerRadius="2" Background="{Binding Swatch}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding Text}" FontSize="10" Foreground="{DynamicResource ShellMuted}"/>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DockPanel>
   </StackPanel>
 </UserControl>

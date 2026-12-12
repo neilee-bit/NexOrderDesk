@@ -79,7 +79,7 @@ public sealed class BillingReportViewModel : ObservableObject
         _show = HistoryShows[0]; _sort = HistorySorts[0]; _productLine = LineChoices[0]; _period = PeriodChoices[0];
         RefreshCommand = new RelayCommand(async _ => await LoadAsync(force: true));
         ExportCommand = new RelayCommand(_ => Export(), _ => _lines.Count > 0);
-        ImportCommand = new RelayCommand(async _ => await ImportAsync(), _ => CanUpdate && !IsBusy);
+        ImportCommand = new RelayCommand(_ => { }, _ => false);
         ToggleDirectionCommand = new RelayCommand(_ => Descending = !Descending);
         OpenCustomerCommand = new RelayCommand(p => { if (p is BillingLine l) OpenCustomer?.Invoke(l.Customer); });
     }
@@ -206,14 +206,16 @@ public sealed class BillingReportViewModel : ObservableObject
     /// <summary>Receive a payment for the invoice of a line.</summary>
     public async Task ReceivePaymentAsync(BillingLine l)
     {
-        if (l.Source is not { } inv || !CanUpdate) return;
-        if (InvoiceTools.ReceivePayment(Application.Current?.MainWindow, inv)) { await LoadAsync(force: true); Status = $"✔ Payment received for invoice {inv.InvoiceNo.TrimStart('0')}"; }
+        if (l.Source is not { OrderId: { } id } inv || !CanUpdate) return;
+        Views.PaymentsWindow.ShowFor(Application.Current?.MainWindow, id, inv.OrderTitle + "  ·  " + inv.Customer);
+        await LoadAsync(force: true);
     }
     /// <summary>Correct the invoice of a line.</summary>
     public async Task EditInvoiceAsync(BillingLine l)
     {
-        if (l.Source is not { } inv || !CanUpdate) return;
-        if (InvoiceTools.Edit(Application.Current?.MainWindow, inv)) { await LoadAsync(force: true); Status = $"✔ Invoice {inv.InvoiceNo.TrimStart('0')} corrected"; }
+        if (l.Source is not { OrderId: { } id } || !InvoiceEditorViewModel.CanIssue) return;
+        Views.InvoiceWindow.Show(Application.Current?.MainWindow, id);
+        await LoadAsync(force: true);
     }
     /// <summary>The statement of the customer of a line (every invoice) as Excel.</summary>
     public void Statement(BillingLine l)
@@ -234,18 +236,13 @@ public sealed class BillingReportViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var rows = await PromoApi.Instance.AllInvoicesAsync();
+            // v0.6.15 built from PromoSys's own orders and payments (no PDF import any more)
+            await CustomerStore.LoadAsync();
+            var rows = await PromoApi.Instance.OrderBillingAsync();
             _all = rows; _loaded = true; _loadedAt = DateTime.UtcNow;
             Status = "";
             Apply();
-            try
-            {
-                var last = await PromoApi.Instance.BillingImportsAsync(5);
-                LastUpdateText = last.Count == 0 ? "" : string.Join("   ·   ", last
-                    .GroupBy(i => i.Kind).Select(g => g.First())
-                    .Select(i => $"{i.KindName} of {i.GeneratedOn} - updated {i.ImportedAt.ToLocalTime():dd MMM yyyy, hh:mm tt}"));
-            }
-            catch (CloudException) { LastUpdateText = ""; }
+            LastUpdateText = $"From the orders in PromoSys - updated {DateTime.Now:dd MMM yyyy, hh:mm tt}";
         }
         catch (CloudException ex) { Status = ex.Message; }
         finally { IsBusy = false; }

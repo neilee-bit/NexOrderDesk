@@ -88,13 +88,11 @@
   </UserControl.Resources>
 
   <DockPanel Margin="30,0,26,18">
-    <!-- title, last update, Update from PDF / Export to Excel -->
+    <!-- title, last update, Export to Excel (v0.6.15: built from the orders - no PDF update) -->
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
         <Button Style="{StaticResource IconButton}" h:Ui.Icon="&#xE72C;" Foreground="{DynamicResource ShellText}" Command="{Binding RefreshCommand}" ToolTip="Load the invoices again" Margin="0,0,8,0" VerticalAlignment="Center"/>
-        <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8E5;" Content="Update from PDF…" Padding="12,6" Margin="0,0,8,0" Command="{Binding ImportCommand}"
-                Visibility="{Binding CanUpdate, Converter={StaticResource BoolToVis}}"
-                ToolTip="Read a newer Customer History Report or Total Outstanding Report (PDF) of the billing system: new invoices and customers are added, changed ones updated - in the cloud and on the company server"/>
+
         <Button Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE896;" Content="Export to Excel" Padding="12,6" Command="{Binding ExportCommand}"
                 ToolTip="Save the report as it is shown (filters, order) as an Excel workbook"/>
       </StackPanel>

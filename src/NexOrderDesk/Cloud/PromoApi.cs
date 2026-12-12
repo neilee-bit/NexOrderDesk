@@ -446,6 +446,18 @@ public sealed class PromoApi
     public Task<OrderFinance> SavePricingAsync(string orderId, PricingDto pricing, CancellationToken ct = default) =>
         Client.RpcAsync<OrderFinance>("save_pricing", new Dictionary<string, object?> { ["p_order"] = orderId, ["p_pricing"] = pricing.ToJson() }, ct);
 
+    /// <summary>v0.6.15 merges a duplicate customer into the kept one (Finance / Admin; checked by the database).</summary>
+    public Task<MergeResult> MergeCustomersAsync(string keepId, string mergeId, CancellationToken ct = default) =>
+        Client.RpcAsync<MergeResult>("merge_customers", new Dictionary<string, object?> { ["p_keep"] = keepId, ["p_merge"] = mergeId }, ct);
+
+    /// <summary>v0.6.15 every order as a customer invoice line (Customer History / Total Outstanding).</summary>
+    public async Task<List<CustomerInvoiceRow>> OrderBillingAsync(CancellationToken ct = default)
+    {
+        var rows = await FinReportAsync(new DateTime(2000, 1, 1), DateTime.Today.AddYears(2), ct).ConfigureAwait(false);
+        var customers = NexOrderDesk.Services.CustomerStore.All;
+        return rows.Select(r => OrderBilling.From(r, customers)).ToList();
+    }
+
     // ------------------------------------------------------------------ v0.6.14 Financial Reports, invoices
     /// <summary>Every order's money in a period (Finance, Owners, Admin).</summary>
     public Task<List<FinRow>> FinReportAsync(DateTime from, DateTime to, CancellationToken ct = default) =>

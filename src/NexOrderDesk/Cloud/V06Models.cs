@@ -159,10 +159,13 @@ public sealed class CustomerInvoiceRow
     [JsonPropertyName("final_amount")] public decimal FinalAmount { get; set; }
     [JsonPropertyName("outstanding")] public decimal Outstanding { get; set; }
 
-    [JsonIgnore] public string NumberText => "INV " + InvoiceNo.TrimStart('0');
+    /// <summary>v0.6.15 the PromoSys order behind the line (the reports are built from the orders, not a PDF any more).</summary>
+    [JsonIgnore] public string? OrderId { get; set; }
+    [JsonIgnore] public string OrderTitle { get; set; } = "";
+    [JsonIgnore] public string NumberText => InvoiceNo.StartsWith('#') ? "Order " + InvoiceNo : "INV " + InvoiceNo.TrimStart('0');
     [JsonIgnore] public string DetailText => string.Join("  ·  ", new[]
     {
-        ProductLine, DateTime.TryParse(InvoiceDate, out var d) ? d.ToString("dd MMM yyyy") : "",
+        OrderTitle, ProductLine, DateTime.TryParse(InvoiceDate, out var d) ? d.ToString("dd MMM yyyy") : "",
         DateTime.TryParse(DueDate, out var due) ? "due " + due.ToString("dd MMM yyyy") : "",
         Adjustments != 0 ? "deductions / additions " + Money.Rs(Adjustments) : "",
     }.Where(x => x.Length > 0));

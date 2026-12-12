@@ -110,7 +110,7 @@ public sealed class CalendarViewModel : ObservableObject
     // ---- department filter (Overall = the busiest department of each day)
     public static readonly MenuChoice[] DeptChoices = new[] { new MenuChoice("", "Overall (busiest department)", ""), new MenuChoice("-", "") }
         .Concat(BbConfig.DeptOrder.Select(d => new MenuChoice(d.Key, d.Name, ""))).ToArray();
-    public string DeptFilter { get => _dept; set { _deptChosen = true; if (Set(ref _dept, value ?? "")) { OnPropertyChanged(nameof(DeptFilterText)); Rebuild(); if (_selected != null) Select(_selected.Date); } } }
+    public string DeptFilter { get => _dept; set { if (!CanChooseDept && _deptChosen) return; _deptChosen = true; if (Set(ref _dept, value ?? "")) { OnPropertyChanged(nameof(DeptFilterText)); OnPropertyChanged(nameof(IsDeptFiltered)); OnPropertyChanged(nameof(DeptFilterTip)); Rebuild(); if (_selected != null) Select(_selected.Date); } } }
     public string DeptFilterText => _dept.Length == 0 ? "All departments" : BbConfig.DeptName(_dept);
     public bool IsLoaded => Plan() != null;
     public string StatusText => Plan() == null ? (BuildBrainService.Instance.Status is { Length: > 0 } s ? s : "Build Brain is loading the production plan…") : "";
@@ -130,11 +130,15 @@ public sealed class CalendarViewModel : ObservableObject
     public ICommand SelectDayCommand { get; }
 
     private bool _deptChosen;
+    /// <summary>v0.6.15 only the Admin / office roles switch departments; a department employee always sees their own section.</summary>
+    public bool CanChooseDept => AppSession.User?.IsDeptWorker != true;
+    public bool IsDeptFiltered => _dept.Length > 0;
+    public string DeptFilterTip => "Department: " + DeptFilterText;
     public async Task LoadAsync()
     {
         // v0.6.14 a department employee sees their own section's orders first (they can still pick All departments)
         if (!_deptChosen && AppSession.User is { IsDeptWorker: true } u && BbConfig.DeptOrder.FirstOrDefault(d => u.HasStage(d.Stage)).Key is { } mine)
-        { _deptChosen = true; _dept = mine; OnPropertyChanged(nameof(DeptFilter)); OnPropertyChanged(nameof(DeptFilterText)); }
+        { _deptChosen = true; _dept = mine; foreach (var n in new[] { nameof(DeptFilter), nameof(DeptFilterText), nameof(IsDeptFiltered), nameof(DeptFilterTip), nameof(CanChooseDept) }) OnPropertyChanged(n); }
         await BuildBrainService.Instance.EnsureAsync(30); Rebuild(); if (_selected != null) Select(_selected.Date);
     }
 

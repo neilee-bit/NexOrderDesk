@@ -988,9 +988,25 @@ public partial class MainViewModel : ObservableObject
                 Replace(MineSubmitted, Mine.Where(m => m.Row.Status != "draft").Select(m => m));
                 UpdateDeclineNotices();                                            // v0.6.1
                 OnPropertyChanged(nameof(DraftCount)); OnPropertyChanged(nameof(SubmittedCount)); OnPropertyChanged(nameof(MyDeclinedCount));
-                foreach (var e in unread.Where(e => _toasted.Add(e.Id)))
+                // v0.6.15 a message pops up once (remembered on this PC across restarts) and only while it is recent
+                foreach (var e in unread.Where(e => _toasted.Add(e.Id) && NoticeStore.FirstTime(e.Id) && e.CreatedAt > DateTimeOffset.UtcNow.AddDays(-2)))
                 {
                     var row = Mine.FirstOrDefault(m => m.Id == e.OrderId);
+                    if (row == null && e.Kind is not ("approved" or "declined" or "completed" or "payment_ok" or "payment_rejected" or "full_paid"))
+                    {
+                        // v0.6.15 a message about someone else's order (e.g. a new sublimation order): its own words, not "Your order"
+                        var (t2, a2, sec2) = e.Kind switch
+                        {
+                            "new_sublimation" => ("New sublimation order", StatusBrushes.Purple, AppSection.Progress),
+                            "finance_released" => ("FIN. OK - ready to print", StatusBrushes.Green, AppSection.Sheets),
+                            "finance_note" => ("Finance - please correct the order", StatusBrushes.Red, AppSection.Sheets),
+                            _ => (e.KindText, StatusBrushes.Blue, AppSection.Progress)
+                        };
+                        var other = NoticeFor(t2, await NoticeRowAsync(e.OrderId), a2, e.Message);
+                        OrderToast(other, sec2, e.Message);
+                        DesktopNotify?.Invoke(other, sec2);
+                        continue;
+                    }
                     var title = e.Kind switch
                     {
                         "approved" => "Order approved",
@@ -1052,6 +1068,7 @@ public partial class MainViewModel : ObservableObject
     /// The daily backup to the company server runs in the background.</summary>
     private async Task StartOnlineAsync()
     {
+        LoadNotices();
         try { await LoadCatalogAsync(); } catch (CloudException) { }
         try { if (await CentralSync.PullAsync() is { } note) SyncNote(note); } catch (CloudException) { }
         await RefreshAsync();
@@ -1166,7 +1183,7 @@ public partial class MainViewModel : ObservableObject
         {
             var unread = await PromoApi.Instance.UnreadAsync(me.Id);
             if (unread.Count == 0) return;
-            foreach (var e in unread.Where(e => _toasted.Add(e.Id) && e.CreatedAt > DateTimeOffset.UtcNow.AddDays(-2)))
+            foreach (var e in unread.Where(e => _toasted.Add(e.Id) && NoticeStore.FirstTime(e.Id) && e.CreatedAt > DateTimeOffset.UtcNow.AddDays(-2)))
             {
                 var (title, accent, section) = e.Kind switch
                 {
@@ -1250,7 +1267,7 @@ public partial class MainViewModel : ObservableObject
     private void AddToast(ToastItem t)
     {
         var (title, text, accent) = (t.Title, t.Text, t.Accent);
-        Remember(title, text, accent);                                      // v0.6: kept under the bell
+        Remember(title, text, accent, t.Order?.OrderId, t.Section);         // v0.6: kept under the bell
         Toasts.Add(t);
         while (Toasts.Count > 4) Toasts.RemoveAt(0);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(12) };

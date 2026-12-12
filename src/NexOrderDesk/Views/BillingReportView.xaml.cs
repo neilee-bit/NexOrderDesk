@@ -83,8 +83,8 @@ public partial class BillingReportView : UserControl
         if (vm.CanUpdate && line.Source != null)
         {
             m.Items.Add(new Separator());
-            m.Items.Add(Item($"Receive payment…   (outstanding {line.OutstandingText})", "\uE8C7", () => _ = vm.ReceivePaymentAsync(line), line.Outstanding > 0));
-            m.Items.Add(Item("Edit invoice / outstanding…", "\uE70F", () => _ = vm.EditInvoiceAsync(line)));
+            m.Items.Add(Item($"Payments of this order…   (outstanding {line.OutstandingText})", "\uE8C7", () => _ = vm.ReceivePaymentAsync(line), line.Source?.OrderId != null));
+            if (InvoiceEditorViewModel.CanIssue) m.Items.Add(Item("Invoice of this order…", "\uE8A5", () => _ = vm.EditInvoiceAsync(line), line.Source?.OrderId != null));
         }
         m.Items.Add(new Separator());
         m.Items.Add(Item("Customer statement (Excel)…", "\uE9F9", () => vm.Statement(line)));

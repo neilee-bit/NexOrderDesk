@@ -161,7 +161,7 @@ public static partial class SelfTest
                 Check($"v0.6.12 tasks board ({tag}): four columns side by side with their cards", columns.Count == 4 && cards.Count == vm.Items.Count
                       && columns.Select(c => c.TranslatePoint(new Point(), view).X).Distinct().Count() == 4, $"{columns.Count} columns, {cards.Count} cards");
                 var texts = Texts(view);
-                Check($"v0.6.12 tasks board ({tag}): column names and New task", new[] { "To-do", "In Progress", "Checking", "Done", "New task", "Export" }.All(texts.Contains), string.Join(" | ", texts.Take(30)));
+                Check($"v0.6.12 tasks board ({tag}): column names and New task", new[] { "To-do", "In Progress", "Checking", "Done", "New task" }.All(texts.Contains), string.Join(" | ", texts.Take(30)));
                 var bad = ContrastIssues(view);
                 Check($"v0.6.12 tasks board readable ({tag})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
                 var blank = BlankIcons(view);

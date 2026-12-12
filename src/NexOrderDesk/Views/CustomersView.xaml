@@ -9,9 +9,9 @@
        <StackPanel Orientation="Horizontal">
          <RadioButton Style="{StaticResource SegButton}" GroupName="CustomersTab" Content="Customers" Padding="14,0" Height="30" IsChecked="{Binding IsListTab}"/>
          <RadioButton Style="{StaticResource SegButton}" GroupName="CustomersTab" Content="Customer History" Padding="14,0" Height="30" IsChecked="{Binding IsHistoryTab}"
-                      ToolTip="Customer History Report - every invoice with paid and outstanding amounts"/>
+                      ToolTip="Customer History - every order with paid and outstanding amounts"/>
          <RadioButton Style="{StaticResource SegButton}" GroupName="CustomersTab" Content="Total Outstanding" Padding="14,0" Height="30" IsChecked="{Binding IsOutstandingTab}"
-                      ToolTip="Total Outstanding Report - what customers still have to pay, with product line and due date"/>
+                      ToolTip="Total Outstanding - what customers still have to pay for their orders"/>
        </StackPanel>
      </Border>
      <TextBlock Text="Customers" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
@@ -66,6 +66,8 @@
           <StackPanel DockPanel.Dock="Top">
             <DockPanel>
               <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE70F;" Content="Edit" Padding="12,6" Command="{Binding EditCommand}" VerticalAlignment="Top"/>
+              <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xEA3C;" Content="Merge…" Padding="12,6" Margin="0,0,8,0" Command="{Binding MergeCommand}" VerticalAlignment="Top"
+                      Visibility="{Binding CanMerge, Converter={StaticResource BoolToVis}}" ToolTip="Merge a duplicate customer into this one (its orders move here)"/>
               <StackPanel>
                 <TextBlock Text="{Binding Selected.Name}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
                 <TextBlock FontSize="12.5" Foreground="{DynamicResource ShellMuted}" Margin="0,4,0,0"><Run Text="&#xE717;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/><Run Text="  "/><Run Text="{Binding Selected.Phone, Mode=OneWay}"/></TextBlock>
@@ -128,7 +130,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <!-- invoices from the billing system (Customer History Report import): Admin / Owners / Finance -->
+            <!-- v0.6.15 invoices and what is owed, from the customer's PromoSys orders: Admin / Owners / Finance -->
             <StackPanel Visibility="{Binding HasInvoices, Converter={StaticResource BoolToVis}}" Margin="0,14,0,0">
               <DockPanel Margin="0,0,0,8">
                 <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE9F9;" Content="Statement" Padding="10,4" Margin="12,0,0,0" VerticalAlignment="Center"
@@ -141,7 +143,7 @@
                   </TextBlock>
                 </StackPanel>
                 <StackPanel>
-                  <TextBlock Text="Invoices (billing system)" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+                  <TextBlock Text="Invoices &amp; balance" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
                   <TextBlock Text="{Binding InvoiceSummary}" FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
               </DockPanel>
@@ -164,11 +166,11 @@
                         <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
                           <Button Style="{StaticResource RowIconButton}" Background="#15803D" Content="&#xE8C7;" FontSize="12" CommandParameter="{Binding}"
                                   Command="{Binding DataContext.ReceiveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                  Visibility="{Binding HasOutstanding, Converter={StaticResource BoolToVis}}" ToolTip="Receive a payment for this invoice" AutomationProperties.Name="Receive payment"/>
+                                  Visibility="{Binding HasOutstanding, Converter={StaticResource BoolToVis}}" ToolTip="Add a payment to this order" AutomationProperties.Name="Add payment"/>
                           <Button Style="{StaticResource RowIconButton}" Background="Transparent" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" Margin="0"
                                   Foreground="{DynamicResource ShellText}" Content="&#xE70F;" FontSize="12" CommandParameter="{Binding}"
                                   Command="{Binding DataContext.EditInvoiceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                  ToolTip="Edit this invoice: amounts, outstanding, product line, dates" AutomationProperties.Name="Edit invoice"/>
+                                  ToolTip="The invoice of this order (Finance)" AutomationProperties.Name="Invoice"/>
                         </StackPanel>
                       </Grid>
                     </Border>

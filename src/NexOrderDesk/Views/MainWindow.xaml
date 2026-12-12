@@ -149,27 +149,61 @@
                         IsHitTestVisible="False" Visibility="{Binding HasUnseenNotices, Converter={StaticResource BoolToVis}}">
                   <TextBlock Text="{Binding UnseenNotices}" FontSize="9" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center"/>
                 </Border>
-                <Popup IsOpen="{Binding NoticesOpen}" StaysOpen="False" PlacementTarget="{Binding ElementName=BellButton}" Placement="Bottom" HorizontalOffset="-300"
+                <!-- v0.6.15 notifications: grouped by day, read / unread, an icon per kind, click to open; Mark all read · Clear -->
+                <Popup x:Name="NoticesPopup" IsOpen="{Binding NoticesOpen}" StaysOpen="False" PlacementTarget="{Binding ElementName=BellButton}" Placement="Bottom" HorizontalOffset="-330"
                        AllowsTransparency="True" PopupAnimation="Fade">
-                  <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="12" Width="340" MaxHeight="440"
-                          Margin="0,6,10,10" Padding="12" Effect="{DynamicResource SoftShadow}">
+                  <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="14" Width="380" MaxHeight="540"
+                          Margin="0,8,12,12" Effect="{DynamicResource SoftShadow}">
                     <DockPanel>
-                      <TextBlock DockPanel.Dock="Top" Text="Notifications" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}" Margin="2,0,0,8"/>
-                      <TextBlock DockPanel.Dock="Top" Text="Nothing new." FontSize="11.5" Foreground="{DynamicResource ShellMuted}" Margin="2,0,0,4"
-                                 Visibility="{Binding HasNotices, Converter={StaticResource InvBoolToVis}}"/>
-                      <ScrollViewer VerticalScrollBarVisibility="Auto">
+                      <DockPanel DockPanel.Dock="Top" Margin="16,14,12,8">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                          <Button Style="{StaticResource LinkButton}" Content="Mark all read" FontSize="11.5" Margin="0,0,12,0" Command="{Binding MarkAllReadCommand}"/>
+                          <Button Style="{StaticResource LinkButton}" Content="Clear" FontSize="11.5" Command="{Binding ClearNoticesCommand}" ToolTip="Clear the list (the messages are marked read on the server too)"/>
+                        </StackPanel>
+                        <TextBlock Text="Notifications" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
+                      </DockPanel>
+                      <!-- empty -->
+                      <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center" Margin="0,26,0,34" Visibility="{Binding HasNotices, Converter={StaticResource InvBoolToVis}}">
+                        <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource ShellPanel}" HorizontalAlignment="Center">
+                          <TextBlock Text="&#xEA8F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="You're all caught up" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center" Margin="0,10,0,2"/>
+                        <TextBlock Text="New messages about your orders show here." FontSize="11.5" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center"/>
+                      </StackPanel>
+                      <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8,0,8,10">
                         <ItemsControl ItemsSource="{Binding Notices}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:NoticeItem}">
-                              <Border BorderBrush="{Binding Accent}" BorderThickness="2.5,0,0,0" Padding="9,3" Margin="0,0,0,8">
-                                <StackPanel>
+                              <StackPanel>
+                                <TextBlock Text="{Binding GroupHeader}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellFaint}" Margin="10,8,0,4"
+                                           Visibility="{Binding HasGroup, Converter={StaticResource BoolToVis}}"/>
+                                <Button Cursor="Hand" CommandParameter="{Binding}" Command="{Binding DataContext.OpenNoticeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        AutomationProperties.Name="{Binding Title}" Focusable="True">
+                                  <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                      <Border x:Name="Bd" CornerRadius="10" Padding="10,9" Background="Transparent"><ContentPresenter/></Border>
+                                      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger></ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                  </Button.Template>
                                   <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding TimeText}" FontSize="10" Foreground="{DynamicResource ShellFaint}"/>
-                                    <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
+                                    <Grid DockPanel.Dock="Left" Width="34" Height="34" VerticalAlignment="Top" Margin="0,0,11,0">
+                                      <Ellipse Fill="{Binding Accent}" Opacity="0.16"/>
+                                      <TextBlock Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Foreground="{Binding Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <StackPanel DockPanel.Dock="Right" Margin="8,1,0,0" VerticalAlignment="Top">
+                                      <TextBlock Text="{Binding TimeText}" FontSize="10.5" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Right"/>
+                                      <Ellipse Width="8" Height="8" Fill="{DynamicResource Brand}" HorizontalAlignment="Right" Margin="0,6,1,0" Visibility="{Binding Unread, Converter={StaticResource BoolToVis}}"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                      <TextBlock Text="{Binding Title}" FontSize="12.5" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="FontWeight" Value="Normal"/>
+                                          <Style.Triggers><DataTrigger Binding="{Binding Unread}" Value="True"><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                      </TextBlock>
+                                      <TextBlock Text="{Binding Text}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                    </StackPanel>
                                   </DockPanel>
-                                  <TextBlock Text="{Binding Text}" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap"/>
-                                </StackPanel>
-                              </Border>
+                                </Button>
+                              </StackPanel>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>

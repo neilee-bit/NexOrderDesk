@@ -114,6 +114,22 @@ public sealed class CloudActions : ICloudActions
     }
 
     /// <summary>v0.4 PAYS Payments window. A Marketing order that is not online yet is saved as a draft first.</summary>
+    /// <summary>v0.6.15 PAYS → Payment: a Marketing sheet is saved as a draft first so the payment has its order online. False = not possible.</summary>
+    public async Task<bool> EnsureOnlineForPaymentAsync(OrderViewModel o)
+    {
+        if (!AppSession.IsOnline) { o.ShowStatus("Sign in to add payments", 8); return false; }
+        try
+        {
+            if (o.CloudId == null || (o.IsMarketingSheet && o.IsEditable))
+            {
+                if (!o.IsMarketingSheet) { o.ShowStatus("Submit the order first - payments belong to an order online", 8); return false; }
+                await SaveDraftAsync(o, quiet: true);
+            }
+            return o.CloudId != null;
+        }
+        catch (Exception ex) { Fail(o, "The order could not be saved for the payment", ex); return false; }
+    }
+
     public async Task OpenPaymentsAsync(OrderViewModel o)
     {
         if (!AppSession.IsOnline) { o.ShowStatus("Sign in to add payments", 8); return; }

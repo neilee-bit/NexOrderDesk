@@ -202,7 +202,7 @@ public static partial class SelfTest
                 w = TestWindow(new Border { Child = mc, Padding = new Thickness(16) }, 460, 520);
                 var texts = Texts(mc);
                 Check($"v0.6.14 Home calendar ({tag}): order counts, no percentages", !texts.Any(t => t is "All done" or "1-3 open" or "Over 3 open / late") && !texts.Any(t => t.Contains('%'))
-                      && texts.Contains("All departments") && texts.Contains(cell.CountText), string.Join(" | ", texts.Take(60)));
+                      && texts.Contains(cell.CountText), string.Join(" | ", texts.Take(60)));
                 var bad = ContrastIssues(mc);
                 Check($"v0.6.13 Home calendar readable ({tag})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
                 Check($"v0.6.13 Home calendar ({tag}): no blank icon boxes", BlankIcons(mc).Count == 0, string.Join(" | ", BlankIcons(mc)));

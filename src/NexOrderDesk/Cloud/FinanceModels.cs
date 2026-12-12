@@ -102,3 +102,46 @@ public sealed class InvoiceItem
     [JsonPropertyName("unit")] public decimal Unit { get; set; }
     [JsonIgnore] public decimal Amount => Math.Round(Qty * Unit, 2);
 }
+
+/// <summary>
+/// v0.6.15 Customer History / Total Outstanding from PromoSys's own orders: every order (sent or in production) is a line
+/// with its invoice number (the issued invoice, or its first payment's invoice number, or the order number), the PAYS
+/// total, the verified payments and what is still owed. New orders and payments show up straight away.
+/// </summary>
+public static class OrderBilling
+{
+    public static string ProductLineOf(string orderType)
+    {
+        var t = orderType.ToLowerInvariant();
+        if (t.Contains("emb")) return "EMB";
+        if (t.Contains("print") || t.Contains("press") || t.Contains("subli") || t.Contains("flag") || t.Contains("dtf")) return "Subli";
+        return "GMT";
+    }
+
+    public static CustomerInvoiceRow From(FinRow r, IReadOnlyList<CustomerRow> customers)
+    {
+        var phone = r.CustomerNumber.Trim();
+        var cust = customers.FirstOrDefault(c => phone.Length > 0 && c.Phone == phone)
+                   ?? customers.FirstOrDefault(c => c.Name.Trim().Equals(r.Customer.Trim(), StringComparison.OrdinalIgnoreCase));
+        return new CustomerInvoiceRow
+        {
+            InvoiceNo = r.InvoiceNo.Length > 0 ? r.InvoiceNo : "#" + r.OrderNumber,
+            CustomerId = cust?.Id, Customer = cust?.Name ?? r.Customer, Phone = phone.Length > 0 ? phone : cust?.Phone ?? "",
+            ProductLine = ProductLineOf(r.ProductLine),
+            InvoiceDate = r.InvoiceDay?.ToString("yyyy-MM-dd"),
+            DueDate = (r.DeliveryDate ?? r.CompletedOn)?.ToString("yyyy-MM-dd"),
+            Amount = r.Subtotal > 0 ? r.Subtotal : r.Total, Paid = r.Paid, Adjustments = r.Extra - r.Discount,
+            FinalAmount = r.Total, Outstanding = r.IsSample ? 0 : Math.Max(0, r.Total - r.Paid),
+            OrderId = r.Id, OrderTitle = (r.OrderNumber.Length > 0 ? "#" + r.OrderNumber + " " : "") + r.OrderName,
+        };
+    }
+}
+
+/// <summary>v0.6.15 what merge_customers did.</summary>
+public sealed class MergeResult
+{
+    [JsonPropertyName("orders")] public int Orders { get; set; }
+    [JsonPropertyName("quotations")] public int Quotations { get; set; }
+    [JsonPropertyName("kept")] public string Kept { get; set; } = "";
+    [JsonPropertyName("removed")] public string Removed { get; set; } = "";
+}

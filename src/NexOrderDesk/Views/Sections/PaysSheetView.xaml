@@ -213,15 +213,6 @@
             </StackPanel>
             <TextBlock Text="Pricing &amp; Summary (LKR)" Style="{StaticResource CardTitle}"/>
           </DockPanel>
-          <!-- payments button: only before the order is online (it saves the draft first); afterwards the Payment section below is used -->
-          <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0" Visibility="{Binding ShowPaysPaymentsButton, Converter={StaticResource BoolToVis}}">
-            <Button HorizontalAlignment="Right" Style="{StaticResource PrimaryButton}" Height="24" Padding="12,0" FontSize="11" Command="{Binding PaymentsCommand}"
-                    ToolTip="Payments: add advance / full payments with their slips (PDF or pictures); Finance verifies them">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE8C7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,6,0"/><TextBlock Text="{Binding PaymentsButtonText}"/>
-              </StackPanel>
-            </Button>
-          </DockPanel>
           <!-- balance -->
           <Border DockPanel.Dock="Bottom" CornerRadius="7" Padding="10,6" Margin="0,6,0,0">
             <Border.Style>
