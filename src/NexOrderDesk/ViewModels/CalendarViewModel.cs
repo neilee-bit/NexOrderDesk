@@ -136,14 +136,20 @@ public sealed class CalendarViewModel : ObservableObject
     public string DeptFilterTip => "Department: " + DeptFilterText;
     public async Task LoadAsync()
     {
-        // v0.6.14 a department employee sees their own section's orders first (they can still pick All departments)
+        OwnDept();
+        await BuildBrainService.Instance.EnsureAsync(30); Rebuild(); if (_selected != null) Select(_selected.Date);
+    }
+
+    /// <summary>v0.6.15 a department employee sees only their own section (no switching).</summary>
+    private void OwnDept()
+    {
         if (!_deptChosen && AppSession.User is { IsDeptWorker: true } u && BbConfig.DeptOrder.FirstOrDefault(d => u.HasStage(d.Stage)).Key is { } mine)
         { _deptChosen = true; _dept = mine; foreach (var n in new[] { nameof(DeptFilter), nameof(DeptFilterText), nameof(IsDeptFiltered), nameof(DeptFilterTip), nameof(CanChooseDept) }) OnPropertyChanged(n); }
-        await BuildBrainService.Instance.EnsureAsync(30); Rebuild(); if (_selected != null) Select(_selected.Date);
     }
 
     public void Rebuild()
     {
+        OwnDept();
         var plan = Plan();
         var first = _month;
         int offset = ((int)first.DayOfWeek + 6) % 7;                    // Monday = 0

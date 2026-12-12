@@ -77,6 +77,8 @@ public static partial class SelfTest
             o.OrderNumber = "1345"; o.OrderName = "Club tees"; o.Customer = "Kokila";
             o.AdultLong[0].Quantity = 10;
             o.Cloud = new CloudActions(() => Task.CompletedTask, _ => { });
+            o.Mode = SheetMode.Marketing;
+            o.AdvanceCommand.Execute(null); Pump();
             var live = Host(o); Pump();
             Check("v0.6.15 PAYS: no Payments button and no other window", !FindAll<Button>(live).Any(b => IsShown(b) && b.Command == o.PaymentsCommand), "");
             var panel = FindAll<PaysPaymentPanel>(live).FirstOrDefault();
@@ -165,7 +167,7 @@ public static partial class SelfTest
                 {
                     calVm.DeptFilter = "";
                     Check("v0.6.15 calendar (department employee): own section only, no switch", !IsShown(dept) && calVm.DeptFilter == "sewing" && !calVm.CanChooseDept && !ctexts.Contains("All departments"),
-                          calVm.DeptFilter);
+                          $"shown={IsShown(dept)} dept={calVm.DeptFilter} can={calVm.CanChooseDept}");
                     UiShot(w.Content as FrameworkElement ?? mc, "calendar_department_employee");
                 }
                 else
@@ -174,7 +176,7 @@ public static partial class SelfTest
                     Check("v0.6.15 calendar (admin): a small department icon under the calendar, nothing over the clock", IsShown(dept) && dept.ActualWidth <= 30
                           && dept.TranslatePoint(new Point(), mc).Y > mc.ActualHeight / 2 && !ctexts.Contains("All departments"), $"{dept.ActualWidth} {dept.TranslatePoint(new Point(), mc).Y}/{mc.ActualHeight}");
                     calVm.DeptFilter = "printing"; Pump();
-                    Check("v0.6.15 calendar (admin): the chosen department is named under the calendar", Texts(mc).Contains("Printing") || Texts(mc).Any(t => t.Contains("Print")), string.Join(" | ", Texts(mc).TakeLast(10)));
+                    Check("v0.6.15 calendar (admin): the chosen department is named under the calendar", Texts(mc).Any(t => t.Contains("print", StringComparison.OrdinalIgnoreCase)), string.Join(" | ", Texts(mc).TakeLast(10)));
                     UiShot(w.Content as FrameworkElement ?? mc, "calendar_admin_filter");
                 }
                 w.Close(); w = null;
