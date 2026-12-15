@@ -119,8 +119,8 @@ public partial class MainViewModel
     /// <summary>v0.6.14 a department employee sees "My work" (their section's orders) instead of the factory overview.</summary>
     public string BuildBrainNavText => AppSession.User?.IsDeptWorker == true ? "My work" : "Build Brain";
     public string BuildBrainNavTip => AppSession.User?.IsDeptWorker == true ? "My work - the orders at my section today and coming next" : "Build Brain - production status, schedule and orders needing attention";
-    /// <summary>v0.6.13 Build Brain: everyone who follows production (and the Admin).</summary>
-    public bool CanSeeBuildBrain => AppSession.User is { Active: true } u && (u.IsAdmin || u.SeesProgress || u.Department == "owner");
+    /// <summary>v0.7 Build Brain is for the Admin only (the calendar and order progress stay for everyone who had them).</summary>
+    public bool CanSeeBuildBrain => AppSession.User is { Active: true, IsAdmin: true };
     public bool IsBuildBrainSection { get => _section == AppSection.BuildBrain; set { if (value) Section = AppSection.BuildBrain; else OnPropertyChanged(); } }
     public bool IsProductsSection { get => _section == AppSection.Products; set { if (value) Section = AppSection.Products; else OnPropertyChanged(); } }
 
@@ -197,7 +197,7 @@ public partial class MainViewModel
     /// <summary>Called by the Section setter: what each new section loads when it opens.</summary>
     private void OnSectionShown(AppSection s)
     {
-        foreach (var n in new[] { nameof(IsCustomersSection), nameof(IsReportsSection), nameof(IsTasksSection), nameof(IsCalendarSection), nameof(IsBuildBrainSection), nameof(IsProductsSection), nameof(IsWhatsAppSection), nameof(SectionTitle) })
+        foreach (var n in new[] { nameof(IsCustomersSection), nameof(IsReportsSection), nameof(IsTasksSection), nameof(IsCalendarSection), nameof(IsBuildBrainSection), nameof(IsProductsSection), nameof(SectionTitle) })
             OnPropertyChanged(n);
         // v0.6.4: switching back to a section shows what it already has; its data is loaded again only when it is a little old
         // (the sections that change often are kept up to date by the background sync anyway)
@@ -250,7 +250,6 @@ public partial class MainViewModel
         AppSection.Calendar when !CanSeeCalendar => AppSection.Home,
         AppSection.BuildBrain when !CanSeeBuildBrain => AppSection.Home,
         AppSection.Products when !CanSeeProducts => AppSection.Home,
-        AppSection.WhatsApp when !CanSeeWhatsApp => AppSection.Home,
         _ => value,
     };
 
@@ -258,7 +257,7 @@ public partial class MainViewModel
     {
         AppSection.Home => "Home", AppSection.Sheets => "Orders", AppSection.Progress => "Active orders", AppSection.Quotes => "Quotations",
         AppSection.Payments => "Payments", AppSection.Finance => "Finance check", AppSection.Customers => "Customers", AppSection.Reports => "Reports",
-        AppSection.Tasks => "Tasks", AppSection.Calendar => "Calendar", AppSection.BuildBrain => BuildBrainNavText, AppSection.Products => "Products", AppSection.WhatsApp => "WhatsApp", _ => "",
+        AppSection.Tasks => "Tasks", AppSection.Calendar => "Calendar", AppSection.BuildBrain => BuildBrainNavText, AppSection.Products => "Products", _ => "",
     };
 
     // ------------------------------------------------------------------ connection ring around the profile picture

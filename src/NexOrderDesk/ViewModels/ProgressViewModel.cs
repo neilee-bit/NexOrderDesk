@@ -119,7 +119,8 @@ public sealed class ProgressViewModel : ObservableObject
         {
             try
             {
-                var imgs = await Services.AssetStore.LoadAsync(chunk);
+                var imgs = await Services.AssetStore.LoadThumbsAsync(chunk, 480);
+                if (_previews.Count > 300) _previews.Clear();      // v0.7 a bounded cache of small pictures
                 foreach (var (k, v) in imgs) _previews[k] = v;
                 foreach (var i in items.Where(i => i.Preview == null && imgs.ContainsKey(i.Row.Preview))) i.Preview = imgs[i.Row.Preview];
             }

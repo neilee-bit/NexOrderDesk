@@ -50,7 +50,9 @@ public sealed class PageSpec
 /// </summary>
 public static class SheetOutput
 {
-    public const double SheetW = 840, SheetH = 592;           // design canvas of the sheet (A5 landscape)
+    public const double SheetW = 840, SheetH = 592;
+    /// <summary>v0.7 PAYS gets a taller page than A5 on screen (never printed): everything fits without scrolling.</summary>
+    public const double PaysH = 700;           // design canvas of the sheet (A5 landscape)
     public const double SheetA4H = 1188;                       // back side on A4 portrait: 840 x 1188 (same scale)
     private const double A4S = 793.7, A4L = 1122.5;            // A4 short / long side, 1/96 inch
     private const double A5S = 559.4, A5L = 793.7;             // A5 short / long side
@@ -225,6 +227,7 @@ public static class SheetOutput
             var pages = Compose(layout, front, back, includeBack);
             Mouse.OverrideCursor = null;
             pd.PrintDocument(new SpecPaginator(pages), $"Order #{o.OrderNumber}");
+            MemoryTrim.AfterBigWork();
         }
         catch (Exception ex)
         {
@@ -243,6 +246,7 @@ public static class SheetOutput
             ApplyTicket(pd, PrintLayout.Half);
             if (pd.ShowDialog() != true) return;
             pd.PrintDocument(new SpecPaginator(pages), title);
+            MemoryTrim.AfterBigWork();
         }
         catch (Exception ex) { MessageBox.Show("Could not print: " + ex.Message, "Print"); }
     }
@@ -411,5 +415,6 @@ public static class SheetOutput
         Raw($"xref\n0 {total + 1}\n0000000000 65535 f \n");
         for (int id = 1; id <= total; id++) Raw(offsets[id].ToString("D10", inv) + " 00000 n \n");
         Raw($"trailer\n<< /Size {total + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        MemoryTrim.AfterBigWork();     // v0.7 the 300 dpi page pictures are freed right away
     }
 }

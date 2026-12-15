@@ -178,13 +178,6 @@ public sealed partial class AdminViewModel
         }
     }
 
-    private bool _waWeb, _waLoaded;
-    /// <summary>WhatsApp Web inside PromoSys for everyone (still testing). Saved right away.</summary>
-    public bool WhatsAppWeb
-    {
-        get => _waWeb;
-        set { if (Set(ref _waWeb, value) && _waLoaded) _ = SaveWhatsAppAsync(value); }
-    }
     // ---- v0.6.2 animation style for everyone
     private string _animStyle = Core.Motion.Style;
     private bool _animLoaded;
@@ -214,24 +207,13 @@ public sealed partial class AdminViewModel
 
     private async Task LoadTestingAsync()
     {
-        try { _waWeb = (await PromoApi.Instance.SettingAsync<WhatsAppSetting>("whatsapp_web"))?.Enabled == true; }
-        catch { /* offline */ }
         try { if ((await PromoApi.Instance.SettingAsync<AnimationSetting>("animations"))?.Style is { } st && Core.Motion.Styles.Contains(st)) _animStyle = st; }
         catch { /* offline */ }
         try { _financeFirst = (await PromoApi.Instance.SettingAsync<FinanceFirstSetting>("finance_first"))?.Enabled ?? true; }
         catch { /* offline */ }
         _ffLoaded = true; OnPropertyChanged(nameof(FinanceFirst));
-        _waLoaded = true; _animLoaded = true;
-        OnPropertyChanged(nameof(WhatsAppWeb)); OnPropertyChanged(nameof(AnimationStyleIndex));
-    }
-    private async Task SaveWhatsAppAsync(bool on)
-    {
-        try
-        {
-            await PromoApi.Instance.SaveSettingAsync("whatsapp_web", new WhatsAppSetting { Enabled = on });
-            Message = on ? "WhatsApp Web is switched on - it appears under Dashboard on every PC within a minute." : "WhatsApp Web is switched off for everyone.";
-        }
-        catch (Exception ex) { Message = "Could not save: " + ex.Message; }
+        _animLoaded = true;
+        OnPropertyChanged(nameof(AnimationStyleIndex));
     }
 
     private void InitExtras()

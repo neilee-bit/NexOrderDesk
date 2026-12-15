@@ -17,9 +17,35 @@ public static partial class QuoteRenderer
 {
     public const double A4W = 793.7, A4H = 1122.5;
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-    /// <summary>v0.6: a book-like serif for the letter, Segoe UI for the table head and the account box.</summary>
-    private static readonly FontFamily Font = new("Cambria, Georgia, Times New Roman");
-    private static readonly FontFamily Sans = new("Segoe UI");
+    /// <summary>
+    /// v0.7 each letterhead has its own look: PRO (Promotees) dark green with modern Bahnschrift headings and Segoe UI text;
+    /// IRO dark blue with Segoe UI headings and a classic Cambria letter. Body text = Font, headings / table head = Sans.
+    /// </summary>
+    private sealed record Theme(string Key, Color Primary, Color LineC, Color ShadeC, Color CellC, Color TintC, FontFamily Body, FontFamily Head)
+    {
+        public Brush PrimaryB { get; } = Frozen(Primary);
+        public Brush LineB { get; } = Frozen(LineC);
+        public Brush ShadeB { get; } = Frozen(ShadeC);
+        public Brush CellB { get; } = Frozen(CellC);
+    }
+    private static readonly Theme ProTheme = new("pro", Color.FromRgb(0x14, 0x53, 0x3A), Color.FromRgb(0x2E, 0x3D, 0x35), Color.FromRgb(0xE6, 0xF1, 0xEA),
+        Color.FromRgb(0xF6, 0xFA, 0xF7), Color.FromRgb(0xD7, 0xEA, 0xDE), new FontFamily("Segoe UI"), new FontFamily("Bahnschrift, Segoe UI"));
+    private static readonly Theme IroTheme = new("iro", Color.FromRgb(0x12, 0x2B, 0x5C), Color.FromRgb(0x26, 0x31, 0x45), Color.FromRgb(0xE7, 0xEC, 0xF5),
+        Color.FromRgb(0xF6, 0xF8, 0xFC), Color.FromRgb(0xDC, 0xE4, 0xF2), new FontFamily("Cambria, Georgia, Times New Roman"), new FontFamily("Segoe UI"));
+    [ThreadStatic] private static Theme? _theme;
+    private static Theme T => _theme ?? ProTheme;
+    private static FontFamily Font => T.Body;
+    private static FontFamily Sans => T.Head;
+
+    /// <summary>The look of a letterhead: by its key ("pro" / "iro"), else by which letterhead it is.</summary>
+    private static void UseTheme(LetterheadDef lh, string? key)
+    {
+        key = (key ?? "").Trim().ToLowerInvariant();
+        if (key.Length == 0) key = ReferenceEquals(lh, LetterheadStore.Settings.Iro) || lh.Name.Contains("iro", StringComparison.OrdinalIgnoreCase) ? "iro" : "pro";
+        _theme = key == "iro" ? IroTheme : ProTheme;
+    }
+    /// <summary>For the self-test: the colour used for headings and table heads of a letterhead.</summary>
+    internal static Color ThemeColor(string key) => key == "iro" ? IroTheme.Primary : ProTheme.Primary;
 
     public static string Money(decimal v) => v.ToString("#,##0.00", Inv);
     public static string Date(DateTime d) => d.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("en-GB"));
@@ -30,15 +56,18 @@ public static partial class QuoteRenderer
     /// <summary>The pages of a quotation (each A4, in 1/96 inch).</summary>
     public static List<FrameworkElement> BuildPages(QuotationRow q, LetterheadDef lh, ImageSource? letterhead)
     {
+        UseTheme(lh, q.Letterhead);
 
         // ---- blocks in reading order (v0.6 letter layout: customer, date, Dear Sir, centred title, table, terms, regards + account)
         var blocks = new List<(FrameworkElement El, bool IsRow)>();
         blocks.Add((Header(q), false));
         blocks.Add((TableHeader(), false));
         int n = 0;
-        foreach (var it in q.Items) blocks.Add((Row(it, ++n == q.Items.Count && !q.ShowTotal), true));
+        bool totals = q.ShowTotal || q.Discount > 0;
+        // v0.7 the last row closes the table only when no totals box follows (a discount also shows the totals)
+        foreach (var it in q.Items) blocks.Add((Row(it, ++n == q.Items.Count && !totals), true));
         if (q.Items.Count == 0) blocks.Add((RowBox(Text("No items yet.", 11, FontWeights.Normal, Brushes.Gray, new Thickness(12, 10, 0, 10)), true), true));
-        if (q.ShowTotal || q.Discount > 0) blocks.Add((Totals(q), true));
+        if (totals) blocks.Add((Totals(q), true));
         if (q.Notes.Trim().Length > 0) blocks.Add((Terms(q.Notes), false));
         bool showPay = q.ShowPayment && lh.Payment.Trim().Length > 0;
         blocks.Add((Closing(q, showPay ? AccountBox(lh) : null), false));
@@ -136,15 +165,16 @@ public static partial class QuoteRenderer
             enc.Save(fs);
             files.Add(file);
         }
+        MemoryTrim.AfterBigWork();
         return files;
     }
 
     // ------------------------------------------------------------------ blocks
-    private static readonly Brush Navy = Frozen(Color.FromRgb(0x1C, 0x2B, 0x45));
+    private static Brush Navy => T.PrimaryB;
     private static readonly Brush Ink = Frozen(Color.FromRgb(0x14, 0x18, 0x20));
-    private static readonly Brush Line = Frozen(Color.FromRgb(0x2B, 0x33, 0x40));
-    private static readonly Brush Shade = Frozen(Color.FromRgb(0xEE, 0xF1, 0xF5));
-    private static readonly Brush Cell = Frozen(Color.FromRgb(0xF7, 0xF8, 0xFA));
+    private static Brush Line => T.LineB;
+    private static Brush Shade => T.ShadeB;
+    private static Brush Cell => T.CellB;
 
     /// <summary>Customer + address, date, quotation number (small), "Dear Sir,", the centred title with its underline, the intro.</summary>
     private static FrameworkElement Header(QuotationRow q)
@@ -168,7 +198,7 @@ public static partial class QuoteRenderer
         if (q.Title.Trim().Length > 0)
         {
             var title = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
-            title.Children.Add(Text(q.Title.Trim(), 19, FontWeights.Bold, Ink, new Thickness(0), TextAlignment.Center));
+            title.Children.Add(Text(q.Title.Trim(), 19, FontWeights.Bold, Navy, new Thickness(0), TextAlignment.Center, Sans));
             var rule = new Grid { Height = 4, Margin = new Thickness(0, 4, 0, 0) };
             rule.Children.Add(new Border { Height = 1.2, Background = Navy, VerticalAlignment = VerticalAlignment.Center });
             rule.Children.Add(new Border { Height = 3.2, Width = 70, Background = Navy, CornerRadius = new CornerRadius(1.6), HorizontalAlignment = HorizontalAlignment.Center });
@@ -200,13 +230,13 @@ public static partial class QuoteRenderer
                                  Child = Text(heads[i], 12.5, FontWeights.SemiBold, Brushes.White, new Thickness(0), TextAlignment.Center, Sans) };
             Grid.SetColumn(b, i); g.Children.Add(b);
         }
-        return new Border { Background = Navy, CornerRadius = new CornerRadius(5, 5, 0, 0), Margin = new Thickness(0, 4, 0, 0), Child = g };
+        return new Border { Background = Navy, BorderBrush = Navy, BorderThickness = new Thickness(1, 1, 1, 0), CornerRadius = new CornerRadius(6, 6, 0, 0), Margin = new Thickness(0, 4, 0, 0), Child = g };
     }
 
     private static Border RowBox(UIElement child, bool last) => new()
     {
         BorderBrush = Line, BorderThickness = new Thickness(1, 0, 1, 1), Background = Cell, Child = child,
-        CornerRadius = last ? new CornerRadius(0, 0, 5, 5) : new CornerRadius(0),
+        CornerRadius = last ? new CornerRadius(0, 0, 6, 6) : new CornerRadius(0),
     };
 
     /// <summary>One item: bold title on a shaded strip, ■ specification bullets; Qty; one unit price or one cell per price line.</summary>
@@ -276,7 +306,8 @@ public static partial class QuoteRenderer
                                  Child = Text("Rs." + Money(Total(q)), 13.5, FontWeights.ExtraBold, Ink, new Thickness(4, 0, 4, 6), TextAlignment.Center) };
         ((TextBlock)total.Child).VerticalAlignment = VerticalAlignment.Bottom;
         Grid.SetColumn(total, 2); g.Children.Add(total);
-        return new Border { BorderBrush = Line, BorderThickness = new Thickness(1, 1, 1, 1), Background = Shade, CornerRadius = new CornerRadius(0, 0, 5, 5), Child = g };
+        // v0.7 joins the rows above (no second line on top), closes the table with its rounded corners
+        return new Border { BorderBrush = Line, BorderThickness = new Thickness(1, 0, 1, 1), Background = Shade, CornerRadius = new CornerRadius(0, 0, 6, 6), Child = g };
     }
 
     /// <summary>"Terms &amp; Conditions" strip and ■ bullets (one line of the notes = one bullet).</summary>
@@ -286,8 +317,8 @@ public static partial class QuoteRenderer
         var head = new Border
         {
             CornerRadius = new CornerRadius(4), Padding = new Thickness(12, 4, 8, 4), Margin = new Thickness(0, 0, 0, 6),
-            Background = new LinearGradientBrush(Color.FromRgb(0xE2, 0xE7, 0xEF), Color.FromArgb(0x00, 0xE2, 0xE7, 0xEF), 0),
-            Child = Text("Terms & Conditions", 13.5, FontWeights.Bold, Navy, new Thickness(0)),
+            Background = new LinearGradientBrush(T.TintC, Color.FromArgb(0x00, T.TintC.R, T.TintC.G, T.TintC.B), 0),
+            Child = Text("Terms & Conditions", 13.5, FontWeights.SemiBold, Navy, new Thickness(0), TextAlignment.Left, Sans),
         };
         sp.Children.Add(head);
         foreach (var raw in notes.Replace("\r", "").Split('\n'))
@@ -322,25 +353,47 @@ public static partial class QuoteRenderer
         return g;
     }
 
-    /// <summary>Account Details: navy title, then the letterhead's payment text with "Key:" in bold.</summary>
+    /// <summary>
+    /// v0.7 Account Details: a coloured title strip, then each "Key: value" line as a tidy two-column row (key small and muted,
+    /// value strong; the account number largest), on a light panel with the letterhead colour as its frame.
+    /// </summary>
     private static FrameworkElement AccountBox(LetterheadDef lh)
     {
-        var body = new StackPanel { Margin = new Thickness(12, 7, 14, 9) };
+        var rows = new Grid { Margin = new Thickness(14, 9, 14, 11) };
+        rows.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        int r = 0;
         foreach (var raw in lh.Payment.Replace("\r", "").Split('\n'))
         {
             var t = raw.Trim();
             if (t.Length == 0) continue;
-            var tb = new TextBlock { FontFamily = Sans, FontSize = 11.5, Foreground = Ink, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 1) };
+            rows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             int c = t.IndexOf(':');
-            if (c > 0 && c < 24) { tb.Inlines.Add(new System.Windows.Documents.Run(t[..(c + 1)]) { FontWeight = FontWeights.Bold }); tb.Inlines.Add(new System.Windows.Documents.Run(t[(c + 1)..])); }
-            else tb.Text = t;
-            body.Children.Add(tb);
+            if (c > 0 && c < 24)
+            {
+                var key = t[..c].Trim();
+                var val = t[(c + 1)..].Trim();
+                bool number = key.Contains("no", StringComparison.OrdinalIgnoreCase) || key.Contains("number", StringComparison.OrdinalIgnoreCase);
+                var k = Text(key, 10, FontWeights.Normal, Brushes.DimGray, new Thickness(0, 2, 14, 2), TextAlignment.Left, Sans);
+                k.VerticalAlignment = VerticalAlignment.Center;
+                var v = Text(val, number ? 13 : 11.5, number ? FontWeights.Bold : FontWeights.SemiBold, number ? Navy : Ink, new Thickness(0, 2, 0, 2), TextAlignment.Left, Sans);
+                Grid.SetRow(k, r); Grid.SetRow(v, r); Grid.SetColumn(v, 1);
+                rows.Children.Add(k); rows.Children.Add(v);
+            }
+            else
+            {
+                var line = Text(t, 11, FontWeights.Normal, Ink, new Thickness(0, 2, 0, 2), TextAlignment.Left, Sans);
+                Grid.SetRow(line, r); Grid.SetColumnSpan(line, 2); rows.Children.Add(line);
+            }
+            r++;
         }
+        var head = new DockPanel();
+        head.Children.Add(new Border { Width = 3, Height = 14, Background = Brushes.White, Opacity = 0.85, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(0, 0, 8, 0) });
+        head.Children.Add(Text("ACCOUNT DETAILS", 11, FontWeights.SemiBold, Brushes.White, new Thickness(0), TextAlignment.Left, Sans));
         var sp = new StackPanel();
-        sp.Children.Add(new Border { Background = Navy, CornerRadius = new CornerRadius(5, 5, 0, 0), Padding = new Thickness(12, 5, 12, 5),
-                                     Child = Text("Account Details:", 12.5, FontWeights.SemiBold, Brushes.White, new Thickness(0), TextAlignment.Left, Sans) });
-        sp.Children.Add(body);
-        return new Border { BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Background = Brushes.White, MinWidth = 230, MaxWidth = 300, Child = sp };
+        sp.Children.Add(new Border { Background = Navy, CornerRadius = new CornerRadius(7, 7, 0, 0), Padding = new Thickness(12, 6, 12, 6), Child = head });
+        sp.Children.Add(rows);
+        return new Border { BorderBrush = Navy, BorderThickness = new Thickness(1.2), CornerRadius = new CornerRadius(8), Background = Cell, MinWidth = 240, MaxWidth = 310, Child = sp };
     }
 
     private static string Money0(decimal v) => v == Math.Round(v) ? v.ToString("#,##0", Inv) : v.ToString("#,##0.00", Inv);

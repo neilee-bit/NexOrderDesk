@@ -18,6 +18,8 @@ public sealed class UiPrefs
     public DateTimeOffset? SignedInAt { get; set; }
     public string SignedInUser { get; set; } = "";
     public Dictionary<string, Signature> Signatures { get; set; } = new();
+    /// <summary>v0.7 everyone who signed a quotation on this PC (name, position, phone), newest first - suggested while typing.</summary>
+    public List<Signature> Signers { get; set; } = new();
     public string AgentModel { get; set; } = "";
     /// <summary>v0.6.1: declined orders whose message was marked as noticed ("orderId@declined time").</summary>
     public HashSet<string> NoticedDeclines { get; set; } = new();
@@ -27,8 +29,6 @@ public sealed class UiPrefs
     public string AnimStyle { get; set; } = "simple";
     /// <summary>v0.6.4 Lite mode (default on): simple animations, no shadows, 30 fps - for older PCs.</summary>
     public bool LiteMode { get; set; } = true;
-    /// <summary>v0.6.4 where WhatsApp opens: "auto" (inside PromoSys), "edge", "chrome" or "brave" (its own app window).</summary>
-    public string WhatsAppBrowser { get; set; } = "auto";
     /// <summary>v0.6.5 the main window's last place and size (left, top, width, height) - used only when it still fits the screen.</summary>
     public double[]? MainBounds { get; set; }
     public bool MainMaximized { get; set; }
@@ -40,11 +40,11 @@ public sealed class UiPrefs
     /// <summary>v0.6.11 play the notification sound.</summary>
     public bool NotifySound { get; set; } = true;
     /// <summary>v0.6.5 "PromoSys is still running in the tray" was shown once.</summary>
+    /// <summary>v0.7 "Start with Windows" was set once (on by default); after that it is the person's choice.</summary>
+    public bool StartupDecided { get; set; }
     public bool TrayHintShown { get; set; }
     /// <summary>v0.6.1: the greeting / quote of this part of the day (morning, afternoon, evening, night).</summary>
     public string QuoteSlot { get; set; } = "";
-    /// <summary>v0.6.1: people who opened WhatsApp Web here (it then connects in the background after the sign-in).</summary>
-    public HashSet<string> WhatsAppUsers { get; set; } = new();
     /// <summary>v0.6.2: day + user of the last "Welcome" (after that it says "Welcome back").</summary>
     public string LastWelcome { get; set; } = "";
     /// <summary>v0.6.9 Order Progress as picture cards (true) or as lines (false).</summary>

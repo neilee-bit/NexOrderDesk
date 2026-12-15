@@ -21,6 +21,7 @@ public static partial class QuoteRenderer
 
     public static List<FrameworkElement> BuildInvoicePages(OrderInvoiceRow inv, InvoiceContext ctx, LetterheadDef lh, ImageSource? letterhead)
     {
+        UseTheme(lh, inv.Letterhead);
         var blocks = new List<(FrameworkElement El, bool IsRow)>
         {
             (InvoiceHeader(inv, ctx), false),

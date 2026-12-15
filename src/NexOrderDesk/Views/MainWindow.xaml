@@ -88,16 +88,6 @@
             </RadioButton>
             <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE9F9;" Content="Reports" IsChecked="{Binding IsReportsSection, Mode=TwoWay}"
                          Visibility="{Binding CanSeeReports, Converter={StaticResource BoolToVis}}" ToolTip="Reports"/>
-            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE8BD;" IsChecked="{Binding IsWhatsAppSection, Mode=TwoWay}"
-                         Visibility="{Binding CanSeeWhatsApp, Converter={StaticResource BoolToVis}}" ToolTip="WhatsApp Web with your own WhatsApp (testing)">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="WhatsApp"/>
-                <Border Background="#25D366" CornerRadius="8" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center"
-                        Visibility="{Binding HasWhatsAppUnread, Converter={StaticResource BoolToVis}}">
-                  <TextBlock Text="{Binding WhatsAppUnread}" FontSize="10" FontWeight="Bold" Foreground="#0B1F14"/>
-                </Border>
-              </StackPanel>
-            </RadioButton>
 
             <TextBlock Text="Productivity" Style="{StaticResource SideHead}" Visibility="{Binding IsSideCollapsed, Converter={StaticResource InvBoolToVis}}"/>
             <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE73A;" IsChecked="{Binding IsTasksSection, Mode=TwoWay}"
@@ -128,7 +118,7 @@
               ClipToBounds="False">
         <Grid>
           <Grid.RowDefinitions><RowDefinition x:Name="TopRow" Height="66"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-          <!-- top bar (hidden in WhatsApp) -->
+          <!-- top bar -->
           <DockPanel x:Name="TopBar" Margin="18,0,18,0">
             <Button DockPanel.Dock="Left" Style="{StaticResource TopIconButton}" Content="&#xE700;" Command="{Binding ToggleSideCommand}" ToolTip="Show / hide the menu names" VerticalAlignment="Center"/>
             <!-- right: update, theme, bell, profile -->
@@ -335,7 +325,6 @@
             <h:LazyHost Visibility="{Binding IsProductsSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
               <h:LazyHost.View><DataTemplate><v:ProductsView DataContext="{Binding Products}"/></DataTemplate></h:LazyHost.View>
             </h:LazyHost>
-            <v:WhatsAppView x:Name="WaPane" Visibility="{Binding IsWhatsAppSection, Converter={StaticResource BoolToVis}}"/>
             <!-- v0.6.2 Showcase animation: a short shimmer skeleton before the cards come in -->
             <Grid x:Name="SkeletonPane" Visibility="Collapsed" IsHitTestVisible="False" Margin="30,4,26,22" Panel.ZIndex="20" Background="{DynamicResource ShellPanel}">
               <Grid.Resources>

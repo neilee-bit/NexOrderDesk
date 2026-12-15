@@ -351,6 +351,10 @@ public sealed class PromoApi
                 ["quote_no"] = q.QuoteNo, ["letterhead"] = q.Letterhead, ["quote_date"] = q.QuoteDate.ToString("yyyy-MM-dd"), ["valid_days"] = q.ValidDays,
                 ["customer"] = q.Customer, ["customer_phone"] = q.CustomerPhone, ["customer_address"] = q.CustomerAddress, ["title"] = q.Title,
                 ["items"] = q.Items, ["discount"] = q.Discount, ["notes"] = q.Notes, ["show_payment"] = q.ShowPayment, ["chat"] = q.Chat,
+                // v0.7 the letter parts were not sent, so they disappeared after Save (and from the PDF / picture)
+                ["salutation"] = q.Salutation, ["intro"] = q.Intro, ["closing"] = q.Closing,
+                ["sign_name"] = q.SignName, ["sign_title"] = q.SignTitle, ["sign_phone"] = q.SignPhone,
+                ["show_total"] = q.ShowTotal, ["copied_from"] = q.CopiedFrom,
             },
         }, ct);
 

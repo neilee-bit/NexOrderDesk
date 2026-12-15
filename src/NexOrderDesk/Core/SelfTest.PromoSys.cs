@@ -157,7 +157,7 @@ public static partial class SelfTest
               && Has("148,500.00") && Has("BOC 123456") && Has("Nittambuwa"), string.Join(" | ", words.Take(40)));
         // v0.6 letter layout: Dear Sir, centred title, Description | Qty | Unit Price, Terms & Conditions, Regards, Account Details
         Check("quotation v0.6: letter layout", words.Contains("Dear Sir,") && words.Contains("Description") && words.Contains("Unit Price")
-              && words.Contains("Terms & Conditions") && Has("Regards") && words.Contains("Account Details:") && words.Contains("03/12/2026"), string.Join(" | ", words.Take(60)));
+              && words.Contains("Terms & Conditions") && Has("Regards") && words.Contains("ACCOUNT DETAILS") && words.Contains("03/12/2026"), string.Join(" | ", words.Take(60)));
         var specQ = new Cloud.QuotationRow { QuoteNo = "QT-26002", Customer = "Burullapitiya Maha Vidyalaya", CustomerAddress = "Minuwangoda", Title = "Quotation for Supply of T-shirts",
                                              SignName = "C.T. Wijekoon.", SignTitle = "Marketing Manager", SignPhone = "071-6056065", QuoteDateText = "2026-11-18" };
         specQ.Items.Add(new Cloud.QuoteItemDto { Description = "T-shirt with following specifications", Qty = 1000,
@@ -709,9 +709,6 @@ public static partial class SelfTest
             ShellTheme.Apply(true); Pump();
             vm.Stop();
 
-            // WhatsApp Web page (the QR code page) in the built-in browser: standard settings vs the light PromoSys settings
-            foreach (var (name, args) in new[] { ("standard browser settings", ""), ("PromoSys light settings", Views.WhatsAppView.LightArguments) })
-                Perf("WhatsApp Web page, " + name + ": " + MeasureWebView(args));
         }
         catch (Exception ex) { Perf("failed: " + ex.GetType().Name + ": " + ex.Message); }
         finally
@@ -722,56 +719,6 @@ public static partial class SelfTest
                 main.Close();
             }
             try { AppSession.SignOut(); } catch { /* offline */ }
-        }
-    }
-
-    /// <summary>Opens web.whatsapp.com in a WebView2 with these browser arguments and adds up the memory of its browser processes after 15 s.</summary>
-    private static string MeasureWebView(string args)
-    {
-        Window? w = null;
-        try
-        {
-            static HashSet<int> Pids() => System.Diagnostics.Process.GetProcessesByName("msedgewebview2").Select(p => p.Id).ToHashSet();
-            var before = Pids();
-            var dir = Path.Combine(Path.GetTempPath(), "PromoSysPerfWeb_" + Guid.NewGuid().ToString("N")[..8]);
-            var web = new Microsoft.Web.WebView2.Wpf.WebView2();
-            w = new Window { Left = -4000, Top = -4000, Width = 1100, Height = 760, ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual, Content = web };
-            w.Show(); Pump();
-            var env = Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, dir,
-                new Microsoft.Web.WebView2.Core.CoreWebView2EnvironmentOptions(args));
-            var t0 = DateTime.Now;
-            while (!env.IsCompleted && DateTime.Now - t0 < TimeSpan.FromSeconds(20)) { Pump(); System.Threading.Thread.Sleep(20); }
-            if (!env.IsCompletedSuccessfully) return "browser did not start";
-            var init = web.EnsureCoreWebView2Async(env.Result);
-            while (!init.IsCompleted && DateTime.Now - t0 < TimeSpan.FromSeconds(30)) { Pump(); System.Threading.Thread.Sleep(20); }
-            if (!init.IsCompletedSuccessfully) return "browser did not start";
-            web.CoreWebView2.Navigate(Views.WhatsAppView.Address);
-            var until = DateTime.Now.AddSeconds(15);
-            while (DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(30); }
-            string Measure()
-            {
-                long ws = 0, pv = 0; int n = 0;
-                foreach (var p in System.Diagnostics.Process.GetProcessesByName("msedgewebview2"))
-                {
-                    if (before.Contains(p.Id)) continue;
-                    try { ws += p.WorkingSet64; pv += p.PrivateMemorySize64; n++; } catch { }
-                }
-                return $"{n} processes, {ws / 1048576.0:0} MB working set, {pv / 1048576.0:0} MB private";
-            }
-            var open = Measure();
-            // like PromoSys does while another section is open: hidden, memory target "low"
-            web.Visibility = Visibility.Collapsed;
-            web.CoreWebView2.MemoryUsageTargetLevel = Microsoft.Web.WebView2.Core.CoreWebView2MemoryUsageTargetLevel.Low;
-            var later = DateTime.Now.AddSeconds(10);
-            while (DateTime.Now < later) { Pump(); System.Threading.Thread.Sleep(30); }
-            return open + "; while another section is open: " + Measure();
-        }
-        catch (Exception ex) { return "failed: " + ex.GetType().Name + ": " + ex.Message; }
-        finally
-        {
-            w?.Close();
-            var until = DateTime.Now.AddSeconds(2);
-            while (DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(30); }
         }
     }
 
@@ -811,7 +758,7 @@ public static partial class SelfTest
             main.Show(); Pump();
             var vm = (MainViewModel)main.DataContext;
             var root = (FrameworkElement)main.Content;
-            var sections = Enum.GetValues<AppSection>().Where(sec => { if (sec == AppSection.WhatsApp) return false; vm.Section = sec; Pump(); return vm.Section == sec; }).ToList();
+            var sections = Enum.GetValues<AppSection>().Where(sec => { vm.Section = sec; Pump(); return vm.Section == sec; }).ToList();
             foreach (var (w, h, tag) in new[] { (1024.0, 560.0, "1024"), (1366.0, 728.0, "1366") })
             {
                 main.Width = w; main.Height = h; Pump();
@@ -1068,8 +1015,6 @@ public static partial class SelfTest
         Check("v0.6.1 sublimation orders recognised", new OrderRow { PrintMethods = "full sublimation | dtf" }.IsSublimation && !new OrderRow { PrintMethods = "dtf | embroidery" }.IsSublimation
               && new OrderRow { PrintMethods = "Sublimation" }.IsSublimation, "");
 
-        // ---- WhatsApp unread badge from the page title
-        Check("v0.6.1 WhatsApp unread count", MainViewModel.UnreadFromTitle("(3) WhatsApp") == 3 && MainViewModel.UnreadFromTitle("WhatsApp") == 0 && MainViewModel.UnreadFromTitle(null) == 0, "");
 
         // ---- animation level (My profile)
         var keepStyle = Motion.Style; var keepOn = Motion.Enabled; var keepLite = UiPrefs.Instance.LiteMode;

@@ -342,7 +342,8 @@ public sealed class PaymentsViewModel : ObservableObject
         {
             try
             {
-                var imgs = await AssetStore.LoadAsync(chunk);
+                var imgs = await AssetStore.LoadThumbsAsync(chunk, 360);
+                if (_previews.Count > 300) _previews.Clear();      // v0.7 a bounded cache of small pictures
                 foreach (var (k, v) in imgs) _previews[k] = v;
                 foreach (var i in items.Where(i => i.Preview == null && imgs.ContainsKey(i.Row.Preview))) i.Preview = imgs[i.Row.Preview];
             }

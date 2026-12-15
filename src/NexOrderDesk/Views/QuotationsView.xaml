@@ -150,7 +150,36 @@
                           VerticalAlignment="Bottom" ToolTip="Pick a registered customer (phone and address are filled in) or register a new one"/>
                   <TextBlock Text="CUSTOMER" Style="{StaticResource Lbl}"/>
                 </DockPanel>
-                <TextBox Style="{StaticResource CellBox}" Text="{Binding Customer, UpdateSourceTrigger=PropertyChanged, Delay=400}" MaxLength="120"/>
+                <TextBox x:Name="CustomerBox" Style="{StaticResource CellBox}" Text="{Binding Customer, UpdateSourceTrigger=PropertyChanged, Delay=250}" MaxLength="120"
+                         LostKeyboardFocus="OnSuggestBoxLeft"/>
+                <!-- v0.7 suggestions while typing: pick one and the rest is filled in -->
+                <Popup x:Name="CustomerPopup" PlacementTarget="{Binding ElementName=CustomerBox}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
+                       IsOpen="{Binding HasCustomerSuggestions, Mode=OneWay}" Width="{Binding ActualWidth, ElementName=CustomerBox}" MinWidth="220">
+                  <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,4,0,0"
+                          Effect="{DynamicResource SoftShadow}">
+                    <ItemsControl ItemsSource="{Binding CustomerSuggestions}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Button Command="{Binding DataContext.PickCustomerSuggestionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Cursor="Hand"
+                                  AutomationProperties.Name="{Binding Name}">
+                            <Button.Template>
+                              <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" CornerRadius="6" Padding="9,5" Background="Transparent">
+                                  <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+                                    <TextBlock Text="{Binding Detail}" FontSize="10.5" Foreground="{DynamicResource ShellMuted}"
+                                               Visibility="{Binding HasDetail, Converter={StaticResource BoolToVis}}"/>
+                                  </StackPanel>
+                                </Border>
+                                <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger></ControlTemplate.Triggers>
+                              </ControlTemplate>
+                            </Button.Template>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Border>
+                </Popup>
               </StackPanel>
               <StackPanel Grid.Column="2">
                 <TextBlock Text="PHONE" Style="{StaticResource Lbl}"/>
@@ -233,7 +262,36 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="120"/></Grid.ColumnDefinitions>
               <StackPanel>
                 <TextBlock Text="SIGNED BY" Style="{StaticResource Lbl}"/>
-                <TextBox Style="{StaticResource CellBox}" Text="{Binding SignName, UpdateSourceTrigger=PropertyChanged}" MaxLength="80"/>
+                <TextBox x:Name="SignNameBox" Style="{StaticResource CellBox}" Text="{Binding SignName, UpdateSourceTrigger=PropertyChanged}" MaxLength="80"
+                         LostKeyboardFocus="OnSuggestBoxLeft"/>
+                <!-- v0.7 suggestions while typing: pick one and the rest is filled in -->
+                <Popup x:Name="SignerPopup" PlacementTarget="{Binding ElementName=SignNameBox}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
+                       IsOpen="{Binding HasSignerSuggestions, Mode=OneWay}" Width="{Binding ActualWidth, ElementName=SignNameBox}" MinWidth="220">
+                  <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,4,0,0"
+                          Effect="{DynamicResource SoftShadow}">
+                    <ItemsControl ItemsSource="{Binding SignerSuggestions}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Button Command="{Binding DataContext.PickSignerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Cursor="Hand"
+                                  AutomationProperties.Name="{Binding Name}">
+                            <Button.Template>
+                              <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" CornerRadius="6" Padding="9,5" Background="Transparent">
+                                  <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+                                    <TextBlock Text="{Binding Detail}" FontSize="10.5" Foreground="{DynamicResource ShellMuted}"
+                                               Visibility="{Binding HasDetail, Converter={StaticResource BoolToVis}}"/>
+                                  </StackPanel>
+                                </Border>
+                                <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger></ControlTemplate.Triggers>
+                              </ControlTemplate>
+                            </Button.Template>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Border>
+                </Popup>
               </StackPanel>
               <StackPanel Grid.Column="2">
                 <TextBlock Text="POSITION" Style="{StaticResource Lbl}"/>
@@ -244,7 +302,7 @@
                 <TextBox Style="{StaticResource CellBox}" Text="{Binding SignPhone, UpdateSourceTrigger=PropertyChanged}" MaxLength="40"/>
               </StackPanel>
             </Grid>
-            <TextBlock Text="Your signature is remembered for your next quotations." Style="{StaticResource Hint}" Margin="2,4,0,6"/>
+            <TextBlock Text="Type part of a name: people who signed before are suggested with their position and phone." Style="{StaticResource Hint}" Margin="2,4,0,6" TextWrapping="Wrap"/>
           </StackPanel>
         </ScrollViewer>
       </DockPanel>

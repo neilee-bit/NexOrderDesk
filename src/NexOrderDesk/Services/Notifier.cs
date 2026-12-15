@@ -269,7 +269,7 @@ public static class Notifier
     {
         try
         {
-            var imgs = await AssetStore.LoadAsync(new[] { key });
+            var imgs = await AssetStore.LoadThumbsAsync(new[] { key }, 160);
             if (!imgs.TryGetValue(key, out var img)) return;
             picture.Fill = new ImageBrush(img) { Stretch = Stretch.UniformToFill };
             picture.Visibility = Visibility.Visible;

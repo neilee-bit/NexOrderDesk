@@ -46,32 +46,77 @@ public static class DailyQuote
     public static string Slot(DateTime t) => t.Hour switch { >= 5 and < 12 => "morning", >= 12 and < 17 => "afternoon", >= 17 and < 21 => "evening", _ => "night" };
     public static string SlotKey(DateTime t) => (t.Hour < 5 ? t.Date.AddDays(-1) : t.Date).ToString("yyyy-MM-dd") + "/" + Slot(t);
 
+    /// <summary>v0.7 short, warm and brave - with the person's first name (shown in colour on Home).</summary>
+    private static readonly string[] Brave =
+    {
+        "{name}, bold work starts now.",
+        "Own today, {name}.",
+        "{name}, make every stitch count.",
+        "Big orders fear you, {name}.",
+        "{name}, finish strong today.",
+        "Go get it, {name}.",
+        "{name}, small details, big wins.",
+        "Be brave today, {name}.",
+        "{name}, you make it happen.",
+        "Quality is your signature, {name}.",
+        "{name}, on time is your superpower.",
+        "Lead the line today, {name}.",
+        "{name}, today is yours to win.",
+        "Keep it sharp, {name}.",
+        "{name}, great work speaks loud.",
+        "Fearless and focused, {name}.",
+    };
+
     /// <summary>
     /// v0.6.1: a fresh line for this part of the day, written by the AI assistant (morning, afternoon, evening and night -
-    /// a new one each time). Without the assistant a built-in quote is picked at random.
+    /// a new one each time). v0.7: short (a few words), brave, with the person's first name. Without the assistant a
+    /// built-in line is picked at random.
     /// </summary>
     public static async Task<(string Text, string Author)> NowAsync(string firstName)
     {
         var p = UiPrefs.Instance;
-        var key = SlotKey(DateTime.Now);
+        var key = "v7/" + SlotKey(DateTime.Now);
         if (p.QuoteSlot == key && p.QuoteText.Length > 0) return (p.QuoteText, p.QuoteAuthor);
-        var q = Random();
+        var q = Short(firstName);
         if (Cloud.AppSession.IsOnline)
         {
             try
             {
                 var r = await Cloud.PromoApi.Instance.QuoteAgentAsync(new { action = "quote", slot = Slot(DateTime.Now), name = firstName, day = DateTime.Now.DayOfWeek.ToString() });
                 var text = r.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString()!.Trim().Trim('"') : "";
-                if (text.Length is > 8 and <= 160) q = (text, r.TryGetProperty("author", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString()!.Trim() : "");
+                // only short lines (a long one falls back to a built-in line), always with the person's name
+                if (text.Length is > 6 and <= 64 && text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 10)
+                {
+                    var name = firstName.Trim();
+                    if (name.Length > 0 && !text.Contains(name, StringComparison.OrdinalIgnoreCase))
+                        text = name + ", " + (text.Length > 1 && !char.IsUpper(text, 1) ? char.ToLowerInvariant(text[0]) + text[1..] : text);
+                    q = (text, "");
+                }
             }
-            catch { /* the assistant is not set up or busy: a built-in quote */ }
+            catch { /* the assistant is not set up or busy: a built-in line */ }
         }
         p.QuoteSlot = key; p.QuoteDay = key; p.QuoteText = q.Text; p.QuoteAuthor = q.Author; p.Save();
         return q;
     }
 
+    /// <summary>A built-in short line with the first name.</summary>
+    public static (string Text, string Author) Short(string firstName)
+    {
+        var line = Brave[Rng.Next(Brave.Length)];
+        var name = firstName.Trim();
+        return (name.Length > 0 ? line.Replace("{name}", name) : line.Replace("{name}, ", "").Replace(", {name}", "").Replace("{name}", "you"), "");
+    }
+
+    /// <summary>v0.7 the line split around the first name, so Home can show the name in colour.</summary>
+    public static (string Before, string Name, string After) SplitName(string text, string firstName)
+    {
+        var name = firstName.Trim();
+        int i = name.Length == 0 ? -1 : text.IndexOf(name, StringComparison.OrdinalIgnoreCase);
+        return i < 0 ? (text, "", "") : (text[..i], text.Substring(i, name.Length), text[(i + name.Length)..]);
+    }
+
     private static readonly Random Rng = new();
     public static (string Text, string Author) Random() => Builtin[Rng.Next(Builtin.Length)];
 
-    public static (string Text, string Author) Fallback() => Builtin[DateTime.Today.DayOfYear % Builtin.Length];
+    public static (string Text, string Author) Fallback() => ("Make today count.", "");
 }

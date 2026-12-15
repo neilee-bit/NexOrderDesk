@@ -229,7 +229,7 @@ public static partial class SelfTest
             // ---- PAYS: the Payment section on the order sheet, the balance recalculates
             var o = NewOrder(s, SheetLayout.Tops);
             o.OrderNumber = "1281"; o.OrderName = "emegency medical"; o.Customer = "emergency medical"; o.Coordinator = "Mahindi";
-            o.AdultLong[0].Quantity = 3; o.AdultLong[1].Quantity = 5; o.AdultLong[2].Quantity = 3; o.AdultLong[3].Quantity = 2;
+            o.AdultLong[4].Quantity = 3; o.AdultLong[5].Quantity = 5; o.AdultLong[6].Quantity = 3; o.AdultLong[7].Quantity = 2;
             o.Cloud = new CloudActions(() => Task.CompletedTask, _ => { });
             o.CloudId = "test-order";
             o.Mode = SheetMode.FinanceReview;

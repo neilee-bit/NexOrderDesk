@@ -38,6 +38,10 @@ public partial class App : Application
         ShutdownMode = ShutdownMode.OnExplicitShutdown;    // sign-in window first, the app ends when the main window closes
         NexOrderDesk.Services.CentralSync.LoadCache();     // v0.2: the company server folder is known even before signing in
         NexOrderDesk.Services.LoginStore.Attach();         // v0.3: "Keep me signed in"
+        NexOrderDesk.Services.StartupService.Apply();      // v0.7 start with Windows
+        NexOrderDesk.ViewModels.MainViewModel.RemoveOldWhatsAppData();
+        NexOrderDesk.Services.MemoryTrim.Start();
+        _fromStartup = e.Args.Any(a => a.Equals(NexOrderDesk.Services.StartupService.Arg, StringComparison.OrdinalIgnoreCase));
         ShowSignIn(null);
     }
 
@@ -51,8 +55,11 @@ public partial class App : Application
         MainWindow = main;
         main.SignedOut = msg => Dispatcher.BeginInvoke(new Action(() => ShowSignIn(msg)));
         main.Closed += (_, _) => { if (!main.IsSigningOut) Shutdown(); };
+        // v0.7 started with Windows: it opens minimised (on the taskbar), ready when it is needed
+        if (_fromStartup) { _fromStartup = false; main.WindowState = WindowState.Minimized; }
         main.Show();
     }
+    private bool _fromStartup;
 
     /// <summary>PromoSys was started again: show the running one.</summary>
     private void BringToFront()
@@ -77,7 +84,7 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    /// <summary>v0.6.5 Quit PromoSys (tray menu): everything ends - sync, WhatsApp, notifications, the tray icon.</summary>
+    /// <summary>v0.6.5 Quit PromoSys (tray menu): everything ends - sync, notifications, the tray icon.</summary>
     public static void Quit()
     {
         var app = (App)Current;

@@ -5,7 +5,7 @@ namespace NexOrderDesk.Models;
 
 /// <summary>
 /// One column of the size table (header + its filtered size rows).
-/// The two adult columns have a selectable garment category (Adults / Unisex / Gents / Lads) and sleeve type (S/S / L/S):
+/// The two adult columns have a selectable garment category (Adults / Unisex / Gents / Ladies) and sleeve type (S/S / L/S):
 /// the header reads e.g. "Gents (L/S)" and every size row of the column is tagged with the chosen sleeve.
 /// </summary>
 public class SizeColumn : ObservableObject
@@ -37,7 +37,8 @@ public class SizeColumn : ObservableObject
     public string Category
     {
         get => _category;
-        set { if (IsAdult && value != null && Set(ref _category, value)) OnPropertyChanged(nameof(Header)); }
+        // v0.7 "Lads" is now "Ladies" (orders saved before keep working)
+        set { if (value == "Lads") value = "Ladies"; if (IsAdult && value != null && Set(ref _category, value)) OnPropertyChanged(nameof(Header)); }
     }
 
     public string Sleeve

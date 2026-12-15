@@ -12,7 +12,7 @@ using NexOrderDesk.Services;
 using NexOrderDesk.Views;
 namespace NexOrderDesk.ViewModels;
 
-public enum AppSection { Progress, Sheets, Finance, Payments, Home, Quotes, Customers, Reports, Tasks, Calendar, Products, WhatsApp, BuildBrain }
+public enum AppSection { Progress, Sheets, Finance, Payments, Home, Quotes, Customers, Reports, Tasks, Calendar, Products, BuildBrain }
 
 /// <summary>A short message at the bottom right (approval / rejection / sync problems).</summary>
 /// <summary>An in-app message (bottom right). v0.6.11: an order message shows a round picture, number, name and customer, and View on hover.</summary>
@@ -653,6 +653,7 @@ public partial class MainViewModel : ObservableObject
         if (o == FinanceOrder) { FinanceOrder = null; return; }
         int i = Tabs.IndexOf(o); if (i < 0) return;
         Tabs.Remove(o); o.Detach();
+        MemoryTrim.AfterBigWork();          // v0.7 the closed order's pictures are freed right away
         var same = Tabs.Where(t => t.IsMarketingSheet == _marketingLayout).ToList();
         SelectedTab = same.Count == 0 ? null : same[Math.Min(Math.Max(0, i - 1), same.Count - 1)];
         OnPropertyChanged(nameof(HasNoTabs));
@@ -906,7 +907,7 @@ public partial class MainViewModel : ObservableObject
                 catch (CloudException) { /* central settings not available: keep this PC's settings */ }
             }
             if (_tick % 30 == 0) await LoadCatalogAsync();
-            if (_tick % 6 == 1) await LoadWhatsAppFlagAsync();      // v0.6.1 Admin switch (testing)
+            if (_tick % 6 == 1) await LoadCompanySettingsAsync();
             // v0.4: registered customers (every 10 minutes) and Payment Management (open section / Finance's count)
             await CustomerStore.LoadAsync();
             if (CanSeePayments && (_tick % 3 == 1) && (Payments.IsVisible || Payments.CanVerify)) await Payments.LoadAsync();
@@ -1254,7 +1255,7 @@ public partial class MainViewModel : ObservableObject
 
     private static async Task LoadToastPictureAsync(ToastItem t, string key)
     {
-        try { var imgs = await AssetStore.LoadAsync(new[] { key }); if (imgs.TryGetValue(key, out var img)) t.Preview = img; }
+        try { var imgs = await AssetStore.LoadThumbsAsync(new[] { key }, 160); if (imgs.TryGetValue(key, out var img)) t.Preview = img; }
         catch { /* the fox stays */ }
     }
 

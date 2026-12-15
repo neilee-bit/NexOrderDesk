@@ -52,6 +52,7 @@ public static partial class SelfTest
             Step("promosys v0.6.14: calendar counts, pressing units, departments, financial reports, invoices, PAYS payments"); PromoV0614Features(s);
             Step("promosys v0.6.15: PAYS without a window, customers from orders, merge, notifications, calendar icon, tasks"); PromoV0615(s);
             Step("promosys v0.6.16: payments before Submit, short size buttons, + Size"); PromoV0616(s);
+            Step("promosys v0.7: WhatsApp removed, Build Brain admin, PAYS layout and split prices, quotations, suggestions, memory"); PromoV07(s);
             Step("coordinator / T-shirt"); Coordinator(s, SheetLayout.Tops);
             Step("coordinator / jacket"); Coordinator(s, SheetLayout.Jacket);
             Step("print-pdf / T-shirt"); PrintPdfVisibility(s, SheetLayout.Tops);
@@ -153,20 +154,20 @@ public static partial class SelfTest
         Check("category/sleeve: defaults Adults (S/S) and Adults (L/S)",
               o.AdultShortColumn.Header == "Adults (S/S)" && o.AdultLongColumn.Header == "Adults (L/S)", o.AdultShortColumn.Header + ", " + o.AdultLongColumn.Header);
         o.AdultShortColumn.Category = "Gents"; o.AdultShortColumn.Sleeve = "L/S";
-        o.AdultLongColumn.Category = "Lads";
+        o.AdultLongColumn.Category = "Lads";            // old orders: becomes Ladies
         o.AdultShortColumn.Category = null!;                  // a drop-down sending "nothing" must not clear it
         Pump();
-        Check("category/sleeve: chosen independently", o.AdultShortColumn.Header == "Gents (L/S)" && o.AdultLongColumn.Header == "Lads (L/S)",
+        Check("category/sleeve: chosen independently", o.AdultShortColumn.Header == "Gents (L/S)" && o.AdultLongColumn.Header == "Ladies (L/S)",
               o.AdultShortColumn.Header + ", " + o.AdultLongColumn.Header);
         Check("category/sleeve: sizes tagged with the chosen sleeve", o.AdultShort.All(e => e.SleeveTag == "L/S"), "");
         o.AdultShort.First(e => e.Label == "L").Quantity = 12;
         o.AdultLong.First(e => e.Label == "XL").Quantity = 3;
         o.SubmitCommand.Execute(null); Pump(); Pump();
         var printed = Texts(Render(o));
-        Check("category/sleeve: printed on the submitted sheet", printed.Contains("Gents (L/S)") && printed.Contains("Lads (L/S)"),
+        Check("category/sleeve: printed on the submitted sheet", printed.Contains("Gents (L/S)") && printed.Contains("Ladies (L/S)"),
               string.Join(" | ", printed.Take(60)));
         Check("submitted sizes: no extra small S/S - L/S tags in the size rows", !printed.Contains("S/S") && !printed.Contains("L/S"), "");
-        Check("category/sleeve: kept after Submit", o.AdultShortColumn.Header == "Gents (L/S)" && o.AdultLongColumn.Header == "Lads (L/S)", "");
+        Check("category/sleeve: kept after Submit", o.AdultShortColumn.Header == "Gents (L/S)" && o.AdultLongColumn.Header == "Ladies (L/S)", "");
         o.EditCommand.Execute(null); Pump();
         Check("category/sleeve: kept when edited again", o.AdultShortColumn.Category == "Gents" && o.AdultShortColumn.Sleeve == "L/S", "");
         Close(live, o);

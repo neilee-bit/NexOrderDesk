@@ -25,6 +25,16 @@ public partial class QuotationsView : UserControl
         Loaded += (_, _) => { LetterheadStore.Changed -= letterheads; LetterheadStore.Changed += letterheads; _ = RebuildAsync(); };
         Unloaded += (_, _) => LetterheadStore.Changed -= letterheads;
         PreviewScroll.SizeChanged += (_, _) => ApplyZoom();
+        // v0.7 another section open: the page pictures and the 300 dpi letterheads (about 25 MB each) are let go;
+        // they come back in a moment when Quotations is opened again
+        IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is true) { _ = RebuildAsync(); return; }
+            ++_version;
+            _pages = new(); Pages.Children.Clear();
+            LetterheadStore.Release();
+            MemoryTrim.AfterBigWork();
+        };
     }
 
     // ---------------------------------------------------------------- v0.6.1 preview zoom (100 % = page width)
@@ -65,7 +75,7 @@ public partial class QuotationsView : UserControl
     /// <summary>Draws the pages again (letterhead picture loaded first).</summary>
     private async Task RebuildAsync()
     {
-        if (_vm == null || !IsLoaded) return;
+        if (_vm == null || !IsLoaded || !IsVisible) return;
         var v = ++_version;
         var lh = _vm.CurrentLetterhead;
         var img = await LetterheadStore.ImageAsync(lh);
@@ -85,9 +95,22 @@ public partial class QuotationsView : UserControl
         ApplyZoom();
     }
 
+    /// <summary>v0.7 leaving the box closes its suggestions (a click on a suggestion is handled first).</summary>
+    private void OnSuggestBoxLeft(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (e.NewFocus is DependencyObject d && (IsInside(d, CustomerPopup) || IsInside(d, SignerPopup))) return;
+        Dispatcher.BeginInvoke(new Action(() => _vm?.CloseSuggestions()), System.Windows.Threading.DispatcherPriority.Input);
+    }
+    private static bool IsInside(DependencyObject d, System.Windows.Controls.Primitives.Popup p)
+    {
+        for (var x = d; x != null; x = LogicalTreeHelper.GetParent(x) ?? VisualTreeHelper.GetParent(x)) if (x == p || x == p.Child) return true;
+        return false;
+    }
+
     private async Task<List<FrameworkElement>?> PagesForExportAsync()
     {
         if (_vm == null) return null;
+        _vm.RememberSignature();          // v0.7 the signer is remembered also when only a PDF / picture is made
         if (_vm.IsDirty && _vm.CanEdit)
         {
             var r = MessageBox.Show(Window.GetWindow(this), "Save the quotation first? (Yes = save and export, No = export without saving)", AppInfo.ProductName,

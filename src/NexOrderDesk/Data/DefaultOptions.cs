@@ -77,7 +77,7 @@ public static class DefaultOptions
     public const string MatchText = "T-shirts match";
 
     /// <summary>Garment category of the adult size columns (2.8).</summary>
-    public static string[] GarmentCategories { get; } = { "Adults", "Unisex", "Gents", "Lads" };
+    public static string[] GarmentCategories { get; } = { "Adults", "Unisex", "Gents", "Ladies" };
     /// <summary>Sleeve type of the adult size columns (2.8).</summary>
     public static string[] GarmentSleeves { get; } = { "S/S", "L/S" };
 

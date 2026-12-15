@@ -23,6 +23,13 @@
     <Product>PromoSys</Product>
     <NoWarn>$(NoWarn);CS8618;CS8600;CS8601;CS8602;CS8603;CS8604;CS8625</NoWarn>
   </PropertyGroup>
+  <!-- v0.7 memory: .NET compacts more often instead of growing (office PCs with 4 GB also run Photoshop / Illustrator);
+       no background GC thread with its own heap -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+    <RuntimeHostConfigurationOption Include="System.GC.Concurrent" Value="false" />
+    <RuntimeHostConfigurationOption Include="System.GC.RetainVM" Value="false" />
+  </ItemGroup>
   <!-- v0.3: PDFs shown inside the app ("View" in Order Progress) with the Windows built-in Edge engine -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />

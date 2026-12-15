@@ -52,7 +52,7 @@
   <Border Background="White" BorderBrush="#E3E5E8" BorderThickness="1" CornerRadius="8">
     <DockPanel>
       <!-- banner -->
-      <Border DockPanel.Dock="Top" Background="{DynamicResource BannerBrush}" CornerRadius="7,7,0,0" Height="28">
+      <Border DockPanel.Dock="Top" Background="{DynamicResource BannerBrush}" CornerRadius="7,7,0,0" Height="30">
         <DockPanel Margin="12,0">
           <TextBlock x:Name="Summary" DockPanel.Dock="Right" FontSize="10" FontWeight="SemiBold" Foreground="#1E1E1E" VerticalAlignment="Center"/>
           <TextBlock Text="&#xE8C7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="#1E1E1E" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -60,17 +60,17 @@
         </DockPanel>
       </Border>
 
-      <Grid Margin="12,8,12,8">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <Grid Margin="16,12,16,12">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="14"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <!-- not online yet -->
         <TextBlock x:Name="NotOnline" Grid.RowSpan="3" Text="Payments are added once the order is online (submitted or saved as a draft)." FontSize="11" Foreground="#6B7280"
                    HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
 
         <!-- the new payment -->
         <Grid x:Name="EntryArea">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="190"/></Grid.ColumnDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="176"/></Grid.ColumnDefinitions>
           <StackPanel>
-            <DockPanel Margin="0,0,0,6">
+            <DockPanel Margin="0,0,0,10">
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="Type" FontSize="10" Foreground="#6B7280" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <RadioButton x:Name="KindAuto" Style="{StaticResource Kind}" Content="Auto" GroupName="PaysKind" IsChecked="True" Checked="OnKindChanged"
@@ -82,8 +82,8 @@
               <TextBlock x:Name="KindHint" FontSize="10.5" Foreground="#4B5563" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0"/>
             </DockPanel>
             <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition Width="122"/><ColumnDefinition Width="8"/><ColumnDefinition Width="112"/><ColumnDefinition Width="8"/><ColumnDefinition Width="118"/>
-                <ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="122"/><ColumnDefinition Width="10"/><ColumnDefinition Width="112"/><ColumnDefinition Width="10"/><ColumnDefinition Width="118"/>
+                <ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <StackPanel><TextBlock Text="DATE" Style="{StaticResource Lbl}"/>
                 <DatePicker x:Name="DateBox" Height="28" FontSize="12" VerticalContentAlignment="Center" SelectedDateFormat="Short" AutomationProperties.Name="Payment date"/></StackPanel>
               <StackPanel Grid.Column="2"><TextBlock Text="AMOUNT (LKR)" Style="{StaticResource Lbl}"/>
@@ -94,7 +94,7 @@
               <StackPanel Grid.Column="6"><TextBlock Text="NOTE" Style="{StaticResource Lbl}"/>
                 <TextBox x:Name="NoteBox" Style="{StaticResource In}" MaxLength="1000" AutomationProperties.Name="Note"/></StackPanel>
             </Grid>
-            <DockPanel Margin="0,8,0,0">
+            <DockPanel Margin="0,12,0,0">
               <Button x:Name="SubmitButton" DockPanel.Dock="Right" Height="30" Padding="16,0" Click="OnSubmit" Cursor="Hand" FontSize="12" FontWeight="SemiBold"
                       Background="#F5C518" BorderBrush="#E0B000" Foreground="#1E1E1E">
                 <Button.Template>
@@ -153,9 +153,9 @@
         </Grid>
 
         <!-- every payment of the order -->
-        <Border x:Name="ListArea" Grid.Row="2" BorderBrush="#E3E5E8" BorderThickness="1" CornerRadius="6">
+        <Border x:Name="ListArea" Grid.Row="2" BorderBrush="#E3E5E8" BorderThickness="1" CornerRadius="8">
           <DockPanel>
-            <Border DockPanel.Dock="Top" Background="#F4F5F7" CornerRadius="5,5,0,0" Height="24">
+            <Border DockPanel.Dock="Top" Background="#F4F5F7" CornerRadius="5,5,0,0" Height="28">
               <Grid Margin="8,0">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="22"/><ColumnDefinition Width="96"/><ColumnDefinition Width="70"/><ColumnDefinition Width="88"/><ColumnDefinition Width="70"/>
@@ -176,7 +176,7 @@
                 <ItemsControl x:Name="Rows">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type v:PaymentLine}">
-                      <Border BorderBrush="#EEF0F2" BorderThickness="0,0,0,1" Padding="8,4">
+                      <Border BorderBrush="#EEF0F2" BorderThickness="0,0,0,1" Padding="8,7">
                         <Grid>
                           <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="22"/><ColumnDefinition Width="96"/><ColumnDefinition Width="70"/><ColumnDefinition Width="88"/><ColumnDefinition Width="70"/>

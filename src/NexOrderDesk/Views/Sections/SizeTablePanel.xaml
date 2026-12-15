@@ -60,7 +60,7 @@
       <Border Background="{DynamicResource AccentTintBrush}" CornerRadius="9,9,0,0"/>
 
       <!-- Adults (S/S) | Adults (L/S) | Kids (S/S) | PS (S/S) - the last column appears with "+ PS sizes".
-           The adult headers are two small drop-downs: category (Adults / Unisex / Gents / Lads) and sleeve (S/S / L/S).
+           The adult headers are two small drop-downs: category (Adults / Unisex / Gents / Ladies) and sleeve (S/S / L/S).
            On the submitted sheet columns without quantities are left out and the rest share the width. -->
       <ItemsControl Grid.RowSpan="2" ItemsSource="{Binding SizeColumnsView}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -99,7 +99,7 @@
                     </Viewbox.Style>
                     <StackPanel Orientation="Horizontal">
                       <ComboBox Style="{StaticResource FlatCombo}" FontSize="12" FontWeight="Bold" Foreground="#000000" MinWidth="40"
-                                ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" ToolTip="Garment category: Adults, Unisex, Gents or Lads"/>
+                                ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" ToolTip="Garment category: Adults, Unisex, Gents or Ladies"/>
                       <!-- sleeve part (not on bottoms / shorts) -->
                       <StackPanel Orientation="Horizontal" Visibility="{Binding HasSleeve, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="(" FontSize="12" FontWeight="Bold" Foreground="#000000" VerticalAlignment="Center"/>

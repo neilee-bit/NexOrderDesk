@@ -165,7 +165,7 @@ public sealed class QuotationsViewModel : ObservableObject
         set
         {
             if (!Set(ref _customer, value ?? "")) return;
-            FillFromRegister(); Touch();
+            FillFromRegister(); Touch(); SuggestCustomers();
             // v0.6.10 a new quotation never brings back an older quotation's chat or details
         }
     }
@@ -179,7 +179,7 @@ public sealed class QuotationsViewModel : ObservableObject
     public string Salutation { get => _salutation; set { if (Set(ref _salutation, value ?? "")) Touch(); } }
     public string Intro { get => _intro; set { if (Set(ref _intro, value ?? "")) Touch(); } }
     public string Closing { get => _closing; set { if (Set(ref _closing, value ?? "")) Touch(); } }
-    public string SignName { get => _signName; set { if (Set(ref _signName, value ?? "")) Touch(); } }
+    public string SignName { get => _signName; set { if (Set(ref _signName, value ?? "")) { Touch(); SuggestSigners(); } } }
     public string SignTitle { get => _signTitle; set { if (Set(ref _signTitle, value ?? "")) Touch(); } }
     public string SignPhone { get => _signPhone; set { if (Set(ref _signPhone, value ?? "")) Touch(); } }
     public bool ShowTotal { get => _showTotal; set { if (Set(ref _showTotal, value)) Touch(); } }
@@ -338,12 +338,91 @@ public sealed class QuotationsViewModel : ObservableObject
         return UiPrefs.Instance.Signatures.TryGetValue(key, out var s) ? s : new UiPrefs.Signature { Name = AppSession.UserName };
     }
 
-    private void RememberSignature()
+    /// <summary>Saved (and v0.7: also when a PDF or picture is made): the signature is remembered for this person, and the
+    /// signer is added to the names suggested while typing "Signed by".</summary>
+    public void RememberSignature()
     {
         var key = AppSession.User?.Id ?? "";
-        if (key.Length == 0 || _signName.Trim().Length == 0) return;
-        UiPrefs.Instance.Signatures[key] = new UiPrefs.Signature { Name = _signName.Trim(), Title = _signTitle.Trim(), Phone = _signPhone.Trim() };
+        if (_signName.Trim().Length == 0) return;
+        var sig = new UiPrefs.Signature { Name = _signName.Trim(), Title = _signTitle.Trim(), Phone = _signPhone.Trim() };
+        if (key.Length > 0) UiPrefs.Instance.Signatures[key] = sig;
+        var list = UiPrefs.Instance.Signers;
+        list.RemoveAll(x => string.Equals(x.Name.Trim(), sig.Name, StringComparison.OrdinalIgnoreCase));
+        list.Insert(0, sig);
+        if (list.Count > 40) list.RemoveRange(40, list.Count - 40);
         UiPrefs.Instance.Save();
+    }
+
+    // ---------------------------------------------------------------- v0.7 suggestions while typing
+    public sealed record Suggestion(string Name, string Detail, string Phone, string Extra)
+    {
+        public bool HasDetail => Detail.Length > 0;
+    }
+    public ObservableCollection<Suggestion> SignerSuggestions { get; } = new();
+    public ObservableCollection<Suggestion> CustomerSuggestions { get; } = new();
+    public bool HasSignerSuggestions => SignerSuggestions.Count > 0;
+    public bool HasCustomerSuggestions => CustomerSuggestions.Count > 0;
+    private ICommand? _pickSignerCmd, _pickCustomerSugCmd;
+
+    /// <summary>Half a name typed: signers from this PC and from the saved quotations.</summary>
+    private void SuggestSigners()
+    {
+        SignerSuggestions.Clear();
+        var t = _signName.Trim();
+        if (!_loading && t.Length >= 2)
+        {
+            var all = UiPrefs.Instance.Signers.Select(x => new Suggestion(x.Name, x.Title, x.Phone, ""))
+                .Concat(List.Where(q => q.SignName.Trim().Length > 0).Select(q => new Suggestion(q.SignName.Trim(), q.SignTitle.Trim(), q.SignPhone.Trim(), "")));
+            foreach (var x in all.Where(x => x.Name.Contains(t, StringComparison.OrdinalIgnoreCase) && !x.Name.Equals(t, StringComparison.OrdinalIgnoreCase))
+                                 .DistinctBy(x => x.Name.ToLowerInvariant()).Take(6))
+                SignerSuggestions.Add(x);
+        }
+        OnPropertyChanged(nameof(HasSignerSuggestions));
+    }
+
+    /// <summary>Half a customer name typed: the registered customers and the customers of earlier quotations.</summary>
+    private void SuggestCustomers()
+    {
+        CustomerSuggestions.Clear();
+        var t = _customer.Trim();
+        if (!_loading && t.Length >= 2)
+        {
+            var all = CustomerStore.All.Select(c => new Suggestion(c.Name, c.Phone, c.Phone, c.Address))
+                .Concat(List.Where(q => q.Customer.Trim().Length > 0).Select(q => new Suggestion(q.Customer.Trim(), q.CustomerPhone.Trim(), q.CustomerPhone.Trim(), q.CustomerAddress)));
+            foreach (var x in all.Where(x => x.Name.Contains(t, StringComparison.OrdinalIgnoreCase) && !x.Name.Equals(t, StringComparison.OrdinalIgnoreCase))
+                                 .OrderBy(x => x.Name.StartsWith(t, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                                 .DistinctBy(x => x.Name.ToLowerInvariant()).Take(6))
+                CustomerSuggestions.Add(x);
+        }
+        OnPropertyChanged(nameof(HasCustomerSuggestions));
+    }
+
+    /// <summary>A suggested signer: name, position and phone are filled in.</summary>
+    public ICommand PickSignerCommand => _pickSignerCmd ??= new RelayCommand(p =>
+    {
+        if (p is not Suggestion x) return;
+        _signName = x.Name; OnPropertyChanged(nameof(SignName));
+        if (x.Detail.Length > 0 || _signTitle.Length == 0) SignTitle = x.Detail;
+        if (x.Phone.Length > 0 || _signPhone.Length == 0) SignPhone = x.Phone;
+        Touch();
+        SignerSuggestions.Clear(); OnPropertyChanged(nameof(HasSignerSuggestions));
+    });
+
+    /// <summary>A suggested customer: phone and address are filled in.</summary>
+    public ICommand PickCustomerSuggestionCommand => _pickCustomerSugCmd ??= new RelayCommand(p =>
+    {
+        if (p is not Suggestion x) return;
+        _customer = x.Name; OnPropertyChanged(nameof(Customer));
+        if (x.Phone.Length > 0) Phone = x.Phone;
+        if (x.Extra.Trim().Length > 0) Address = x.Extra.Replace("\r", "").Replace("\n", Environment.NewLine);
+        Touch();
+        CustomerSuggestions.Clear(); OnPropertyChanged(nameof(HasCustomerSuggestions));
+    });
+
+    public void CloseSuggestions()
+    {
+        SignerSuggestions.Clear(); CustomerSuggestions.Clear();
+        OnPropertyChanged(nameof(HasSignerSuggestions)); OnPropertyChanged(nameof(HasCustomerSuggestions));
     }
 
     /// <summary>

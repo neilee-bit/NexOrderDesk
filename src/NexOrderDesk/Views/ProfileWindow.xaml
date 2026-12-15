@@ -73,14 +73,13 @@
               </StackPanel>
               <CheckBox x:Name="LiteBox" Grid.Column="1" Style="{StaticResource ToggleSwitch}" Click="OnLite" AutomationProperties.Name="Lite mode"/>
             </Grid>
-            <Grid x:Name="WaRow" Margin="0,12,0,0">
+            <Grid Margin="0,12,0,0">
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-              <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
-                <TextBlock Style="{StaticResource SettingTitle}" Text="WhatsApp opens in"/>
-                <TextBlock Style="{StaticResource SettingHint}" Text="Inside PromoSys, or in a browser's own window with its own login."/>
+              <StackPanel Margin="0,0,12,0">
+                <TextBlock Style="{StaticResource SettingTitle}" Text="Start with Windows"/>
+                <TextBlock Style="{StaticResource SettingHint}" Text="PromoSys opens minimised when you sign in to Windows, so orders and notifications are always up to date."/>
               </StackPanel>
-              <ComboBox x:Name="WaBrowser" Grid.Column="1" Style="{StaticResource ShellCombo}" Width="160" Height="30" DisplayMemberPath="Value" SelectedValuePath="Key"
-                        SelectionChanged="OnWaBrowser" VerticalAlignment="Center"/>
+              <CheckBox x:Name="StartupBox" Grid.Column="1" Style="{StaticResource ToggleSwitch}" Click="OnStartup" AutomationProperties.Name="Start with Windows"/>
             </Grid>
           </StackPanel>
         </Border>

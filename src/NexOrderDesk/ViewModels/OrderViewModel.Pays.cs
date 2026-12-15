@@ -15,6 +15,10 @@ public class PriceLine : ObservableObject
     private List<SizeQty> _sizes = new();
     public PriceLine(string key, string label) { Key = key; _label = label; }
     public string Key { get; }
+    /// <summary>v0.7 "adultShort:xs" → "adultShort" (a size group split by price).</summary>
+    public string BaseKey => Key.Split(':')[0];
+    /// <summary>v0.7 a kids line: the small split button (K2XL-K3XL priced apart) shows on it.</summary>
+    public bool IsKids => BaseKey is "kids" or "kidsLong";
     public string Label { get => _label; set => Set(ref _label, value ?? ""); }
     /// <summary>"manual": an order without a size table - the quantity is typed on PAYS.</summary>
     public bool IsManual => Key == "manual" || IsItem;
@@ -116,6 +120,23 @@ public partial class OrderViewModel
         return l;
     }
 
+    /// <summary>v0.7 sizes priced apart: 4XS-2XS ("Extra Small") from XS-5XL, and - when switched on - K2XL-K3XL from K3XS-KXL.</summary>
+    public static readonly string[] ExtraSmallSizes = { "4XS", "3XS", "2XS" };
+    public static readonly string[] KidsBigSizes = { "K2XL", "K3XL" };
+    private bool _splitKids;
+    /// <summary>v0.7 the small check button on a kids line: K2XL-K3XL get their own unit price (default: one price K3XS-K3XL).</summary>
+    public bool SplitKidsPrice
+    {
+        get => _splitKids;
+        set
+        {
+            if (!Set(ref _splitKids, value)) return;
+            RefreshPriceLines();
+        }
+    }
+    private ICommand? _splitKidsCmd;
+    public ICommand ToggleKidsSplitCommand => _splitKidsCmd ??= new RelayCommand(_ => SplitKidsPrice = !SplitKidsPrice, _ => FinanceEditable);
+
     /// <summary>Quantities per size group, straight from the size table (the server computes the same).</summary>
     public void RefreshPriceLines()
     {
@@ -128,22 +149,51 @@ public partial class OrderViewModel
             l.Sizes = list;
             if (l.Qty > 0) wanted.Add(l);
         }
+        static bool In(SizeEntry r, string[] set) => set.Contains(r.Label.Trim(), StringComparer.OrdinalIgnoreCase);
+        static string Sleeve(string header) { int i = header.IndexOf('('); return i >= 0 ? " " + header[i..] : ""; }
+        // adults: 4XS-2XS priced apart from XS-5XL as soon as the order has any of them
+        void Adults(string key, string header, ObservableCollection<SizeEntry> rows)
+        {
+            if (rows.Any(r => r.IsActive && (r.Quantity ?? 0) > 0 && In(r, ExtraSmallSizes)))
+            {
+                Group(key + ":main", header, rows.Where(r => !In(r, ExtraSmallSizes)));
+                Group(key + ":xs", "Extra Small" + Sleeve(header), rows.Where(r => In(r, ExtraSmallSizes)));
+            }
+            else Group(key, header, rows);
+        }
+        // kids: one price K3XS-K3XL, or (split button) K2XL-K3XL apart
+        void KidsGroup(string key, string label, ObservableCollection<SizeEntry> rows)
+        {
+            if (_splitKids && rows.Any(r => r.IsActive && (r.Quantity ?? 0) > 0 && In(r, KidsBigSizes)))
+            {
+                Group(key + ":small", label + " K3XS-KXL", rows.Where(r => !In(r, KidsBigSizes)));
+                Group(key + ":big", label + " K2XL-K3XL", rows.Where(r => In(r, KidsBigSizes)));
+            }
+            else Group(key, label, rows);
+        }
         if (IsGarment)
         {
             if (IsBottoms)
             {
-                Group("bottom", BottomAdultColumn.Category.Length > 0 ? BottomAdultColumn.Category : "Adults", BottomSizes);
+                Adults("bottom", BottomAdultColumn.Category.Length > 0 ? BottomAdultColumn.Category : "Adults", BottomSizes);
                 Group("optional", "Other sizes", OptionalSizes);
             }
             else
             {
-                Group("adultShort", AdultShortColumn.Header, AdultShort);
-                Group("adultLong", AdultLongColumn.Header, AdultLong);
+                Adults("adultShort", AdultShortColumn.Header, AdultShort);
+                Adults("adultLong", AdultLongColumn.Header, AdultLong);
             }
-            Group("kids", IncludeKidsLong ? "Kids (S/S)" : "Kids", Kids);
-            Group("kidsLong", "Kids (L/S)", KidsLong);          // v0.6.11
+            KidsGroup("kids", IncludeKidsLong ? "Kids (S/S)" : "Kids", Kids);
+            KidsGroup("kidsLong", "Kids (L/S)", KidsLong);          // v0.6.11
             Group("ps", "Pre-Schools", Preschool);
             if (!IsBottoms) Group("optional", "Other sizes", OptionalSizes);      // v0.6.16 typed sizes (3B to 18B ...)
+            // a newly split / joined line starts with the price of the line it came from
+            foreach (var l in wanted.Where(l => l.UnitText.Length == 0))
+            {
+                var from = _priceLines.Values.FirstOrDefault(o => o != l && o.BaseKey == l.BaseKey && o.UnitText.Length > 0 && !wanted.Contains(o)
+                                                                  && (o.Key == l.BaseKey || l.Key == l.BaseKey || o.Key.EndsWith(":main") || o.Key.EndsWith(":small")));
+                if (from != null) l.UnitText = from.UnitText;
+            }
         }
         else if (IsFlags)
         {
@@ -270,7 +320,9 @@ public partial class OrderViewModel
         EnsurePays();
         return new PricingDto
         {
-            Lines = _priceLines.Values.Where(l => l.Unit > 0 || _visibleLines.Contains(l))
+            // v0.7 a hidden line is kept for its price only when no shown line covers the same sizes (a split line and the
+            // whole group never both count)
+            Lines = _priceLines.Values.Where(l => _visibleLines.Contains(l) || (l.Unit > 0 && !_visibleLines.Any(v => v.BaseKey == l.BaseKey)))
                 .Select(l => new PriceLineDto { Key = l.Key, Label = l.Label, Unit = l.Unit, Qty = l.Qty }).ToList(),
             Discount = Discount, Extra = Extra,
         };
@@ -280,6 +332,7 @@ public partial class OrderViewModel
     public void ApplyPricing(PricingDto p, OrderFinance? f)
     {
         EnsurePays();
+        if (p.Lines.Any(l => l.Key.EndsWith(":big", StringComparison.Ordinal))) _splitKids = true;      // v0.7 saved with K2XL-K3XL apart
         foreach (var d in p.Lines)
         {
             var l = Line(d.Key, d.Label);

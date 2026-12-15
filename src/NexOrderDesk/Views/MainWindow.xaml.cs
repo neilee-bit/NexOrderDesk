@@ -37,12 +37,7 @@ public partial class MainWindow : Window
             ContentRendered += (_, _) => StartReveal();
         }
         Closed += (_, _) => { if (Motion.Skeleton == SkeletonPane) Motion.Skeleton = null; };
-        // v0.6.2: WhatsApp gets the whole panel (no top bar); it starts the first time it is opened, then stays connected
-        _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.IsWhatsAppSection)) WhatsAppMode(_vm.IsWhatsAppSection); };
-        // v0.6.3: switched off by the Admin, signing out or closing = WhatsApp's browser ends; minimised = least memory
-        _vm.WhatsAppDisabled += () => Dispatcher.BeginInvoke(new Action(() => WaPane.Shutdown()));
-        Closed += (_, _) => WaPane.Shutdown();
-        StateChanged += (_, _) => { WaPane.Minimised(WindowState == WindowState.Minimized); _vm.SetPace(IsActive, WindowState == WindowState.Minimized); };
+        StateChanged += (_, _) => { _vm.SetPace(IsActive, WindowState == WindowState.Minimized); MemoryTrim.WindowState(WindowState == WindowState.Minimized || !IsVisible); };
         // v0.6.4: the background sync slows down while PromoSys is behind other programs or minimised
         Activated += (_, _) => _vm.SetPace(true, WindowState == WindowState.Minimized);
         Deactivated += (_, _) => _vm.SetPace(false, WindowState == WindowState.Minimized);
@@ -101,7 +96,7 @@ public partial class MainWindow : Window
         SaveBounds();
         Hide();
         _vm.SetPace(false, true);
-        WaPane.Minimised(true);
+        MemoryTrim.WindowState(true);
         if (!UiPrefs.Instance.TrayHintShown)
         {
             UiPrefs.Instance.TrayHintShown = true; UiPrefs.Instance.Save();
@@ -138,20 +133,6 @@ public partial class MainWindow : Window
         return true;
     }
     private bool _quitting;
-
-    /// <summary>v0.6.4 the person picked another place for WhatsApp: close the current one (it opens in the new place next time,
-    /// or right away when WhatsApp is the open section).</summary>
-    public void ResetWhatsApp()
-    {
-        WaPane.Shutdown();
-        if (_vm.IsWhatsAppSection) _ = WaPane.OpenAsync();
-    }
-
-    private void WhatsAppMode(bool on)
-    {
-        TopRow.Height = new GridLength(on ? 0 : 66);
-        TopBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
-    }
 
     private void StartReveal() => Motion.Reveal(Splash, SplashLogo, LogoBox, () =>
     {

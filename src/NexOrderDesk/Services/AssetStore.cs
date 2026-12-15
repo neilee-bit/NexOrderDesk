@@ -122,15 +122,37 @@ public static class AssetStore
             try { return (hash, bytes: await ReadAsync(hash).ConfigureAwait(false)); }
             finally { gate.Release(); }
         }));
+        // v0.7 pictures are decoded away from the screen thread (a few big pictures used to freeze PromoSys for seconds)
+        var decoded = await Task.Run(() => bytesByHash.Where(x => x.bytes != null).AsParallel().WithDegreeOfParallelism(2)
+            .Select(x => (x.hash, img: ImageLoader.Decode(x.bytes!))).ToList()).ConfigureAwait(true);
         var result = new Dictionary<string, ImageSource>();
-        foreach (var (hash, bytes) in bytesByHash)
+        foreach (var (hash, img) in decoded)
         {
-            if (bytes == null) continue;
-            var img = ImageLoader.Decode(bytes);
             if (img == null) continue;
             Known.AddOrUpdate(img, hash);
             result[hash] = img;
         }
+        return result;
+    }
+
+    /// <summary>
+    /// v0.7 small pictures for cards (Order Progress, Payments, notifications): read like LoadAsync but decoded straight to
+    /// at most <paramref name="maxSide"/> px, away from the screen thread. They are never used for printing.
+    /// </summary>
+    public static async Task<Dictionary<string, ImageSource>> LoadThumbsAsync(IEnumerable<string> hashes, int maxSide = 360)
+    {
+        var list = hashes.Distinct().Where(h => h.Length >= 8 && h.All(Uri.IsHexDigit)).ToList();
+        using var gate = new SemaphoreSlim(4);
+        var bytesByHash = await Task.WhenAll(list.Select(async hash =>
+        {
+            await gate.WaitAsync().ConfigureAwait(false);
+            try { return (hash, bytes: await ReadAsync(hash).ConfigureAwait(false)); }
+            finally { gate.Release(); }
+        }));
+        var decoded = await Task.Run(() => bytesByHash.Where(x => x.bytes != null)
+            .Select(x => (x.hash, img: ImageLoader.DecodeThumb(x.bytes!, maxSide))).ToList()).ConfigureAwait(true);
+        var result = new Dictionary<string, ImageSource>();
+        foreach (var (hash, img) in decoded) if (img != null) result[hash] = img;
         return result;
     }
 

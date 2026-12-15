@@ -45,8 +45,9 @@
       <StackPanel>
         <!-- welcome + quote of the day -->
         <TextBlock Text="{Binding WelcomeText}" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" Margin="0,6,0,0"/>
-        <TextBlock FontSize="13.5" TextWrapping="Wrap" Margin="0,8,0,0">
-          <Run Text="&quot; " Foreground="{DynamicResource ShellMuted}"/><Run Text="{Binding QuoteText, Mode=OneWay}" Foreground="{DynamicResource ShellMuted}"/><Run Text=" &quot;    " Foreground="{DynamicResource ShellMuted}"/><Run Text="{Binding QuoteAuthor, Mode=OneWay}" Foreground="{DynamicResource ShellTeal}" FontWeight="SemiBold"/>
+        <!-- v0.7 a short, brave line with the person's name in colour -->
+        <TextBlock x:Name="QuoteLine" FontSize="15" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource ShellMuted}">
+          <Run Text="{Binding QuoteBefore, Mode=OneWay}"/><Run Text="{Binding QuoteName, Mode=OneWay}" Foreground="{DynamicResource BrandText}" FontWeight="Bold"/><Run Text="{Binding QuoteAfter, Mode=OneWay}"/>
         </TextBlock>
 
         <!-- shortcuts -->

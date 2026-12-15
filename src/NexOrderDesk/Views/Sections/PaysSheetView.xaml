@@ -6,7 +6,7 @@
   <UserControl.Resources>
     <Style x:Key="PaysCard" TargetType="Border">
       <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#E3E5E8"/><Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="10,8"/>
+      <Setter Property="CornerRadius" Value="9"/><Setter Property="Padding" Value="11,9"/>
     </Style>
     <Style x:Key="CardTitle" TargetType="TextBlock">
       <Setter Property="FontSize" Value="11.5"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="#1E1E1E"/>
@@ -28,10 +28,12 @@
     </Style>
   </UserControl.Resources>
 
+  <!-- v0.7 one page, no scrolling: details, sizes and prices on top (each card shrinks a little instead of scrolling when an
+       order has a lot on it), the Payment section below with room to work. The page is taller than A5 on screen (PaysH). -->
   <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="6"/><RowDefinition Height="50*"/><RowDefinition Height="6"/><RowDefinition Height="50*"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="8"/><RowDefinition Height="282"/><RowDefinition Height="10"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
-    <!-- banner: PAYS + front / back switch + payment status -->
+    <!-- banner: PAYS + payment status -->
     <Border Background="{DynamicResource BannerBrush}">
       <DockPanel Margin="12,0">
         <Border DockPanel.Dock="Right" CornerRadius="10" Padding="9,2" Background="White" VerticalAlignment="Center">
@@ -50,101 +52,105 @@
       </DockPanel>
     </Border>
 
-    <!-- ================================ FRONT: order details, size groups, pricing ================================ -->
-    <Grid Grid.Row="2" Margin="10,0,10,0" >
-      <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
+    <Grid Grid.Row="2" Margin="12,0,12,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="196"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
 
-      <!-- delivery / order details (from the front of the sheet; nothing to type twice) -->
+      <!-- order details (from the front of the sheet; nothing to type twice) -->
       <Border Style="{StaticResource PaysCard}">
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel>
-          <TextBlock Text="Order Details" Style="{StaticResource CardTitle}"/>
-          <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
-            <StackPanel>
-              <TextBlock Text="DELIVERY DATE" Style="{StaticResource FieldLabel}"/>
-              <Border Style="{StaticResource FieldValue}"><TextBlock Text="{Binding DeliveryShort}" FontSize="11" FontWeight="Bold" Foreground="#1E1E1E"/></Border>
-            </StackPanel>
-            <StackPanel Grid.Column="2" ToolTip="Set automatically when the order was first saved - cannot be changed">
-              <TextBlock Text="ORDER PLACED" Style="{StaticResource FieldLabel}"/>
-              <Border Style="{StaticResource FieldValue}" Background="#EEF0F2"><TextBlock Text="{Binding PlacedShort}" FontSize="11" FontWeight="Bold" Foreground="#4B5563"/></Border>
-            </StackPanel>
-          </Grid>
-          <!-- v0.6.9 the order number (Finance sees it too) -->
-          <TextBlock Text="ORDER NO." Style="{StaticResource FieldLabel}"/>
-          <Border Style="{StaticResource FieldValue}">
-            <TextBlock FontSize="11" FontWeight="Bold">
-              <TextBlock.Style>
-                <Style TargetType="TextBlock">
-                  <Setter Property="Text" Value="{Binding OrderNumber}"/><Setter Property="Foreground" Value="#B42318"/>
-                  <Style.Triggers>
-                    <DataTrigger Binding="{Binding OrderNumber}" Value=""><Setter Property="Text" Value="not given yet (Order Clerk)"/><Setter Property="Foreground" Value="#8A8F98"/><Setter Property="FontWeight" Value="Normal"/></DataTrigger>
-                  </Style.Triggers>
-                </Style>
-              </TextBlock.Style>
-            </TextBlock>
-          </Border>
-          <TextBlock Text="ORDER NAME" Style="{StaticResource FieldLabel}"/>
-          <Border Style="{StaticResource FieldValue}"><TextBlock Text="{Binding OrderName}" FontSize="11" FontWeight="SemiBold" Foreground="#1E1E1E" TextWrapping="Wrap"/></Border>
-          <TextBlock Text="CUSTOMER" Style="{StaticResource FieldLabel}"/>
-          <Border Style="{StaticResource FieldValue}">
-            <StackPanel>
-              <TextBlock Text="{Binding Customer}" FontSize="11" FontWeight="SemiBold" Foreground="#1E1E1E" TextWrapping="Wrap"/>
-              <DockPanel>
-                <!-- v0.6.10 Finance adds / corrects the number here (it is not on the front side for Finance) -->
-                <Button DockPanel.Dock="Right" Command="{Binding FinanceNumberCommand}" Cursor="Hand" Focusable="False" Padding="0" Background="Transparent" BorderThickness="0"
-                        Visibility="{Binding CanFinanceSetNumber, Converter={StaticResource BoolToVis}}" ToolTip="Add or correct the customer's phone number">
-                  <TextBlock Text="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="#2563EB" Margin="4,0,0,0"/>
-                </Button>
-                <TextBlock Text="{Binding CustomerNumber}" FontSize="10" Foreground="#6B7280"/>
-              </DockPanel>
-              <!-- v0.6.9 no phone number: a red box, so it is added before the order goes on -->
-              <Border BorderBrush="#DC2626" BorderThickness="1.5" CornerRadius="4" Padding="6,2" Margin="0,3,0,0" Background="#FEF2F2" HorizontalAlignment="Left"
-                      ToolTip="The customer's phone number was not added to the order - ask the Order Clerk / Marketing to add it (Finance can add it with the edit button)">
-                <Border.Style>
-                  <Style TargetType="Border">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                    <Style.Triggers><DataTrigger Binding="{Binding CustomerNumber}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
-                  </Style>
-                </Border.Style>
-                <TextBlock Text="⚠ Customer number missing" FontSize="10" FontWeight="Bold" Foreground="#B91C1C" TextWrapping="Wrap"/>
-              </Border>
-            </StackPanel>
-          </Border>
-          <TextBlock Text="COORDINATOR" Style="{StaticResource FieldLabel}"/>
-          <Border Style="{StaticResource FieldValue}"><TextBlock Text="{Binding Coordinator}" FontSize="11" FontWeight="SemiBold" Foreground="#1E1E1E"/></Border>
-          <TextBlock Text="ORDER TYPE" Style="{StaticResource FieldLabel}"/>
-          <Border Style="{StaticResource FieldValue}"><TextBlock Text="{Binding Type.Name}" FontSize="11" Foreground="#1E1E1E"/></Border>
-          <TextBlock Text="Details come from the front of the order sheet." FontSize="8.5" Foreground="#A0A4AE" Margin="0,8,0,0" TextWrapping="Wrap"/>
-          <!-- v0.5: files (attached before v0.5 or dropped on PAYS) - open them inside PromoSys -->
-          <StackPanel Visibility="{Binding HasAttachments, Converter={StaticResource BoolToVis}}">
-            <TextBlock Text="FILES" Style="{StaticResource FieldLabel}" Margin="0,10,0,3"/>
-            <ItemsControl ItemsSource="{Binding Attachments}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="{x:Type vm:AttachmentItem}">
-                  <Border Background="#F6F7F8" CornerRadius="5" Padding="5,3" Margin="0,0,0,3">
-                    <DockPanel>
-                      <Button DockPanel.Dock="Right" Style="{StaticResource CloseTabButton}" CommandParameter="{Binding}" ToolTip="Remove"
-                              Command="{Binding DataContext.RemoveAttachmentCommand, RelativeSource={RelativeSource AncestorType={x:Type s:PaysSheetView}}}"
-                              Visibility="{Binding DataContext.FinanceEditable, RelativeSource={RelativeSource AncestorType={x:Type s:PaysSheetView}}, Converter={StaticResource BoolToVis}}"/>
-                      <Button Cursor="Hand" CommandParameter="{Binding}" ToolTip="View"
-                              Command="{Binding DataContext.OpenAttachmentCommand, RelativeSource={RelativeSource AncestorType={x:Type s:PaysSheetView}}}">
-                        <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
-                        <DockPanel Background="Transparent">
-                          <Border DockPanel.Dock="Left" CornerRadius="3" Padding="3,0" Margin="0,0,5,0" VerticalAlignment="Center" Background="#E2E4E8">
-                            <TextBlock Text="{Binding Badge}" FontSize="8" FontWeight="Bold" Foreground="#1E1E1E"/>
-                          </Border>
-                          <TextBlock Text="{Binding Name}" FontSize="10" FontWeight="SemiBold" Foreground="#1E1E1E" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                        </DockPanel>
-                      </Button>
-                    </DockPanel>
+        <Grid x:Name="DetailsFit" ClipToBounds="True">
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Top" HorizontalAlignment="Left">
+            <StackPanel x:Name="DetailsBody" Width="{Binding ActualWidth, ElementName=DetailsFit}">
+              <TextBlock Text="Order Details" Style="{StaticResource CardTitle}"/>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <StackPanel>
+                  <TextBlock Text="DELIVERY" Style="{StaticResource FieldLabel}"/>
+                  <Border Style="{StaticResource FieldValue}"><TextBlock Text="{Binding DeliveryShort}" FontSize="11" FontWeight="Bold" Foreground="#1E1E1E"/></Border>
+                </StackPanel>
+                <StackPanel Grid.Column="2" ToolTip="Set automatically when the order was first saved - cannot be changed">
+                  <TextBlock Text="PLACED" Style="{StaticResource FieldLabel}"/>
+                  <Border Style="{StaticResource FieldValue}" Background="#EEF0F2"><TextBlock Text="{Binding PlacedShort}" FontSize="11" FontWeight="Bold" Foreground="#4B5563"/></Border>
+                </StackPanel>
+                <StackPanel Grid.Row="1">
+                  <TextBlock Text="ORDER NO." Style="{StaticResource FieldLabel}"/>
+                  <Border Style="{StaticResource FieldValue}">
+                    <TextBlock FontSize="11" FontWeight="Bold">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Text" Value="{Binding OrderNumber}"/><Setter Property="Foreground" Value="#B42318"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding OrderNumber}" Value=""><Setter Property="Text" Value="not given yet (Order Clerk)"/><Setter Property="Foreground" Value="#8A8F98"/><Setter Property="FontWeight" Value="Normal"/></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
                   </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </StackPanel>
-        </ScrollViewer>
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="2">
+                  <TextBlock Text="TYPE" Style="{StaticResource FieldLabel}"/>
+                  <Border Style="{StaticResource FieldValue}"><TextBlock Text="{Binding Type.Name}" FontSize="11" Foreground="#1E1E1E" TextTrimming="CharacterEllipsis"/></Border>
+                </StackPanel>
+              </Grid>
+              <TextBlock Text="ORDER NAME" Style="{StaticResource FieldLabel}"/>
+              <Border Style="{StaticResource FieldValue}"><TextBlock Text="{Binding OrderName}" FontSize="11" FontWeight="SemiBold" Foreground="#1E1E1E" TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis"/></Border>
+              <TextBlock Text="CUSTOMER" Style="{StaticResource FieldLabel}"/>
+              <Border Style="{StaticResource FieldValue}">
+                <StackPanel>
+                  <TextBlock Text="{Binding Customer}" FontSize="11" FontWeight="SemiBold" Foreground="#1E1E1E" TextWrapping="Wrap"/>
+                  <DockPanel>
+                    <!-- v0.6.10 Finance adds / corrects the number here (it is not on the front side for Finance) -->
+                    <Button DockPanel.Dock="Right" Command="{Binding FinanceNumberCommand}" Cursor="Hand" Focusable="False" Padding="0" Background="Transparent" BorderThickness="0"
+                            Visibility="{Binding CanFinanceSetNumber, Converter={StaticResource BoolToVis}}" ToolTip="Add or correct the customer's phone number">
+                      <TextBlock Text="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="#2563EB" Margin="4,0,0,0"/>
+                    </Button>
+                    <TextBlock Text="{Binding CustomerNumber}" FontSize="10" Foreground="#6B7280"/>
+                  </DockPanel>
+                  <!-- v0.6.9 no phone number: a red box, so it is added before the order goes on -->
+                  <Border BorderBrush="#DC2626" BorderThickness="1.5" CornerRadius="4" Padding="6,2" Margin="0,3,0,0" Background="#FEF2F2" HorizontalAlignment="Left"
+                          ToolTip="The customer's phone number was not added to the order - ask the Order Clerk / Marketing to add it (Finance can add it with the edit button)">
+                    <Border.Style>
+                      <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers><DataTrigger Binding="{Binding CustomerNumber}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBlock Text="⚠ Customer number missing" FontSize="10" FontWeight="Bold" Foreground="#B91C1C" TextWrapping="Wrap"/>
+                  </Border>
+                </StackPanel>
+              </Border>
+              <TextBlock Text="COORDINATOR" Style="{StaticResource FieldLabel}"/>
+              <Border Style="{StaticResource FieldValue}"><TextBlock Text="{Binding Coordinator}" FontSize="11" FontWeight="SemiBold" Foreground="#1E1E1E"/></Border>
+              <!-- v0.5: files (attached before v0.5 or dropped on PAYS) - open them inside PromoSys -->
+              <StackPanel Visibility="{Binding HasAttachments, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="FILES" Style="{StaticResource FieldLabel}" Margin="0,10,0,3"/>
+                <ItemsControl ItemsSource="{Binding Attachments}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:AttachmentItem}">
+                      <Border Background="#F6F7F8" CornerRadius="5" Padding="5,3" Margin="0,0,0,3">
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Style="{StaticResource CloseTabButton}" CommandParameter="{Binding}" ToolTip="Remove"
+                                  Command="{Binding DataContext.RemoveAttachmentCommand, RelativeSource={RelativeSource AncestorType={x:Type s:PaysSheetView}}}"
+                                  Visibility="{Binding DataContext.FinanceEditable, RelativeSource={RelativeSource AncestorType={x:Type s:PaysSheetView}}, Converter={StaticResource BoolToVis}}"/>
+                          <Button Cursor="Hand" CommandParameter="{Binding}" ToolTip="View"
+                                  Command="{Binding DataContext.OpenAttachmentCommand, RelativeSource={RelativeSource AncestorType={x:Type s:PaysSheetView}}}">
+                            <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
+                            <DockPanel Background="Transparent">
+                              <Border DockPanel.Dock="Left" CornerRadius="3" Padding="3,0" Margin="0,0,5,0" VerticalAlignment="Center" Background="#E2E4E8">
+                                <TextBlock Text="{Binding Badge}" FontSize="8" FontWeight="Bold" Foreground="#1E1E1E"/>
+                              </Border>
+                              <TextBlock Text="{Binding Name}" FontSize="10" FontWeight="SemiBold" Foreground="#1E1E1E" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                            </DockPanel>
+                          </Button>
+                        </DockPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </Viewbox>
+        </Grid>
       </Border>
 
       <!-- order items: each size group with its sizes and total -->
@@ -156,47 +162,49 @@
             </Border>
             <TextBlock Text="Order Items (sizes &amp; quantities)" Style="{StaticResource CardTitle}"/>
           </DockPanel>
-          <Grid>
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-              <ItemsControl ItemsSource="{Binding PriceLines}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="{x:Type vm:PriceLine}">
-                    <Border BorderBrush="#ECEEF0" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,6" Background="#FBFBFC">
-                      <DockPanel>
-                        <Border DockPanel.Dock="Right" Background="#B42318" CornerRadius="6" Width="46" Margin="8,0,0,0" VerticalAlignment="Stretch">
-                          <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Total" FontSize="8" Foreground="#FFD7D7" HorizontalAlignment="Center"/>
-                            <TextBlock Text="{Binding Qty}" FontSize="14" FontWeight="ExtraBold" Foreground="White" HorizontalAlignment="Center"/>
+          <Grid x:Name="ItemsFit" ClipToBounds="True">
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Top" HorizontalAlignment="Left">
+              <Grid Width="{Binding ActualWidth, ElementName=ItemsFit}">
+                <ItemsControl ItemsSource="{Binding PriceLines}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:PriceLine}">
+                      <Border BorderBrush="#ECEEF0" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,6" Background="#FBFBFC">
+                        <DockPanel>
+                          <Border DockPanel.Dock="Right" Background="#B42318" CornerRadius="6" Width="46" Margin="8,0,0,0" VerticalAlignment="Stretch">
+                            <StackPanel VerticalAlignment="Center">
+                              <TextBlock Text="Total" FontSize="8" Foreground="#FFD7D7" HorizontalAlignment="Center"/>
+                              <TextBlock Text="{Binding Qty}" FontSize="14" FontWeight="ExtraBold" Foreground="White" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                          </Border>
+                          <StackPanel>
+                            <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="Bold" Foreground="#1E1E1E" Margin="0,0,0,4"/>
+                            <ItemsControl ItemsSource="{Binding Sizes}">
+                              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                  <Border BorderBrush="#E3E5E8" BorderThickness="1" CornerRadius="3" Margin="0,0,3,3" MinWidth="34" Background="White">
+                                    <StackPanel>
+                                      <TextBlock Text="{Binding Size}" FontSize="8.5" Foreground="#6B7280" HorizontalAlignment="Center" Margin="3,1,3,0"/>
+                                      <TextBlock Text="{Binding Qty}" FontSize="11" FontWeight="Bold" Foreground="#1E1E1E" HorizontalAlignment="Center" Margin="3,0,3,1"/>
+                                    </StackPanel>
+                                  </Border>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <!-- order without a size table (DTF ...): the quantity is typed here -->
+                            <StackPanel Orientation="Horizontal" Visibility="{Binding IsManual, Converter={StaticResource BoolToVis}}">
+                              <TextBlock Text="Quantity" FontSize="10" Foreground="#6B7280" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                              <TextBox Style="{StaticResource MoneyBox}" Width="70" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged}"
+                                       IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                            </StackPanel>
                           </StackPanel>
-                        </Border>
-                        <StackPanel>
-                          <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="Bold" Foreground="#1E1E1E" Margin="0,0,0,4"/>
-                          <ItemsControl ItemsSource="{Binding Sizes}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate>
-                                <Border BorderBrush="#E3E5E8" BorderThickness="1" CornerRadius="3" Margin="0,0,3,3" MinWidth="34" Background="White">
-                                  <StackPanel>
-                                    <TextBlock Text="{Binding Size}" FontSize="8.5" Foreground="#6B7280" HorizontalAlignment="Center" Margin="3,1,3,0"/>
-                                    <TextBlock Text="{Binding Qty}" FontSize="11" FontWeight="Bold" Foreground="#1E1E1E" HorizontalAlignment="Center" Margin="3,0,3,1"/>
-                                  </StackPanel>
-                                </Border>
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
-                          <!-- order without a size table (DTF ...): the quantity is typed here -->
-                          <StackPanel Orientation="Horizontal" Visibility="{Binding IsManual, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="Quantity" FontSize="10" Foreground="#6B7280" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBox Style="{StaticResource MoneyBox}" Width="70" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged}"
-                                     IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
-                          </StackPanel>
-                        </StackPanel>
-                      </DockPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
+                        </DockPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Grid>
+            </Viewbox>
             <TextBlock Text="No quantities yet&#x0a;enter the sizes on the front of the order sheet" FontSize="10.5" Foreground="#9AA0A6" TextAlignment="Center"
                        HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasPriceLines, Converter={StaticResource InvBoolToVis}}"/>
           </Grid>
@@ -214,7 +222,7 @@
             <TextBlock Text="Pricing &amp; Summary (LKR)" Style="{StaticResource CardTitle}"/>
           </DockPanel>
           <!-- balance -->
-          <Border DockPanel.Dock="Bottom" CornerRadius="7" Padding="10,6" Margin="0,6,0,0">
+          <Border DockPanel.Dock="Bottom" CornerRadius="7" Padding="10,5" Margin="0,6,0,0">
             <Border.Style>
               <Style TargetType="Border">
                 <Setter Property="Background" Value="#B42318"/>
@@ -226,82 +234,112 @@
               <TextBlock Text="{Binding BalanceLabel}" FontSize="12" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
             </DockPanel>
           </Border>
-          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-          <StackPanel>
-            <Grid Margin="0,0,0,3">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="34"/><ColumnDefinition Width="78"/><ColumnDefinition Width="72"/></Grid.ColumnDefinitions>
-              <TextBlock Text="Category" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98"/>
-              <TextBlock Grid.Column="1" Text="Qty" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98" HorizontalAlignment="Right"/>
-              <TextBlock Grid.Column="2" Text="Unit price" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98" HorizontalAlignment="Right"/>
-              <TextBlock Grid.Column="3" Text="Amount" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98" HorizontalAlignment="Right"/>
-            </Grid>
-            <ItemsControl ItemsSource="{Binding PriceLines}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="{x:Type vm:PriceLine}">
-                  <Grid Margin="0,0,0,3">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="34"/><ColumnDefinition Width="78"/><ColumnDefinition Width="72"/></Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Label}" FontSize="10.5" Foreground="#1E1E1E" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                               Visibility="{Binding IsItem, Converter={StaticResource InvBoolToVis}}"/>
-                    <!-- v0.6.5 an added item: its own name, quantity and a remove button -->
-                    <DockPanel Visibility="{Binding IsItem, Converter={StaticResource BoolToVis}}">
-                      <Button DockPanel.Dock="Left" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" Width="16" Height="18" Padding="0"
-                              Background="Transparent" BorderThickness="0" Foreground="#B42318" Cursor="Hand" ToolTip="Remove this item" CommandParameter="{Binding}"
-                              Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                              Visibility="{Binding DataContext.FinanceEditable, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
-                      <TextBox Style="{StaticResource MoneyBox}" TextAlignment="Left" FontWeight="Normal" MaxLength="60" Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}"
-                               IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Item name"/>
-                    </DockPanel>
-                    <TextBlock Grid.Column="1" Text="{Binding Qty}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"
-                               Visibility="{Binding IsManual, Converter={StaticResource InvBoolToVis}}"/>
-                    <TextBox Grid.Column="1" Margin="3,0,0,0" Style="{StaticResource MoneyBox}" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged}"
-                             Visibility="{Binding IsManual, Converter={StaticResource BoolToVis}}" ToolTip="Quantity"
-                             IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
-                    <TextBox Grid.Column="2" Margin="6,0,0,0" Style="{StaticResource MoneyBox}" Text="{Binding UnitText, UpdateSourceTrigger=PropertyChanged}"
-                             IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Unit price (LKR)"/>
-                    <TextBlock Grid.Column="3" Text="{Binding AmountText}" FontSize="10.5" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <!-- v0.6.5: no sizes on the sheet (or something extra) - add a priced item; Finance / the Order Clerk save the prices -->
-            <TextBlock Text="No sizes on the sheet - add the items to price." FontSize="9.5" Foreground="#B45309" Margin="0,0,0,3"
-                       Visibility="{Binding NoSizesToPrice, Converter={StaticResource BoolToVis}}"/>
-            <DockPanel Margin="0,1,0,0" Visibility="{Binding FinanceEditable, Converter={StaticResource BoolToVis}}">
-              <Button DockPanel.Dock="Right" Content="Save prices" FontSize="10" Height="20" Padding="8,0" Command="{Binding SavePricesCommand}"
-                      Visibility="{Binding ShowSavePrices, Converter={StaticResource BoolToVis}}" ToolTip="Save the unit prices of this order (the totals and Payments follow)"/>
-              <Button HorizontalAlignment="Left" FontSize="10" Height="20" Padding="6,0" Command="{Binding AddItemCommand}" Background="Transparent" BorderBrush="#C9CDD3"
-                      ToolTip="Add an item with its own name, quantity and unit price">
-                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Margin="0,0,4,0" VerticalAlignment="Center"/><TextBlock Text="Add item"/></StackPanel>
-              </Button>
-            </DockPanel>
-            <Border Height="1" Background="#E3E5E8" Margin="0,4"/>
-            <DockPanel Margin="0,1"><TextBlock DockPanel.Dock="Right" Text="{Binding SubtotalText}" FontSize="11.5" FontWeight="Bold"/><TextBlock Text="Sub total" FontSize="10.5"/></DockPanel>
-            <DockPanel Margin="0,2">
-              <TextBox DockPanel.Dock="Right" Width="90" Style="{StaticResource MoneyBox}" Text="{Binding DiscountText, UpdateSourceTrigger=PropertyChanged}"
-                       IsReadOnly="{Binding FinanceReadOnly}"/>
-              <TextBlock Text="Discount" FontSize="10.5" VerticalAlignment="Center"/>
-            </DockPanel>
-            <DockPanel Margin="0,2">
-              <TextBox DockPanel.Dock="Right" Width="90" Style="{StaticResource MoneyBox}" Text="{Binding ExtraText, UpdateSourceTrigger=PropertyChanged}"
-                       IsReadOnly="{Binding FinanceReadOnly}" ToolTip="Additional charges (delivery, design ...)"/>
-              <TextBlock Text="Additional charges" FontSize="10.5" VerticalAlignment="Center"/>
-            </DockPanel>
-            <DockPanel Margin="0,3"><TextBlock DockPanel.Dock="Right" Text="{Binding TotalText}" FontSize="12.5" FontWeight="ExtraBold"/><TextBlock Text="Total" FontSize="11" FontWeight="Bold"/></DockPanel>
-            <DockPanel Margin="0,1"><TextBlock DockPanel.Dock="Right" Text="{Binding PaidText}" FontSize="11" FontWeight="SemiBold" Foreground="#15803D"/><TextBlock Text="Paid (verified by Finance)" FontSize="10" Foreground="#4B5563"/></DockPanel>
-            <DockPanel Margin="0,1" Visibility="{Binding HasPendingPaid, Converter={StaticResource BoolToVis}}">
-              <TextBlock DockPanel.Dock="Right" Text="{Binding PendingPaidText}" FontSize="11" FontWeight="SemiBold" Foreground="#B45309"/>
-              <TextBlock Text="Waiting for Finance" FontSize="10" Foreground="#B45309"/>
-            </DockPanel>
-            <TextBlock FontSize="9" Foreground="#9AA0A6" Margin="0,3,0,0" TextWrapping="Wrap" Visibility="{Binding HasOldPrice, Converter={StaticResource BoolToVis}}">
-              <Run Text="Price entered before v0.4: "/><Run Text="{Binding OldPriceText, Mode=OneWay}" FontWeight="Bold"/>
-            </TextBlock>
-          </StackPanel>
-          </ScrollViewer>
+          <Grid x:Name="PricingFit" ClipToBounds="True">
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Top" HorizontalAlignment="Left">
+              <StackPanel Width="{Binding ActualWidth, ElementName=PricingFit}">
+                <Grid Margin="0,0,0,3">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="32"/><ColumnDefinition Width="76"/><ColumnDefinition Width="72"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="Category" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98"/>
+                  <TextBlock Grid.Column="1" Text="Qty" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98" HorizontalAlignment="Right"/>
+                  <TextBlock Grid.Column="2" Text="Unit price" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98" HorizontalAlignment="Right"/>
+                  <TextBlock Grid.Column="3" Text="Amount" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98" HorizontalAlignment="Right"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding PriceLines}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:PriceLine}">
+                      <Grid Margin="0,0,0,3">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="32"/><ColumnDefinition Width="76"/><ColumnDefinition Width="72"/></Grid.ColumnDefinitions>
+                        <DockPanel Visibility="{Binding IsItem, Converter={StaticResource InvBoolToVis}}">
+                          <!-- v0.7 kids: the small check button prices K2XL-K3XL apart (default: one price K3XS-K3XL) -->
+                          <ToggleButton DockPanel.Dock="Right" Width="18" Height="16" Margin="3,0,0,0" Padding="0" Cursor="Hand" Focusable="False"
+                                        IsChecked="{Binding DataContext.SplitKidsPrice, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
+                                        IsEnabled="{Binding DataContext.FinanceEditable, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        Visibility="{Binding IsKids, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Separate K2XL to K3XL prices"
+                                        ToolTip="Separate unit price for K2XL - K3XL (off: one price K3XS - K3XL)">
+                            <ToggleButton.Template>
+                              <ControlTemplate TargetType="ToggleButton">
+                                <Border x:Name="Bd" CornerRadius="4" BorderThickness="1" BorderBrush="#C9CDD3" Background="White">
+                                  <TextBlock x:Name="Gl" Text="&#xE8C6;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Foreground="#6B7280" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                  <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="#2563EB"/><Setter TargetName="Bd" Property="BorderBrush" Value="#2563EB"/><Setter TargetName="Gl" Property="Text" Value="&#xE73E;"/><Setter TargetName="Gl" Property="Foreground" Value="White"/></Trigger>
+                                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#2563EB"/></Trigger>
+                                  <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.5"/></Trigger>
+                                </ControlTemplate.Triggers>
+                              </ControlTemplate>
+                            </ToggleButton.Template>
+                          </ToggleButton>
+                          <TextBlock Text="{Binding Label}" FontSize="10.5" Foreground="#1E1E1E" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <!-- v0.6.5 an added item: its own name, quantity and a remove button -->
+                        <DockPanel Visibility="{Binding IsItem, Converter={StaticResource BoolToVis}}">
+                          <Button DockPanel.Dock="Left" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" Width="16" Height="18" Padding="0"
+                                  Background="Transparent" BorderThickness="0" Foreground="#B42318" Cursor="Hand" ToolTip="Remove this item" CommandParameter="{Binding}"
+                                  Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  Visibility="{Binding DataContext.FinanceEditable, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+                          <TextBox Style="{StaticResource MoneyBox}" TextAlignment="Left" FontWeight="Normal" MaxLength="60" Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}"
+                                   IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Item name"/>
+                        </DockPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Qty}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                   Visibility="{Binding IsManual, Converter={StaticResource InvBoolToVis}}"/>
+                        <TextBox Grid.Column="1" Margin="3,0,0,0" Style="{StaticResource MoneyBox}" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged}"
+                                 Visibility="{Binding IsManual, Converter={StaticResource BoolToVis}}" ToolTip="Quantity"
+                                 IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                        <TextBox Grid.Column="2" Margin="6,0,0,0" Style="{StaticResource MoneyBox}" Text="{Binding UnitText, UpdateSourceTrigger=PropertyChanged}"
+                                 IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Unit price (LKR)"/>
+                        <TextBlock Grid.Column="3" Text="{Binding AmountText}" FontSize="10.5" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <!-- v0.6.5: no sizes on the sheet (or something extra) - add a priced item; Finance / the Order Clerk save the prices -->
+                <TextBlock Text="No sizes on the sheet - add the items to price." FontSize="9.5" Foreground="#B45309" Margin="0,0,0,3"
+                           Visibility="{Binding NoSizesToPrice, Converter={StaticResource BoolToVis}}"/>
+                <DockPanel Margin="0,1,0,0" Visibility="{Binding FinanceEditable, Converter={StaticResource BoolToVis}}">
+                  <Button DockPanel.Dock="Right" Content="Save prices" FontSize="9.5" Height="18" Padding="8,0" Command="{Binding SavePricesCommand}"
+                          Visibility="{Binding ShowSavePrices, Converter={StaticResource BoolToVis}}" ToolTip="Save the unit prices of this order (the totals and Payments follow)"/>
+                  <!-- v0.7 a small "+ Item" link -->
+                  <Button x:Name="AddItemButton" HorizontalAlignment="Left" Command="{Binding AddItemCommand}" Cursor="Hand" Focusable="False" AutomationProperties.Name="Add item"
+                          ToolTip="Add an item with its own name, quantity and unit price">
+                    <Button.Template>
+                      <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="8" Padding="6,1" Background="Transparent">
+                          <TextBlock FontSize="9" FontWeight="SemiBold" Foreground="#2563EB"><Run Text="+ "/><Run Text="Item"/></TextBlock>
+                        </Border>
+                        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#EEF2FF"/></Trigger></ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Button.Template>
+                  </Button>
+                </DockPanel>
+                <Border Height="1" Background="#E3E5E8" Margin="0,4"/>
+                <DockPanel Margin="0,1"><TextBlock DockPanel.Dock="Right" Text="{Binding SubtotalText}" FontSize="11.5" FontWeight="Bold"/><TextBlock Text="Sub total" FontSize="10.5"/></DockPanel>
+                <DockPanel Margin="0,2">
+                  <TextBox DockPanel.Dock="Right" Width="90" Style="{StaticResource MoneyBox}" Text="{Binding DiscountText, UpdateSourceTrigger=PropertyChanged}"
+                           IsReadOnly="{Binding FinanceReadOnly}"/>
+                  <TextBlock Text="Discount" FontSize="10.5" VerticalAlignment="Center"/>
+                </DockPanel>
+                <DockPanel Margin="0,2">
+                  <TextBox DockPanel.Dock="Right" Width="90" Style="{StaticResource MoneyBox}" Text="{Binding ExtraText, UpdateSourceTrigger=PropertyChanged}"
+                           IsReadOnly="{Binding FinanceReadOnly}" ToolTip="Additional charges (delivery, design ...)"/>
+                  <TextBlock Text="Additional charges" FontSize="10.5" VerticalAlignment="Center"/>
+                </DockPanel>
+                <DockPanel Margin="0,3"><TextBlock DockPanel.Dock="Right" Text="{Binding TotalText}" FontSize="12.5" FontWeight="ExtraBold"/><TextBlock Text="Total" FontSize="11" FontWeight="Bold"/></DockPanel>
+                <DockPanel Margin="0,1"><TextBlock DockPanel.Dock="Right" Text="{Binding PaidText}" FontSize="11" FontWeight="SemiBold" Foreground="#15803D"/><TextBlock Text="Paid (verified by Finance)" FontSize="10" Foreground="#4B5563"/></DockPanel>
+                <DockPanel Margin="0,1" Visibility="{Binding HasPendingPaid, Converter={StaticResource BoolToVis}}">
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding PendingPaidText}" FontSize="11" FontWeight="SemiBold" Foreground="#B45309"/>
+                  <TextBlock Text="Waiting for Finance" FontSize="10" Foreground="#B45309"/>
+                </DockPanel>
+                <TextBlock FontSize="9" Foreground="#9AA0A6" Margin="0,3,0,0" TextWrapping="Wrap" Visibility="{Binding HasOldPrice, Converter={StaticResource BoolToVis}}">
+                  <Run Text="Price entered before v0.4: "/><Run Text="{Binding OldPriceText, Mode=OneWay}" FontWeight="Bold"/>
+                </TextBlock>
+              </StackPanel>
+            </Viewbox>
+          </Grid>
         </DockPanel>
       </Border>
     </Grid>
 
     <!-- v0.6.14 Payment: add and check payments right here - the totals above follow at once -->
-    <s:PaysPaymentPanel Grid.Row="4" Margin="10,0,10,8"/>
+    <s:PaysPaymentPanel Grid.Row="4" Margin="12,0,12,10"/>
   </Grid>
 </UserControl>

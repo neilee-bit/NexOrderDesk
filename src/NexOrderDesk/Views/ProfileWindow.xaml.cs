@@ -62,7 +62,7 @@ public partial class ProfileWindow : Window
              AppSession.IsOnline ? ViewModels.StatusBrushes.Green : ViewModels.StatusBrushes.Red);
         NightBox.IsChecked = Core.ShellTheme.IsDark;
         ShowAnimationLevel();
-        ShowLiteAndWhatsApp();
+        ShowLiteAndStartup();
         RememberBox.IsChecked = LoginStore.HasSaved;
         if (!LoginStore.MayStaySignedIn(me))
         {
@@ -238,35 +238,24 @@ public partial class ProfileWindow : Window
         StatusText.Text = Notifier.WindowsAllows() ? "" : "Windows \"Do not disturb\" is on - real notifications wait until it is off.";
     }
 
-    // ---------------------------------------------------------------- v0.6.4 Lite mode, WhatsApp browser
-    private bool _showingWa;
-
-    private void ShowLiteAndWhatsApp()
+    // ---------------------------------------------------------------- v0.6.4 Lite mode, v0.7 start with Windows
+    private void ShowLiteAndStartup()
     {
         LiteBox.IsChecked = Core.LiteMode.On;
-        _showingWa = true;
-        var items = new List<KeyValuePair<string, string>> { new(WhatsAppBrowsers.Auto, "Automatic - inside PromoSys (recommended)") };
-        items.AddRange(WhatsAppBrowsers.Installed.Select(b => new KeyValuePair<string, string>(b.Key, b.Name + " - its own window")));
-        WaBrowser.ItemsSource = items;
-        var key = UiPrefs.Instance.WhatsAppBrowser;
-        WaBrowser.SelectedValue = items.Any(i => i.Key == key) ? key : WhatsAppBrowsers.Auto;
-        _showingWa = false;
-        // only when the Admin switched WhatsApp on
-        WaRow.Visibility = Application.Current?.MainWindow?.DataContext is ViewModels.MainViewModel { CanSeeWhatsApp: true } ? Visibility.Visible : Visibility.Collapsed;
+        StartupBox.IsChecked = StartupService.Enabled;
+    }
+
+    private void OnStartup(object sender, RoutedEventArgs e)
+    {
+        UiPrefs.Instance.StartupDecided = true; UiPrefs.Instance.Save();
+        StartupService.Enabled = StartupBox.IsChecked == true;
+        StartupBox.IsChecked = StartupService.Enabled;
     }
 
     private void OnLite(object sender, RoutedEventArgs e)
     {
         Core.LiteMode.Set(LiteBox.IsChecked == true);
         ShowAnimationLevel();
-    }
-
-    private void OnWaBrowser(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-    {
-        if (_showingWa || WaBrowser.SelectedValue is not string key || key == UiPrefs.Instance.WhatsAppBrowser) return;
-        UiPrefs.Instance.WhatsAppBrowser = key; UiPrefs.Instance.Save();
-        // close the one in use; WhatsApp opens in the new place the next time it is opened
-        if (Application.Current?.MainWindow is Views.MainWindow mw) mw.ResetWhatsApp();
     }
 
     private void OnNight(object sender, RoutedEventArgs e)

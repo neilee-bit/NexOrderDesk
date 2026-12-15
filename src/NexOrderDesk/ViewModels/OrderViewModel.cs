@@ -127,7 +127,7 @@ public partial class OrderViewModel : ObservableObject
         RemoveFlagSizeCommand = new RelayCommand(p => { if (p is FlagSizeEntry f && FlagSizes.Count > 1) FlagSizes.Remove(f); }, _ => IsEditable);
         SetUnitCommand = new RelayCommand(p => { if (p is string u) FlagUnit = u; }, _ => IsEditable);
 
-        // adult columns: category (Adults / Unisex / Gents / Lads) and sleeve (S/S / L/S) are chosen in their headers
+        // adult columns: category (Adults / Unisex / Gents / Ladies) and sleeve (S/S / L/S) are chosen in their headers
         AdultShortColumn = SizeColumn.Adult("Adults", "S/S", AdultShortView);
         AdultLongColumn = SizeColumn.Adult("Adults", "L/S", AdultLongView);
         BottomAdultColumn = SizeColumn.Adult("Adults", "", BottomSizesView);
@@ -363,13 +363,15 @@ public partial class OrderViewModel : ObservableObject
         set
         {
             if (!Set(ref _backPaper, value == "A4" ? "A4" : "A5")) return;
-            OnPropertyChanged(nameof(IsBackA4)); OnPropertyChanged(nameof(IsBackA5)); OnPropertyChanged(nameof(SheetHeight));
+            OnPropertyChanged(nameof(IsBackA4)); OnPropertyChanged(nameof(IsBackA5)); OnPropertyChanged(nameof(SheetHeight)); OnPropertyChanged(nameof(DisplayHeight));
         }
     }
     public bool IsBackA4 { get => _backPaper == "A4"; set { if (value) BackPaper = "A4"; else OnPropertyChanged(nameof(IsBackA4)); } }
     public bool IsBackA5 { get => _backPaper == "A5"; set { if (value) BackPaper = "A5"; else OnPropertyChanged(nameof(IsBackA5)); } }
     /// <summary>Height of the sheet design canvas (width is always 840): A5 landscape 592, A4 portrait back side 1188.</summary>
     public double SheetHeight => _isBack && _backPaper == "A4" ? SheetOutput.SheetA4H : SheetOutput.SheetH;
+    /// <summary>v0.7 the page on screen: PAYS is taller than A5 (the printed sheet keeps SheetHeight).</summary>
+    public double DisplayHeight => _isAdvance ? SheetOutput.PaysH : SheetHeight;
     public bool ShowCollarLabel => IsTops && _customer.Trim().Equals("A&M", StringComparison.OrdinalIgnoreCase);
     public string CollarSizeLabel { get => _collarSizeLabel; set => Set(ref _collarSizeLabel, value ?? ""); }
 
@@ -828,7 +830,7 @@ public partial class OrderViewModel : ObservableObject
         {
             if (!Set(ref _isBack, value)) return;
             if (value && _isAdvance) IsAdvanceSide = false;
-            OnPropertyChanged(nameof(FlipText)); OnPropertyChanged(nameof(SheetHeight)); OnPropertyChanged(nameof(IsFrontSide));
+            OnPropertyChanged(nameof(FlipText)); OnPropertyChanged(nameof(SheetHeight)); OnPropertyChanged(nameof(DisplayHeight)); OnPropertyChanged(nameof(IsFrontSide));
         }
     }
     public string FlipText => _isBack || _isAdvance ? "⇄  Flip to Front" : "⇄  Flip to Back";

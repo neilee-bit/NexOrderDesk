@@ -191,7 +191,7 @@ public partial class OrderViewModel
             if (!Set(ref _isAdvance, value)) return;
             if (value && _isBack) IsBackSide = false;
             OnPropertyChanged(nameof(IsFrontSide)); OnPropertyChanged(nameof(FlipText)); OnPropertyChanged(nameof(AdvanceText));
-            OnPropertyChanged(nameof(SheetHeight));
+            OnPropertyChanged(nameof(SheetHeight)); OnPropertyChanged(nameof(DisplayHeight));
         }
     }
     public bool IsFrontSide => !_isBack && !_isAdvance;

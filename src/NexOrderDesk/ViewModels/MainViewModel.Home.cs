@@ -61,8 +61,18 @@ public partial class MainViewModel
     private string _quote = DailyQuote.Fallback().Text, _quoteAuthor = "";
     private int _ordersToday, _ordersWeek, _ordersMonth, _quotesMonth;
     private List<OrderRow> _recentOrders = new();
-    public string QuoteText { get => _quote; private set => Set(ref _quote, value); }
-    public string QuoteAuthor { get => _quoteAuthor; private set => Set(ref _quoteAuthor, value); }
+    public string QuoteText
+    {
+        get => _quote;
+        private set { if (Set(ref _quote, value)) foreach (var n in new[] { nameof(QuoteBefore), nameof(QuoteName), nameof(QuoteAfter) }) OnPropertyChanged(n); }
+    }
+    /// <summary>v0.7 the line around the first name (the name is shown in colour).</summary>
+    private (string Before, string Name, string After) QuoteParts => DailyQuote.SplitName(_quote, AppSession.User?.DisplayName.Split(' ').FirstOrDefault() ?? "");
+    public string QuoteBefore => QuoteParts.Before;
+    public string QuoteName => QuoteParts.Name;
+    public string QuoteAfter => QuoteParts.After;
+    public bool HasQuoteAuthor => _quoteAuthor.Length > 0;
+    public string QuoteAuthor { get => _quoteAuthor; private set { if (Set(ref _quoteAuthor, value)) OnPropertyChanged(nameof(HasQuoteAuthor)); } }
     public int OrdersToday { get => _ordersToday; private set => Set(ref _ordersToday, value); }
     public int OrdersWeek { get => _ordersWeek; private set => Set(ref _ordersWeek, value); }
     public int OrdersMonth { get => _ordersMonth; private set => Set(ref _ordersMonth, value); }
@@ -117,7 +127,6 @@ public partial class MainViewModel
     {
         new() { Name = "Promotees website", Url = "https://promotees.lk" },
         new() { Name = "Gmail", Url = "https://mail.google.com" },
-        new() { Name = "WhatsApp Web", Url = "https://web.whatsapp.com" },
         new() { Name = "Google Drive", Url = "https://drive.google.com" },
     };
 

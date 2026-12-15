@@ -11,7 +11,8 @@ namespace NexOrderDesk.Services;
 /// </summary>
 public static class ImageLoader
 {
-    private const int MaxSide = 3000;
+    /// <summary>v0.7 2400 px (was 3000): still 300 dpi across an A4 page, and a picture takes about 40 % less memory.</summary>
+    private const int MaxSide = 2400;
     public static readonly string[] Extensions =
         { ".png", ".jpg", ".jpeg", ".jfif", ".bmp", ".gif", ".tif", ".tiff", ".ico", ".webp", ".svg", ".heic", ".avif" };
 
@@ -66,6 +67,33 @@ public static class ImageLoader
             using var ms = new MemoryStream(bytes);
             var dec = BitmapDecoder.Create(ms, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             return Finish(dec.Frames[0]);
+        }
+        catch { return null; }
+    }
+
+    /// <summary>
+    /// v0.7 a small copy for cards, lists and notifications (an order's picture on Order Progress / Payments): decoded straight
+    /// to the small size, so a 2400 px artwork never takes 20 MB just to fill a 200 px card. Safe on any thread (frozen).
+    /// </summary>
+    public static BitmapSource? DecodeThumb(byte[] bytes, int maxSide)
+    {
+        try
+        {
+            int w = 0, h = 0;
+            using (var peek = new MemoryStream(bytes))
+            {
+                var head = BitmapDecoder.Create(peek, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.None);
+                if (head.Frames.Count > 0) { w = head.Frames[0].PixelWidth; h = head.Frames[0].PixelHeight; }
+            }
+            var img = new BitmapImage();
+            img.BeginInit();
+            img.CacheOption = BitmapCacheOption.OnLoad;
+            img.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+            if (Math.Max(w, h) > maxSide) { if (w >= h) img.DecodePixelWidth = maxSide; else img.DecodePixelHeight = maxSide; }
+            img.StreamSource = new MemoryStream(bytes);
+            img.EndInit();
+            img.Freeze();
+            return img;
         }
         catch { return null; }
     }

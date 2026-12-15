@@ -52,6 +52,13 @@ public static class LetterheadStore
         return null;
     }
 
+    /// <summary>v0.7 lets the page pictures go (they stay on disk and load again in a moment when needed).</summary>
+    public static void Release()
+    {
+        if (Core.SelfTest.IsRunning) return;
+        _images.Clear();
+    }
+
     public static ImageSource? CachedImage(LetterheadDef d) => d.HasImage && _images.TryGetValue(d.Image, out var i) ? i : null;
 
     private static async Task LoadImagesAsync()
