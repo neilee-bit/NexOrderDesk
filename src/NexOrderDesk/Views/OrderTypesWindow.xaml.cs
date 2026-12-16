@@ -81,6 +81,9 @@ public partial class OrderTypesWindow : Window
         var hex = ColorMath.NormalizeHex(HexBox.Text) ?? t.AccentHex;
         Preview.Background = ColorMath.Brush(hex);
         Swatch.Background = ColorMath.Brush(hex);
+        // the banner is the order sheet's colour: dark or white text, as on the sheet (not the app's day / night)
+        var ink = ColorMath.Brush(ColorMath.TextOn(ColorMath.Parse(hex)));
+        PreviewTitle.Foreground = ink; PreviewIcon.Fill = ink;
         PreviewTitle.Text = string.IsNullOrWhiteSpace(TitleBox.Text) ? t.SheetTitle : TitleBox.Text.Trim().ToUpperInvariant();
         PreviewIcon.Data = t.Icon;
         PreviewImage.Source = t.IconImage;
