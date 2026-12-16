@@ -154,6 +154,7 @@ public partial class MainViewModel
         Tasks.NewForMe += t => Toast(t.Important ? "Important task" : "New task", $"{t.CreatedByName}: {t.Title}" + (t.OrderNumber.Length > 0 ? $" (#{t.OrderNumber})" : ""),
                                      t.Important ? StatusBrushes.Red : StatusBrushes.Amber);
         Reports.OpenOrder = (id, number) => _ = ViewOrderByIdAsync(id);
+        Reports.Performance.OpenOrder = (id, number) => _ = ViewOrderByIdAsync(id);
         // v0.6.14 Financial reports: a double-click opens the order's payments (where Finance acts)
         Reports.Financial.OpenOrder = (id, title) => Views.PaymentsWindow.ShowFor(System.Windows.Application.Current?.MainWindow, id, title);
         Reports.OpenCustomer = name => { Section = AppSection.Customers; CustomersPage.Select(name); };
@@ -166,6 +167,7 @@ public partial class MainViewModel
             if (sig != _bbSignature) { _bbSignature = sig; BuildBrainService.Instance.RequestRefresh(); }
             Calendar.Rebuild();
             OnPropertyChanged(nameof(ActiveOrders)); OnPropertyChanged(nameof(DeliveringToday)); OnPropertyChanged(nameof(DeliveringTodayCount));
+            CheckForgottenOrders();                                             // v0.7.1 old orders not marked done
         };
         _themeChanged = () => { OnPropertyChanged(nameof(IsNight)); OnPropertyChanged(nameof(ThemeGlyph)); };
         ShellTheme.Changed += _themeChanged;

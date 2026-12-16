@@ -61,17 +61,12 @@ public partial class MainViewModel
     private string _quote = DailyQuote.Fallback().Text, _quoteAuthor = "";
     private int _ordersToday, _ordersWeek, _ordersMonth, _quotesMonth;
     private List<OrderRow> _recentOrders = new();
-    public string QuoteText
-    {
-        get => _quote;
-        private set { if (Set(ref _quote, value)) foreach (var n in new[] { nameof(QuoteBefore), nameof(QuoteName), nameof(QuoteAfter) }) OnPropertyChanged(n); }
-    }
-    /// <summary>v0.7 the line around the first name (the name is shown in colour).</summary>
-    private (string Before, string Name, string After) QuoteParts => DailyQuote.SplitName(_quote, AppSession.User?.DisplayName.Split(' ').FirstOrDefault() ?? "");
-    public string QuoteBefore => QuoteParts.Before;
-    public string QuoteName => QuoteParts.Name;
-    public string QuoteAfter => QuoteParts.After;
+    public string QuoteText { get => _quote; private set => Set(ref _quote, value); }
     public bool HasQuoteAuthor => _quoteAuthor.Length > 0;
+    /// <summary>v0.7.1 the welcome in two parts: "Welcome back, " and the first name (shown in the accent colour).</summary>
+    public string WelcomeWord => _firstToday ? "Welcome" : "Welcome back";
+    public string WelcomeName => (AppSession.User?.DisplayName ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+    public string WelcomeSep => WelcomeName.Length > 0 ? ", " : "";
     public string QuoteAuthor { get => _quoteAuthor; private set { if (Set(ref _quoteAuthor, value)) OnPropertyChanged(nameof(HasQuoteAuthor)); } }
     public int OrdersToday { get => _ordersToday; private set => Set(ref _ordersToday, value); }
     public int OrdersWeek { get => _ordersWeek; private set => Set(ref _ordersWeek, value); }
@@ -88,7 +83,7 @@ public partial class MainViewModel
         _quoteSlot = key;
         var (q, a) = await DailyQuote.NowAsync(AppSession.User?.DisplayName.Split(' ').FirstOrDefault() ?? "");
         QuoteText = q; QuoteAuthor = a;
-        OnPropertyChanged(nameof(WelcomeText)); OnPropertyChanged(nameof(Greeting));
+        foreach (var n in new[] { nameof(WelcomeText), nameof(Greeting), nameof(WelcomeWord), nameof(WelcomeName), nameof(WelcomeSep) }) OnPropertyChanged(n);
     }
 
     private async Task LoadHomeStatsAsync()
@@ -132,7 +127,7 @@ public partial class MainViewModel
 
     private async Task LoadHomeAsync()
     {
-        foreach (var n in new[] { nameof(Greeting), nameof(WelcomeText), nameof(TodayText), nameof(MyDeclinedCount) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(Greeting), nameof(WelcomeText), nameof(WelcomeWord), nameof(WelcomeName), nameof(WelcomeSep), nameof(TodayText), nameof(MyDeclinedCount) }) OnPropertyChanged(n);
         _ = LoadHomeStatsAsync();
         if (!AppSession.IsOnline) { if (QuickLinks.Count == 0) SetLinks(DefaultLinks); return; }
         if (CanSeePayments && !Payments.IsVisible && Stale("payments-home", 60)) _ = Payments.LoadAsync();

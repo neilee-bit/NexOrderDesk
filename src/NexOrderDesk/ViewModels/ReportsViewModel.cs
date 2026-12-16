@@ -52,13 +52,35 @@ public sealed class ReportsViewModel : ObservableObject
 
     /// <summary>v0.6.14 Reports → Financial reports.</summary>
     public FinancialReportsViewModel Financial { get; } = new();
-    private bool _showFinancial;
-    public bool ShowFinancial
+    /// <summary>v0.7.1 Reports → Designers, Marketing, Order advantage.</summary>
+    public PerformanceReportsViewModel Performance { get; } = new();
+
+    // v0.7.1 the tab: income | financial | designers | marketing | advantage
+    private string _tab = "income";
+    public string Tab
     {
-        get => _showFinancial;
-        set { if (Set(ref _showFinancial, value)) { OnPropertyChanged(nameof(ShowIncome)); if (value && !Financial.IsLoaded) _ = Financial.LoadAsync(); } }
+        get => _tab;
+        set
+        {
+            if (!Set(ref _tab, value)) return;
+            foreach (var n in new[] { nameof(ShowIncome), nameof(ShowFinancial), nameof(ShowDesigners), nameof(ShowMarketing), nameof(ShowAdvantage), nameof(ShowPerformance), nameof(ShowIncomeTools) })
+                OnPropertyChanged(n);
+            if (value == "financial" && !Financial.IsLoaded) _ = Financial.LoadAsync();
+            if (value is PerformanceReportsViewModel.Designers or PerformanceReportsViewModel.Marketing or PerformanceReportsViewModel.Advantage)
+            {
+                Performance.Mode = value;
+                if (!Performance.IsLoaded) _ = Performance.LoadAsync();
+            }
+        }
     }
-    public bool ShowIncome { get => !_showFinancial; set { if (value) ShowFinancial = false; } }
+    public bool ShowFinancial { get => _tab == "financial"; set { if (value) Tab = "financial"; } }
+    public bool ShowIncome { get => _tab == "income"; set { if (value) Tab = "income"; } }
+    public bool ShowDesigners { get => _tab == PerformanceReportsViewModel.Designers; set { if (value) Tab = PerformanceReportsViewModel.Designers; } }
+    public bool ShowMarketing { get => _tab == PerformanceReportsViewModel.Marketing; set { if (value) Tab = PerformanceReportsViewModel.Marketing; } }
+    public bool ShowAdvantage { get => _tab == PerformanceReportsViewModel.Advantage; set { if (value) Tab = PerformanceReportsViewModel.Advantage; } }
+    public bool ShowPerformance => ShowDesigners || ShowMarketing || ShowAdvantage;
+    /// <summary>Refresh / Export to Excel / the income note belong to the Income tab.</summary>
+    public bool ShowIncomeTools => ShowIncome;
     public Action<string>? OpenCustomer { get; set; }
 
     public bool IsBusy { get => _busy; private set => Set(ref _busy, value); }

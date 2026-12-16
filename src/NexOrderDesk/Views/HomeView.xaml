@@ -8,11 +8,14 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.4" CornerRadius="14" Padding="20,16">
-              <ContentPresenter/>
-            </Border>
+            <Grid>
+              <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="20,16">
+                <ContentPresenter/>
+              </Border>
+              <Border x:Name="Hov" CornerRadius="14" Background="{DynamicResource ShellHover}" Opacity="0" IsHitTestVisible="False"/>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderThickness" Value="2"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hov" Property="Opacity" Value="1"/></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.5"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -23,7 +26,12 @@
       <Setter Property="FontSize" Value="17"/><Setter Property="Foreground" Value="{DynamicResource ShellText}"/><Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style x:Key="ShortIcon" TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/><Setter Property="FontSize" Value="20"/><Setter Property="Margin" Value="0,0,12,0"/>
+      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/><Setter Property="FontSize" Value="16"/>
+      <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+    <!-- v0.7.1 the icon sits in a small softly tinted circle -->
+    <Style x:Key="IconChip" TargetType="Border">
+      <Setter Property="Width" Value="34"/><Setter Property="Height" Value="34"/><Setter Property="CornerRadius" Value="17"/><Setter Property="Margin" Value="0,0,12,0"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style x:Key="ShortKey" TargetType="TextBlock">
@@ -44,29 +52,31 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel>
         <!-- welcome + quote of the day -->
-        <TextBlock Text="{Binding WelcomeText}" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" Margin="0,6,0,0"/>
-        <!-- v0.7 a short, brave line with the person's name in colour -->
-        <TextBlock x:Name="QuoteLine" FontSize="15" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource ShellMuted}">
-          <Run Text="{Binding QuoteBefore, Mode=OneWay}"/><Run Text="{Binding QuoteName, Mode=OneWay}" Foreground="{DynamicResource BrandText}" FontWeight="Bold"/><Run Text="{Binding QuoteAfter, Mode=OneWay}"/>
+        <!-- v0.7.1 the welcome with the first name in the accent colour; the line of the day below it, quiet and separate -->
+        <TextBlock x:Name="WelcomeLine" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis">
+          <Run Text="{Binding WelcomeWord, Mode=OneWay}"/><Run Text="{Binding WelcomeSep, Mode=OneWay}"/><Run Text="{Binding WelcomeName, Mode=OneWay}" Foreground="{DynamicResource BrandText}"/>
         </TextBlock>
+        <Border BorderBrush="{DynamicResource ShellLine}" BorderThickness="2,0,0,0" Padding="12,2,0,2" Margin="2,12,0,0" HorizontalAlignment="Left" MaxWidth="760">
+          <TextBlock x:Name="QuoteLine" Text="{Binding QuoteText}" FontSize="14.5" FontStyle="Italic" TextWrapping="Wrap" Foreground="{DynamicResource ShellMuted}"/>
+        </Border>
 
         <!-- shortcuts -->
         <TextBlock Text="Shortcuts" Style="{StaticResource Head2}" Margin="0,34,0,14"/>
         <UniformGrid x:Name="ShortcutsGrid" Columns="4">
           <!-- Orders (teal) -->
-          <Button Style="{StaticResource Shortcut}" Background="#1A0F3D37" BorderBrush="#1C9C8A" Margin="0,0,14,0" Command="{Binding OrdersOverviewCommand}" ToolTip="Every order of the last weeks by status">
+          <Button Style="{StaticResource Shortcut}" Background="{DynamicResource TintTeal}" BorderBrush="{DynamicResource TintTealLine}" Margin="0,0,14,0" Command="{Binding OrdersOverviewCommand}" ToolTip="Every order of the last weeks by status">
             <StackPanel>
-              <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="&#xE7BF;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellTeal}"/><TextBlock Text="Orders" Style="{StaticResource ShortHead}"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><Border Style="{StaticResource IconChip}" Background="{DynamicResource IconTeal}"><TextBlock Text="&#xE7BF;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellTeal}"/></Border><TextBlock Text="Orders" Style="{StaticResource ShortHead}"/></StackPanel>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}"><Run Text="{Binding OrdersToday, Mode=OneWay}"/><Run Text=" Orders"/></TextBlock><TextBlock Text="Today" Style="{StaticResource ShortKey}"/></DockPanel>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}"><Run Text="{Binding OrdersWeek, Mode=OneWay}"/><Run Text=" Orders"/></TextBlock><TextBlock Text="Last week" Style="{StaticResource ShortKey}"/></DockPanel>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}"><Run Text="{Binding OrdersMonth, Mode=OneWay}"/><Run Text=" Orders"/></TextBlock><TextBlock Text="Last month" Style="{StaticResource ShortKey}"/></DockPanel>
             </StackPanel>
           </Button>
           <!-- Products (blue) -->
-          <Button Style="{StaticResource Shortcut}" Background="#1A1F3A5F" BorderBrush="#2F6FDB" Margin="0,0,14,0" Command="{Binding GoCommand}" CommandParameter="products"
+          <Button Style="{StaticResource Shortcut}" Background="{DynamicResource TintBlue}" BorderBrush="{DynamicResource TintBlueLine}" Margin="0,0,14,0" Command="{Binding GoCommand}" CommandParameter="products"
                   IsEnabled="{Binding CanSeeProducts}" ToolTip="Products and the price book">
             <StackPanel>
-              <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="&#xE7B8;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellBlue}"/><TextBlock Text="Products" Style="{StaticResource ShortHead}"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><Border Style="{StaticResource IconChip}" Background="{DynamicResource IconBlue}"><TextBlock Text="&#xE7B8;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellBlue}"/></Border><TextBlock Text="Products" Style="{StaticResource ShortHead}"/></StackPanel>
               <TextBlock Style="{StaticResource ShortKey}" Foreground="{DynamicResource ShellText}"><Run Text="{Binding Products.ProductCount, Mode=OneWay}"/><Run Text=" Products"/></TextBlock>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding Products.OrdersThisMonth}"/><TextBlock Text="Ordered this month" Style="{StaticResource ShortKey}"/></DockPanel>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding Products.PriceBook.Count}"/><TextBlock Text="Price book" Style="{StaticResource ShortKey}"/></DockPanel>
@@ -74,19 +84,19 @@
           </Button>
           <!-- Reports (red) - Owners / Finance / Admin; others: Quotations -->
           <Grid Margin="0,0,14,0">
-            <Button Style="{StaticResource Shortcut}" Background="#1AD0414A" BorderBrush="#D0414A" Command="{Binding GoCommand}" CommandParameter="reports"
+            <Button Style="{StaticResource Shortcut}" Background="{DynamicResource TintRed}" BorderBrush="{DynamicResource TintRedLine}" Command="{Binding GoCommand}" CommandParameter="reports"
                     Visibility="{Binding CanSeeReports, Converter={StaticResource BoolToVis}}" ToolTip="Income, payments and outstanding">
               <StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="&#xE9F9;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellRed}"/><TextBlock Text="Reports" Style="{StaticResource ShortHead}"/></StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><Border Style="{StaticResource IconChip}" Background="{DynamicResource IconRed}"><TextBlock Text="&#xE9F9;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellRed}"/></Border><TextBlock Text="Reports" Style="{StaticResource ShortHead}"/></StackPanel>
                 <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding Reports.TodayText}"/><TextBlock Text="Today" Style="{StaticResource ShortKey}"/></DockPanel>
                 <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding Reports.MonthText}"/><TextBlock Text="This month" Style="{StaticResource ShortKey}"/></DockPanel>
                 <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding Reports.OutstandingText}"/><TextBlock Text="Outstanding" Style="{StaticResource ShortKey}"/></DockPanel>
               </StackPanel>
             </Button>
-            <Button Style="{StaticResource Shortcut}" Background="#1AD0414A" BorderBrush="#D0414A" Command="{Binding GoCommand}" CommandParameter="quotes"
+            <Button Style="{StaticResource Shortcut}" Background="{DynamicResource TintRed}" BorderBrush="{DynamicResource TintRedLine}" Command="{Binding GoCommand}" CommandParameter="quotes"
                     Visibility="{Binding CanSeeReports, Converter={StaticResource InvBoolToVis}}" IsEnabled="{Binding CanSeeQuotes}" ToolTip="Quotations">
               <StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="&#xE8A5;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellRed}"/><TextBlock Text="Quotations" Style="{StaticResource ShortHead}"/></StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><Border Style="{StaticResource IconChip}" Background="{DynamicResource IconRed}"><TextBlock Text="&#xE8A5;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellRed}"/></Border><TextBlock Text="Quotations" Style="{StaticResource ShortHead}"/></StackPanel>
                 <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding QuotesMonth}"/><TextBlock Text="This month" Style="{StaticResource ShortKey}"/></DockPanel>
                 <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding MyDeclinedCount}"/><TextBlock Text="Orders to correct" Style="{StaticResource ShortKey}"/></DockPanel>
                 <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}" Text="{Binding DraftCount}"/><TextBlock Text="My drafts" Style="{StaticResource ShortKey}"/></DockPanel>
@@ -94,9 +104,9 @@
             </Button>
           </Grid>
           <!-- Tasks (purple) -->
-          <Button Style="{StaticResource Shortcut}" Background="#1A2A1A4F" BorderBrush="#7C4DFF" Command="{Binding GoCommand}" CommandParameter="tasks" ToolTip="Tasks and messages between the sections">
+          <Button Style="{StaticResource Shortcut}" Background="{DynamicResource TintPurple}" BorderBrush="{DynamicResource TintPurpleLine}" Command="{Binding GoCommand}" CommandParameter="tasks" ToolTip="Tasks and messages between the sections">
             <StackPanel>
-              <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><TextBlock Text="&#xE73A;" Style="{StaticResource ShortIcon}" Foreground="#A78BFA"/><TextBlock Text="Tasks" Style="{StaticResource ShortHead}"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><Border Style="{StaticResource IconChip}" Background="{DynamicResource IconPurple}"><TextBlock Text="&#xE73A;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellPurple}"/></Border><TextBlock Text="Tasks" Style="{StaticResource ShortHead}"/></StackPanel>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}"><Run Text="{Binding Tasks.OverdueCount, Mode=OneWay}"/><Run Text=" Tasks"/></TextBlock><TextBlock Text="Overdue" Style="{StaticResource ShortKey}"/></DockPanel>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}"><Run Text="{Binding Tasks.TodayCount, Mode=OneWay}"/><Run Text=" Tasks"/></TextBlock><TextBlock Text="Today" Style="{StaticResource ShortKey}"/></DockPanel>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}"><Run Text="{Binding Tasks.ClosedCount, Mode=OneWay}"/><Run Text=" Tasks"/></TextBlock><TextBlock Text="Closed" Style="{StaticResource ShortKey}"/></DockPanel>
@@ -113,7 +123,7 @@
         <ItemsControl ItemsSource="{Binding ActiveOrders}">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type vm:ProgressItem}">
-              <Border Background="{DynamicResource ShellCard}" CornerRadius="10" Padding="22,0" Height="62" Margin="0,0,0,10">
+              <Border x:Name="RowCard" Background="{DynamicResource ShellRow}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="10" Padding="22,0" Height="60" Margin="0,0,0,8">
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="2*" MinWidth="220"/><ColumnDefinition Width="70"/></Grid.ColumnDefinitions>
                   <TextBlock FontSize="13.5" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"><Run Text="Order "/><Run Text="{Binding OrderNumber, Mode=OneWay, StringFormat=#{0}}" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/></TextBlock>
@@ -122,7 +132,7 @@
                     <TextBlock.Style>
                       <Style TargetType="TextBlock">
                         <Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/>
-                        <Style.Triggers><DataTrigger Binding="{Binding IsDelayed}" Value="True"><Setter Property="Foreground" Value="#F85149"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers>
+                        <Style.Triggers><DataTrigger Binding="{Binding IsDelayed}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ShellRed}"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers>
                       </Style>
                     </TextBlock.Style>
                   </TextBlock>
@@ -194,8 +204,8 @@
                 <Border BorderThickness="2,0,0,0" Padding="12,2" Margin="0,0,0,12">
                   <Border.Style>
                     <Style TargetType="Border">
-                      <Setter Property="BorderBrush" Value="#F85149"/>
-                      <Style.Triggers><DataTrigger Binding="{Binding Row.IsCompleted}" Value="True"><Setter Property="BorderBrush" Value="#2DD4BF"/></DataTrigger></Style.Triggers>
+                      <Setter Property="BorderBrush" Value="{DynamicResource ShellRed}"/>
+                      <Style.Triggers><DataTrigger Binding="{Binding Row.IsCompleted}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource ShellTeal}"/></DataTrigger></Style.Triggers>
                     </Style>
                   </Border.Style>
                   <StackPanel>

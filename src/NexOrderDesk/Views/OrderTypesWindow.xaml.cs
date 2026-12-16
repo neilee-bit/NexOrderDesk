@@ -24,7 +24,7 @@ public partial class OrderTypesWindow : Window
             {
                 Style = (Style)Resources["ChoiceToggle"], GroupName = "Icon", Tag = key, Width = 38, Height = 34, Padding = new Thickness(0),
                 ToolTip = OrderIcons.Title(key), Margin = new Thickness(0, 0, 5, 5),
-                Content = new Viewbox { Width = 20, Height = 20, Child = new Path { Data = OrderIcons.Get(key), Fill = Brushes.Black } }
+                Content = new Viewbox { Width = 20, Height = 20, Child = IconPath(key) }
             };
             rb.Checked += (s, e) => { if (!_loading && Current is { } t) IconUpload.Clear(t); OnFieldChanged(s, e); };   // built-in icon chosen
             _iconButtons.Add(rb); IconRow.Children.Add(rb);
@@ -144,4 +144,12 @@ public partial class OrderTypesWindow : Window
     private void OnUp(object sender, RoutedEventArgs e) => Move(-1);
     private void OnDown(object sender, RoutedEventArgs e) => Move(1);
     private void OnClose(object sender, RoutedEventArgs e) { _s.Save(); Close(); }
+
+    /// <summary>v0.7.1 the icon in the text colour of the theme.</summary>
+    private static System.Windows.Shapes.Path IconPath(string key)
+    {
+        var p = new System.Windows.Shapes.Path { Data = OrderIcons.Get(key) };
+        p.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "ShellText");
+        return p;
+    }
 }

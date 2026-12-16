@@ -265,6 +265,146 @@ public static class Notifier
     /// <summary>For the self-test: the open cards.</summary>
     public static IReadOnlyList<Window> Cards => Shown;
 
+    // ------------------------------------------------------------------ v0.7.1 a question card (forgotten orders)
+    /// <summary>
+    /// v0.7.1 asks about an order: its picture, number, name, the question, and two answers (<b>Ongoing</b> / <b>Completed</b>).
+    /// Stays <paramref name="seconds"/> (50) seconds, longer while the mouse is on it. <paramref name="completed"/> returns an error
+    /// message or null; the card then says "Marked as completed" and closes. No answer: <paramref name="noAnswer"/>.
+    /// Shown even when the usual notifications are off (only Windows' "do not disturb" holds it back).
+    /// </summary>
+    public static bool AskOrder(OrderNotice n, string question, Func<Task<string?>> completed, Action ongoing, Action? noAnswer = null,
+                                Action? view = null, int seconds = 50, bool test = false)
+    {
+        if (!test && !WindowsAllows()) return false;
+        Queue(() => OpenAsk(n, question, completed, ongoing, noAnswer, view, seconds));
+        return true;
+    }
+
+    private static void OpenAsk(OrderNotice n, string question, Func<Task<string?>> completed, Action ongoing, Action? noAnswer, Action? view, int seconds)
+    {
+        var w = NewCard(360);
+        bool answered = false;
+        // the picture: a rounded square (the fox until it arrives)
+        var pic = new Grid { Width = 56, Height = 56, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 12, 0) };
+        var back = new Border { CornerRadius = new CornerRadius(10) };
+        back.SetResourceReference(Border.BackgroundProperty, "ShellRaised");
+        pic.Children.Add(back);
+        var fox = new Viewbox { Margin = new Thickness(14), Child = new Canvas { Width = 1024, Height = 1024 } };
+        var path = new Path { Data = Application.Current.TryFindResource("FoxLogo") as Geometry };
+        path.SetResourceReference(Shape.FillProperty, "LogoFill");
+        ((Canvas)fox.Child).Children.Add(path);
+        pic.Children.Add(fox);
+        var photo = new Border { CornerRadius = new CornerRadius(10), Visibility = Visibility.Collapsed };
+        pic.Children.Add(photo);
+        if (n.Preview.Length > 0) _ = LoadSquareAsync(n.Preview, photo, fox);
+
+        var kind = new TextBlock { Text = n.Title.ToUpperInvariant(), FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = n.Accent, TextTrimming = TextTrimming.CharacterEllipsis };
+        var line = new TextBlock { FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
+        if (n.NumberText.Length > 0) line.Inlines.Add(new System.Windows.Documents.Run(n.NumberText + "  ") { FontWeight = FontWeights.Bold });
+        line.Inlines.Add(new System.Windows.Documents.Run(n.Name) { FontWeight = FontWeights.SemiBold });
+        line.SetResourceReference(TextBlock.ForegroundProperty, "ShellText");
+        var sub = new TextBlock { Text = string.Join("  ·  ", new[] { n.Customer, n.Text }.Where(x => x.Length > 0)), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) };
+        sub.SetResourceReference(TextBlock.ForegroundProperty, "ShellMuted");
+        var ask = new TextBlock { Text = question, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        ask.SetResourceReference(TextBlock.ForegroundProperty, "ShellText");
+        var texts = new StackPanel();
+        texts.Children.Add(kind); texts.Children.Add(line); texts.Children.Add(sub); texts.Children.Add(ask);
+
+        var close = new Button
+        {
+            Content = "\uE711", FontFamily = Core.Ui.IconFont, FontSize = 9, Width = 22, Height = 22, Padding = new Thickness(0), Cursor = Cursors.Hand,
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = "Ask me later", VerticalAlignment = VerticalAlignment.Top,
+        };
+        System.Windows.Automation.AutomationProperties.SetName(close, "Ask me later");
+        close.SetResourceReference(Control.ForegroundProperty, "ShellFaint");
+
+        var ongoingButton = new Button { Content = "Ongoing", MinWidth = 92, Height = 30, Cursor = Cursors.Hand, ToolTip = "Still being worked on - remind me tomorrow" };
+        if (Application.Current.TryFindResource("ShellButton") is Style sb) ongoingButton.Style = sb;
+        var doneButton = new Button { Content = "Completed", MinWidth = 104, Height = 30, Margin = new Thickness(8, 0, 0, 0), Cursor = Cursors.Hand, ToolTip = "It is finished - mark it done" };
+        if (Application.Current.TryFindResource("BrandButton") is Style bs) doneButton.Style = bs;
+        System.Windows.Automation.AutomationProperties.SetName(ongoingButton, "Ongoing");
+        System.Windows.Automation.AutomationProperties.SetName(doneButton, "Completed");
+        var result = new TextBlock { FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+        buttons.Children.Add(ongoingButton); buttons.Children.Add(doneButton);
+        var answerRow = new Grid();
+        answerRow.Children.Add(buttons); answerRow.Children.Add(result);
+
+        // a thin line that runs out in the 50 seconds (scale only - cheap; none with reduced motion)
+        var bar = new Border { Height = 2, HorizontalAlignment = HorizontalAlignment.Stretch, RenderTransformOrigin = new Point(0, 0.5), RenderTransform = new ScaleTransform(1, 1) };
+        bar.SetResourceReference(Border.BackgroundProperty, "Brand");
+        bar.Opacity = 0.55;
+
+        var head = new DockPanel();
+        DockPanel.SetDock(pic, Dock.Left); DockPanel.SetDock(close, Dock.Right);
+        head.Children.Add(pic); head.Children.Add(close); head.Children.Add(texts);
+        var body = new StackPanel { Margin = new Thickness(12, 12, 10, 12) };
+        body.Children.Add(head);
+        var indent = new Border { Margin = new Thickness(68, 0, 0, 0), Child = answerRow };
+        body.Children.Add(indent);
+        var stack = new DockPanel();
+        DockPanel.SetDock(bar, Dock.Bottom);
+        stack.Children.Add(bar); stack.Children.Add(body);
+        var frame = new Border { BorderThickness = new Thickness(1), Child = stack };
+        frame.SetResourceReference(Border.BorderBrushProperty, "ShellLine");
+        w.Content = frame;
+        if (view != null) { pic.Cursor = Cursors.Hand; pic.ToolTip = "Open the order"; pic.MouseLeftButtonUp += (_, _) => view(); }
+
+        void Say(string text, string brush)
+        {
+            buttons.Visibility = Visibility.Collapsed;
+            result.Text = text; result.Visibility = Visibility.Visible;
+            result.SetResourceReference(TextBlock.ForegroundProperty, brush);
+        }
+        close.Click += (_, e) => { e.Handled = true; if (!answered) { answered = true; noAnswer?.Invoke(); } FadeOut(w); };
+        ongoingButton.Click += (_, e) =>
+        {
+            e.Handled = true; if (answered) return; answered = true;
+            ongoing();
+            Say("OK - I'll ask again tomorrow.", "ShellMuted");
+            CloseSoon(w, 1400);
+        };
+        doneButton.Click += async (_, e) =>
+        {
+            e.Handled = true; if (answered) return; answered = true;
+            ongoingButton.IsEnabled = doneButton.IsEnabled = false;
+            doneButton.Content = "Saving…";
+            string? error;
+            try { error = await completed(); } catch (Exception ex) { error = ex.Message; }
+            if (error == null) { Say("✓  Marked as completed", "ShellGreen"); CloseSoon(w, 1600); }
+            else
+            {
+                answered = false;
+                ongoingButton.IsEnabled = doneButton.IsEnabled = true; doneButton.Content = "Completed";
+                result.Text = error; result.Visibility = Visibility.Visible; result.Margin = new Thickness(0, 46, 0, 0);
+                result.SetResourceReference(TextBlock.ForegroundProperty, "ShellRed");
+            }
+        };
+        Present(w, seconds, () => { if (!answered) { answered = true; noAnswer?.Invoke(); } });
+        if (!Core.Motion.Off)
+            bar.RenderTransform.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, 0, TimeSpan.FromSeconds(seconds)));
+    }
+
+    private static void CloseSoon(Window w, int ms)
+    {
+        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+        t.Tick += (_, _) => { t.Stop(); FadeOut(w); };
+        t.Start();
+    }
+
+    private static async Task LoadSquareAsync(string key, Border photo, UIElement placeholder)
+    {
+        try
+        {
+            var imgs = await AssetStore.LoadThumbsAsync(new[] { key }, 160);
+            if (!imgs.TryGetValue(key, out var img)) return;
+            photo.Background = new ImageBrush(img) { Stretch = Stretch.UniformToFill };
+            photo.Visibility = Visibility.Visible;
+            placeholder.Visibility = Visibility.Collapsed;
+        }
+        catch { /* the fox stays */ }
+    }
+
     private static async Task LoadPictureAsync(string key, Ellipse picture, UIElement placeholder)
     {
         try
@@ -279,10 +419,10 @@ public static class Notifier
     }
 
     /// <summary>Common to both cards: no keyboard focus, rounded corners, closes by itself (not while the mouse is on it), fades in.</summary>
-    private static void Present(Window w)
+    private static void Present(Window w, int seconds = 0, Action? timedOut = null)
     {
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Seconds) };
-        timer.Tick += (_, _) => { if (!w.IsMouseOver) { timer.Stop(); FadeOut(w); } };
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds > 0 ? seconds : Seconds) };
+        timer.Tick += (_, _) => { if (!w.IsMouseOver) { timer.Stop(); timedOut?.Invoke(); FadeOut(w); } };
         w.SourceInitialized += (_, _) =>
         {
             var h = new WindowInteropHelper(w).Handle;

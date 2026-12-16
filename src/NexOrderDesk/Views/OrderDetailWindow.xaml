@@ -89,7 +89,7 @@
                       <Style.Triggers>
                         <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                           <Setter Property="BorderBrush" Value="{DynamicResource Brand}"/>
-                          <Setter Property="Background" Value="#2A2614"/>
+                          <Setter Property="Background" Value="{DynamicResource BrandTint}"/>
                         </DataTrigger>
                       </Style.Triggers>
                     </Style>
@@ -176,7 +176,7 @@
           <ItemsControl ItemsSource="{Binding Notes}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type c:OrderNoteRow}">
-                <Border Background="{DynamicResource ShellCard}" BorderBrush="#F5B841" BorderThickness="3,0,0,0" CornerRadius="5" Padding="9,6" Margin="0,0,0,5">
+                <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellAmber}" BorderThickness="3,0,0,0" CornerRadius="5" Padding="9,6" Margin="0,0,0,5">
                   <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE74D;" Content="" VerticalAlignment="Top" ToolTip="Remove this note"
                             Command="{Binding DataContext.DeleteNoteCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" CommandParameter="{Binding}"/>

@@ -144,11 +144,6 @@ public static partial class SelfTest
             qw.Close();
             AppSession.SignOut();
 
-            // ---- the short, brave line on Home with the name in colour
-            var (line, _) = DailyQuote.Short("Neilee");
-            var parts = DailyQuote.SplitName(line, "Neilee");
-            Check("v0.7 Home line: short, with the name", line.Contains("Neilee") && line.Split(' ').Length <= 8 && parts.Name == "Neilee" && parts.Before + parts.Name + parts.After == line, line);
-
             // ---- memory: cards get small pictures, not the 2400 px artwork
             var big = new System.Windows.Media.Imaging.RenderTargetBitmap(2400, 1600, 96, 96, PixelFormats.Pbgra32);
             var dv = new DrawingVisual();

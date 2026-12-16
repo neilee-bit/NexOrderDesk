@@ -13,9 +13,9 @@
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
         <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="Refresh" Padding="12,6" Margin="0,0,8,0" Command="{Binding RefreshCommand}"
-                Visibility="{Binding ShowFinancial, Converter={StaticResource InvBoolToVis}}"/>
+                Visibility="{Binding ShowIncomeTools, Converter={StaticResource BoolToVis}}"/>
         <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE896;" Content="Export to Excel" Padding="12,6" Command="{Binding ExportCommand}"
-                Visibility="{Binding ShowFinancial, Converter={StaticResource InvBoolToVis}}"/>
+                Visibility="{Binding ShowIncomeTools, Converter={StaticResource BoolToVis}}"/>
       </StackPanel>
       <StackPanel>
         <StackPanel Orientation="Horizontal">
@@ -24,26 +24,30 @@
             <StackPanel Orientation="Horizontal">
               <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Income" IsChecked="{Binding ShowIncome, Mode=TwoWay}"/>
               <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Financial reports" IsChecked="{Binding ShowFinancial, Mode=TwoWay}"/>
+              <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Designers" IsChecked="{Binding ShowDesigners, Mode=TwoWay}" ToolTip="Designer performance: designs finished each month"/>
+              <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Marketing" IsChecked="{Binding ShowMarketing, Mode=TwoWay}" ToolTip="Marketing sales: orders, income and payments of each marketing team member"/>
+              <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Order advantage" IsChecked="{Binding ShowAdvantage, Mode=TwoWay}" ToolTip="High, Medium and Low priority orders of the month"/>
             </StackPanel>
           </Border>
         </StackPanel>
         <TextBlock Text="Money received is counted when Finance verifies a payment (by its paid date). Waiting = sent, not verified yet." FontSize="12.5" Foreground="{DynamicResource ShellMuted}" Margin="0,6,0,0"
-                   Visibility="{Binding ShowFinancial, Converter={StaticResource InvBoolToVis}}"/>
+                   Visibility="{Binding ShowIncomeTools, Converter={StaticResource BoolToVis}}"/>
       </StackPanel>
     </DockPanel>
     <Grid>
     <local:FinancialReportsView DataContext="{Binding Financial}" Visibility="{Binding DataContext.ShowFinancial, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
-  <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding ShowFinancial, Converter={StaticResource InvBoolToVis}}">
+    <local:PerformanceReportsView DataContext="{Binding Performance}" Visibility="{Binding DataContext.ShowPerformance, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding ShowIncome, Converter={StaticResource BoolToVis}}">
     <StackPanel Margin="0,0,0,6">
       <UniformGrid Columns="4">
-        <Border Style="{StaticResource Kpi}" BorderBrush="#1C9C8A" BorderThickness="1.2"><StackPanel><TextBlock Text="Received today" Style="{StaticResource KpiLabel}"/><TextBlock Text="{Binding TodayText}" Style="{StaticResource KpiValue}"/></StackPanel></Border>
+        <Border Style="{StaticResource Kpi}" BorderBrush="{DynamicResource TintTealLine}" Background="{DynamicResource TintTeal}" BorderThickness="1"><StackPanel><TextBlock Text="Received today" Style="{StaticResource KpiLabel}"/><TextBlock Text="{Binding TodayText}" Style="{StaticResource KpiValue}"/></StackPanel></Border>
         <Border Style="{StaticResource Kpi}"><StackPanel><TextBlock Text="Last 7 days" Style="{StaticResource KpiLabel}"/><TextBlock Text="{Binding WeekText}" Style="{StaticResource KpiValue}"/></StackPanel></Border>
         <Border Style="{StaticResource Kpi}"><StackPanel><TextBlock Text="This month" Style="{StaticResource KpiLabel}"/><TextBlock Text="{Binding MonthText}" Style="{StaticResource KpiValue}"/><TextBlock FontSize="11" Foreground="{DynamicResource ShellFaint}" Margin="0,4,0,0"><Run Text="New orders worth "/><Run Text="{Binding OrderValueMonthText, Mode=OneWay}"/></TextBlock></StackPanel></Border>
         <Border Style="{StaticResource Kpi}"><StackPanel><TextBlock Text="This year" Style="{StaticResource KpiLabel}"/><TextBlock Text="{Binding YearText}" Style="{StaticResource KpiValue}"/></StackPanel></Border>
       </UniformGrid>
       <UniformGrid Columns="2">
-        <Border Style="{StaticResource Kpi}" BorderBrush="#F5B841" BorderThickness="1.2"><StackPanel><TextBlock Text="Waiting for Finance" Style="{StaticResource KpiLabel}"/><TextBlock Text="{Binding WaitingText}" Style="{StaticResource KpiValue}"/><TextBlock Text="{Binding WaitingCountText}" FontSize="11" Foreground="{DynamicResource ShellFaint}" Margin="0,4,0,0"/></StackPanel></Border>
-        <Border Style="{StaticResource Kpi}" BorderBrush="#F85149" BorderThickness="1.2"><StackPanel><TextBlock Text="Outstanding (balances of approved orders)" Style="{StaticResource KpiLabel}"/><TextBlock Text="{Binding OutstandingText}" Style="{StaticResource KpiValue}"/><TextBlock Text="{Binding OutstandingCountText}" FontSize="11" Foreground="{DynamicResource ShellFaint}" Margin="0,4,0,0"/></StackPanel></Border>
+        <Border Style="{StaticResource Kpi}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"><StackPanel><TextBlock Text="Waiting for Finance" Style="{StaticResource KpiLabel}"/><TextBlock Text="{Binding WaitingText}" Style="{StaticResource KpiValue}"/><TextBlock Text="{Binding WaitingCountText}" FontSize="11" Foreground="{DynamicResource ShellFaint}" Margin="0,4,0,0"/></StackPanel></Border>
+        <Border Style="{StaticResource Kpi}" BorderBrush="{DynamicResource TintRedLine}" Background="{DynamicResource TintRed}" BorderThickness="1"><StackPanel><TextBlock Text="Outstanding (balances of approved orders)" Style="{StaticResource KpiLabel}"/><TextBlock Text="{Binding OutstandingText}" Style="{StaticResource KpiValue}"/><TextBlock Text="{Binding OutstandingCountText}" FontSize="11" Foreground="{DynamicResource ShellFaint}" Margin="0,4,0,0"/></StackPanel></Border>
       </UniformGrid>
 
       <!-- income chart -->
@@ -80,8 +84,8 @@
                   <Grid Grid.Column="1" x:Name="Track" Height="14" VerticalAlignment="Center" Margin="0,0,12,0">
                     <Border CornerRadius="7" Background="{DynamicResource ShellRaised}"/>
                     <StackPanel Orientation="Horizontal" h:Motion.Grow="True">
-                      <Border CornerRadius="7,0,0,7" Background="#3FB950" Width="{Binding ReceivedRatio, Converter={StaticResource RatioToWidth}, ConverterParameter=420}"/>
-                      <Border CornerRadius="0,7,7,0" Background="#99F5B841" Width="{Binding WaitingRatio, Converter={StaticResource RatioToWidth}, ConverterParameter=420}"/>
+                      <Border CornerRadius="7,0,0,7" Background="{DynamicResource ShellGreen}" Width="{Binding ReceivedRatio, Converter={StaticResource RatioToWidth}, ConverterParameter=420}"/>
+                      <Border CornerRadius="0,7,7,0" Background="{DynamicResource ShellAmber}" Opacity="0.6" Width="{Binding WaitingRatio, Converter={StaticResource RatioToWidth}, ConverterParameter=420}"/>
                     </StackPanel>
                   </Grid>
                   <TextBlock Grid.Column="2" Text="{Binding ReceivedText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>

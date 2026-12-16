@@ -45,6 +45,12 @@ public sealed class UiPrefs
     public bool TrayHintShown { get; set; }
     /// <summary>v0.6.1: the greeting / quote of this part of the day (morning, afternoon, evening, night).</summary>
     public string QuoteSlot { get; set; } = "";
+    /// <summary>v0.7.1 the Home lines shown in this round (each once before any comes back).</summary>
+    public List<int> QuotesSeen { get; set; } = new();
+    /// <summary>v0.7.1 the marketing team as last loaded (offline).</summary>
+    public List<string> MarketingTeam { get; set; } = new();
+    /// <summary>v0.7.1 forgotten-order questions answered "Ongoing" (or not answered): ask again after this time.</summary>
+    public Dictionary<string, DateTime> ForgottenSnooze { get; set; } = new();
     /// <summary>v0.6.2: day + user of the last "Welcome" (after that it says "Welcome back").</summary>
     public string LastWelcome { get; set; } = "";
     /// <summary>v0.6.9 Order Progress as picture cards (true) or as lines (false).</summary>

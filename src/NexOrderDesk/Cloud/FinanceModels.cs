@@ -145,3 +145,34 @@ public sealed class MergeResult
     [JsonPropertyName("kept")] public string Kept { get; set; } = "";
     [JsonPropertyName("removed")] public string Removed { get; set; } = "";
 }
+
+/// <summary>v0.7.1 one order for the Designer, Marketing and Order advantage reports (perf_report).</summary>
+public sealed class PerfRow
+{
+    [System.Text.Json.Serialization.JsonPropertyName("id")] public string Id { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("order_number")] public string OrderNumber { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("order_name")] public string OrderName { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("customer")] public string Customer { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("coordinator")] public string Coordinator { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("designer")] public string Designer { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("entered_by")] public string EnteredBy { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("origin")] public string Origin { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("order_type")] public string OrderType { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("layout")] public string Layout { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("print_methods")] public string PrintMethods { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("status")] public string Status { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("production_status")] public string ProductionStatus { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("current_stage")] public string? CurrentStage { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("order_date")] public DateTime? OrderDate { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("delivery_date")] public DateTime? DeliveryDate { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("completed_on")] public DateTime? CompletedOn { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("design_done_on")] public DateTime? DesignDoneOn { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("qty")] public decimal Qty { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("big_qty")] public decimal BigQty { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("total")] public decimal Total { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("paid")] public decimal Paid { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("pending")] public decimal Pending { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("preview")] public string Preview { get; set; } = "";
+    [System.Text.Json.Serialization.JsonIgnore] public decimal Outstanding => Math.Max(0, Total - Paid - Pending);
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsCompleted => ProductionStatus == "completed";
+}

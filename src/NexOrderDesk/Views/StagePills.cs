@@ -23,10 +23,7 @@ public sealed class StagePills : Grid
     public bool Completed { get => (bool)GetValue(CompletedProperty); set => SetValue(CompletedProperty, value); }
     public double PillHeight { get => (double)GetValue(PillHeightProperty); set => SetValue(PillHeightProperty, value); }
 
-    private static readonly Brush Done = Frozen(Color.FromRgb(0xC9, 0x9A, 0x06));
-    private static readonly Brush Current = Frozen(Color.FromRgb(0xFF, 0xD0, 0x0D));
-    private static readonly Brush Green = Frozen(Color.FromRgb(0x3F, 0xD8, 0x4A));
-    private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+    // v0.7.1 the colours come from the theme (StageDone, StageCurrent, StageComplete, SegPending), so they suit day and night
 
     /// <summary>Widest a pill may get, so an order with only two or three sections does not get long bars.</summary>
     private const double PillMax = 42, CurrentMax = 118;
@@ -46,23 +43,20 @@ public sealed class StagePills : Grid
             Border pill;
             if (current)
             {
-                pill = new Border
+                var name = new TextBlock
                 {
-                    Background = Current, CornerRadius = new CornerRadius(h / 2), Height = h, Margin = new Thickness(2, 0, 2, 0),
-                    Child = new TextBlock
-                    {
-                        Text = s.Name, FontSize = Math.Max(9, h * 0.5), FontWeight = FontWeights.Bold, Foreground = Brushes.Black,
-                        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
-                        Margin = new Thickness(7, 0, 7, 0),
-                    },
+                    Text = s.Name, FontSize = Math.Max(9, h * 0.5), FontWeight = FontWeights.Bold,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+                    Margin = new Thickness(7, 0, 7, 0),
                 };
+                name.SetResourceReference(TextBlock.ForegroundProperty, "StageCurrentInk");
+                pill = new Border { CornerRadius = new CornerRadius(h / 2), Height = h, Margin = new Thickness(2, 0, 2, 0), Child = name };
+                pill.SetResourceReference(Border.BackgroundProperty, "StageCurrent");
             }
             else
             {
                 pill = new Border { CornerRadius = new CornerRadius(small / 2), Height = small, Margin = new Thickness(2, 0, 2, 0), SnapsToDevicePixels = true };
-                if (completed) pill.Background = Green;
-                else if (s.Done) pill.Background = Done;
-                else pill.SetResourceReference(Border.BackgroundProperty, "SegPending");
+                pill.SetResourceReference(Border.BackgroundProperty, completed ? "StageComplete" : s.Done ? "StageDone" : "SegPending");
             }
             pill.ToolTip = s.Name + (s.Done ? " - done" : s.Current ? " - now here" : "");
             SetColumn(pill, i);

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using NexOrderDesk.Models;
 using NexOrderDesk.Services;
@@ -37,10 +38,44 @@ public partial class OptionsManagerWindow : Window
             HexBox.Text = "#808080";
         }
         else Items.ItemsSource = _strings;
+        // v0.7.1 coordinators: who is in the marketing team
+        _coordinators = key == "coordinators";
+        if (_coordinators)
+        {
+            Items.ItemTemplate = (DataTemplate)Resources["CoordinatorItem"];
+            MarketingRow.Visibility = Visibility.Visible;
+            if (!MarketingTeam.CanManage) MarketingHint.Text = "Marketing members bring in customer orders and sales. The Admin, the Owners or the Order Clerk mark them.";
+            _ = MarketingTeam.LoadAsync().ContinueWith(_ => Dispatcher.BeginInvoke(new Action(() => { Items.Items.Refresh(); ShowMarketing(); })));
+        }
 
         _ready = true;
         UpdateSwatch(); UpdateCount();
         Loaded += (_, _) => NameBox.Focus();
+    }
+
+    private readonly bool _coordinators;
+
+    private void ShowMarketing()
+    {
+        if (!_coordinators) return;
+        int i = Items.SelectedIndex;
+        bool has = i >= 0 && i < Count;
+        MarketingBox.IsEnabled = has && MarketingTeam.CanManage && Cloud.AppSession.IsOnline;
+        MarketingBox.IsChecked = has && MarketingTeam.IsMember(NameAt(i));
+        MarketingBox.Content = has ? $"{NameAt(i)} is a marketing team member" : "Marketing team member";
+    }
+
+    private async void OnMarketing(object sender, RoutedEventArgs e)
+    {
+        int i = Items.SelectedIndex; if (i < 0 || i >= Count) return;
+        var name = NameAt(i);
+        bool on = MarketingBox.IsChecked == true;
+        MarketingBox.IsEnabled = false;
+        try { await MarketingTeam.SetAsync(name, on); }
+        catch (Exception ex) { MessageBox.Show(this, "Could not save: " + ex.Message, "Marketing team"); }
+        Items.Items.Refresh();
+        Items.SelectedIndex = i;
+        ShowMarketing();
     }
 
     private int Count => _colors ? _s.Colors.Count : _strings?.Count ?? 0;
@@ -116,6 +151,7 @@ public partial class OptionsManagerWindow : Window
         if (!_ready) return;
         int i = Items.SelectedIndex;
         UpdateButton.IsEnabled = i >= 0;
+        ShowMarketing();
         if (i < 0 || i >= Count) return;
         NameBox.Text = NameAt(i);
         if (_colors) HexBox.Text = _s.Colors[i].Hex;
@@ -160,4 +196,11 @@ public partial class OptionsManagerWindow : Window
     {
         if (CountText != null) CountText.Text = Count == 1 ? "1 item" : $"{Count} items";
     }
+}
+
+/// <summary>v0.7.1 the MARKETING chip of a coordinator in the list.</summary>
+public sealed class MarketingChipVisibility : System.Windows.Data.IValueConverter
+{
+    public object Convert(object value, Type t, object p, System.Globalization.CultureInfo c) => MarketingTeam.IsMember(value as string) ? Visibility.Visible : Visibility.Collapsed;
+    public object ConvertBack(object value, Type t, object p, System.Globalization.CultureInfo c) => Binding.DoNothing;
 }

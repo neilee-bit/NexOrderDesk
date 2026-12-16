@@ -29,7 +29,7 @@ public partial class PrintPreviewWindow : Window
         IncludeBack.IsChecked = o.Back.HasContent;
         IncludeBack.IsEnabled = o.Back.HasContent;
         if (!o.Back.HasContent) IncludeBack.Content = "Include the back side (empty)";
-        if (pdfFirst) { PdfBtn.Background = (Brush)FindResource("AccentBrush"); PrintBtn.Background = Brushes.White; }
+        if (pdfFirst) { PdfBtn.Background = (Brush)FindResource("AccentBrush"); PrintBtn.SetResourceReference(BackgroundProperty, "ShellCard"); }
         Loaded += (_, _) => Dispatcher.BeginInvoke(new Action(RenderPreview), DispatcherPriority.Background);
     }
 
@@ -84,7 +84,9 @@ public partial class PrintPreviewWindow : Window
                                                         : $"Page {i + 1} of {pages.Count}";
             var stack = new StackPanel { Margin = new Thickness(12) };
             stack.Children.Add(page);
-            stack.Children.Add(new TextBlock { Text = label, FontSize = 11, Foreground = Brushes.DimGray, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) });
+            var caption = new TextBlock { Text = label, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
+            caption.SetResourceReference(TextBlock.ForegroundProperty, "ShellMuted");
+            stack.Children.Add(caption);
             Pages.Items.Add(stack);
         }
     }

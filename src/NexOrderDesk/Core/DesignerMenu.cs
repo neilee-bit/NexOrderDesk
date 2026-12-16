@@ -19,6 +19,9 @@ public static class DesignerMenu
     /// <summary>Raised after the designer of an order changed (order id, new designer).</summary>
     public static event Action<string, string>? Changed;
 
+    /// <summary>v0.7.1 the list as last read (the defaults before that).</summary>
+    public static IReadOnlyList<string> Names => _names ?? (IReadOnlyList<string>)Defaults;
+
     public static bool CanSet => AppSession.User is { Active: true } u &&
         (u.IsAdmin || u.Department is "admin" or "order_clerk" or "design" or Workflow.OwnerDept || u.StagePermissions.Contains("design") || u.CanUseClerk);
 

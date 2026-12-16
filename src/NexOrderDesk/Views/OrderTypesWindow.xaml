@@ -1,19 +1,19 @@
 <Window x:Class="NexOrderDesk.Views.OrderTypesWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="clr-namespace:NexOrderDesk.Models"
         Title="Order types &amp; theme colours" Width="760" Height="620" MinWidth="640" MinHeight="520" ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner" Background="#F4F5F7" FontFamily="Segoe UI" UseLayoutRounding="True">
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource ShellBg}" Foreground="{DynamicResource ShellText}" FontFamily="Segoe UI" UseLayoutRounding="True">
   <Window.Resources>
     <Style x:Key="DlgButton" TargetType="Button">
       <Setter Property="Height" Value="30"/><Setter Property="Padding" Value="12,0"/><Setter Property="FontSize" Value="12"/>
-      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="#1E1E1E"/><Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Background" Value="White"/>
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{DynamicResource ShellText}"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Background" Value="{DynamicResource ShellCard}"/>
       <Setter Property="Template"><Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Bd" CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="#D9DCE1" BorderThickness="1" Padding="{TemplateBinding Padding}">
+          <Border x:Name="Bd" CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1" Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#9AA0A9"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ShellMuted}"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.45"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
@@ -23,24 +23,24 @@
     </Style>
     <Style x:Key="InputBox" TargetType="TextBox">
       <Setter Property="Height" Value="30"/><Setter Property="FontSize" Value="13"/><Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="Padding" Value="6,0"/><Setter Property="BorderBrush" Value="#D9DCE1"/><Setter Property="Background" Value="White"/>
+      <Setter Property="Padding" Value="6,0"/><Setter Property="BorderBrush" Value="{DynamicResource ShellInputLine}"/><Setter Property="Background" Value="{DynamicResource ShellCard}"/>
     </Style>
     <Style x:Key="FieldLabel" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="#6B7280"/>
+      <Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/>
       <Setter Property="Margin" Value="0,10,0,4"/>
     </Style>
     <Style x:Key="ChoiceToggle" TargetType="RadioButton">
       <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="12"/><Setter Property="Margin" Value="0,0,6,0"/>
       <Setter Property="Template"><Setter.Value>
         <ControlTemplate TargetType="RadioButton">
-          <Border x:Name="Bd" CornerRadius="7" Background="White" BorderBrush="#D9DCE1" BorderThickness="1.5" Padding="10,5">
+          <Border x:Name="Bd" CornerRadius="7" Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1.5" Padding="10,5">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#9AA0A9"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ShellMuted}"/></Trigger>
             <Trigger Property="IsChecked" Value="True">
-              <Setter TargetName="Bd" Property="BorderBrush" Value="#1E1E1E"/>
-              <Setter TargetName="Bd" Property="Background" Value="#F1F1F3"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ShellText}"/>
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellCardHover}"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
@@ -64,7 +64,7 @@
       <!-- Type list -->
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <Border Background="White" BorderBrush="#D9DCE1" BorderThickness="1" CornerRadius="8">
+        <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1" CornerRadius="8">
           <ListBox x:Name="TypeList" SelectionChanged="OnTypeSelected" BorderThickness="0" Background="Transparent" Margin="2"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemContainerStyle>
@@ -75,12 +75,12 @@
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                   <Border Width="28" Height="28" CornerRadius="6" Background="{Binding Dot}" Margin="0,0,9,0">
-                    <Viewbox Width="16" Height="16"><Grid><Path Data="{Binding Icon}" Fill="#1E1E1E" Visibility="{Binding NoIconImage, Converter={StaticResource BoolToVis}}"/>
+                    <Viewbox Width="16" Height="16"><Grid><Path Data="{Binding Icon}" Fill="{DynamicResource ShellText}" Visibility="{Binding NoIconImage, Converter={StaticResource BoolToVis}}"/>
               <Image Source="{Binding IconImage}" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding HasIconImage, Converter={StaticResource BoolToVis}}"/></Grid></Viewbox>
                   </Border>
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding LayoutText}" FontSize="10" Foreground="#9AA0A9"/>
+                    <TextBlock Text="{Binding LayoutText}" FontSize="10" Foreground="{DynamicResource ShellMuted}"/>
                   </StackPanel>
                 </Grid>
               </DataTemplate>
@@ -92,12 +92,12 @@
           <Button Style="{StaticResource IconButton}" Content="&#x25B2;" Click="OnUp" Margin="0,0,4,0" ToolTip="Move up"/>
           <Button Style="{StaticResource IconButton}" Content="&#x25BC;" Click="OnDown" Margin="0,0,10,0" ToolTip="Move down"/>
           <Button Style="{StaticResource IconButton}" Click="OnDelete" ToolTip="Delete this order type">
-            <Viewbox Width="13" Height="13"><Path Data="{StaticResource TrashGeometry}" Stroke="#B42318" StrokeThickness="1.8" StrokeLineJoin="Round"/></Viewbox>
+            <Viewbox Width="13" Height="13"><Path Data="{StaticResource TrashGeometry}" Stroke="{DynamicResource ShellRed}" StrokeThickness="1.8" StrokeLineJoin="Round"/></Viewbox>
           </Button>
         </StackPanel>
       </Grid>
 
-      <Rectangle Grid.Column="1" Width="1" Fill="#E2E4E8" Margin="14,0"/>
+      <Rectangle Grid.Column="1" Width="1" Fill="{DynamicResource ShellLine}" Margin="14,0"/>
 
       <!-- Editor -->
       <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
@@ -106,10 +106,10 @@
           <Border x:Name="Preview" CornerRadius="7" Height="40" Background="#FFC914">
             <Grid>
               <Viewbox Width="24" Height="24" HorizontalAlignment="Left" Margin="12,0,0,0">
-                <Grid><Path x:Name="PreviewIcon" Fill="#1E1E1E"/><Image x:Name="PreviewImage" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality"/></Grid>
+                <Grid><Path x:Name="PreviewIcon" Fill="{DynamicResource ShellText}"/><Image x:Name="PreviewImage" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality"/></Grid>
               </Viewbox>
               <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="46,0,10,0">
-                <TextBlock x:Name="PreviewTitle" FontSize="16" FontWeight="ExtraBold" Foreground="#1E1E1E" VerticalAlignment="Center"/>
+                <TextBlock x:Name="PreviewTitle" FontSize="16" FontWeight="ExtraBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
               </Viewbox>
             </Grid>
           </Border>
@@ -157,7 +157,7 @@
           <TextBlock Style="{StaticResource FieldLabel}" Text="THEME COLOUR"/>
           <StackPanel Orientation="Horizontal">
             <TextBox x:Name="HexBox" Style="{StaticResource InputBox}" Width="96" TextChanged="OnFieldChanged"/>
-            <Border x:Name="Swatch" Width="30" Height="30" CornerRadius="15" Margin="8,0,0,0" BorderBrush="#BBBBBB" BorderThickness="1"/>
+            <Border x:Name="Swatch" Width="30" Height="30" CornerRadius="15" Margin="8,0,0,0" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1"/>
           </StackPanel>
           <ItemsControl x:Name="Palette" Margin="0,8,0,0">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -166,8 +166,8 @@
                 <Button Width="24" Height="24" Margin="0,0,6,6" Cursor="Hand" Tag="{Binding}" Click="OnPaletteClick" ToolTip="{Binding}">
                   <Button.Template>
                     <ControlTemplate TargetType="Button">
-                      <Border x:Name="Bd" CornerRadius="12" BorderBrush="#C8C8C8" BorderThickness="1" Background="{Binding}"/>
-                      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#1E1E1E"/></Trigger></ControlTemplate.Triggers>
+                      <Border x:Name="Bd" CornerRadius="12" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1" Background="{Binding}"/>
+                      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ShellText}"/></Trigger></ControlTemplate.Triggers>
                     </ControlTemplate>
                   </Button.Template>
                 </Button>
@@ -175,14 +175,14 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <TextBlock Text="Changes apply as you type. Open orders of this type follow the new colour (unless that order has its own colour)."
-                     FontSize="10.5" Foreground="#6B7280" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                     FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
         </StackPanel>
       </ScrollViewer>
     </Grid>
 
     <DockPanel Grid.Row="2" Margin="14,12,14,14">
       <Button DockPanel.Dock="Right" Style="{StaticResource DlgButton}" Content="Done" Width="90" HorizontalAlignment="Right" IsCancel="True" Click="OnClose"/>
-      <TextBlock Text="A type's layout only affects NEW orders; already-open sheets keep theirs." VerticalAlignment="Center" Foreground="#6B7280" FontSize="11"/>
+      <TextBlock Text="A type's layout only affects NEW orders; already-open sheets keep theirs." VerticalAlignment="Center" Foreground="{DynamicResource ShellMuted}" FontSize="11"/>
     </DockPanel>
   </Grid>
 </Window>

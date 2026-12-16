@@ -53,6 +53,7 @@ public static partial class SelfTest
             Step("promosys v0.6.15: PAYS without a window, customers from orders, merge, notifications, calendar icon, tasks"); PromoV0615(s);
             Step("promosys v0.6.16: payments before Submit, short size buttons, + Size"); PromoV0616(s);
             Step("promosys v0.7: WhatsApp removed, Build Brain admin, PAYS layout and split prices, quotations, suggestions, memory"); PromoV07(s);
+            Step("promosys v0.7.1: day / night palette, theme wave, reports (designers, marketing, advantage), marketing team, forgotten orders"); PromoV071(s);
             Step("coordinator / T-shirt"); Coordinator(s, SheetLayout.Tops);
             Step("coordinator / jacket"); Coordinator(s, SheetLayout.Jacket);
             Step("print-pdf / T-shirt"); PrintPdfVisibility(s, SheetLayout.Tops);

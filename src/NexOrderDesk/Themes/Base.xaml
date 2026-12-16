@@ -460,11 +460,11 @@
       </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key="MenuRowButton" TargetType="Button">
-    <Setter Property="Foreground" Value="#1E1E1E"/><Setter Property="FontSize" Value="12"/><Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Foreground" Value="{DynamicResource ShellText}"/><Setter Property="FontSize" Value="12"/><Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template"><Setter.Value>
       <ControlTemplate TargetType="Button">
         <Border x:Name="Bd" Background="Transparent" Padding="12,6" CornerRadius="5"><ContentPresenter/></Border>
-        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#EFEFEF"/></Trigger></ControlTemplate.Triggers>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger></ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
   </Style>
 </ResourceDictionary>

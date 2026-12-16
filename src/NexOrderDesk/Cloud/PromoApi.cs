@@ -632,6 +632,16 @@ public sealed class PromoApi
     public Task<List<NexOrderDesk.Core.BuildBrain.BbOrder>> BbOrdersAsync(int historyDays = 120, CancellationToken ct = default) =>
         Client.RpcAsync<List<NexOrderDesk.Core.BuildBrain.BbOrder>>("bb_orders", A(("p_history_days", historyDays)), ct);
 
+    // ---- v0.7.1 reports: designers, marketing, order advantage; the marketing team
+    public Task<List<PerfRow>> PerfReportAsync(DateTime from, DateTime to, CancellationToken ct = default) =>
+        Client.RpcAsync<List<PerfRow>>("perf_report", A(("p_from", from.ToString("yyyy-MM-dd")), ("p_to", to.ToString("yyyy-MM-dd"))), ct);
+    public Task<List<string>> SetMarketingMemberAsync(string name, bool on, CancellationToken ct = default) =>
+        Client.RpcAsync<List<string>>("set_marketing_member", A(("p_name", name), ("p_on", on)), ct);
+
+    /// <summary>v0.7.1 a forgotten order: every open section done and the order completed (Order Clerk, Finance, Owners, Admin).</summary>
+    public Task<OrderRow> CloseForgottenOrderAsync(string orderId, CancellationToken ct = default) =>
+        Client.RpcAsync<OrderRow>("close_forgotten_order", A(("p_order", orderId)), ct);
+
     public Task<OrderRow> CompleteStageAsync(string orderId, string stage, CancellationToken ct = default) =>
         Client.RpcAsync<OrderRow>("complete_stage", new Dictionary<string, object?> { ["p_order"] = orderId, ["p_stage"] = stage }, ct);
 

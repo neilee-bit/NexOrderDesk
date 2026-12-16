@@ -7,19 +7,26 @@ using NexOrderDesk.Core.BuildBrain;
 using NexOrderDesk.Services;
 namespace NexOrderDesk.ViewModels;
 
-/// <summary>v0.6.13 the thermal colours of the production workload heatmap (readable in day and night mode).</summary>
+/// <summary>
+/// v0.6.13 the thermal colours of the production workload heatmap. v0.7.1 a balanced set for each theme: in day mode a little
+/// deeper (so the edges and badges stand out on ivory), in night mode a little softer (no glare on graphite). The levels keep
+/// their order Light (blue) → Normal (teal) → Busy (yellow) → Very busy (orange) → Over capacity (red); No work stays grey.
+/// </summary>
 public static class BbColors
 {
-    public static string Hex(string level) => level switch
-    {
-        "low" => "#3B82F6", "moderate" => "#14B8A6", "high" => "#EAB308", "full" => "#F97316", "over" => "#EF4444", _ => "#8B8B8B",
-    };
+    public static string Hex(string level) => Core.ShellTheme.IsDark
+        ? level switch { "low" => "#5B95E0", "moderate" => "#33B3A3", "high" => "#DDB43E", "full" => "#E8894A", "over" => "#E5605B", _ => "#7D8590" }
+        : level switch { "low" => "#3B76D1", "moderate" => "#14907F", "high" => "#C99300", "full" => "#DB6A1C", "over" => "#D33A36", _ => "#9A938A" };
     public static Brush Edge(string level) => level == "none" ? Brushes.Transparent : Make(Hex(level), 0xFF);
-    public static Brush Fill(string level) => level switch
+    public static Brush Fill(string level)
     {
-        "none" => Brushes.Transparent, "low" => Make(Hex(level), 0x33), "moderate" => Make(Hex(level), 0x3D),
-        "high" => Make(Hex(level), 0x47), "full" => Make(Hex(level), 0x52), _ => Make(Hex(level), 0x5C),
-    };
+        bool dark = Core.ShellTheme.IsDark;
+        return level switch
+        {
+            "none" => Brushes.Transparent, "low" => Make(Hex(level), dark ? (byte)0x2E : (byte)0x24), "moderate" => Make(Hex(level), dark ? (byte)0x38 : (byte)0x2A),
+            "high" => Make(Hex(level), dark ? (byte)0x40 : (byte)0x33), "full" => Make(Hex(level), dark ? (byte)0x4A : (byte)0x38), _ => Make(Hex(level), dark ? (byte)0x55 : (byte)0x40),
+        };
+    }
     public static Brush Solid(string level) => Make(Hex(level), 0xFF);
     /// <summary>v0.6.14 plain names (no percentages): No work · Light · Normal · Busy · Very busy · Over capacity.</summary>
     public static string Name(string level) => BbSimple.LevelName(level);
@@ -53,8 +60,8 @@ public sealed class DayCell
     public int Count { get; init; }
     public bool HasCount => Count > 0;
     public string CountText => Count > 99 ? "99+" : Count.ToString();
-    /// <summary>Dark numbers on yellow / orange, white on the others (readable).</summary>
-    public Brush BadgeFore => Level is "high" or "full" ? DarkInk : Brushes.White;
+    /// <summary>v0.7.1 night: dark numbers on every level (the softer colours); day: dark on yellow / orange, white on the others.</summary>
+    public Brush BadgeFore => Core.ShellTheme.IsDark || Level is "high" or "full" ? DarkInk : Brushes.White;
     private static readonly Brush DarkInk = MakeInk();
     private static Brush MakeInk() { var b = new SolidColorBrush(Color.FromRgb(0x1A, 0x1A, 0x1A)); b.Freeze(); return b; }
     public Brush Fill => BbColors.Fill(Level);
@@ -88,6 +95,8 @@ public sealed class CalendarViewModel : ObservableObject
         OpenDayCommand = new RelayCommand(p => { if (p is DayCell d) { Select(d.Date); DayOpened?.Invoke(d.Date); } });
         SelectDayCommand = new RelayCommand(p => { if (p is DayCell d) Select(d.Date); });
         Rebuild();
+        // v0.7.1 the heatmap colours belong to the theme: rebuilt when day / night changes
+        Core.ShellTheme.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(Rebuild));
     }
 
     /// <summary>Orders known to the app (deliveries of a day).</summary>

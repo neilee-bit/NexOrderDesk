@@ -20,17 +20,19 @@
       <Border Style="{StaticResource WeekHead}"><TextBlock Text="THU"/></Border>
       <Border Style="{StaticResource WeekHead}"><TextBlock Text="FRI"/></Border>
       <Border Style="{StaticResource WeekHead}"><TextBlock Text="SAT"/></Border>
-      <Border Style="{StaticResource WeekHead}" Background="#26F85149"><TextBlock Text="SUN" Foreground="{DynamicResource ShellRed}"/></Border>
+      <Border Style="{StaticResource WeekHead}" Background="{DynamicResource ShellRedTint}"><TextBlock Text="SUN" Foreground="{DynamicResource ShellRed}"/></Border>
     </UniformGrid>
     <ItemsControl x:Name="DaysGrid" ItemsSource="{Binding Days}">
       <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate DataType="{x:Type vm:DayCell}">
-          <Border x:Name="Cell" Margin="2.5" CornerRadius="6" Background="{DynamicResource ShellCard}" BorderThickness="1" BorderBrush="{Binding Edge}" Cursor="Hand"
+          <Border x:Name="Cell" Margin="2.5" CornerRadius="7" Background="{DynamicResource ShellRow}" BorderThickness="1" BorderBrush="{Binding Edge}" Cursor="Hand"
                   ToolTip="{Binding Tip}" MouseLeftButtonDown="OnDayDown" Tag="{Binding}" AutomationProperties.Name="{Binding Tip}"
                   Height="{Binding CellHeight, ElementName=Root}">
             <Grid>
               <Border CornerRadius="5" Background="{Binding Fill}"/>
+              <!-- v0.7.1 today: the date in a filled accent circle -->
+              <Ellipse x:Name="TodayDot" Width="20" Height="20" Fill="{DynamicResource Brand}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,2,0,0" Visibility="Collapsed"/>
               <TextBlock x:Name="Num" Text="{Binding DayText}" FontSize="12" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center" VerticalAlignment="Top"
                          Margin="0,4,0,0"/>
               <!-- v0.6.14 the number of orders scheduled that day (never a percentage) -->
@@ -38,7 +40,7 @@
                       Background="{Binding Edge}" Visibility="{Binding HasCount, Converter={StaticResource BoolToVis}}">
                 <TextBlock Text="{Binding CountText}" FontSize="9.5" FontWeight="Bold" Foreground="{Binding BadgeFore}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
               </Border>
-              <Ellipse Width="5" Height="5" Fill="#A78BFA" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,4,0,0" ToolTip="Tasks due"
+              <Ellipse Width="5" Height="5" Fill="{DynamicResource ShellPurple}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,4,0,0" ToolTip="Tasks due"
                        Visibility="{Binding HasTasks, Converter={StaticResource BoolToVis}}"/>
             </Grid>
           </Border>
@@ -47,12 +49,14 @@
             <DataTrigger Binding="{Binding Closed}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellMuted}"/></DataTrigger>
             <DataTrigger Binding="{Binding IsSunday}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellRed}"/></DataTrigger>
             <DataTrigger Binding="{Binding IsToday}" Value="True">
-              <Setter TargetName="Cell" Property="BorderThickness" Value="1.8"/>
+              <Setter TargetName="Cell" Property="BorderThickness" Value="2"/>
               <Setter TargetName="Num" Property="FontWeight" Value="Bold"/>
+              <Setter TargetName="Num" Property="Foreground" Value="{DynamicResource OnBrand}"/>
+              <Setter TargetName="TodayDot" Property="Visibility" Value="Visible"/>
             </DataTrigger>
             <MultiDataTrigger>
               <MultiDataTrigger.Conditions><Condition Binding="{Binding IsToday}" Value="True"/><Condition Binding="{Binding HasWork}" Value="False"/></MultiDataTrigger.Conditions>
-              <Setter TargetName="Cell" Property="BorderBrush" Value="{DynamicResource ShellTeal}"/>
+              <Setter TargetName="Cell" Property="BorderBrush" Value="{DynamicResource Brand}"/>
             </MultiDataTrigger>
           </DataTemplate.Triggers>
         </DataTemplate>
