@@ -143,8 +143,10 @@ public static partial class SelfTest
             Window? w = null;
             try
             {
+                var home = new Views.HomeView { DataContext = vm };
+                home.SetResourceReference(Control.BackgroundProperty, "ShellBg");
                 w = new Window { Width = 1400, Height = 900, Left = -4000, Top = -4000, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None,
-                                 Content = new Views.HomeView { DataContext = vm } };
+                                 Content = home };
                 w.SetResourceReference(Control.BackgroundProperty, "ShellBg");
                 w.Show(); Pump(); Pump();
                 var line = FindAll<TextBlock>((DependencyObject)w.Content).FirstOrDefault(t => t.Name == "WelcomeLine");
@@ -216,6 +218,22 @@ public static partial class SelfTest
         finally
         {
             win?.Close();
+            // the order type editor follows the theme too
+            foreach (var dark in new[] { false, true })
+            {
+                Window? tw = null;
+                try
+                {
+                    ShellTheme.Apply(dark);
+                    tw = new Views.OrderTypesWindow { Left = -4000, Top = -4000, ShowActivated = false, ShowInTaskbar = false };
+                    tw.Show(); Pump(); Pump();
+                    var bad = ContrastIssues((FrameworkElement)tw.Content);
+                    Check($"v0.7.1 order types editor readable ({(dark ? "night" : "day")})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
+                    UiShot((FrameworkElement)tw.Content, "v071_order_types_" + (dark ? "night" : "day"));
+                }
+                catch (Exception ex) { Fail("v0.7.1 order types editor: " + ex.GetType().Name + ": " + ex.Message); }
+                finally { tw?.Close(); }
+            }
             foreach (var n in SettingsService.Instance.Coordinators.ToList()) if (!had.Contains(n)) SettingsService.Instance.Coordinators.Remove(n);
             AppSession.SignOut();
         }
@@ -293,7 +311,8 @@ public static partial class SelfTest
                 ShellTheme.Apply(dark);
                 pvm.Mode = mode;
                 if (mode == PerformanceReportsViewModel.Marketing) pvm.Pick("Senuri");
-                var view = new Views.PerformanceReportsView { DataContext = pvm, Margin = new Thickness(24) };
+                var view = new Views.PerformanceReportsView { DataContext = pvm, Padding = new Thickness(24) };
+                view.SetResourceReference(Control.BackgroundProperty, "ShellBg");
                 var w = new Window { Width = 1300, Height = 760, Left = -4000, Top = -4000, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Content = view };
                 w.SetResourceReference(Control.BackgroundProperty, "ShellBg");
                 try

@@ -83,7 +83,7 @@
       <!-- v0.7.1 coordinators: Marketing Team Member (brings in orders and sales; the Order Clerk stays separate) -->
       <Border x:Name="MarketingRow" Grid.Row="1" Margin="0,8,0,0" Padding="10,8" CornerRadius="8" Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1" Visibility="Collapsed">
         <StackPanel>
-          <CheckBox x:Name="MarketingBox" Content="Marketing team member" FontSize="12.5" FontWeight="SemiBold" Click="OnMarketing" IsEnabled="False"
+          <CheckBox x:Name="MarketingBox" Foreground="{DynamicResource ShellText}" Content="Marketing team member" FontSize="12.5" FontWeight="SemiBold" Click="OnMarketing" IsEnabled="False"
                     AutomationProperties.Name="Marketing team member"/>
           <TextBlock x:Name="MarketingHint" FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="22,3,0,0"
                      Text="Select a coordinator: marketing members bring in customer orders and sales (Marketing Sales report). The Order Clerk who enters orders stays separate."/>
@@ -123,10 +123,7 @@
           <ListBox x:Name="Items" SelectionChanged="OnSelectionChanged" BorderThickness="0" Background="Transparent" Margin="2"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemTemplate="{StaticResource TextItem}">
             <ListBox.ItemContainerStyle>
-              <Style TargetType="ListBoxItem">
-                <Setter Property="Padding" Value="8,6"/>
-                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-              </Style>
+              <Style TargetType="ListBoxItem" BasedOn="{StaticResource SelectListItem}"/>
             </ListBox.ItemContainerStyle>
           </ListBox>
         </Border>

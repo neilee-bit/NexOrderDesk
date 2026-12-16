@@ -3,6 +3,7 @@
         WindowStartupLocation="CenterOwner" Background="{DynamicResource ShellBg}" Foreground="{DynamicResource ShellText}" FontFamily="Segoe UI" UseLayoutRounding="True">
   <Window.Resources>
     <Style x:Key="LayoutOption" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
       <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,0,6"/>
       <Setter Property="Template"><Setter.Value>
         <ControlTemplate TargetType="RadioButton">
@@ -42,7 +43,7 @@
       <TextBlock DockPanel.Dock="Top" x:Name="OrderText" FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="0,0,0,10"/>
 
       <StackPanel DockPanel.Dock="Bottom">
-        <CheckBox x:Name="IncludeBack" Content="Include the back side" Margin="2,4,0,10" FontSize="11.5" Checked="OnOptionChanged" Unchecked="OnOptionChanged"/>
+        <CheckBox x:Name="IncludeBack" Foreground="{DynamicResource ShellText}" Content="Include the back side" Margin="2,4,0,10" FontSize="11.5" Checked="OnOptionChanged" Unchecked="OnOptionChanged"/>
         <Button x:Name="PrintBtn" Style="{StaticResource DlgButton}" Background="{DynamicResource AccentBrush}" h:Ui.Icon="&#xE749;" Content="Print…" Foreground="{DynamicResource OnAccentBrush}" Click="OnPrint" Margin="0,0,0,6"/>
         <Button x:Name="PdfBtn" Style="{StaticResource DlgButton}" h:Ui.Icon="&#xE8A5;" Content="Save PDF…" Click="OnPdf" Margin="0,0,0,6"/>
         <Button Style="{StaticResource DlgButton}" Content="Close" IsCancel="True" Click="OnClose"/>
