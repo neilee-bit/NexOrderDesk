@@ -340,7 +340,8 @@ public static partial class SelfTest
                 {
                     w.Show(); Pump(); Pump();
                     var texts = Texts(view);
-                    Check($"v0.7.1 {mode} report view ({(dark ? "night" : "day")}): month, people, totals, orders", texts.Contains("November 2026") && texts.Any(t => t.StartsWith("#1")),
+                    Check($"v0.7.1 {mode} report view ({(dark ? "night" : "day")}): month, people, totals, orders", texts.Contains("November 2026") && texts.Any(t => t.StartsWith("#1")) && texts.Contains("Newest first")
+                          && !texts.Any(t => t.Contains("PerfSort")),
                           string.Join(" | ", texts.Take(16)));
                     var issues = ContrastIssues(view);
                     Check($"v0.7.1 {mode} report readable ({(dark ? "night" : "day")})", issues.Count == 0, string.Join(" | ", issues.Take(6)));

@@ -28,9 +28,10 @@
         <TextBlock Text="{Binding MonthText}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Width="150" TextAlignment="Center"/>
         <Button Style="{StaticResource RoundIconButton}" Content="&#xE76C;" Command="{Binding NextMonthCommand}" ToolTip="Next month" AutomationProperties.Name="Next month"/>
         <Button Style="{StaticResource LinkButton}" Content="This month" Margin="10,0,0,0" VerticalAlignment="Center" Command="{Binding ThisMonthCommand}"/>
-        <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="18,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="620"/>
       </StackPanel>
     </DockPanel>
+    <!-- v0.7.2 the explanation on its own line (it no longer runs under Sort by) -->
+    <TextBlock DockPanel.Dock="Top" Text="{Binding Hint}" FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="2,-4,0,12" TextWrapping="Wrap"/>
 
     <!-- advantage rules (Admin) -->
     <Border DockPanel.Dock="Top" Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="11" Padding="14,12" Margin="0,0,0,12"

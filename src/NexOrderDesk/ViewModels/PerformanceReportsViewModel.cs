@@ -104,7 +104,10 @@ public sealed class PerfTab : ObservableObject
 }
 
 /// <summary>A sort choice of the Designer / Marketing lists.</summary>
-public sealed record PerfSort(string Key, string Name);
+public sealed record PerfSort(string Key, string Name)
+{
+    public override string ToString() => Name;
+}
 
 /// <summary>
 /// v0.7.1 Reports → Designers and Marketing (one month at a time). v0.7.2 no separate Order advantage tab: every order carries
