@@ -27,7 +27,7 @@
           </TextBlock>
           <DockPanel Margin="15,2,0,0">
             <Border DockPanel.Dock="Right" Background="{DynamicResource ShellAmberTint}" CornerRadius="3" Padding="5,0" Visibility="{Binding IsResubmitted, Converter={StaticResource BoolToVis}}">
-              <TextBlock Text="RE-SUBMITTED" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource Brand}"/>
+              <TextBlock Text="RE-SUBMITTED" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource BrandText}"/>
             </Border>
             <!-- v0.3: price / advance checked by Finance -->
             <Border DockPanel.Dock="Right" Background="{DynamicResource ShellGreenTint}" BorderBrush="#2E7D3E" BorderThickness="1" CornerRadius="3" Padding="4,0,5,0" Margin="0,0,4,0"
@@ -87,14 +87,14 @@
               <TextBlock Text="{Binding TypeName}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
             <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}" Margin="15,3,0,0">
-              <Run Text="{Binding OrderNumberText, Mode=OneWay}" Foreground="{DynamicResource Brand}" FontWeight="Bold"/><Run Text=" "/><Run Text="{Binding WhenText, Mode=OneWay}"/>
+              <Run Text="{Binding OrderNumberText, Mode=OneWay}" Foreground="{DynamicResource BrandText}" FontWeight="Bold"/><Run Text=" "/><Run Text="{Binding WhenText, Mode=OneWay}"/>
             </TextBlock>
             <!-- v0.4: name, customer, coordinator, delivery + Finance / Order Clerk / payment state -->
             <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellText}" Margin="15,2,0,0" TextTrimming="CharacterEllipsis">
               <Run Text="{Binding Row.OrderName, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  ·  "/><Run Text="{Binding CustomerText, Mode=OneWay}"/>
             </TextBlock>
             <TextBlock FontSize="10" Foreground="{DynamicResource ShellMuted}" Margin="15,1,0,0" TextTrimming="CharacterEllipsis">
-              <Run Text="{Binding Coordinator, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding DeliveryText, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding ResubmitText, Mode=OneWay}" Foreground="{DynamicResource Brand}"/>
+              <Run Text="{Binding Coordinator, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding DeliveryText, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding ResubmitText, Mode=OneWay}" Foreground="{DynamicResource BrandText}"/>
             </TextBlock>
             <WrapPanel Margin="15,4,0,0">
               <Border CornerRadius="3" Padding="4,0" Margin="0,0,4,2" BorderBrush="{Binding FinanceStateBrush}" BorderThickness="1" Visibility="{Binding HasFinanceState, Converter={StaticResource BoolToVis}}">
@@ -378,7 +378,7 @@
                   <ColumnDefinition Width="110"/><ColumnDefinition Width="*"/><ColumnDefinition Width="170"/><ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center">
-                  <TextBlock Text="{Binding OrderNumberText}" FontSize="16" FontWeight="ExtraBold" Foreground="{DynamicResource Brand}"/>
+                  <TextBlock Text="{Binding OrderNumberText}" FontSize="16" FontWeight="ExtraBold" Foreground="{DynamicResource BrandText}"/>
                   <StackPanel Orientation="Horizontal">
                     <TextBlock Text="{Binding TypeName}" FontSize="10" Foreground="{DynamicResource ShellMuted}"/>
                     <Border Background="{DynamicResource ShellRaised}" CornerRadius="3" Padding="4,0" Margin="5,0,0,0" Visibility="{Binding HasSource, Converter={StaticResource BoolToVis}}">

@@ -15,6 +15,10 @@
     <!-- month + title -->
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <!-- v0.7.2 sort by: newest, advantage, order number, quantity -->
+        <TextBlock Text="Sort by" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <ComboBox Style="{StaticResource ShellCombo}" Width="190" Margin="0,0,12,0" ItemsSource="{Binding Sorts}" DisplayMemberPath="Name" SelectedValuePath="Key"
+                  SelectedValue="{Binding Sort, Mode=TwoWay}" AutomationProperties.Name="Sort by" VerticalAlignment="Center"/>
         <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE713;" Content="Rules" Padding="12,6" Margin="0,0,8,0" Command="{Binding EditRulesCommand}"
                 ToolTip="Change which orders are High, Medium or Low (Admin)" Visibility="{Binding ShowRulesButton, Converter={StaticResource BoolToVis}}"/>
         <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="Refresh" Padding="12,6" Command="{Binding RefreshCommand}"/>
@@ -43,6 +47,7 @@
           <TextBlock Text="Low - order types (always Low)" Style="{StaticResource ShellLabel}"/>
           <TextBox Style="{StaticResource RuleBox}" Text="{Binding LowWords, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Low order types"/>
           <TextBlock Text="Words are matched in the order type and layout, separated by commas. Orders that match nothing are Low (uncommon)." FontSize="11" Foreground="{DynamicResource ShellFaint}" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding RulesText}" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
         </StackPanel>
         <StackPanel Grid.Column="4">
           <TextBlock Text="High from this many pieces" Style="{StaticResource ShellLabel}"/>
@@ -103,8 +108,23 @@
       <Border Style="{StaticResource Stat}" Visibility="{Binding IsDesigners, Converter={StaticResource InvBoolToVis}}" Background="{DynamicResource TintTeal}" BorderBrush="{DynamicResource TintTealLine}"><StackPanel><TextBlock Text="Total sales" Style="{StaticResource StatLabel}"/><TextBlock Text="{Binding SalesText}" Style="{StaticResource StatValue}"/></StackPanel></Border>
       <Border Style="{StaticResource Stat}" Visibility="{Binding IsMarketing, Converter={StaticResource BoolToVis}}"><StackPanel><TextBlock Text="Payments received" Style="{StaticResource StatLabel}"/><TextBlock Text="{Binding PaidText}" Style="{StaticResource StatValue}" Foreground="{DynamicResource ShellGreen}"/></StackPanel></Border>
       <Border Style="{StaticResource Stat}" Visibility="{Binding IsMarketing, Converter={StaticResource BoolToVis}}"><StackPanel><TextBlock Text="Outstanding" Style="{StaticResource StatLabel}"/><TextBlock Text="{Binding OutstandingText}" Style="{StaticResource StatValue}" Foreground="{DynamicResource ShellAmber}"/><TextBlock Text="{Binding PendingText}" FontSize="10.5" Foreground="{DynamicResource ShellFaint}"/></StackPanel></Border>
-      <TextBlock Text="{Binding RulesText}" FontSize="11" Foreground="{DynamicResource ShellFaint}" TextWrapping="Wrap" MaxWidth="460" VerticalAlignment="Center"
-                 Visibility="{Binding IsAdvantage, Converter={StaticResource BoolToVis}}"/>
+      <!-- v0.7.2 the month's orders of this person by advantage (words, not colour alone) -->
+      <Border Style="{StaticResource Stat}" ToolTip="High: garment (GMT) orders, big quantities or many 2XL+ · Medium: Cut &amp; Print, Print &amp; Press · Low: flags, DTF, caps, applique, numbers, uncommon">
+        <StackPanel>
+          <TextBlock Text="Advantage" Style="{StaticResource StatLabel}"/>
+          <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+            <Border CornerRadius="8" Padding="8,2" Background="{DynamicResource ShellGreenTint}" Margin="0,0,6,0">
+              <TextBlock FontSize="12.5" Foreground="{DynamicResource ShellGreen}"><Run Text="▲ High " FontWeight="SemiBold"/><Run Text="{Binding HighCount, Mode=OneWay}" FontWeight="Bold"/></TextBlock>
+            </Border>
+            <Border CornerRadius="8" Padding="8,2" Background="{DynamicResource ShellAmberTint}" Margin="0,0,6,0">
+              <TextBlock FontSize="12.5" Foreground="{DynamicResource ShellAmber}"><Run Text="■ Medium " FontWeight="SemiBold"/><Run Text="{Binding MediumCount, Mode=OneWay}" FontWeight="Bold"/></TextBlock>
+            </Border>
+            <Border CornerRadius="8" Padding="8,2" Background="{DynamicResource ShellRaised}">
+              <TextBlock FontSize="12.5" Foreground="{DynamicResource ShellMuted}"><Run Text="▼ Low " FontWeight="SemiBold"/><Run Text="{Binding LowCount, Mode=OneWay}" FontWeight="Bold"/></TextBlock>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </Border>
     </StackPanel>
 
     <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource ShellRed}" Margin="0,8,0,0"/>
@@ -134,7 +154,7 @@
               </Button.Template>
               <Grid>
                 <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="46"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/><ColumnDefinition Width="120"/><ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="46"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/><ColumnDefinition Width="96"/><ColumnDefinition Width="120"/><ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Border Width="46" Height="46" CornerRadius="7" Background="{DynamicResource ShellRaised}" ClipToBounds="True">
                   <Grid>
@@ -150,18 +170,26 @@
                     <Run Text="{Binding Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Kind, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding DateText, Mode=OneWay}"/>
                   </TextBlock>
                 </StackPanel>
-                <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                <!-- v0.7.2 the order's advantage level (words + symbol, the reason in the tooltip) -->
+                <Border x:Name="Lv" Grid.Column="3" CornerRadius="8" Padding="0,2" Background="{DynamicResource ShellGreenTint}" VerticalAlignment="Center"
+                        HorizontalAlignment="Left" Width="78" ToolTip="{Binding Why}">
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <TextBlock x:Name="LvMark" Text="▲" FontSize="8.5" Foreground="{DynamicResource ShellGreen}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBlock x:Name="LvText" Text="{Binding LevelText}" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource ShellGreen}"/>
+                  </StackPanel>
+                </Border>
+                <StackPanel Grid.Column="4" VerticalAlignment="Center">
                   <TextBlock Text="{Binding QtyText}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
                   <TextBlock Text="{Binding BigText}" FontSize="10.5" Foreground="{DynamicResource ShellFaint}"/>
                 </StackPanel>
                 <!-- designers: design finished + state -->
-                <StackPanel Grid.Column="4" Width="170" VerticalAlignment="Center"
+                <StackPanel Grid.Column="5" Width="170" VerticalAlignment="Center"
                             Visibility="{Binding DataContext.IsDesigners, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
                   <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellText}"><Run Text="Design done " Foreground="{DynamicResource ShellMuted}"/><Run Text="{Binding DesignDateText, Mode=OneWay}"/></TextBlock>
                   <TextBlock Text="{Binding StateText}" FontSize="10.5" Foreground="{DynamicResource ShellFaint}"/>
                 </StackPanel>
                 <!-- marketing: income, received, outstanding -->
-                <Grid Grid.Column="4" VerticalAlignment="Center"
+                <Grid Grid.Column="5" VerticalAlignment="Center"
                       Visibility="{Binding DataContext.IsMarketing, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="120"/><ColumnDefinition Width="130"/></Grid.ColumnDefinitions>
                   <StackPanel><TextBlock Text="Income" FontSize="10.5" Foreground="{DynamicResource ShellMuted}"/><TextBlock Text="{Binding TotalText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/></StackPanel>
@@ -170,22 +198,16 @@
                     <TextBlock Text="{Binding OutstandingText}" FontSize="12.5" Foreground="{DynamicResource ShellAmber}"/>
                     <TextBlock Text="{Binding PendingText}" FontSize="9.5" Foreground="{DynamicResource ShellFaint}" Visibility="{Binding HasPending, Converter={StaticResource BoolToVis}}"/></StackPanel>
                 </Grid>
-                <!-- advantage: level + why -->
-                <StackPanel Grid.Column="4" Width="230" Orientation="Horizontal" VerticalAlignment="Center"
-                            Visibility="{Binding DataContext.IsAdvantage, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}">
-                  <Border x:Name="Lv" CornerRadius="8" Padding="8,2" Background="{DynamicResource TintTeal}" VerticalAlignment="Center" Width="64">
-                    <TextBlock x:Name="LvText" Text="{Binding LevelText}" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource ShellTeal}" HorizontalAlignment="Center"/>
-                  </Border>
-                  <TextBlock Text="{Binding Why}" FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Width="150"/>
-                </StackPanel>
               </Grid>
             </Button>
             <DataTemplate.Triggers>
               <DataTrigger Binding="{Binding Level}" Value="2">
                 <Setter TargetName="Lv" Property="Background" Value="{DynamicResource ShellAmberTint}"/><Setter TargetName="LvText" Property="Foreground" Value="{DynamicResource ShellAmber}"/>
+                <Setter TargetName="LvMark" Property="Text" Value="■"/><Setter TargetName="LvMark" Property="Foreground" Value="{DynamicResource ShellAmber}"/>
               </DataTrigger>
               <DataTrigger Binding="{Binding Level}" Value="1">
                 <Setter TargetName="Lv" Property="Background" Value="{DynamicResource ShellRaised}"/><Setter TargetName="LvText" Property="Foreground" Value="{DynamicResource ShellMuted}"/>
+                <Setter TargetName="LvMark" Property="Text" Value="▼"/><Setter TargetName="LvMark" Property="Foreground" Value="{DynamicResource ShellMuted}"/>
               </DataTrigger>
             </DataTemplate.Triggers>
           </DataTemplate>

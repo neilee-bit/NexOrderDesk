@@ -63,10 +63,10 @@ public sealed class ReportsViewModel : ObservableObject
         set
         {
             if (!Set(ref _tab, value)) return;
-            foreach (var n in new[] { nameof(ShowIncome), nameof(ShowFinancial), nameof(ShowDesigners), nameof(ShowMarketing), nameof(ShowAdvantage), nameof(ShowPerformance), nameof(ShowIncomeTools) })
+            foreach (var n in new[] { nameof(ShowIncome), nameof(ShowFinancial), nameof(ShowDesigners), nameof(ShowMarketing), nameof(ShowPerformance), nameof(ShowIncomeTools) })
                 OnPropertyChanged(n);
             if (value == "financial" && !Financial.IsLoaded) _ = Financial.LoadAsync();
-            if (value is PerformanceReportsViewModel.Designers or PerformanceReportsViewModel.Marketing or PerformanceReportsViewModel.Advantage)
+            if (value is PerformanceReportsViewModel.Designers or PerformanceReportsViewModel.Marketing)
             {
                 Performance.Mode = value;
                 if (!Performance.IsLoaded) _ = Performance.LoadAsync();
@@ -77,8 +77,7 @@ public sealed class ReportsViewModel : ObservableObject
     public bool ShowIncome { get => _tab == "income"; set { if (value) Tab = "income"; } }
     public bool ShowDesigners { get => _tab == PerformanceReportsViewModel.Designers; set { if (value) Tab = PerformanceReportsViewModel.Designers; } }
     public bool ShowMarketing { get => _tab == PerformanceReportsViewModel.Marketing; set { if (value) Tab = PerformanceReportsViewModel.Marketing; } }
-    public bool ShowAdvantage { get => _tab == PerformanceReportsViewModel.Advantage; set { if (value) Tab = PerformanceReportsViewModel.Advantage; } }
-    public bool ShowPerformance => ShowDesigners || ShowMarketing || ShowAdvantage;
+    public bool ShowPerformance => ShowDesigners || ShowMarketing;
     /// <summary>Refresh / Export to Excel / the income note belong to the Income tab.</summary>
     public bool ShowIncomeTools => ShowIncome;
     public Action<string>? OpenCustomer { get; set; }

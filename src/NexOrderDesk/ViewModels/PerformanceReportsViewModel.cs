@@ -103,10 +103,19 @@ public sealed class PerfTab : ObservableObject
     public bool Selected { get => _selected; set => Set(ref _selected, value); }
 }
 
-/// <summary>v0.7.1 Reports → Designers, Marketing and Order advantage (one month at a time).</summary>
+/// <summary>A sort choice of the Designer / Marketing lists.</summary>
+public sealed record PerfSort(string Key, string Name);
+
+/// <summary>
+/// v0.7.1 Reports → Designers and Marketing (one month at a time). v0.7.2 no separate Order advantage tab: every order carries
+/// its level (High / Medium / Low), the month's High / Medium / Low counts are shown per person, and the list sorts by
+/// newest, advantage, order number or quantity.
+/// </summary>
 public sealed class PerformanceReportsViewModel : ObservableObject
 {
-    public const string Designers = "designers", Marketing = "marketing", Advantage = "advantage";
+    public const string Designers = "designers", Marketing = "marketing";
+    public const string SortNewest = "newest", SortAdvantage = "advantage", SortNumber = "number", SortQty = "qty";
+    private string _sort = SortNewest;
     private string _mode = Designers, _status = "", _key = "";
     private DateTime _month = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private List<PerfRow> _rows = new();
@@ -149,14 +158,24 @@ public sealed class PerformanceReportsViewModel : ObservableObject
         {
             if (!Set(ref _mode, value)) return;
             _key = "";
-            foreach (var n in new[] { nameof(IsDesigners), nameof(IsMarketing), nameof(IsAdvantage), nameof(ShowRulesButton), nameof(Title), nameof(Hint), nameof(EmptyText), nameof(CountLabel) }) OnPropertyChanged(n);
+            foreach (var n in new[] { nameof(IsDesigners), nameof(IsMarketing), nameof(ShowRulesButton), nameof(Title), nameof(Hint), nameof(EmptyText), nameof(CountLabel) }) OnPropertyChanged(n);
             EditingRules = false;
             if (_loaded) Build();
         }
     }
     public bool IsDesigners => _mode == Designers;
     public bool IsMarketing => _mode == Marketing;
-    public bool IsAdvantage => _mode == Advantage;
+    /// <summary>v0.7.2 how the list is sorted.</summary>
+    public IReadOnlyList<PerfSort> Sorts { get; } = new[]
+    {
+        new PerfSort(SortNewest, "Newest first"), new PerfSort(SortAdvantage, "Advantage (High → Low)"),
+        new PerfSort(SortNumber, "Order number"), new PerfSort(SortQty, "Quantity (most first)"),
+    };
+    public string Sort
+    {
+        get => _sort;
+        set { if (Set(ref _sort, Sorts.Any(x => x.Key == value) ? value : SortNewest) && _loaded) Pick(_key); }
+    }
     public bool IsLoaded => _loaded;
     public bool IsBusy { get => _busy; private set => Set(ref _busy, value); }
     public string Status { get => _status; set => Set(ref _status, value ?? ""); }
@@ -168,20 +187,16 @@ public sealed class PerformanceReportsViewModel : ObservableObject
     }
     public string MonthText => _month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
 
-    public string Title => _mode switch { Designers => "Designer performance", Marketing => "Marketing sales", _ => "Order advantage" };
-    public string Hint => _mode switch
-    {
-        Designers => "Orders whose design each designer finished this month.",
-        Marketing => "Orders the marketing team brought in this month: sales, payments received and still to collect.",
-        _ => "Orders added this month, ranked High (GMT, big quantities, many 2XL+), Medium (Cut & Print, Print & Press) or Low (flags, DTF, caps, applique, numbers and uncommon orders).",
-    };
+    public string Title => _mode == Designers ? "Designer performance" : "Marketing sales";
+    public string Hint => _mode == Designers
+        ? "Orders whose design each designer finished this month, with how many were High, Medium and Low advantage."
+        : "Orders the marketing team brought in this month: sales, payments received and still to collect.";
     public string CountLabel => _mode == Designers ? "Designs done" : "Orders";
     public string EmptyText => _mode switch
     {
         Designers => "No finished designs for this designer in " + MonthText + ".",
         Marketing when MarketingTeam.Members.Count == 0 => "No marketing team yet. Mark coordinators as Marketing team members in Order sheet → Coordinator → Add / edit list.",
-        Marketing => "No orders from this member in " + MonthText + ".",
-        _ => "No orders at this level in " + MonthText + ".",
+        _ => "No orders from this member in " + MonthText + ".",
     };
     public bool IsEmpty => _loaded && Lines.Count == 0 && !_busy;
 
@@ -195,10 +210,15 @@ public sealed class PerformanceReportsViewModel : ObservableObject
     public string PendingText => _pending > 0.004m ? "Rs " + Money.Text(_pending) + " waiting for Finance" : "";
     public string DoneText => _done.ToString(CultureInfo.InvariantCulture) + " fully completed";
     public string SelectedName => Tabs.FirstOrDefault(t => t.Selected)?.Name ?? "";
+    // v0.7.2 the month's orders of the chosen person by advantage level
+    private int _high, _medium, _low;
+    public int HighCount => _high;
+    public int MediumCount => _medium;
+    public int LowCount => _low;
 
     // ---- advantage rules (Admin)
     public bool CanEditRules => AppSession.IsAdmin && AppSession.IsOnline;
-    public bool ShowRulesButton => IsAdvantage && CanEditRules;
+    public bool ShowRulesButton => CanEditRules;
     public bool EditingRules { get => _editRules; set => Set(ref _editRules, value); }
     public string HighWords { get => _highWords; set => Set(ref _highWords, value ?? ""); }
     public string MediumWords { get => _mediumWords; set => Set(ref _mediumWords, value ?? ""); }
@@ -309,21 +329,12 @@ public sealed class PerformanceReportsViewModel : ObservableObject
                 tabs.Add(new PerfTab(n, n, rs.Count, rs.Sum(r => r.Qty).ToString("#,##0", CultureInfo.InvariantCulture) + " pcs"));
             }
         }
-        else if (_mode == Marketing)
+        else
         {
             foreach (var n in MarketingTeam.Members.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
             {
                 var rs = MarketingRows(n).ToList();
                 tabs.Add(new PerfTab(n, n, rs.Count, "Rs " + Money.Text(rs.Sum(r => r.Total))));
-            }
-        }
-        else
-        {
-            var ranked = MonthOrders.Select(r => AdvantageRules.Current.Rank(r.OrderType, r.Layout, r.Qty, r.BigQty).Level).ToList();
-            foreach (var (k, name, lv) in new[] { ("3", "High", 3), ("2", "Medium", 2), ("1", "Low", 1) })
-            {
-                var c = ranked.Count(x => x == lv);
-                tabs.Add(new PerfTab(k, name, c, ranked.Count == 0 ? "0%" : Math.Round(c * 100.0 / ranked.Count) + "% of orders"));
             }
         }
         Tabs.Clear();
@@ -336,21 +347,31 @@ public sealed class PerformanceReportsViewModel : ObservableObject
     {
         _key = key;
         foreach (var t in Tabs) t.Selected = t.Key == key;
-        IEnumerable<PerfLine> lines = _mode switch
-        {
-            Designers => DesignerRows(key).OrderByDescending(r => r.DesignDoneOn ?? r.CompletedOn).Select(r => new PerfLine(r)),
-            Marketing => MarketingRows(key).OrderByDescending(r => r.OrderDate).ThenByDescending(r => r.OrderNumber.Length).ThenByDescending(r => r.OrderNumber).Select(r => new PerfLine(r)),
-            _ => MonthOrders.Select(r => (r, k: AdvantageRules.Current.Rank(r.OrderType, r.Layout, r.Qty, r.BigQty)))
-                            .Where(x => x.k.Level.ToString(CultureInfo.InvariantCulture) == key)
-                            .OrderByDescending(x => x.r.Qty).Select(x => new PerfLine(x.r, x.k.Level, x.k.Why)),
-        };
+        var rows = (_mode == Designers ? DesignerRows(key) : MarketingRows(key))
+            .Select(r => { var k = AdvantageRules.Current.Rank(r.OrderType, r.Layout, r.Qty, r.BigQty); return new PerfLine(r, k.Level, k.Why); }).ToList();
         Lines.Clear();
-        foreach (var l in lines) Lines.Add(l);
+        foreach (var l in Sorted(rows)) Lines.Add(l);
+        _high = Lines.Count(l => l.Level == 3); _medium = Lines.Count(l => l.Level == 2); _low = Lines.Count(l => l.Level == 1);
         _count = Lines.Count; _qty = Lines.Sum(l => l.Row.Qty); _sales = Lines.Sum(l => l.Row.Total); _paid = Lines.Sum(l => l.Row.Paid);
         _outstanding = Lines.Sum(l => l.Row.Outstanding); _pending = Lines.Sum(l => l.Row.Pending); _done = Lines.Count(l => l.IsCompleted);
-        foreach (var n in new[] { nameof(CountText), nameof(QtyText), nameof(SalesText), nameof(PaidText), nameof(OutstandingText), nameof(PendingText), nameof(DoneText), nameof(SelectedName), nameof(IsEmpty), nameof(EmptyText) })
+        foreach (var n in new[] { nameof(CountText), nameof(QtyText), nameof(SalesText), nameof(PaidText), nameof(OutstandingText), nameof(PendingText), nameof(DoneText), nameof(SelectedName), nameof(IsEmpty), nameof(EmptyText),
+                                 nameof(HighCount), nameof(MediumCount), nameof(LowCount) })
             OnPropertyChanged(n);
         _ = LoadPreviewsAsync(Lines.ToList());
+    }
+
+    /// <summary>v0.7.2 the chosen order: newest · advantage (High first, then most pieces) · order number · quantity.</summary>
+    private IEnumerable<PerfLine> Sorted(List<PerfLine> rows)
+    {
+        static long Num(string n) => long.TryParse(new string(n.Where(char.IsDigit).ToArray()), out var x) ? x : 0;
+        DateTime? When(PerfLine l) => _mode == Designers ? l.Row.DesignDoneOn ?? l.Row.CompletedOn : l.Row.OrderDate;
+        return _sort switch
+        {
+            SortAdvantage => rows.OrderByDescending(l => l.Level).ThenByDescending(l => l.Row.Qty).ThenByDescending(l => Num(l.Row.OrderNumber)),
+            SortNumber => rows.OrderByDescending(l => Num(l.Row.OrderNumber)),
+            SortQty => rows.OrderByDescending(l => l.Row.Qty).ThenByDescending(l => Num(l.Row.OrderNumber)),
+            _ => rows.OrderByDescending(When).ThenByDescending(l => Num(l.Row.OrderNumber)),
+        };
     }
 
     private async Task LoadPreviewsAsync(List<PerfLine> lines)

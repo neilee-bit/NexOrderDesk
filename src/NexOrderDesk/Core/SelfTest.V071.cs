@@ -38,27 +38,30 @@ public static partial class SelfTest
     private static void V071Palette()
     {
         ShellTheme.Apply(false); Pump();
-        var day = new[] { ("ShellBg", "#F3EFE8"), ("ShellSide", "#EEE8DF"), ("ShellCard", "#FAF8F4"), ("ShellRow", "#FFFDFA"), ("ShellLine", "#E4DCCF"), ("ShellText", "#252D38") };
+        // v0.7.2 premium neutral / silver day palette
+        var day = new[] { ("ShellBg", "#F3F4F6"), ("ShellSide", "#EAECEF"), ("ShellPanel", "#F7F8FA"), ("ShellCard", "#FFFFFF"), ("ShellRaised", "#F5F6F8"),
+                          ("ShellInput", "#FFFFFF"), ("ShellLine", "#D8DEE6"), ("ShellLineSoft", "#E6E9EE"), ("ShellText", "#202936"), ("ShellMuted", "#586576"), ("Brand", "#C89420") };
         var wrong = day.Where(x => HexOf(Res(x.Item1)) != x.Item2).Select(x => $"{x.Item1}={HexOf(Res(x.Item1))}").ToList();
-        Check("v0.7.1 day colours: warm ivory background, sidebar, cards, rows, borders, slate text", wrong.Count == 0, string.Join(", ", wrong));
-        bool dayNotWhite = Res("ShellBg") != Colors.White && Res("ShellCard") != Colors.White;
+        Check("v0.7.2 day colours: soft neutral background, silver sidebar, white cards, slate text, golden accent", wrong.Count == 0, string.Join(", ", wrong));
+        bool dayNotWhite = Res("ShellBg") != Colors.White && Res("ShellSide") != Colors.White;
         var dayIssues = new List<string>();
-        foreach (var bg in new[] { "ShellCard", "ShellRow", "ShellBg" })
-            foreach (var fg in new[] { "ShellText", "ShellMuted" })
+        foreach (var bg in new[] { "ShellCard", "ShellRow", "ShellBg", "ShellRaised", "ShellSide" })
+            foreach (var fg in new[] { "ShellText", "ShellMuted", "ShellFaint", "BrandText", "ShellRed", "ShellGreen", "ShellAmber", "ShellBlue", "ShellTeal", "ShellOrange" })
             {
                 var r = ColorMath.Contrast(Res(fg), Res(bg));
                 if (r < 4.5) dayIssues.Add($"{fg} on {bg} {r:0.0}");
             }
-        Check("v0.7.1 day: no pure white; text and secondary text readable (4.5:1) on cards, rows and background", dayNotWhite && dayIssues.Count == 0, string.Join(", ", dayIssues));
+        Check("v0.7.2 day: the background is not plain white; every text colour readable (4.5:1) on every surface", dayNotWhite && dayIssues.Count == 0, string.Join(", ", dayIssues));
 
         ShellTheme.Apply(true); Pump();
-        var night = new[] { ("ShellBg", "#151719"), ("ShellSide", "#101214"), ("ShellCard", "#191C20"), ("ShellRow", "#1E2125"), ("ShellRaised", "#24282D"),
-                            ("ShellLine", "#2D333A"), ("ShellText", "#E8EAF0"), ("ShellMuted", "#A0A8B3") };
+        var night = new[] { ("ShellBg", "#101216"), ("ShellSide", "#0C0F13"), ("ShellPanel", "#13171D"), ("ShellCard", "#1A2028"), ("ShellRaised", "#202731"),
+                            ("ShellInput", "#171D25"), ("ShellLine", "#303946"), ("ShellLineSoft", "#252D38"), ("ShellText", "#F4F6FA"), ("ShellMuted", "#B0BAC8"),
+                            ("ShellFaint", "#8491A2"), ("Brand", "#F5BE36"), ("ShellTeal", "#36C8B2"), ("ShellBlue", "#559BFA") };
         wrong = night.Where(x => HexOf(Res(x.Item1)) != x.Item2).Select(x => $"{x.Item1}={HexOf(Res(x.Item1))}").ToList();
-        Check("v0.7.1 night colours: graphite background, sidebar, cards, rows, raised, borders, text", wrong.Count == 0, string.Join(", ", wrong));
+        Check("v0.7.2 night colours: charcoal / graphite / gunmetal surfaces, silver text, golden, teal and blue accents", wrong.Count == 0, string.Join(", ", wrong));
         var nightIssues = new List<string>();
-        foreach (var bg in new[] { "ShellCard", "ShellRow", "ShellRaised" })
-            foreach (var fg in new[] { "ShellText", "ShellMuted" })
+        foreach (var bg in new[] { "ShellCard", "ShellRow", "ShellRaised", "ShellBg", "ShellSide" })
+            foreach (var fg in new[] { "ShellText", "ShellMuted", "ShellFaint", "BrandText", "ShellRed", "ShellGreen", "ShellAmber", "ShellBlue", "ShellTeal", "ShellOrange" })
             {
                 var r = ColorMath.Contrast(Res(fg), Res(bg));
                 if (r < 4.5) nightIssues.Add($"{fg} on {bg} {r:0.0}");
@@ -66,11 +69,16 @@ public static partial class SelfTest
         Check("v0.7.1 night: no pure black; text readable (4.5:1)", Res("ShellBg") != Colors.Black && Res("ShellSide") != Colors.Black && nightIssues.Count == 0, string.Join(", ", nightIssues));
 
         // every new token exists in both modes (start values in Shell.xaml too)
-        var keys = new[] { "ShellRow", "ShellPurple", "TintTeal", "TintTealLine", "TintBlue", "TintRed", "TintPurple", "IconTeal", "StageDone", "StageCurrent", "StageComplete" };
+        var keys = new[] { "ShellRow", "ShellPurple", "TintTeal", "TintTealLine", "TintBlue", "TintRed", "TintPurple", "IconTeal", "StageDone", "StageCurrent", "StageComplete",
+                           "ShellLineSoft", "ShellSuccess", "ShellWarning", "ShellError", "ShellInfo", "ShellHover", "ShellActive", "ShellFocus", "ShellDisabled", "ShellOrange" };
         var missing = keys.Where(k => Application.Current.Resources[k] is not SolidColorBrush).ToList();
         ShellTheme.Apply(false); Pump();
         missing.AddRange(keys.Where(k => Application.Current.Resources[k] is not SolidColorBrush).Select(k => k + " (day)"));
         Check("v0.7.1 theme tokens: tinted cards, icon circles, progress colours (both modes)", missing.Count == 0, string.Join(", ", missing));
+        // v0.7.2 a keyboard focus ring for every control, in the focus colour
+        var focus = Application.Current.TryFindResource(SystemParameters.FocusVisualStyleKey) as Style;
+        Check("v0.7.2 clear keyboard focus ring everywhere", focus != null, "");
+        Check("v0.7.2 text on the golden accent readable (both modes)", ColorMath.Contrast(Res("OnBrand"), Res("Brand")) >= 4.5, $"{ColorMath.Contrast(Res("OnBrand"), Res("Brand")):0.0}");
         // tinted shortcut cards: calm (close to the card colour), not saturated
         var tint = Res("TintTeal"); var card = Res("ShellCard");
         Check("v0.7.1 shortcut cards are softly tinted, not saturated", Math.Abs(tint.R - card.R) + Math.Abs(tint.G - card.G) + Math.Abs(tint.B - card.B) < 60, HexOf(tint));
@@ -118,19 +126,22 @@ public static partial class SelfTest
     private static void V071Calendar()
     {
         var levels = new[] { "none", "low", "moderate", "high", "full", "over" };
+        // v0.7.2 night: the original calendar colours (as in v0.7.0); day: deeper tones of the same colours
+        ShellTheme.Apply(true);
+        Check("v0.7.2 calendar night colours as before (v0.7.0)", string.Join(",", levels.Select(BbColors.Hex)) == "#8B8B8B,#3B82F6,#14B8A6,#EAB308,#F97316,#EF4444",
+              string.Join(",", levels.Select(BbColors.Hex)));
         foreach (var dark in new[] { true, false })
         {
             ShellTheme.Apply(dark);
             var hex = levels.Select(BbColors.Hex).ToList();
             var card = Res("ShellCard");
-            // the strong colours stand out from the card; every level distinct
-            var weak = levels.Skip(1).Where(l => ColorMath.Contrast(((SolidColorBrush)BbColors.Solid(l)).Color, card) < 2.2).ToList();
-            Check($"v0.7.1 calendar heatmap ({(dark ? "night" : "day")}): No work · Light · Normal · Busy · Very busy · Over capacity distinct and visible",
+            var weak = levels.Skip(1).Where(l => ColorMath.Contrast(((SolidColorBrush)BbColors.Solid(l)).Color, card) < 3.0).ToList();
+            Check($"v0.7.2 calendar heatmap ({(dark ? "night" : "day")}): No work · Light · Normal · Busy · Very busy · Over capacity distinct, 3:1 on the cards",
                   hex.Distinct().Count() == 6 && weak.Count == 0, string.Join(", ", hex) + " weak: " + string.Join(",", weak));
+            var badgeBad = levels.Skip(1).Where(l => ColorMath.Contrast(((SolidColorBrush)new DayCell { Level = l }.BadgeFore).Color, ((SolidColorBrush)BbColors.Solid(l)).Color) < 3.0).ToList();
+            Check($"v0.7.2 calendar day counts readable ({(dark ? "night" : "day")})", badgeBad.Count == 0, string.Join(",", badgeBad));
         }
-        ShellTheme.Apply(true); var nightLow = BbColors.Hex("low");
-        ShellTheme.Apply(false); var dayLow = BbColors.Hex("low");
-        Check("v0.7.1 calendar colours follow the mode", nightLow != dayLow, nightLow + " / " + dayLow);
+        ShellTheme.Apply(false);
     }
 
     private static void V071Home()
@@ -299,13 +310,23 @@ public static partial class SelfTest
               pvm.SalesText == "Rs 226,500.00" && pvm.PaidText == "Rs 110,000.00" && pvm.OutstandingText == "Rs 96,500.00" && pvm.PendingText.StartsWith("Rs 20,000.00"),
               $"{pvm.SalesText} / {pvm.PaidText} / {pvm.OutstandingText} / {pvm.PendingText}");
 
-        pvm.Mode = PerformanceReportsViewModel.Advantage;
-        var high = pvm.Tabs.FirstOrDefault(t => t.Key == "3"); var low = pvm.Tabs.FirstOrDefault(t => t.Key == "1");
-        Check("v0.7.1 advantage report: the month's orders by level", high?.Count == 1 && pvm.Tabs.First(t => t.Key == "2").Count == 2 && low?.Count == 2
-              && pvm.Lines.All(l => l.Level == 3) && pvm.Lines.First().Why.Contains("pcs"), string.Join(", ", pvm.Tabs.Select(t => $"{t.Name}={t.Count}")));
+        // v0.7.2 no Order advantage tab: each person's month by level, and sort choices
+        Check("v0.7.2 marketing: High / Medium / Low of the month", pvm.HighCount == 1 && pvm.MediumCount == 1 && pvm.LowCount == 1, $"{pvm.HighCount}/{pvm.MediumCount}/{pvm.LowCount}");
+        pvm.Sort = PerformanceReportsViewModel.SortAdvantage;
+        var adv = string.Join(",", pvm.Lines.Select(l => l.Row.OrderNumber));
+        pvm.Sort = PerformanceReportsViewModel.SortNumber;
+        var num = string.Join(",", pvm.Lines.Select(l => l.Row.OrderNumber));
+        pvm.Sort = PerformanceReportsViewModel.SortQty;
+        var qty = string.Join(",", pvm.Lines.Select(l => l.Row.OrderNumber));
+        Check("v0.7.2 sort by advantage, order number and quantity", adv == "1301,1305,1303" && num == "1305,1303,1301" && qty == "1301,1303,1305", $"adv {adv} / num {num} / qty {qty}");
+        pvm.Mode = PerformanceReportsViewModel.Designers;
+        pvm.Pick("Nadeeja");
+        Check("v0.7.2 designers: how many High, Medium and Low designs in the month", pvm.HighCount == 1 && pvm.MediumCount == 1 && pvm.LowCount == 1 && pvm.Lines.Count == 3,
+              $"{pvm.HighCount}/{pvm.MediumCount}/{pvm.LowCount}");
+        pvm.Sort = PerformanceReportsViewModel.SortNewest;
 
         // the views (night and day): readable, then pictures
-        foreach (var mode in new[] { PerformanceReportsViewModel.Designers, PerformanceReportsViewModel.Marketing, PerformanceReportsViewModel.Advantage })
+        foreach (var mode in new[] { PerformanceReportsViewModel.Designers, PerformanceReportsViewModel.Marketing })
             foreach (var dark in new[] { false, true })
             {
                 ShellTheme.Apply(dark);
@@ -335,7 +356,7 @@ public static partial class SelfTest
         reports.ShowMarketing = true;
         bool m = reports.Performance.IsMarketing && !reports.ShowDesigners;
         reports.ShowIncome = true;
-        Check("v0.7.1 Reports: Income · Financial reports · Designers · Marketing · Order advantage", d && m && !reports.ShowPerformance && reports.ShowIncomeTools, $"d={d} m={m}");
+        Check("v0.7.2 Reports: Income · Financial reports · Designers · Marketing (no separate Order advantage tab)", d && m && !reports.ShowPerformance && reports.ShowIncomeTools, $"d={d} m={m}");
     }
 
     private static OrderRow V071Order(string no, string stage, DateTime activity, DateTime? delivery, string id) => new()

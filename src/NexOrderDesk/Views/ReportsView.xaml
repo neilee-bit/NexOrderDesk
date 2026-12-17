@@ -26,7 +26,6 @@
               <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Financial reports" IsChecked="{Binding ShowFinancial, Mode=TwoWay}"/>
               <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Designers" IsChecked="{Binding ShowDesigners, Mode=TwoWay}" ToolTip="Designer performance: designs finished each month"/>
               <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Marketing" IsChecked="{Binding ShowMarketing, Mode=TwoWay}" ToolTip="Marketing sales: orders, income and payments of each marketing team member"/>
-              <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Order advantage" IsChecked="{Binding ShowAdvantage, Mode=TwoWay}" ToolTip="High, Medium and Low priority orders of the month"/>
             </StackPanel>
           </Border>
         </StackPanel>

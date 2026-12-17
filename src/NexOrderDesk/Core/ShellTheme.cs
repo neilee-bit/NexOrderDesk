@@ -12,65 +12,84 @@ public static class ShellTheme
     public static event Action? Changed;
 
     // key → (night, day)
-    // v0.7.1 one design language, two moods. Day: warm ivory surfaces in clear steps (background → sidebar → cards → rows),
-    // slate ink text, the amber accent. Night: soft graphite in clear steps (never pure black), off-white text, calmer accents.
-    // Every text colour keeps at least 4.5:1 on the card and row colours (checked by the self-test).
+    // v0.7.2 premium graphite / silver system. Both modes share the same token names (semantic), only the values differ.
+    // Night: layered charcoal → graphite → gunmetal surfaces (never pure black), silver secondary text, golden-yellow accent,
+    // teal for success-like positives, a clear blue for information and focus. Day: bright cool-neutral surfaces with white cards,
+    // slate ink and the same accents (deepened where they are used as text, so every text keeps 4.5:1).
     private static readonly (string Key, string Dark, string Light)[] Palette =
     {
-        ("ShellBg",        "#151719", "#F3EFE8"),
-        ("ShellSide",      "#101214", "#EEE8DF"),
-        ("ShellBar",       "#131518", "#F6F2EC"),
-        ("ShellPanel",     "#17191C", "#F7F3ED"),
-        ("ShellCard",      "#191C20", "#FAF8F4"),
-        ("ShellRow",       "#1E2125", "#FFFDFA"),     // v0.7.1 order rows, list rows
-        ("ShellCardHover", "#22262A", "#F4EFE7"),
-        ("ShellRaised",    "#24282D", "#EDE6DB"),
-        ("ShellLine",      "#2D333A", "#E4DCCF"),
-        ("ShellInput",     "#131518", "#FFFDFA"),
-        ("ShellInputLine", "#3A414A", "#D3C7B6"),
-        ("ShellText",      "#E8EAF0", "#252D38"),
-        ("ShellMuted",     "#A0A8B3", "#5F666F"),
-        ("ShellFaint",     "#848C97", "#686F78"),
-        ("SegPending",     "#2D333A", "#E4DCCF"),
-        ("Brand",          "#F5C33B", "#BF4E14"),
-        ("BrandSoft",      "#33F5C33B", "#2EBF4E14"),
-        ("BrandText",      "#F5C33B", "#A3420E"),
-        ("BrandTint",      "#24F5C33B", "#1FBF4E14"),
-        ("BrandHover",     "#F8D060", "#AD4511"),
-        ("BrandPressed",   "#E0AE22", "#963B0C"),
-        ("OnBrand",        "#17140A", "#FFFFFF"),
-        ("ShellHover",     "#14FFFFFF", "#0F3B2A1A"),
-        ("ShellPressed",   "#24FFFFFF", "#1A3B2A1A"),
-        ("ShellSelect",    "#1FF5C33B", "#24BF4E14"),
-        ("ShellShade",     "#66000000", "#2B2A1A10"),
-        ("ShellRed",       "#F07A72", "#B42318"),
-        ("ShellGreen",     "#4CB86A", "#2F6B45"),
-        ("ShellAmber",     "#E8B04E", "#93560E"),
-        ("ShellBlue",      "#6AA6F0", "#2F5FA8"),
-        ("ShellPurple",    "#A99BF0", "#5B47B8"),   // v0.7.1 tasks
-        ("ShellRedTint",   "#2EF07A72", "#F7E4DF"),
-        ("ShellGreenTint", "#264CB86A", "#E3EDE3"),
-        ("ShellAmberTint", "#2EE8B04E", "#F7EAD8"),
-        ("LogoFill",       "#E8EAF0", "#0B4D36"),   // v0.6.1 the fox logo
-        ("ShellTeal",      "#3FC2B0", "#1F6B63"),   // v0.6.2 "View" links
-        // v0.7.1 shortcut cards: a calm tinted surface, a quiet accent line, a soft circle behind the icon
-        ("TintTeal",       "#17221F", "#ECF4F1"),
-        ("TintTealLine",   "#24403A", "#CFE2DC"),
-        ("TintBlue",       "#172029", "#ECF1F8"),
-        ("TintBlueLine",   "#263A52", "#D3DDEC"),
-        ("TintRed",        "#241A1B", "#F8EDEA"),
-        ("TintRedLine",    "#4A2C2D", "#EBD3CE"),
-        ("TintPurple",     "#1E1B27", "#F1EEF8"),
-        ("TintPurpleLine", "#352E4A", "#DCD5EE"),
-        ("IconTeal",       "#263FC2B0", "#1F1F6B63"),
-        ("IconBlue",       "#266AA6F0", "#1F2F5FA8"),
-        ("IconRed",        "#26F07A72", "#1FB42318"),
+        // surfaces: background → sidebar → top bar → content panel → cards → rows → raised / elevated
+        ("ShellBg",        "#101216", "#F3F4F6"),
+        ("ShellSide",      "#0C0F13", "#EAECEF"),
+        ("ShellBar",       "#0F1217", "#F7F8FA"),
+        ("ShellPanel",     "#13171D", "#F7F8FA"),
+        ("ShellCard",      "#1A2028", "#FFFFFF"),
+        ("ShellRow",       "#1E252E", "#FFFFFF"),
+        ("ShellCardHover", "#232B36", "#F0F2F5"),
+        ("ShellRaised",    "#202731", "#F5F6F8"),
+        // borders
+        ("ShellLine",      "#303946", "#D8DEE6"),
+        ("ShellLineSoft",  "#252D38", "#E6E9EE"),
+        // inputs
+        ("ShellInput",     "#171D25", "#FFFFFF"),
+        ("ShellInputLine", "#3A4554", "#C9D1DC"),
+        // text: primary · secondary · muted · disabled
+        ("ShellText",      "#F4F6FA", "#202936"),
+        ("ShellMuted",     "#B0BAC8", "#586576"),
+        ("ShellFaint",     "#8491A2", "#646F80"),
+        ("ShellDisabled",  "#5A6574", "#A3ACB8"),
+        ("ShellDisabledBg","#171C23", "#EEF0F3"),
+        ("SegPending",     "#303946", "#D8DEE6"),
+        // primary accent: golden yellow
+        ("Brand",          "#F5BE36", "#C89420"),
+        ("BrandSoft",      "#33F5BE36", "#33C89420"),
+        ("BrandText",      "#F5BE36", "#8C6410"),
+        ("BrandTint",      "#1FF5BE36", "#1FC89420"),
+        ("BrandHover",     "#F8CC5C", "#D6A433"),
+        ("BrandPressed",   "#DDA824", "#B3831A"),
+        ("OnBrand",        "#17140A", "#1E1606"),
+        // interaction states
+        ("ShellHover",     "#12FFFFFF", "#0A1E2A3A"),
+        ("ShellPressed",   "#20FFFFFF", "#141E2A3A"),
+        ("ShellActive",    "#20FFFFFF", "#141E2A3A"),
+        ("ShellSelect",    "#1FF5BE36", "#24C89420"),
+        ("ShellFocus",     "#559BFA", "#2877D5"),
+        ("ShellShade",     "#80000000", "#33101828"),
+        // semantic status: error (coral) · success (emerald) · pending / busy (gold) · information (blue) · warning (orange)
+        ("ShellRed",       "#F4736B", "#C2342C"),
+        ("ShellGreen",     "#34C77B", "#177543"),
+        ("ShellAmber",     "#F5BE36", "#8A5E00"),
+        ("ShellBlue",      "#559BFA", "#1F66BE"),
+        ("ShellOrange",    "#F59A4A", "#B5530F"),
+        ("ShellPurple",    "#A99BF0", "#5B47B8"),   // tasks
+        ("ShellSuccess",   "#34C77B", "#177543"),
+        ("ShellWarning",   "#F59A4A", "#B5530F"),
+        ("ShellError",     "#F4736B", "#C2342C"),
+        ("ShellInfo",      "#559BFA", "#1F66BE"),
+        ("ShellRedTint",   "#2EF4736B", "#FBEAE8"),
+        ("ShellGreenTint", "#2634C77B", "#E3F3EA"),
+        ("ShellAmberTint", "#2EF5BE36", "#FBF1DC"),
+        ("ShellBlueTint",  "#26559BFA", "#E8F1FC"),
+        ("LogoFill",       "#F4F6FA", "#0B4D36"),   // v0.6.1 the fox logo
+        ("ShellTeal",      "#36C8B2", "#13796E"),   // secondary accent (also "View" links)
+        // shortcut cards: a calm tinted surface, a quiet accent line, a soft circle behind the icon
+        ("TintTeal",       "#18292B", "#EDF7F5"),
+        ("TintTealLine",   "#22474A", "#C7E5DF"),
+        ("TintBlue",       "#1A2536", "#EDF3FC"),
+        ("TintBlueLine",   "#2A4366", "#CADBF3"),
+        ("TintRed",        "#2A1F25", "#FCF0EF"),
+        ("TintRedLine",    "#523339", "#F0CFCB"),
+        ("TintPurple",     "#211F33", "#F3F1FB"),
+        ("TintPurpleLine", "#3E3863", "#D9D2F1"),
+        ("IconTeal",       "#2636C8B2", "#1F13796E"),
+        ("IconBlue",       "#26559BFA", "#1F1F66BE"),
+        ("IconRed",        "#26F4736B", "#1FC2342C"),
         ("IconPurple",     "#26A99BF0", "#1F5B47B8"),
-        // v0.7.1 production progress: finished · where the order is now · still to come · the whole order done
-        ("StageDone",      "#A88524", "#B98A2B"),
-        ("StageCurrent",   "#F5C542", "#F0B429"),
+        // production progress: finished · where the order is now · still to come · the whole order done
+        ("StageDone",      "#A88524", "#C9A54A"),
+        ("StageCurrent",   "#F5BE36", "#E0A82A"),
         ("StageCurrentInk","#1A1505", "#2A1F05"),
-        ("StageComplete",  "#43B36A", "#3C9A5F"),
+        ("StageComplete",  "#34C77B", "#1E9A58"),
     };
 
     /// <summary>Puts the colours of the mode into the app resources (call once at start, then on every switch).</summary>
