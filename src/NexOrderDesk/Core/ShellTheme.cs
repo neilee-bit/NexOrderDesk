@@ -36,14 +36,14 @@ public static class ShellTheme
         // text: primary · secondary · muted · disabled
         ("ShellText",      "#F4F6FA", "#202936"),
         ("ShellMuted",     "#B0BAC8", "#586576"),
-        ("ShellFaint",     "#8491A2", "#646F80"),
+        ("ShellFaint",     "#8491A2", "#5E6979"),
         ("ShellDisabled",  "#5A6574", "#A3ACB8"),
         ("ShellDisabledBg","#171C23", "#EEF0F3"),
         ("SegPending",     "#303946", "#D8DEE6"),
         // primary accent: golden yellow
         ("Brand",          "#F5BE36", "#C89420"),
         ("BrandSoft",      "#33F5BE36", "#33C89420"),
-        ("BrandText",      "#F5BE36", "#8C6410"),
+        ("BrandText",      "#F5BE36", "#7E5A0C"),
         ("BrandTint",      "#1FF5BE36", "#1FC89420"),
         ("BrandHover",     "#F8CC5C", "#D6A433"),
         ("BrandPressed",   "#DDA824", "#B3831A"),
@@ -60,10 +60,10 @@ public static class ShellTheme
         ("ShellGreen",     "#34C77B", "#177543"),
         ("ShellAmber",     "#F5BE36", "#8A5E00"),
         ("ShellBlue",      "#559BFA", "#1F66BE"),
-        ("ShellOrange",    "#F59A4A", "#B5530F"),
+        ("ShellOrange",    "#F59A4A", "#A64A0B"),
         ("ShellPurple",    "#A99BF0", "#5B47B8"),   // tasks
         ("ShellSuccess",   "#34C77B", "#177543"),
-        ("ShellWarning",   "#F59A4A", "#B5530F"),
+        ("ShellWarning",   "#F59A4A", "#A64A0B"),
         ("ShellError",     "#F4736B", "#C2342C"),
         ("ShellInfo",      "#559BFA", "#1F66BE"),
         ("ShellRedTint",   "#2EF4736B", "#FBEAE8"),
@@ -71,7 +71,7 @@ public static class ShellTheme
         ("ShellAmberTint", "#2EF5BE36", "#FBF1DC"),
         ("ShellBlueTint",  "#26559BFA", "#E8F1FC"),
         ("LogoFill",       "#F4F6FA", "#0B4D36"),   // v0.6.1 the fox logo
-        ("ShellTeal",      "#36C8B2", "#13796E"),   // secondary accent (also "View" links)
+        ("ShellTeal",      "#36C8B2", "#0F6F65"),   // secondary accent (also "View" links)
         // shortcut cards: a calm tinted surface, a quiet accent line, a soft circle behind the icon
         ("TintTeal",       "#18292B", "#EDF7F5"),
         ("TintTealLine",   "#22474A", "#C7E5DF"),
