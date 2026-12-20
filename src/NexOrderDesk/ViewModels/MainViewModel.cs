@@ -34,6 +34,10 @@ public sealed class ToastItem : ObservableObject
     public string Kind => Title.ToUpperInvariant();
     public System.Windows.Media.ImageSource? Preview { get => _preview; set { if (Set(ref _preview, value)) OnPropertyChanged(nameof(HasPreview)); } }
     public bool HasPreview => _preview != null;
+    // v0.7.4 the time left (a thin bar at the bottom); it stops while the mouse is on the message
+    private double _left = 1;
+    public double Left { get => _left; set => Set(ref _left, Math.Clamp(value, 0, 1)); }
+    public bool Hovered { get; set; }
 }
 
 /// <summary>
@@ -416,7 +420,7 @@ public partial class MainViewModel : ObservableObject
             if (value && !AppSession.CanUseMarketing || !value && !AppSession.CanUseClerk) return;
             if (!Set(ref _marketingLayout, value)) return;
             ShowApproved = false;
-            OnPropertyChanged(nameof(IsClerkLayout)); OnPropertyChanged(nameof(LayoutName)); OnPropertyChanged(nameof(SideTitle));
+            OnPropertyChanged(nameof(IsClerkLayout)); OnPropertyChanged(nameof(LayoutName)); OnPropertyChanged(nameof(SideTitle)); OnPropertyChanged(nameof(ShowSideCount)); OnPropertyChanged(nameof(SideCount));
             OnPropertyChanged(nameof(ShowClerkPanel)); OnPropertyChanged(nameof(ShowMarketingPanel));
             OnPropertyChanged(nameof(EmptyText));
             TabsView.Refresh();
@@ -426,7 +430,7 @@ public partial class MainViewModel : ObservableObject
     }
     public bool IsClerkLayout { get => !_marketingLayout; set { if (value) IsMarketingLayout = false; } }
     public string LayoutName => _marketingLayout ? "Marketing" : "Order Clerk";
-    public string SideTitle => _marketingLayout ? "MY ORDERS" : "INCOMING ORDERS";
+    public string SideTitle => IsSideWaiting ? "WAITING FOR APPROVAL" : IsSideApproved ? "APPROVED FOR PRINTING" : _marketingLayout ? "MY ORDERS" : "INCOMING ORDERS";
     /// <summary>The side list is only useful online.</summary>
     public bool ShowSideList => AppSession.IsOnline;
 
@@ -976,7 +980,7 @@ public partial class MainViewModel : ObservableObject
                     _ = Task.Run(async () => { await CloudMirror.CleanUpAsync(); await CloudMirror.BackfillPreviewsAsync(approved); });
                 Progress.Update(approved.Where(r => !r.FinanceHold).ToList());
                 Replace(WaitingFinance, approved.Where(r => r.FinanceHold).OrderBy(r => r.ApprovedAt).Select(r => new CloudOrderItem(r)));
-                OnPropertyChanged(nameof(HasWaitingFinance)); OnPropertyChanged(nameof(WaitingFinanceCount));
+                OnPropertyChanged(nameof(HasWaitingFinance)); OnPropertyChanged(nameof(WaitingFinanceCount)); OnPropertyChanged(nameof(SideCount));
                 UpdateApprovals(approved);                                       // v0.7.3 the approver's lists
                 // open sheets: FIN. OK given (or Finance asked for a correction) meanwhile
                 foreach (var t in Tabs.Where(t => t.CloudId != null && t.CloudStatus == "approved"))
@@ -1090,7 +1094,7 @@ public partial class MainViewModel : ObservableObject
             if (_showApproved && _recordsMode == "declined" && _tick % 3 == 0) await LoadDeclinedAsync();
             if (_tick % 3 == 1) _ = Tasks.LoadAsync(quiet: true);                  // v0.6: new tasks for my section
             if (_section == AppSection.Home) _ = RefreshQuoteAsync();             // v0.6.1: new line each part of the day
-            foreach (var n in new[] { nameof(IncomingCount), nameof(ApprovedCount), nameof(MineUnread), nameof(HasIncoming), nameof(HasMine),
+            foreach (var n in new[] { nameof(IncomingCount), nameof(SideCount), nameof(ApprovedCount), nameof(MineUnread), nameof(HasIncoming), nameof(HasMine),
                          nameof(FinanceCount), nameof(HasFinanceQueue) })
                 OnPropertyChanged(n);
             var waiting = FileStore.OutboxCount;
@@ -1321,10 +1325,27 @@ public partial class MainViewModel : ObservableObject
     {
         var (title, text, accent) = (t.Title, t.Text, t.Accent);
         Remember(title, text, accent, t.Order?.OrderId, t.Section);         // v0.6: kept under the bell
+        if (!Notifier.MayPopUp(title, text)) return;                        // v0.7.4 paused or this kind muted: only under the bell
+        ShowToastOnly(t);
+    }
+
+    /// <summary>v0.7.4 shows a message for the chosen seconds; the time stops while the mouse is on it (a thin bar shows what is left).</summary>
+    internal void ShowToastOnly(ToastItem t)
+    {
         Toasts.Add(t);
         while (Toasts.Count > 4) Toasts.RemoveAt(0);
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(12) };
-        timer.Tick += (_, _) => { timer.Stop(); Toasts.Remove(t); };
+        var total = TimeSpan.FromSeconds(Notifier.Seconds);
+        var left = total;
+        var last = DateTime.UtcNow;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        timer.Tick += (_, _) =>
+        {
+            var now = DateTime.UtcNow;
+            if (!t.Hovered) left -= now - last;
+            last = now;
+            t.Left = left.TotalMilliseconds / total.TotalMilliseconds;
+            if (left <= TimeSpan.Zero || !Toasts.Contains(t)) { timer.Stop(); Toasts.Remove(t); }
+        };
         timer.Start();
     }
 
@@ -1334,7 +1355,7 @@ public partial class MainViewModel : ObservableObject
         _timer.Stop();
         // v0.6.4: let go of everything this session holds (after a sign-out the old window, its sheets and lists were kept in
         // memory by these app-wide events, and timers kept running)
-        _sessionTimer?.Stop(); _topSearchTimer?.Stop(); _searchTimer?.Stop();
+        _sessionTimer?.Stop(); _topSearchTimer?.Stop(); _searchTimer?.Stop(); _remindTimer?.Stop();
         if (_fallback != null) FileStore.Fallback -= _fallback;
         if (_themeChanged != null) ShellTheme.Changed -= _themeChanged;
         CustomersPage.Detach(); Payments.Detach();

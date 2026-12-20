@@ -104,7 +104,9 @@ public static partial class SelfTest
             vm.NoticesOpen = true;
             Check("v0.6.15 notifications: opening the bell clears the count", vm.UnseenNotices == 0, "");
             vm.NoticesOpen = false;
-            Check("v0.6.15 notifications: closing it marks them read (they do not come back)", vm.Notices.All(n => n.Read) && vm.UnseenNotices == 0, "");
+            // v0.7.4 closing keeps the count cleared; the messages stay unread until opened or marked read (like every inbox)
+            Check("v0.6.15 / v0.7.4 notifications: closing keeps the count cleared, the messages stay unread", vm.Notices.All(n => n.Unread) && vm.UnseenNotices == 0, "");
+            vm.MarkAllReadCommand.Execute(null);
             vm.OrderToast(new OrderNotice("Payment rejected", "1292", "Caps", "Customer C", "", StatusBrushes.Red, "id-4"), AppSection.Sheets, "Payment of order 1292 rejected");
             Check("v0.6.15 notifications: Mark all read", vm.UnseenNotices == 1 && Run(() => vm.MarkAllReadCommand.Execute(null)) && vm.UnseenNotices == 0 && vm.Notices.All(n => n.Read), "");
             Check("v0.6.15 notifications: an icon per kind of message", vm.Notices[0].Glyph == "" && vm.Notices.Last().Glyph == "", vm.Notices[0].Glyph);
@@ -126,7 +128,8 @@ public static partial class SelfTest
                 var pop = (Popup)main.FindName("NoticesPopup");
                 var box = pop.Child as FrameworkElement;
                 var ntexts = box == null ? new List<string>() : Texts(box);
-                Check($"v0.6.15 notifications panel ({tag}): header, actions, Today group, messages", box != null && new[] { "Notifications", "Mark all read", "Clear", "Today", "Payment rejected" }.All(ntexts.Contains),
+                Check($"v0.6.15 notifications panel ({tag}): header, actions, Today group, messages", box != null && new[] { "Notifications", "Mark all read", "Today", "Payment rejected" }.All(ntexts.Contains)
+                      && FindAll<Button>(box).Any(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Clear"),
                       string.Join(" | ", ntexts.Take(20)));
                 if (box != null)
                 {

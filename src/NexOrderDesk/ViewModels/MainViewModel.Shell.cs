@@ -50,7 +50,14 @@ public sealed class NoticeItem : ObservableObject
         }
     }
     public bool CanOpen => OrderId != null || Section != null;
-    public void Touch() => OnPropertyChanged(nameof(TimeText));
+    public void Touch() { OnPropertyChanged(nameof(TimeText)); OnPropertyChanged(nameof(RemindText)); }
+    /// <summary>v0.7.4 orders, approvals, payments, tasks or other (filter chips, muted pop-ups).</summary>
+    public string Kind => NoticeKinds.Of(Title, Text);
+    private DateTime? _remindAt;
+    /// <summary>v0.7.4 "Remind me in 1 hour": it comes back unread at this time.</summary>
+    public DateTime? RemindAt { get => _remindAt; set { if (Set(ref _remindAt, value)) { OnPropertyChanged(nameof(IsSnoozed)); OnPropertyChanged(nameof(RemindText)); } } }
+    public bool IsSnoozed => _remindAt != null;
+    public string RemindText => _remindAt is { } t ? "Reminds you at " + t.ToString("h:mm tt") : "";
     // v0.7.3 the order's picture, like the pop-up notifications
     private ImageSource? _preview;
     public ImageSource? Preview { get => _preview; set { if (Set(ref _preview, value)) { OnPropertyChanged(nameof(HasPreview)); OnPropertyChanged(nameof(NoPreview)); } } }
@@ -75,6 +82,9 @@ public partial class MainViewModel
     private DispatcherTimer? _topSearchTimer, _sessionTimer;
     private Action? _themeChanged;
     private ICommand? _toggleSideCmd, _themeCmd, _openHitCmd, _noticesCmd;
+    private string _noticeFilter = "all";
+    private bool _noticeSettings;
+    private DispatcherTimer? _remindTimer;
 
     /// <summary>The sync details (shown in the profile, not in the bar any more).</summary>
     public static string ConnectionText { get; private set; } = "";
@@ -302,7 +312,7 @@ public partial class MainViewModel
     public int UnseenNotices { get => _unseenNotices; private set { if (Set(ref _unseenNotices, value)) OnPropertyChanged(nameof(HasUnseenNotices)); } }
     public bool HasUnseenNotices => _unseenNotices > 0;
     public bool HasNotices => Notices.Count > 0;
-    /// <summary>v0.6.15 opening the bell marks everything read (kept on this PC, so read messages do not come back).</summary>
+    /// <summary>v0.6.15 / v0.7.4 opening the bell clears the red count (seen); the messages stay unread until opened or marked read.</summary>
     public bool NoticesOpen
     {
         get => _noticesOpen;
@@ -310,17 +320,123 @@ public partial class MainViewModel
         {
             if (!Set(ref _noticesOpen, value)) return;
             foreach (var n in Notices) n.Touch();
-            if (value) _ = LoadNoticePreviewsAsync();                    // v0.7.3 order pictures in the list
-            if (!value) { MarkAllNoticesRead(); }
-            UnseenNotices = value ? 0 : Notices.Count(n => n.Unread);
+            if (value)
+            {
+                _ = LoadNoticePreviewsAsync();                    // v0.7.3 order pictures in the list
+                NoticeStore.LastOpened = DateTime.Now;
+                RefreshNoticeView(); RaisePause();
+            }
+            else NoticeSettingsOpen = false;
+            UnseenNotices = CountUnseen();
             CommandManager.InvalidateRequerySuggested();
         }
     }
+    private int CountUnseen() => _noticesOpen ? 0 : Notices.Count(n => n.Unread && !n.IsSnoozed && n.At > NoticeStore.LastOpened);
+
+    // ------------------------------------------------------------------ v0.7.4 the upgraded bell: filters, unread, remind later, pause, settings
+    /// <summary>The list as shown: the chosen filter (All, Unread or a kind), grouped Today / Yesterday / Earlier.</summary>
+    public ObservableCollection<NoticeItem> NoticesView { get; } = new();
+    public ObservableCollection<NoticeChip> NoticeChips { get; } = new();
+    public bool HasNoticesView => NoticesView.Count > 0;
+    public int UnreadNotices => Notices.Count(n => n.Unread);
+    public bool HasUnreadNotices => UnreadNotices > 0;
+    public string UnreadText => UnreadNotices == 0 ? "" : $"{UnreadNotices} unread";
+    public string NoticeFilter { get => _noticeFilter; set { if (Set(ref _noticeFilter, value ?? "all")) RefreshNoticeView(); } }
+    public string EmptyNoticesTitle => !HasNotices ? "You're all caught up" : _noticeFilter == "unread" ? "No unread messages" : "Nothing here";
+    public string EmptyNoticesText => !HasNotices ? "New messages about your orders show here." : _noticeFilter == "unread" ? "Everything is read."
+        : "No " + NoticeKinds.NameOf(_noticeFilter).ToLowerInvariant() + " messages yet.";
+
+    private void RefreshNoticeView()
+    {
+        var want = Notices.Where(n => _noticeFilter switch { "all" => true, "unread" => n.Unread, var k => n.Kind == k }).ToList();
+        if (!want.SequenceEqual(NoticesView)) { NoticesView.Clear(); foreach (var n in want) NoticesView.Add(n); }
+        string last = "";
+        foreach (var n in NoticesView) { n.GroupHeader = n.Group != last ? n.Group : ""; last = n.Group; }
+        // chips: All, Unread, and each kind that has messages (with its count)
+        var chips = new List<NoticeChip> { new(this, "all", "All", Notices.Count), new(this, "unread", "Unread", UnreadNotices) };
+        foreach (var (key, name, _) in NoticeKinds.All)
+        {
+            int c = Notices.Count(n => n.Kind == key);
+            if (c > 0) chips.Add(new(this, key, name, c));
+        }
+        if (_noticeFilter != "all" && chips.All(c => c.Key != _noticeFilter)) { _noticeFilter = "all"; OnPropertyChanged(nameof(NoticeFilter)); RefreshNoticeView(); return; }
+        NoticeChips.Clear(); foreach (var c in chips) NoticeChips.Add(c);
+        foreach (var n in new[] { nameof(HasNoticesView), nameof(UnreadNotices), nameof(HasUnreadNotices), nameof(UnreadText), nameof(EmptyNoticesTitle), nameof(EmptyNoticesText), nameof(HasNotices) })
+            OnPropertyChanged(n);
+    }
+
+    public ICommand ToggleReadCommand => _toggleReadCmd ??= new RelayCommand(p =>
+    {
+        if (p is not NoticeItem n) return;
+        n.Read = !n.Read; SaveNotices(); RefreshNoticeView(); UnseenNotices = CountUnseen();
+    });
+    public ICommand RemoveNoticeCommand => _removeNoticeCmd ??= new RelayCommand(p =>
+    {
+        if (p is not NoticeItem n) return;
+        Notices.Remove(n); SaveNotices(); RefreshNoticeView(); UnseenNotices = CountUnseen();
+    });
+    /// <summary>"Remind me in 1 hour": the message goes quiet and comes back unread (with a pop-up) an hour later.</summary>
+    public ICommand RemindLaterCommand => _remindCmd ??= new RelayCommand(p =>
+    {
+        if (p is not NoticeItem n) return;
+        n.RemindAt = n.IsSnoozed ? null : DateTime.Now.AddHours(1);
+        if (n.IsSnoozed) n.Read = true;
+        SaveNotices(); RefreshNoticeView(); UnseenNotices = CountUnseen();
+        EnsureRemindTimer();
+    });
+
+    /// <summary>Brings back the messages whose reminder time has come.</summary>
+    internal void CheckReminders(DateTime now)
+    {
+        var due = Notices.Where(n => n.RemindAt is { } t && t <= now).ToList();
+        if (due.Count == 0) return;
+        foreach (var n in due)
+        {
+            n.RemindAt = null; n.Read = false;
+            Notices.Move(Notices.IndexOf(n), 0);
+            if (Notifier.MayPopUp(n.Title, n.Text)) ShowToastOnly(new ToastItem("Reminder: " + n.Title, n.Text, n.Accent) { Section = n.Section });
+        }
+        Notifier.PlaySound();
+        SaveNotices(); RefreshNoticeView(); UnseenNotices = CountUnseen();
+    }
+
+    private void EnsureRemindTimer()
+    {
+        if (_remindTimer != null) return;
+        _remindTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _remindTimer.Tick += (_, _) => { CheckReminders(DateTime.Now); RaisePause(); };
+        _remindTimer.Start();
+    }
+
+    // ---- pause (do not disturb), sound, and which kinds pop up
+    public bool IsPaused => Notifier.Paused;
+    public string PausedText => Notifier.PausedUntil is { } t
+        ? "Pop-ups paused until " + (t.Date == DateTime.Today ? t.ToString("h:mm tt") : t.ToString("ddd h:mm tt")) : "";
+    /// <summary>30, 60, 120 (minutes), "tomorrow", or "0" to resume.</summary>
+    public ICommand PauseNoticesCommand => _pauseCmd ??= new RelayCommand(p =>
+    {
+        var arg = p as string ?? "0";
+        TimeSpan? span = arg switch { "tomorrow" => Notifier.UntilTomorrow(), _ when int.TryParse(arg, out var m) && m > 0 => TimeSpan.FromMinutes(m), _ => null };
+        Notifier.PauseFor(span);
+        if (Notifier.Paused) foreach (var t in Toasts.ToList()) Toasts.Remove(t);
+        RaisePause();
+    });
+    private void RaisePause() { OnPropertyChanged(nameof(IsPaused)); OnPropertyChanged(nameof(PausedText)); }
+    public bool SoundOn { get => Notifier.Sound; set { Notifier.Sound = value; OnPropertyChanged(); } }
+    public bool PopupsOn { get => Notifier.Enabled; set { Notifier.Enabled = value; OnPropertyChanged(); } }
+    public bool NoticeSettingsOpen { get => _noticeSettings; set { if (Set(ref _noticeSettings, value) && value) { foreach (var k in NoticeKindSettings) k.Raise(); OnPropertyChanged(nameof(SoundOn)); OnPropertyChanged(nameof(PopupsOn)); OnPropertyChanged(nameof(NoticeSeconds)); } } }
+    public ICommand ToggleNoticeSettingsCommand => _noticeSettingsCmd ??= new RelayCommand(_ => NoticeSettingsOpen = !NoticeSettingsOpen);
+    public IReadOnlyList<NoticeKindSetting> NoticeKindSettings => _kindSettings ??= NoticeKinds.All.Select(k => new NoticeKindSetting(k.Key, k.Name, k.Glyph)).ToList();
+    private List<NoticeKindSetting>? _kindSettings;
+    public int[] NoticeSecondChoices { get; } = { 5, 10, 15, 20, 30 };
+    public int NoticeSeconds { get => Notifier.Seconds; set { Notifier.Seconds = value; OnPropertyChanged(); } }
+    private ICommand? _toggleReadCmd, _removeNoticeCmd, _remindCmd, _pauseCmd, _noticeSettingsCmd;
+
     public ICommand ToggleNoticesCommand => _noticesCmd ??= new RelayCommand(_ => NoticesOpen = !NoticesOpen);
     public ICommand MarkAllReadCommand => _markAllCmd ??= new RelayCommand(_ => MarkAllNoticesRead(), _ => Notices.Any(n => n.Unread));
     public ICommand ClearNoticesCommand => _clearNoticesCmd ??= new RelayCommand(async _ =>
     {
-        Notices.Clear(); SaveNotices(); UnseenNotices = 0; OnPropertyChanged(nameof(HasNotices));
+        Notices.Clear(); SaveNotices(); UnseenNotices = 0; OnPropertyChanged(nameof(HasNotices)); RefreshNoticeView();
         // the server's unread messages are marked read too, so they never pop up again on any PC
         if (AppSession.User is { } me && AppSession.IsOnline)
         {
@@ -333,8 +449,9 @@ public partial class MainViewModel
     public ICommand OpenNoticeCommand => _openNoticeCmd ??= new RelayCommand(async p =>
     {
         if (p is not NoticeItem n) return;
-        n.Read = true; SaveNotices();
+        n.Read = true; n.RemindAt = null; SaveNotices();
         NoticesOpen = false;
+        RefreshNoticeView();
         if (n.OrderId is { Length: > 0 } id)
         {
             OrderRow? row = FindKnownRow(id);
@@ -397,6 +514,7 @@ public partial class MainViewModel
         foreach (var n in Notices) n.Read = true;
         SaveNotices();
         UnseenNotices = 0;
+        RefreshNoticeView();
     }
 
     private void Remember(string title, string text, Brush accent, string? orderId = null, AppSection? section = null)
@@ -405,8 +523,9 @@ public partial class MainViewModel
         while (Notices.Count > 60) Notices.RemoveAt(Notices.Count - 1);
         Regroup();
         SaveNotices();
-        UnseenNotices = _noticesOpen ? 0 : Notices.Count(n => n.Unread);
+        UnseenNotices = CountUnseen();
         OnPropertyChanged(nameof(HasNotices));
+        RefreshNoticeView();
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -427,17 +546,19 @@ public partial class MainViewModel
             Brush accent;
             try { accent = (Brush)new BrushConverter().ConvertFromString(s.Accent)!; } catch { accent = StatusBrushes.Green; }
             Notices.Add(new NoticeItem(s.Title, s.Text, accent, s.At)
-                { OrderId = s.OrderId, Section = Enum.TryParse<AppSection>(s.Section, out var sec) ? sec : null, Read = s.Read });
+                { OrderId = s.OrderId, Section = Enum.TryParse<AppSection>(s.Section, out var sec) ? sec : null, Read = s.Read, RemindAt = s.RemindAt });
         }
         Regroup();
-        UnseenNotices = Notices.Count(n => n.Unread);
+        UnseenNotices = CountUnseen();
         OnPropertyChanged(nameof(HasNotices));
+        RefreshNoticeView();
+        EnsureRemindTimer();                           // v0.7.4 reminders, and the bell's moon when a pause ends
     }
 
     private void SaveNotices() => NoticeStore.Put(Notices.Select(n => new NoticeStore.Saved
     {
         Title = n.Title, Text = n.Text, Accent = n.Accent is SolidColorBrush b ? b.Color.ToString() : "#22C55E", At = n.At,
-        OrderId = n.OrderId, Section = n.Section?.ToString(), Read = n.Read,
+        OrderId = n.OrderId, Section = n.Section?.ToString(), Read = n.Read, RemindAt = n.RemindAt,
     }));
 
     // ------------------------------------------------------------------ search (orders, quotations, customers, tasks)
@@ -611,4 +732,28 @@ public partial class MainViewModel
         foreach (var w in want) DeclineNotices.Add(w);
         OnPropertyChanged(nameof(HasDeclineNotices));
     }
+}
+
+
+/// <summary>v0.7.4 a filter chip in the bell: All, Unread, Orders, Approvals, Payments, Tasks, Other (with the count).</summary>
+public sealed class NoticeChip : ObservableObject
+{
+    private readonly MainViewModel _vm;
+    public NoticeChip(MainViewModel vm, string key, string name, int count) { _vm = vm; Key = key; Name = name; Count = count; }
+    public string Key { get; }
+    public string Name { get; }
+    public int Count { get; }
+    public string Label => Count > 0 ? $"{Name}  {Count}" : Name;
+    public bool IsSelected { get => _vm.NoticeFilter == Key; set { if (value) _vm.NoticeFilter = Key; } }
+}
+
+/// <summary>v0.7.4 a kind of message in the bell's settings: does it pop up? (It always goes under the bell.)</summary>
+public sealed class NoticeKindSetting : ObservableObject
+{
+    public NoticeKindSetting(string key, string name, string glyph) { Key = key; Name = name; Glyph = glyph; }
+    public string Key { get; }
+    public string Name { get; }
+    public string Glyph { get; }
+    public bool PopsUp { get => !Notifier.IsMuted(Key); set { Notifier.SetMuted(Key, !value); OnPropertyChanged(); } }
+    public void Raise() => OnPropertyChanged(nameof(PopsUp));
 }

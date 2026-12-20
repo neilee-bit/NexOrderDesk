@@ -20,6 +20,7 @@ public partial class QuotationsView : UserControl
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Wire();
+        PreviewKeyDown += OnKeys;
         // v0.6.4: listens only while it is on screen (a closed window is not kept in memory)
         Action letterheads = () => Dispatcher.BeginInvoke(new Action(() => _ = RebuildAsync()));
         Loaded += (_, _) => { LetterheadStore.Changed -= letterheads; LetterheadStore.Changed += letterheads; _ = RebuildAsync(); };
@@ -270,18 +271,31 @@ public partial class QuotationsView : UserControl
         if (_vm?.SendCommand.CanExecute(null) == true) _vm.SendCommand.Execute(null);
     }
 
-    /// <summary>v0.6.5 small screens: narrower list and smaller minimum widths for the editor and the preview.</summary>
+    /// <summary>v0.6.5 small screens: smaller minimum widths for the editor and the preview.</summary>
     private void OnLayoutSize(object sender, SizeChangedEventArgs e) => ApplyLayout(e.NewSize.Width);
 
     /// <summary>
-    /// v0.7.3 the three columns share the width by screen: wide screens give the preview the most; square (5:4, 1280 x 1024) and
-    /// 4:3 screens (1024 x 768) give the editor more, so the item rows never get cut. (v0.6.5 had fixed minimum widths only.)
+    /// v0.7.4 two columns (the list became Quotation History): wide screens share the width about evenly; square (5:4, 1280 x 1024)
+    /// and 4:3 screens (1024 x 768) give the editor more, so the item rows never get cut.
     /// </summary>
     internal void ApplyLayout(double w)
     {
-        if (w >= 1400) { ListCol.Width = new GridLength(186); EditCol.Width = new GridLength(1, GridUnitType.Star); PreviewCol.Width = new GridLength(1.35, GridUnitType.Star); EditCol.MinWidth = 440; PreviewCol.MinWidth = 520; }
-        else if (w >= 1100) { ListCol.Width = new GridLength(170); EditCol.Width = new GridLength(1.15, GridUnitType.Star); PreviewCol.Width = new GridLength(1, GridUnitType.Star); EditCol.MinWidth = 420; PreviewCol.MinWidth = 300; }
-        else if (w >= 820) { ListCol.Width = new GridLength(146); EditCol.Width = new GridLength(1.4, GridUnitType.Star); PreviewCol.Width = new GridLength(1, GridUnitType.Star); EditCol.MinWidth = 400; PreviewCol.MinWidth = 220; }
-        else { ListCol.Width = new GridLength(130); EditCol.Width = new GridLength(1, GridUnitType.Star); PreviewCol.Width = new GridLength(0.6, GridUnitType.Star); EditCol.MinWidth = 380; PreviewCol.MinWidth = 140; }
+        if (w >= 1400) { EditCol.Width = new GridLength(1.1, GridUnitType.Star); PreviewCol.Width = new GridLength(1, GridUnitType.Star); EditCol.MinWidth = 460; PreviewCol.MinWidth = 460; }
+        else if (w >= 1100) { EditCol.Width = new GridLength(1.2, GridUnitType.Star); PreviewCol.Width = new GridLength(1, GridUnitType.Star); EditCol.MinWidth = 440; PreviewCol.MinWidth = 320; }
+        else if (w >= 820) { EditCol.Width = new GridLength(1.45, GridUnitType.Star); PreviewCol.Width = new GridLength(1, GridUnitType.Star); EditCol.MinWidth = 420; PreviewCol.MinWidth = 220; }
+        else { EditCol.Width = new GridLength(1, GridUnitType.Star); PreviewCol.Width = new GridLength(0.55, GridUnitType.Star); EditCol.MinWidth = 380; PreviewCol.MinWidth = 140; }
+    }
+
+    // ---------------------------------------------------------------- v0.7.4 keys: Ctrl+S save · Ctrl+N new · Ctrl+P print (saved) · Ctrl+H history
+    private void OnKeys(object sender, KeyEventArgs e)
+    {
+        if (_vm == null || (Keyboard.Modifiers & ModifierKeys.Control) == 0 || (Keyboard.Modifiers & ModifierKeys.Shift) != 0) return;
+        switch (e.Key)
+        {
+            case Key.S when _vm.IsEditing: if (_vm.SaveCommand.CanExecute(null)) _vm.SaveCommand.Execute(null); e.Handled = true; break;
+            case Key.N: if (_vm.NewCommand.CanExecute(null)) _vm.NewCommand.Execute(null); e.Handled = true; break;
+            case Key.P when _vm.IsLocked: OnPrint(this, new RoutedEventArgs()); e.Handled = true; break;
+            case Key.H: _vm.IsHistoryOpen = !_vm.IsHistoryOpen; e.Handled = true; break;
+        }
     }
 }

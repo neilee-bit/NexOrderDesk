@@ -55,6 +55,7 @@ public static partial class SelfTest
             Step("promosys v0.7: WhatsApp removed, Build Brain admin, PAYS layout and split prices, quotations, suggestions, memory"); PromoV07(s);
             Step("promosys v0.7.1: day / night palette, theme wave, reports (designers, marketing, advantage), marketing team, forgotten orders"); PromoV071(s);
             Step("promosys v0.7.3: menus, sun / moon, approval before printing, Order Clerk changes, quotations, notifications, problem reports"); PromoV073(s);
+            Step("promosys v0.7.4: quotation thin rows, date boxes, order types, bell, command palette, profile menu, shortcuts"); PromoV074(s);
             Step("coordinator / T-shirt"); Coordinator(s, SheetLayout.Tops);
             Step("coordinator / jacket"); Coordinator(s, SheetLayout.Jacket);
             Step("print-pdf / T-shirt"); PrintPdfVisibility(s, SheetLayout.Tops);

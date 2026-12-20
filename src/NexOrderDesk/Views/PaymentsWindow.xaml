@@ -232,10 +232,10 @@
                       <StackPanel Grid.Column="7" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0">
                         <Button Style="{StaticResource RowIconButton}" Background="#15803D" Content="&#xE73E;" Click="OnVerify" Tag="{Binding}"
                                 Visibility="{Binding CanReview, Converter={StaticResource BoolToVis}}"
-                                ToolTip="Verify ✅ - the amount and the slip are correct; it counts as paid" AutomationProperties.Name="Verify payment"/>
+                                ToolTip="Verify - the amount and the slip are correct; it counts as paid" AutomationProperties.Name="Verify payment"/>
                         <Button Style="{StaticResource RowIconButton}" Background="#B42318" Content="&#xE711;" Click="OnReject" Tag="{Binding}"
                                 Visibility="{Binding CanReview, Converter={StaticResource BoolToVis}}"
-                                ToolTip="Reject ❎ - with the reason, so it can be corrected" AutomationProperties.Name="Reject payment"/>
+                                ToolTip="Reject - with the reason, so it can be corrected" AutomationProperties.Name="Reject payment"/>
                         <Button Style="{StaticResource RowIconButton}" Background="Transparent" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"
                                 Foreground="{DynamicResource ShellText}" Content="&#xE70F;" FontSize="12" Click="OnEdit" Tag="{Binding}"
                                 Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}"

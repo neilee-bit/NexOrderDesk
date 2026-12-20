@@ -17,18 +17,18 @@
     </Style>
     <!-- v0.7.3 a folding section: icon, title and a one-line summary; the content opens below (smooth chevron turn) -->
     <Style x:Key="Fold" TargetType="Expander">
-      <Setter Property="Margin" Value="0,0,0,8"/>
+      <Setter Property="Margin" Value="0,0,0,6"/>
       <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Expander">
-            <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="10">
+            <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="9">
               <DockPanel>
                 <ToggleButton DockPanel.Dock="Top" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Cursor="Hand"
                               FocusVisualStyle="{x:Null}" AutomationProperties.Name="{TemplateBinding Tag}">
                   <ToggleButton.Template>
                     <ControlTemplate TargetType="ToggleButton">
-                      <Border x:Name="Hd" Background="Transparent" Padding="12,9" CornerRadius="10">
+                      <Border x:Name="Hd" Background="Transparent" Padding="11,0" MinHeight="36" CornerRadius="9">
                         <DockPanel>
                           <TextBlock x:Name="Chev" DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
                                      Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
@@ -48,7 +48,7 @@
                     </ControlTemplate>
                   </ToggleButton.Template>
                 </ToggleButton>
-                <ContentPresenter x:Name="Body" Margin="12,0,12,12" Visibility="Collapsed"/>
+                <ContentPresenter x:Name="Body" Margin="11,2,11,11" Visibility="Collapsed"/>
               </DockPanel>
             </Border>
             <ControlTemplate.Triggers>
@@ -59,19 +59,63 @@
       </Setter>
     </Style>
     <Style x:Key="FoldIcon" TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/><Setter Property="FontSize" Value="14"/>
-      <Setter Property="Foreground" Value="{DynamicResource BrandText}"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="0,0,10,0"/>
+      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/><Setter Property="FontSize" Value="13"/>
+      <Setter Property="Foreground" Value="{DynamicResource BrandText}"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="0,0,9,0"/>
     </Style>
     <Style x:Key="FoldTitle" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+      <Setter Property="FontSize" Value="12.5"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style x:Key="FoldSummary" TargetType="TextBlock">
       <Setter Property="FontSize" Value="11"/><Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-      <Setter Property="Margin" Value="0,1,0,0"/>
+      <Setter Property="Margin" Value="12,0,8,0"/><Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <!-- v0.7.3 small icon buttons on each item (up, down, copy, remove) -->
     <Style x:Key="MiniIcon" TargetType="Button" BasedOn="{StaticResource LinkButton}">
       <Setter Property="Width" Value="24"/><Setter Property="Height" Value="24"/><Setter Property="Padding" Value="0"/>
+    </Style>
+    <!-- v0.7.4 square icon-only buttons (header, bottom bar) and icon toggles (settings row); the name is in the tooltip -->
+    <Style x:Key="SquareIcon" TargetType="Button" BasedOn="{StaticResource ShellButton}">
+      <Setter Property="Width" Value="32"/><Setter Property="Height" Value="32"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,0,6,0"/>
+      <Setter Property="h:Ui.IconSize" Value="13"/>
+    </Style>
+    <Style x:Key="SquareBrandIcon" TargetType="Button" BasedOn="{StaticResource BrandButton}">
+      <Setter Property="Width" Value="32"/><Setter Property="Height" Value="32"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,0,6,0"/>
+      <Setter Property="h:Ui.IconSize" Value="13"/>
+    </Style>
+    <Style x:Key="IconToggle" TargetType="CheckBox">
+      <Setter Property="Width" Value="32"/><Setter Property="Height" Value="30"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,6,4"/>
+      <Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Border x:Name="Bd" Background="{DynamicResource ShellRaised}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1" CornerRadius="6">
+              <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="{TemplateBinding Foreground}"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellInputLine}"/><Setter Property="Foreground" Value="{DynamicResource ShellText}"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrandTint}"/><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/>
+                <Setter Property="Foreground" Value="{DynamicResource BrandText}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- a row of Quotation History -->
+    <Style x:Key="HistoryRow" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="Transparent" CornerRadius="7" Padding="9,6"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger></ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style x:Key="Hint" TargetType="TextBlock">
       <Setter Property="FontSize" Value="9.5"/><Setter Property="Foreground" Value="{DynamicResource ShellFaint}"/><Setter Property="Margin" Value="2,2,0,0"/>
@@ -79,122 +123,188 @@
   </UserControl.Resources>
 
   <Grid x:Name="LayoutRoot" Margin="14,12,14,14" SizeChanged="OnLayoutSize">
-    <!-- v0.6: a bigger preview (it gets the larger share of the width) -->
-    <!-- v0.6.1: a thin list, the editor, and the biggest share for the preview -->
-    <!-- v0.6.5: the minimum widths get smaller on small screens (OnLayoutSize), so nothing is cut off at 1024 x 600 -->
-    <Grid.ColumnDefinitions><ColumnDefinition x:Name="ListCol" Width="186"/><ColumnDefinition Width="10"/><ColumnDefinition x:Name="EditCol" Width="*" MinWidth="400"/><ColumnDefinition Width="10"/><ColumnDefinition x:Name="PreviewCol" Width="1.45*" MinWidth="560"/></Grid.ColumnDefinitions>
-
-    <!-- ============ list ============ -->
-    <Border Style="{StaticResource Card}">
-      <DockPanel>
-        <Button DockPanel.Dock="Top" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE710;" Content="New" Padding="8,6" FontSize="12" Command="{Binding NewCommand}" AutomationProperties.Name="New quotation"
-                ToolTip="A new, empty quotation with the next quotation number"/>
-        <Grid DockPanel.Dock="Top" Margin="0,8,0,6">
-          <TextBox x:Name="SearchBox" Style="{StaticResource ShellTextBox}" Height="28" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"/>
-          <TextBlock Text="Search" FontSize="11" Foreground="{DynamicResource ShellFaint}" Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
-            <TextBlock.Style>
-              <Style TargetType="TextBlock">
-                <Setter Property="Visibility" Value="Collapsed"/>
-                <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
-              </Style>
-            </TextBlock.Style>
-          </TextBlock>
-        </Grid>
-        <Grid>
-          <ListBox ItemsSource="{Binding List}" SelectedItem="{Binding Selected}" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-            <ListBox.ItemContainerStyle>
-              <Style TargetType="ListBoxItem">
-                <Setter Property="Margin" Value="0,0,0,3"/><Setter Property="Cursor" Value="Hand"/>
-                <Setter Property="Template">
-                  <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem">
-                      <Border x:Name="Bd" Background="{DynamicResource ShellCard}" CornerRadius="6" Padding="8,5" BorderThickness="1" BorderBrush="Transparent">
-                        <ContentPresenter/>
-                      </Border>
-                      <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellCardHover}"/></Trigger>
-                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger>
-                      </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                  </Setter.Value>
-                </Setter>
-              </Style>
-            </ListBox.ItemContainerStyle>
-            <ListBox.ItemTemplate>
-              <DataTemplate DataType="{x:Type c:QuotationRow}">
-                <StackPanel ToolTip="{Binding Title}">
-                  <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" FontSize="9.5" Foreground="{DynamicResource ShellFaint}" Text="{Binding ShortDate}"/>
-                    <TextBlock Text="{Binding QuoteNo}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrandText}"/>
-                  </DockPanel>
-                  <TextBlock Text="{Binding Customer}" FontSize="10.5" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-          <TextBlock Text="No quotations yet." FontSize="11" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" Margin="0,20,0,0"
-                     Visibility="{Binding HasList, Converter={StaticResource InvBoolToVis}}"/>
-        </Grid>
-      </DockPanel>
-    </Border>
+    <!-- v0.7.4 two columns: the editor (thin rows) and the live A4 preview. The old quotation list is the
+         "Quotation History" pop-up in the bottom bar. -->
+    <Grid.ColumnDefinitions><ColumnDefinition x:Name="EditCol" Width="1.15*" MinWidth="420"/><ColumnDefinition Width="12"/><ColumnDefinition x:Name="PreviewCol" Width="*" MinWidth="420"/></Grid.ColumnDefinitions>
 
     <!-- ============ editor ============ -->
-    <!-- v0.7.3 the editor in folding sections: header (number, state, Clear / Copy / More) · Customer · Title and items ·
-         Quotation settings, Message & terms and Signature folded with a one-line summary · the action bar at the bottom.
-         Print, PDF and WhatsApp appear only once the quotation is saved. -->
-    <Grid Grid.Column="2">
+    <Grid>
       <DockPanel>
-        <!-- header -->
-        <DockPanel DockPanel.Dock="Top" Margin="2,0,0,10">
+        <!-- header, one line: number, state, then icon-only actions (the names are in the tooltips) -->
+        <DockPanel DockPanel.Dock="Top" Margin="2,0,0,8" MinHeight="34">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-            <Button Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE70F;" Content="{Binding EditText}" Padding="12,6" Margin="0,0,6,0" Command="{Binding EditCommand}"
-                    Visibility="{Binding IsLocked, Converter={StaticResource BoolToVis}}"
-                    ToolTip="Change this quotation. An older quotation becomes a new quotation with a new number - the one the customer has stays as it was."/>
-            <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE894;" Content="Clear" Padding="10,6" Margin="0,0,6,0" Command="{Binding ClearCommand}"
-                    ToolTip="Empty every field and start again"/>
-            <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8C8;" Content="Duplicate" Padding="10,6" Margin="0,0,6,0" Command="{Binding CopyCommand}"
-                    ToolTip="Make a new quotation from this one (own number)"/>
-            <Button x:Name="MoreButton" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE712;" Content="" Padding="9,6" Click="OnMore" ToolTip="More" AutomationProperties.Name="More"/>
+            <Button x:Name="EditButton" Style="{StaticResource SquareBrandIcon}" h:Ui.Icon="&#xE70F;" Content="" Command="{Binding EditCommand}"
+                    Visibility="{Binding IsLocked, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="{Binding EditText}">
+              <Button.ToolTip>
+                <TextBlock MaxWidth="260" TextWrapping="Wrap"><Run Text="{Binding EditText, Mode=OneWay}" FontWeight="SemiBold"/><LineBreak/><Run Text="An older quotation becomes a new one with a new number - the one the customer has stays as it was."/></TextBlock>
+              </Button.ToolTip>
+            </Button>
+            <Button Style="{StaticResource SquareIcon}" h:Ui.Icon="&#xE894;" Content="" Command="{Binding ClearCommand}" ToolTip="Clear - empty every field" AutomationProperties.Name="Clear"/>
+            <Button Style="{StaticResource SquareIcon}" h:Ui.Icon="&#xE8C8;" Content="" Command="{Binding CopyCommand}" ToolTip="Duplicate - a new quotation from this one (its own number)"
+                    AutomationProperties.Name="Duplicate"/>
+            <Button x:Name="MoreButton" Style="{StaticResource SquareIcon}" h:Ui.Icon="&#xE712;" Content="" Margin="0" Click="OnMore" ToolTip="More" AutomationProperties.Name="More"/>
           </StackPanel>
-          <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrandTint}" Margin="0,0,10,0" VerticalAlignment="Center">
-            <TextBlock Text="&#xE8A5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="17" Foreground="{DynamicResource BrandText}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="9" Background="{DynamicResource BrandTint}" Margin="0,0,10,0" VerticalAlignment="Center">
+            <TextBlock Text="&#xE8A5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Foreground="{DynamicResource BrandText}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
-          <StackPanel VerticalAlignment="Center">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock Text="Quotation" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
-              <Border CornerRadius="8" Padding="8,1" Margin="10,0,0,0" Background="{DynamicResource ShellRaised}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" VerticalAlignment="Center">
-                <TextBlock Text="{Binding QuoteNoText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
-              </Border>
-              <Border x:Name="StateChip" CornerRadius="8" Padding="8,1" Margin="6,0,0,0" Background="{DynamicResource ShellAmberTint}" VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal">
-                  <Ellipse Width="6" Height="6" Fill="{DynamicResource ShellAmber}" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                  <TextBlock Text="{Binding StateText}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource ShellAmber}"/>
-                </StackPanel>
-              </Border>
-              <Border CornerRadius="8" Padding="8,1" Margin="6,0,0,0" Background="{DynamicResource ShellGreenTint}" VerticalAlignment="Center"
-                      Visibility="{Binding IsSavedState, Converter={StaticResource BoolToVis}}">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Foreground="{DynamicResource ShellGreen}" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                  <TextBlock Text="Ready to send" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource ShellGreen}"/>
-                </StackPanel>
-              </Border>
-            </StackPanel>
-            <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellFaint}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"><Run Text="{Binding OwnerText, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding CopiedFromText, Mode=OneWay}" Foreground="{DynamicResource BrandText}"/></TextBlock>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="Quotation" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
+            <Border CornerRadius="8" Padding="8,1" Margin="10,0,0,0" Background="{DynamicResource ShellRaised}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"
+                    VerticalAlignment="Center" ToolTip="{Binding InfoText}">
+              <TextBlock Text="{Binding QuoteNoText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+            </Border>
+            <Border x:Name="StateChip" CornerRadius="8" Padding="7,1,8,1" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="{Binding InfoText}">
+              <Border.Style>
+                <Style TargetType="Border">
+                  <Setter Property="Background" Value="{DynamicResource ShellAmberTint}"/>
+                  <Style.Triggers><DataTrigger Binding="{Binding IsSavedState}" Value="True"><Setter Property="Background" Value="{DynamicResource ShellGreenTint}"/></DataTrigger></Style.Triggers>
+                </Style>
+              </Border.Style>
+              <StackPanel Orientation="Horizontal">
+                <Grid Width="10" Margin="0,0,4,0" VerticalAlignment="Center">
+                  <Ellipse Width="6" Height="6" Fill="{DynamicResource ShellAmber}" Visibility="{Binding IsSavedState, Converter={StaticResource InvBoolToVis}}"/>
+                  <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Foreground="{DynamicResource ShellGreen}" HorizontalAlignment="Center"
+                             Visibility="{Binding IsSavedState, Converter={StaticResource BoolToVis}}"/>
+                </Grid>
+                <TextBlock Text="{Binding StateText}" FontSize="11" FontWeight="SemiBold">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Setter Property="Foreground" Value="{DynamicResource ShellAmber}"/>
+                      <Style.Triggers><DataTrigger Binding="{Binding IsSavedState}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ShellGreen}"/></DataTrigger></Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </DockPanel>
 
-        <!-- action bar: editing → Save; saved → PDF · Print · WhatsApp (and picture in More) -->
-        <Border DockPanel.Dock="Bottom" Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="10" Padding="10,8" Margin="0,8,0,0">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IsLocked, Converter={StaticResource BoolToVis}}">
-              <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE749;" Content="Print" Padding="11,6" Margin="0,0,6,0" Click="OnPrint" ToolTip="Print the quotation"/>
-              <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8BD;" Content="WhatsApp" Padding="11,6" Margin="0,0,6,0" Click="OnWhatsApp"
-                      ToolTip="Copies page 1 as a picture and opens WhatsApp for the customer's number - paste it there (Ctrl+V)"/>
-              <Button Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE896;" Content="PDF" Padding="14,6" Click="OnPdf" ToolTip="Save as PDF"/>
+        <!-- v0.7.4 quotation settings as one thin row at the top (like v0.7.2): letterhead · date · valid days · account details · total -->
+        <WrapPanel x:Name="SettingsRow" DockPanel.Dock="Top" Margin="0,0,0,6" Orientation="Horizontal">
+          <Border Style="{StaticResource SegGroup}" Height="30" Margin="0,0,6,4" IsEnabled="{Binding CanEdit}" ToolTip="Letterhead">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Style="{StaticResource SegButton}" Padding="10,2" GroupName="Lh" Content="{Binding ProName}" IsChecked="{Binding IsPro, Mode=TwoWay}" AutomationProperties.Name="Letterhead Pro"/>
+              <RadioButton Style="{StaticResource SegButton}" Padding="10,2" GroupName="Lh" Content="{Binding IroName}" IsChecked="{Binding IsIro, Mode=TwoWay}" AutomationProperties.Name="Letterhead Iro"/>
             </StackPanel>
-            <Button DockPanel.Dock="Right" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE74E;" Content="Save quotation" Padding="16,7" Command="{Binding SaveCommand}"
-                    Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}" ToolTip="Save - then PDF, Print and WhatsApp appear"/>
-            <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="2,0,10,0"/>
+          </Border>
+          <DatePicker x:Name="QuoteDateBox" Style="{StaticResource ShellDate}" SelectedDate="{Binding QuoteDate}" Width="128" Height="30" Margin="0,0,6,4" IsEnabled="{Binding CanEdit}"
+                      ToolTip="Quotation date" AutomationProperties.Name="Quotation date"/>
+          <Border Height="30" Margin="0,0,6,4" Background="{DynamicResource ShellInput}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1" CornerRadius="6"
+                  ToolTip="Valid for (days)">
+            <StackPanel Orientation="Horizontal" Margin="8,0,8,0">
+              <TextBlock Text="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <TextBox Text="{Binding ValidDays, UpdateSourceTrigger=PropertyChanged}" MaxLength="3" Width="26" Background="Transparent" BorderThickness="0" Padding="0"
+                       Foreground="{DynamicResource ShellText}" CaretBrush="{DynamicResource ShellText}" FontSize="12" FontWeight="SemiBold" TextAlignment="Center" VerticalAlignment="Center"
+                       IsReadOnly="{Binding IsReadOnly}" AutomationProperties.Name="Valid days"/>
+              <TextBlock Text="days" FontSize="11" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center" Margin="3,0,0,0"/>
+            </StackPanel>
+          </Border>
+          <CheckBox Style="{StaticResource IconToggle}" Tag="&#xE825;" IsChecked="{Binding ShowPayment}" IsEnabled="{Binding CanEdit}"
+                    ToolTip="Account details - the bank details box next to the signature" AutomationProperties.Name="Account details"/>
+          <CheckBox Style="{StaticResource IconToggle}" Tag="&#xE8EF;" IsChecked="{Binding ShowTotal}" IsEnabled="{Binding CanEdit}"
+                    ToolTip="Show total - a total row under the table (qty × unit price, less the discount)" AutomationProperties.Name="Show total"/>
+        </WrapPanel>
+
+        <!-- bottom bar: New · Quotation History · (status) · saved → Print · WhatsApp · PDF / editing → Save quotation -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="10" Padding="8,7" Margin="0,6,0,0">
+          <DockPanel>
+            <Button DockPanel.Dock="Left" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE710;" Content="New" Padding="12,6" Margin="0,0,6,0" Command="{Binding NewCommand}"
+                    ToolTip="A new, empty quotation with the next number (Ctrl+N)" AutomationProperties.Name="New quotation"/>
+            <Grid DockPanel.Dock="Left" Margin="0,0,8,0">
+              <ToggleButton x:Name="HistoryToggle" IsChecked="{Binding IsHistoryOpen, Mode=TwoWay}" Cursor="Hand" ToolTip="Quotation History - open an earlier quotation"
+                            AutomationProperties.Name="Quotation History">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Bd" Background="{DynamicResource ShellRaised}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1" CornerRadius="6" Padding="10,6">
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE81C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12.5" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                        <TextBlock x:Name="Label" Text="Quotation History" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="Chev" Text="&#xE70E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8.5" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"
+                                   Margin="8,1,0,0" RenderTransformOrigin="0.5,0.5"><TextBlock.RenderTransform><RotateTransform x:Name="Turn"/></TextBlock.RenderTransform></TextBlock>
+                      </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellInputLine}"/></Trigger>
+                      <Trigger Property="IsChecked" Value="True">
+                        <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/>
+                        <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" To="180" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                        <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <!-- the history: five latest, "View all" for every quotation with a search -->
+              <Popup x:Name="HistoryPopup" IsOpen="{Binding IsHistoryOpen, Mode=TwoWay}" PlacementTarget="{Binding ElementName=HistoryToggle}" Placement="Top" VerticalOffset="-6"
+                     StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="12" Padding="8" Width="330"
+                        Margin="10,10,10,4" Effect="{DynamicResource SoftShadow}">
+                  <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="4,2,2,6">
+                      <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Command="{Binding HistoryAllCommand}" FontSize="11" FontWeight="SemiBold"
+                              Foreground="{DynamicResource BrandText}" AutomationProperties.Name="View all quotations">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock VerticalAlignment="Center">
+                            <TextBlock.Style>
+                              <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="View all"/>
+                                <Style.Triggers><DataTrigger Binding="{Binding HistoryAll}" Value="True"><Setter Property="Text" Value="Latest only"/></DataTrigger></Style.Triggers>
+                              </Style>
+                            </TextBlock.Style>
+                          </TextBlock>
+                          <TextBlock Text="&#xE72A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Margin="5,1,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                      </Button>
+                      <TextBlock FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="Recent quotations"/>
+                            <Style.Triggers><DataTrigger Binding="{Binding HistoryAll}" Value="True"><Setter Property="Text" Value="All quotations"/></DataTrigger></Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
+                    </DockPanel>
+                    <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Style="{StaticResource ShellTextBox}" Height="30" Margin="0,0,0,6" h:Ui.Hint="Search number or customer"
+                             Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding HistoryAll, Converter={StaticResource BoolToVis}}"
+                             AutomationProperties.Name="Search quotations"/>
+                    <Grid>
+                      <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding HistoryItems}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type c:QuotationRow}">
+                              <Button Style="{StaticResource HistoryRow}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding QuoteNo}"
+                                      Command="{Binding DataContext.OpenHistoryCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}">
+                                <DockPanel>
+                                  <TextBlock DockPanel.Dock="Left" Text="&#xE8A5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource ShellMuted}"
+                                             VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                  <TextBlock DockPanel.Dock="Right" Text="{Binding ShortDate}" FontSize="10.5" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                  <StackPanel>
+                                    <TextBlock Text="{Binding QuoteNo}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+                                    <TextBlock Text="{Binding Customer}" FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis"/>
+                                  </StackPanel>
+                                </DockPanel>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </ScrollViewer>
+                      <TextBlock Text="No quotations yet." FontSize="11" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" Margin="0,12"
+                                 Visibility="{Binding HasList, Converter={StaticResource InvBoolToVis}}"/>
+                    </Grid>
+                  </DockPanel>
+                </Border>
+              </Popup>
+            </Grid>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IsLocked, Converter={StaticResource BoolToVis}}">
+              <Button Style="{StaticResource SquareIcon}" h:Ui.Icon="&#xE749;" Content="" Click="OnPrint" ToolTip="Print" AutomationProperties.Name="Print"/>
+              <Button Style="{StaticResource SquareIcon}" h:Ui.Icon="&#xE8BD;" Content="" Click="OnWhatsApp" AutomationProperties.Name="WhatsApp"
+                      ToolTip="WhatsApp - copies page 1 as a picture and opens the customer's chat; paste it there (Ctrl+V)"/>
+              <Button Style="{StaticResource SquareBrandIcon}" h:Ui.Icon="&#xEA90;" Content="" Margin="0" Click="OnPdf" ToolTip="Save as PDF" AutomationProperties.Name="PDF"/>
+            </StackPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE74E;" Content="Save quotation" Padding="14,6" Command="{Binding SaveCommand}"
+                    Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}" ToolTip="Save (Ctrl+S) - then Print, WhatsApp and PDF appear"/>
+            <TextBlock Text="{Binding Status}" FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="2,0,8,0"
+                       ToolTip="{Binding Status}"/>
           </DockPanel>
         </Border>
 
@@ -203,23 +313,21 @@
             <!-- customer -->
             <Expander Style="{StaticResource Fold}" IsExpanded="True" Tag="Customer">
               <Expander.Header>
-                <StackPanel Orientation="Horizontal">
+                <DockPanel>
                   <TextBlock Text="&#xE77B;" Style="{StaticResource FoldIcon}"/>
-                  <TextBlock Text="Customer" Style="{StaticResource FoldTitle}" VerticalAlignment="Center"/>
-                </StackPanel>
+                  <TextBlock Text="Customer" Style="{StaticResource FoldTitle}"/>
+                  <TextBlock Text="{Binding CustomerSummary}" Style="{StaticResource FoldSummary}"/>
+                </DockPanel>
               </Expander.Header>
               <StackPanel>
                 <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="140"/></Grid.ColumnDefinitions>
-                  <StackPanel>
-                    <DockPanel>
-                      <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE710;" Content="Customers" FontSize="10.5" Command="{Binding PickCustomerCommand}"
-                              VerticalAlignment="Bottom" ToolTip="Pick a registered customer (phone and address are filled in) or register a new one"/>
-                      <TextBlock Text="NAME" Style="{StaticResource Lbl}" Margin="0,0,0,3"/>
-                    </DockPanel>
-                    <TextBox x:Name="CustomerBox" Style="{StaticResource CellBox}" Text="{Binding Customer, UpdateSourceTrigger=PropertyChanged, Delay=250}" MaxLength="120"
-                             LostKeyboardFocus="OnSuggestBoxLeft"/>
-                    <!-- v0.7 suggestions while typing: pick one and the rest is filled in -->
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="6"/><ColumnDefinition Width="0.55*" MaxWidth="160"/></Grid.ColumnDefinitions>
+                  <TextBox x:Name="CustomerBox" Style="{StaticResource CellBox}" h:Ui.Hint="Customer name" Text="{Binding Customer, UpdateSourceTrigger=PropertyChanged, Delay=250}" MaxLength="120"
+                           LostKeyboardFocus="OnSuggestBoxLeft" AutomationProperties.Name="Customer name"/>
+                  <Button Grid.Column="1" Style="{StaticResource SquareIcon}" Height="30" Width="30" Margin="6,0,0,0" h:Ui.Icon="&#xE716;" Content="" Command="{Binding PickCustomerCommand}"
+                          ToolTip="Customers - pick a registered customer (phone and address are filled in) or register a new one" AutomationProperties.Name="Customers"/>
+                  <TextBox Grid.Column="3" Style="{StaticResource CellBox}" h:Ui.Hint="Phone" Text="{Binding Phone, UpdateSourceTrigger=PropertyChanged}" MaxLength="40"
+                           AutomationProperties.Name="Phone"/>
                     <Popup x:Name="CustomerPopup" PlacementTarget="{Binding ElementName=CustomerBox}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
                            IsOpen="{Binding HasCustomerSuggestions, Mode=OneWay}" Width="{Binding ActualWidth, ElementName=CustomerBox}" MinWidth="220">
                       <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,4,0,0"
@@ -247,185 +355,128 @@
                         </ItemsControl>
                       </Border>
                     </Popup>
-                  </StackPanel>
-                  <StackPanel Grid.Column="2">
-                    <TextBlock Text="PHONE" Style="{StaticResource Lbl}" Margin="0,0,0,3"/>
-                    <TextBox Style="{StaticResource CellBox}" Text="{Binding Phone, UpdateSourceTrigger=PropertyChanged}" MaxLength="40"/>
-                  </StackPanel>
                 </Grid>
-                <TextBlock Text="ADDRESS" Style="{StaticResource Lbl}"/>
-                <TextBox Style="{StaticResource MultiBox}" Height="46" Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" MaxLength="400" ToolTip="One line each"/>
+                <TextBox Style="{StaticResource MultiBox}" Height="44" Margin="0,6,0,0" h:Ui.Hint="Address - one line each" Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}"
+                         MaxLength="400" AutomationProperties.Name="Address"/>
               </StackPanel>
             </Expander>
 
             <!-- title (always shown) and the items -->
             <Expander Style="{StaticResource Fold}" IsExpanded="True" Tag="Items and pricing">
               <Expander.Header>
-                <StackPanel Orientation="Horizontal">
+                <DockPanel>
                   <TextBlock Text="&#xE8FD;" Style="{StaticResource FoldIcon}"/>
-                  <TextBlock Text="Items &amp; pricing" Style="{StaticResource FoldTitle}" VerticalAlignment="Center"/>
-                </StackPanel>
+                  <TextBlock Text="Items &amp; pricing" Style="{StaticResource FoldTitle}"/>
+                  <TextBlock Text="{Binding ItemsSummary}" Style="{StaticResource FoldSummary}"/>
+                </DockPanel>
               </Expander.Header>
               <StackPanel>
-                <TextBlock Text="TITLE" Style="{StaticResource Lbl}" Margin="0,0,0,3"/>
-                <TextBox Style="{StaticResource CellBox}" FontWeight="SemiBold" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MaxLength="200"
-                         ToolTip="Centred on the page, e.g. Quotation for Supply of T-shirts"/>
-                <DockPanel Margin="0,12,0,6">
-                  <CheckBox DockPanel.Dock="Right" Style="{StaticResource ShellCheck}" Content="Show total" IsChecked="{Binding ShowTotal}" VerticalAlignment="Center"
-                            IsEnabled="{Binding CanEdit}" ToolTip="A total row under the table (qty × unit price, less the discount)"/>
-                  <TextBlock Text="ITEMS" Style="{StaticResource ShellLabel}" Margin="0" VerticalAlignment="Center"/>
-                </DockPanel>
+                <TextBox x:Name="TitleBox" Style="{StaticResource CellBox}" FontWeight="SemiBold" h:Ui.Hint="Title - e.g. Quotation for Supply of T-shirts"
+                         Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" Margin="0,0,0,8" AutomationProperties.Name="Title"
+                         ToolTip="Centred on the page"/>
                 <ItemsControl ItemsSource="{Binding Lines}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:QuoteLine}">
-                  <!-- v0.7.3 one item: a small header with its buttons; title, qty and price on one line; specifications and price lines below -->
-                  <Border Background="{DynamicResource ShellRaised}" BorderBrush="{DynamicResource ShellLineSoft}" BorderThickness="1" CornerRadius="8" Padding="9,5,9,9" Margin="0,0,0,7">
-                    <StackPanel>
-                      <DockPanel Margin="0,0,0,3">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE74A;" Content="" ToolTip="Move up" AutomationProperties.Name="Move up" CommandParameter="{Binding}"
-                                    Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}"/>
-                            <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE74B;" Content="" ToolTip="Move down" AutomationProperties.Name="Move down" CommandParameter="{Binding}"
-                                    Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}"/>
-                            <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE8C8;" Content="" ToolTip="Copy this item below (e.g. the same item in another material)"
-                                    AutomationProperties.Name="Copy item below" CommandParameter="{Binding}"
-                                    Command="{Binding DataContext.DuplicateLineCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}"/>
-                            <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE74D;" Content="" ToolTip="Remove this item" AutomationProperties.Name="Remove item" CommandParameter="{Binding}"
-                                    Command="{Binding DataContext.RemoveLineCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}"/>
-                          </StackPanel>
-                        <TextBlock Text="Item" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="2,0,0,0"/>
-                      </DockPanel>
-                      <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="120"/><ColumnDefinition Width="62"/><ColumnDefinition Width="94"/></Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <TextBlock Text="Title" Style="{StaticResource Hint}" Margin="2,0,0,2"/>
-                        <TextBlock Grid.Column="1" Text="Qty" Style="{StaticResource Hint}" Margin="8,0,0,2"/>
-                        <TextBlock Grid.Column="2" Text="Unit price" Style="{StaticResource Hint}" Margin="8,0,0,2"/>
-                        <TextBox Grid.Row="1" Style="{StaticResource CellBox}" FontWeight="SemiBold" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" MaxLength="500"
-                                   ToolTip="e.g. Short Sleeve T-shirt with following specifications"/>
-                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource CellBox}" Margin="6,0,0,0" TextAlignment="Right" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBox Grid.Row="1" Grid.Column="2" Style="{StaticResource CellBox}" Margin="6,0,0,0" TextAlignment="Right" Text="{Binding UnitText, UpdateSourceTrigger=PropertyChanged}"
-                                   IsEnabled="{Binding HasPriceLines, Converter={StaticResource InvBool}}" ToolTip="One price - or use the price lines below (e.g. per size range)"/>
-                      </Grid>
-                      <Grid Margin="0,6,0,0">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="120"/><ColumnDefinition Width="6"/><ColumnDefinition Width="0.6*" MinWidth="110" MaxWidth="190"/></Grid.ColumnDefinitions>
+                      <!-- v0.7.4 one item in two thin rows: title · qty · unit price · the four icons; specifications · price lines -->
+                      <Border Background="{DynamicResource ShellRaised}" BorderBrush="{DynamicResource ShellLineSoft}" BorderThickness="1" CornerRadius="8" Padding="7" Margin="0,0,0,6">
                         <StackPanel>
-                          <TextBlock Text="Specifications (one per line)" Style="{StaticResource Hint}"/>
-                          <TextBox Style="{StaticResource MultiBox}" MinHeight="56" Text="{Binding SpecsText, UpdateSourceTrigger=PropertyChanged}" MaxLength="3000"
-                                     ToolTip="Material - Wet look 160GSM 1st quality material&#x0a;With Full Sublimation"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                          <TextBlock Text="Price lines (optional)" Style="{StaticResource Hint}"/>
-                          <TextBox Style="{StaticResource MultiBox}" MinHeight="56" Text="{Binding PricesText, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000"
+                          <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="110"/><ColumnDefinition Width="54"/><ColumnDefinition Width="86"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBox Style="{StaticResource CellBox}" FontWeight="SemiBold" h:Ui.Hint="Item - e.g. Short Sleeve T-shirt" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="500" AutomationProperties.Name="Item"/>
+                            <TextBox Grid.Column="1" Style="{StaticResource CellBox}" Margin="5,0,0,0" TextAlignment="Right" h:Ui.Hint="Qty" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="Qty" ToolTip="Quantity"/>
+                            <TextBox Grid.Column="2" Style="{StaticResource CellBox}" Margin="5,0,0,0" TextAlignment="Right" h:Ui.Hint="Price" Text="{Binding UnitText, UpdateSourceTrigger=PropertyChanged}"
+                                     IsEnabled="{Binding HasPriceLines, Converter={StaticResource InvBool}}" AutomationProperties.Name="Unit price"
+                                     ToolTip="Unit price - or use the price lines below (e.g. per size range)"/>
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="4,0,0,0" VerticalAlignment="Center">
+                              <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE74A;" Content="" ToolTip="Move up" AutomationProperties.Name="Move up" CommandParameter="{Binding}"
+                                      Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}"/>
+                              <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE74B;" Content="" ToolTip="Move down" AutomationProperties.Name="Move down" CommandParameter="{Binding}"
+                                      Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}"/>
+                              <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE8C8;" Content="" ToolTip="Copy this item below (e.g. the same item in another material)"
+                                      AutomationProperties.Name="Copy item below" CommandParameter="{Binding}"
+                                      Command="{Binding DataContext.DuplicateLineCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}"/>
+                              <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE74D;" Content="" ToolTip="Remove this item" AutomationProperties.Name="Remove item" CommandParameter="{Binding}"
+                                      Command="{Binding DataContext.RemoveLineCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}"/>
+                            </StackPanel>
+                          </Grid>
+                          <Grid Margin="0,5,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="110"/><ColumnDefinition Width="5"/><ColumnDefinition Width="0.6*" MinWidth="100" MaxWidth="190"/></Grid.ColumnDefinitions>
+                            <TextBox Style="{StaticResource MultiBox}" MinHeight="48" h:Ui.Hint="Specifications - one per line" Text="{Binding SpecsText, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="3000" AutomationProperties.Name="Specifications"
+                                     ToolTip="One per line, e.g.&#x0a;Material - Wet look 160GSM 1st quality material&#x0a;With Full Sublimation"/>
+                            <TextBox Grid.Column="2" Style="{StaticResource MultiBox}" MinHeight="48" h:Ui.Hint="Price lines (optional)" Text="{Binding PricesText, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="1000" AutomationProperties.Name="Price lines"
                                      ToolTip="One per line, e.g.&#x0a;KS to 2XS = 1000&#x0a;2XS to M = 1150&#x0a;M &amp; above = 1200"/>
+                          </Grid>
                         </StackPanel>
-                      </Grid>
-                    </StackPanel>
-                  </Border>
-                </DataTemplate>
+                      </Border>
+                    </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <DockPanel Margin="0,2,0,0">
-                  <Button DockPanel.Dock="Left" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE710;" Content="Add item" Padding="11,5" FontSize="11.5" Command="{Binding AddLineCommand}"
-                          ToolTip="A new, empty item at the bottom"/>
-                  <Grid HorizontalAlignment="Right" Width="240">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <TextBlock Text="Discount" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0"/>
-                    <TextBox Grid.Column="1" Style="{StaticResource CellBox}" TextAlignment="Right" Text="{Binding Discount, UpdateSourceTrigger=PropertyChanged}"/>
-                    <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{DynamicResource BrandTint}" CornerRadius="8" Padding="10,6" Margin="0,8,0,0">
-                      <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding TotalText}" FontSize="15" FontWeight="ExtraBold" Foreground="{DynamicResource BrandText}"/>
-                        <TextBlock Text="Total" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
+                  <Button DockPanel.Dock="Left" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE710;" Content="Item" Padding="10,5" FontSize="11.5" Command="{Binding AddLineCommand}"
+                          VerticalAlignment="Top" ToolTip="Add an empty item at the bottom" AutomationProperties.Name="Add item"/>
+                  <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                    <Border Height="30" Width="120" Margin="0,0,6,0" Background="{DynamicResource ShellInput}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1" CornerRadius="6"
+                            ToolTip="Discount (taken off the total)">
+                      <DockPanel Margin="8,0">
+                        <TextBlock DockPanel.Dock="Left" Text="&#xE8EC;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBox Text="{Binding Discount, UpdateSourceTrigger=PropertyChanged}" Background="Transparent" BorderThickness="0" Padding="0" TextAlignment="Right"
+                                 Foreground="{DynamicResource ShellText}" CaretBrush="{DynamicResource ShellText}" FontSize="12" VerticalAlignment="Center" IsReadOnly="{Binding IsReadOnly}"
+                                 AutomationProperties.Name="Discount"/>
                       </DockPanel>
                     </Border>
-                  </Grid>
+                    <Border Background="{DynamicResource BrandTint}" CornerRadius="7" Padding="10,0" Height="30" MinWidth="140" ToolTip="Total">
+                      <DockPanel VerticalAlignment="Center">
+                        <TextBlock DockPanel.Dock="Left" Text="Total" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBlock Text="{Binding TotalText}" FontSize="14" FontWeight="ExtraBold" Foreground="{DynamicResource BrandText}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                      </DockPanel>
+                    </Border>
+                  </StackPanel>
                 </DockPanel>
               </StackPanel>
-            </Expander>
-
-            <!-- settings (folded): letterhead, account details, date, valid days -->
-            <Expander Style="{StaticResource Fold}" Tag="Quotation settings">
-              <Expander.Header>
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE713;" Style="{StaticResource FoldIcon}"/>
-                  <StackPanel>
-                    <TextBlock Text="Quotation settings" Style="{StaticResource FoldTitle}"/>
-                    <TextBlock Text="{Binding SettingsSummary}" Style="{StaticResource FoldSummary}"/>
-                  </StackPanel>
-                </StackPanel>
-              </Expander.Header>
-              <WrapPanel>
-                <StackPanel Margin="0,0,14,6">
-                  <TextBlock Text="LETTERHEAD" Style="{StaticResource Lbl}" Margin="0,0,0,3"/>
-                  <Border Style="{StaticResource SegGroup}" HorizontalAlignment="Left" IsEnabled="{Binding CanEdit}">
-                    <StackPanel Orientation="Horizontal">
-                      <RadioButton Style="{StaticResource SegButton}" GroupName="Lh" Content="{Binding ProName}" IsChecked="{Binding IsPro, Mode=TwoWay}"/>
-                      <RadioButton Style="{StaticResource SegButton}" GroupName="Lh" Content="{Binding IroName}" IsChecked="{Binding IsIro, Mode=TwoWay}"/>
-                    </StackPanel>
-                  </Border>
-                </StackPanel>
-                <StackPanel Margin="0,0,14,6" Width="140">
-                  <TextBlock Text="DATE" Style="{StaticResource Lbl}" Margin="0,0,0,3"/>
-                  <DatePicker Style="{StaticResource ShellDate}" SelectedDate="{Binding QuoteDate}" Height="30" VerticalContentAlignment="Center" IsEnabled="{Binding CanEdit}"/>
-                </StackPanel>
-                <StackPanel Margin="0,0,14,6" Width="80">
-                  <TextBlock Text="VALID (DAYS)" Style="{StaticResource Lbl}" Margin="0,0,0,3"/>
-                  <TextBox Style="{StaticResource CellBox}" Text="{Binding ValidDays, UpdateSourceTrigger=PropertyChanged}" MaxLength="3"/>
-                </StackPanel>
-                <CheckBox Style="{StaticResource ShellCheck}" Content="Account details" IsChecked="{Binding ShowPayment}" VerticalAlignment="Bottom" Margin="0,0,0,12"
-                          IsEnabled="{Binding CanEdit}" ToolTip="The Account Details box (from the letterhead settings) next to the signature"/>
-              </WrapPanel>
             </Expander>
 
             <!-- message and terms (folded): greeting, opening line, terms, closing -->
             <Expander Style="{StaticResource Fold}" Tag="Message and terms">
               <Expander.Header>
-                <StackPanel Orientation="Horizontal">
+                <DockPanel>
                   <TextBlock Text="&#xE8BD;" Style="{StaticResource FoldIcon}"/>
-                  <StackPanel>
-                    <TextBlock Text="Message &amp; terms" Style="{StaticResource FoldTitle}"/>
-                    <TextBlock Text="{Binding MessageSummary}" Style="{StaticResource FoldSummary}"/>
-                  </StackPanel>
-                </StackPanel>
+                  <TextBlock Text="Message &amp; terms" Style="{StaticResource FoldTitle}"/>
+                  <TextBlock Text="{Binding MessageSummary}" Style="{StaticResource FoldSummary}"/>
+                </DockPanel>
               </Expander.Header>
               <StackPanel>
                 <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                  <StackPanel>
-                    <TextBlock Text="GREETING" Style="{StaticResource Lbl}" Margin="0,0,0,3"/>
-                    <TextBox Style="{StaticResource CellBox}" Text="{Binding Salutation, UpdateSourceTrigger=PropertyChanged}" MaxLength="80"/>
-                  </StackPanel>
-                  <StackPanel Grid.Column="2">
-                    <TextBlock Text="OPENING LINE" Style="{StaticResource Lbl}" Margin="0,0,0,3"/>
-                    <TextBox Style="{StaticResource CellBox}" Text="{Binding Intro, UpdateSourceTrigger=PropertyChanged}" MaxLength="600"/>
-                  </StackPanel>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="6"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <TextBox Style="{StaticResource CellBox}" h:Ui.Hint="Greeting" Text="{Binding Salutation, UpdateSourceTrigger=PropertyChanged}" MaxLength="80" ToolTip="Greeting"
+                           AutomationProperties.Name="Greeting"/>
+                  <TextBox Grid.Column="2" Style="{StaticResource CellBox}" h:Ui.Hint="Opening line" Text="{Binding Intro, UpdateSourceTrigger=PropertyChanged}" MaxLength="600"
+                           ToolTip="Opening line" AutomationProperties.Name="Opening line"/>
                 </Grid>
-                <TextBlock Text="TERMS &amp; CONDITIONS (one per line)" Style="{StaticResource Lbl}"/>
-                <TextBox Style="{StaticResource MultiBox}" Height="70" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MaxLength="4000"/>
-                <TextBlock Text="CLOSING" Style="{StaticResource Lbl}"/>
-                <TextBox Style="{StaticResource MultiBox}" Height="40" Text="{Binding Closing, UpdateSourceTrigger=PropertyChanged}" MaxLength="300"/>
+                <TextBox Style="{StaticResource MultiBox}" Height="66" Margin="0,6,0,0" h:Ui.Hint="Terms &amp; conditions - one per line" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"
+                         MaxLength="4000" ToolTip="Terms &amp; conditions - one per line" AutomationProperties.Name="Terms and conditions"/>
+                <TextBox Style="{StaticResource MultiBox}" Height="38" Margin="0,6,0,0" h:Ui.Hint="Closing" Text="{Binding Closing, UpdateSourceTrigger=PropertyChanged}" MaxLength="300"
+                         ToolTip="Closing" AutomationProperties.Name="Closing"/>
               </StackPanel>
             </Expander>
 
             <!-- signature (folded) -->
             <Expander Style="{StaticResource Fold}" Tag="Signature">
               <Expander.Header>
-                <StackPanel Orientation="Horizontal">
+                <DockPanel>
                   <TextBlock Text="&#xE70F;" Style="{StaticResource FoldIcon}"/>
-                  <StackPanel>
-                    <TextBlock Text="Signature" Style="{StaticResource FoldTitle}"/>
-                    <TextBlock Text="{Binding SignSummary}" Style="{StaticResource FoldSummary}"/>
-                  </StackPanel>
-                </StackPanel>
+                  <TextBlock Text="Signature" Style="{StaticResource FoldTitle}"/>
+                  <TextBlock Text="{Binding SignSummary}" Style="{StaticResource FoldSummary}"/>
+                </DockPanel>
               </Expander.Header>
               <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="120"/></Grid.ColumnDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="6"/><ColumnDefinition Width="*"/><ColumnDefinition Width="6"/><ColumnDefinition Width="0.7*" MaxWidth="130"/></Grid.ColumnDefinitions>
                 <StackPanel>
-                  <TextBlock Text="SIGNED BY" Style="{StaticResource Lbl}" Margin="0,0,0,3"/>
-                  <TextBox x:Name="SignNameBox" Style="{StaticResource CellBox}" Text="{Binding SignName, UpdateSourceTrigger=PropertyChanged}" MaxLength="80"
-                           LostKeyboardFocus="OnSuggestBoxLeft"/>
-                  <!-- v0.7 suggestions while typing: pick one and the rest is filled in -->
+                  <TextBox x:Name="SignNameBox" Style="{StaticResource CellBox}" h:Ui.Hint="Signed by" Text="{Binding SignName, UpdateSourceTrigger=PropertyChanged}" MaxLength="80"
+                           LostKeyboardFocus="OnSuggestBoxLeft" ToolTip="Signed by" AutomationProperties.Name="Signed by"/>
                   <Popup x:Name="SignerPopup" PlacementTarget="{Binding ElementName=SignNameBox}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
                          IsOpen="{Binding HasSignerSuggestions, Mode=OneWay}" Width="{Binding ActualWidth, ElementName=SignNameBox}" MinWidth="220">
                     <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,4,0,0"
@@ -454,14 +505,10 @@
                     </Border>
                   </Popup>
                 </StackPanel>
-                <StackPanel Grid.Column="2">
-                  <TextBlock Text="POSITION" Style="{StaticResource Lbl}" Margin="0,0,0,3"/>
-                  <TextBox Style="{StaticResource CellBox}" Text="{Binding SignTitle, UpdateSourceTrigger=PropertyChanged}" MaxLength="80" ToolTip="e.g. Marketing Manager"/>
-                </StackPanel>
-                <StackPanel Grid.Column="4">
-                  <TextBlock Text="PHONE" Style="{StaticResource Lbl}" Margin="0,0,0,3"/>
-                  <TextBox Style="{StaticResource CellBox}" Text="{Binding SignPhone, UpdateSourceTrigger=PropertyChanged}" MaxLength="40"/>
-                </StackPanel>
+                <TextBox Grid.Column="2" Style="{StaticResource CellBox}" h:Ui.Hint="Position" Text="{Binding SignTitle, UpdateSourceTrigger=PropertyChanged}" MaxLength="80"
+                         ToolTip="Position, e.g. Marketing Manager" AutomationProperties.Name="Position"/>
+                <TextBox Grid.Column="4" Style="{StaticResource CellBox}" h:Ui.Hint="Phone" Text="{Binding SignPhone, UpdateSourceTrigger=PropertyChanged}" MaxLength="40"
+                         ToolTip="Phone" AutomationProperties.Name="Signer phone"/>
               </Grid>
             </Expander>
           </StackPanel>
@@ -470,7 +517,7 @@
     </Grid>
 
     <!-- ============ preview (+ floating AI assistant) ============ -->
-    <Border Grid.Column="4" Style="{StaticResource Card}" Padding="8">
+    <Border Grid.Column="2" Style="{StaticResource Card}" Padding="8">
       <Grid>
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="2,0,0,6">

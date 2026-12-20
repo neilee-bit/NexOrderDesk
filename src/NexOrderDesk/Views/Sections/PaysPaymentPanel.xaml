@@ -85,7 +85,7 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="122"/><ColumnDefinition Width="10"/><ColumnDefinition Width="112"/><ColumnDefinition Width="10"/><ColumnDefinition Width="118"/>
                 <ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <StackPanel><TextBlock Text="DATE" Style="{StaticResource Lbl}"/>
-                <DatePicker x:Name="DateBox" Height="28" FontSize="12" VerticalContentAlignment="Center" SelectedDateFormat="Short" AutomationProperties.Name="Payment date"/></StackPanel>
+                <DatePicker x:Name="DateBox" Style="{StaticResource SheetDate}" Height="28" FontSize="12" VerticalContentAlignment="Center" SelectedDateFormat="Short" AutomationProperties.Name="Payment date"/></StackPanel>
               <StackPanel Grid.Column="2"><TextBlock Text="AMOUNT (LKR)" Style="{StaticResource Lbl}"/>
                 <TextBox x:Name="AmountBox" Style="{StaticResource In}" FontWeight="Bold" TextAlignment="Right" TextChanged="OnAmountChanged" AutomationProperties.Name="Amount"/></StackPanel>
               <StackPanel Grid.Column="4">

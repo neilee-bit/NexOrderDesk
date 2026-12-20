@@ -153,7 +153,7 @@ public sealed class QuotationsViewModel : ObservableObject
             var rows = await PromoApi.Instance.QuotationsAsync(_search);
             List.Clear();
             foreach (var r in rows) List.Add(r);
-            OnPropertyChanged(nameof(HasList));
+            OnPropertyChanged(nameof(HasList)); OnPropertyChanged(nameof(HistoryItems));
             _selected = List.FirstOrDefault(r => r.Id == _id); OnPropertyChanged(nameof(Selected));
         }
         catch (CloudException ex) { Status = ex.Message; }
@@ -283,8 +283,46 @@ public sealed class QuotationsViewModel : ObservableObject
     }
     public string SignSummary => _signName.Trim().Length == 0 ? "Not signed yet" : string.Join("  ·  ", new[] { _signName.Trim(), _signTitle.Trim(), _signPhone.Trim() }.Where(x => x.Length > 0));
 
+    // ---- v0.7.4 thin rows: the customer and items say what is inside when folded; the number chip's tip says who made it
+    public string CustomerSummary => _customer.Trim().Length == 0 ? "No customer yet"
+        : string.Join("  ·  ", new[] { _customer.Trim(), _phone.Trim() }.Where(x => x.Length > 0));
+    public string ItemsSummary
+    {
+        get
+        {
+            int n = Lines.Count(l => l.Description.Trim().Length > 0 || l.Qty > 0 || l.Unit > 0);
+            return n == 0 ? "No items yet" : $"{n} item{(n == 1 ? "" : "s")}  ·  {TotalText}";
+        }
+    }
+    public string InfoText
+    {
+        get
+        {
+            var parts = new[] { OwnerText, CopiedFromText }.Where(x => x.Length > 0).ToList();
+            return parts.Count == 0 ? "A new quotation - it gets its number when it is saved" : string.Join("\n", parts);
+        }
+    }
+
+    // ---- v0.7.4 Quotation History (bottom bar): the latest few, "View all" shows every quotation with a search
+    private bool _historyOpen, _historyAll;
+    public bool IsHistoryOpen { get => _historyOpen; set { if (Set(ref _historyOpen, value) && !value) HistoryAll = false; } }
+    public bool HistoryAll { get => _historyAll; set { if (Set(ref _historyAll, value)) { OnPropertyChanged(nameof(HistoryItems)); OnPropertyChanged(nameof(HistoryRecent)); } } }
+    public bool HistoryRecent => !_historyAll;
+    /// <summary>The five latest, or all of them (with the search) after View all.</summary>
+    public IEnumerable<QuotationRow> HistoryItems => _historyAll ? List : List.Take(5);
+    public ICommand ToggleHistoryCommand => _toggleHistoryCmd ??= new RelayCommand(_ => IsHistoryOpen = !IsHistoryOpen);
+    public ICommand HistoryAllCommand => _historyAllCmd ??= new RelayCommand(_ => HistoryAll = !HistoryAll);
+    public ICommand OpenHistoryCommand => _openHistoryCmd ??= new RelayCommand(async p =>
+    {
+        if (p is not QuotationRow r) return;
+        IsHistoryOpen = false;
+        await OpenAsync(r.Id);
+    });
+    private ICommand? _toggleHistoryCmd, _historyAllCmd, _openHistoryCmd;
+
     private void Touch()
     {
+        OnPropertyChanged(nameof(CustomerSummary)); OnPropertyChanged(nameof(ItemsSummary));
         OnPropertyChanged(nameof(SubtotalText)); OnPropertyChanged(nameof(TotalText)); OnPropertyChanged(nameof(HasChat));
         OnPropertyChanged(nameof(SettingsSummary)); OnPropertyChanged(nameof(MessageSummary)); OnPropertyChanged(nameof(SignSummary)); OnPropertyChanged(nameof(QuoteNoText));
         if (_loading) return;
@@ -347,7 +385,8 @@ public sealed class QuotationsViewModel : ObservableObject
         finally { _loading = false; }
         _dirty = false;
         RaiseLock();
-        foreach (var n in new[] { nameof(StateText), nameof(IsSavedState), nameof(QuoteNoText), nameof(SettingsSummary), nameof(MessageSummary), nameof(SignSummary) })
+        foreach (var n in new[] { nameof(StateText), nameof(IsSavedState), nameof(QuoteNoText), nameof(SettingsSummary), nameof(MessageSummary), nameof(SignSummary),
+                                  nameof(CustomerSummary), nameof(ItemsSummary), nameof(InfoText) })
             OnPropertyChanged(n);
         foreach (var n in new[] { nameof(HeaderText), nameof(OwnerText), nameof(CanEdit), nameof(IsReadOnly), nameof(QuoteNoEditable), nameof(HasChat),
                      nameof(SubtotalText), nameof(TotalText), nameof(LetterheadReady), nameof(ProName), nameof(IroName) })
@@ -359,7 +398,7 @@ public sealed class QuotationsViewModel : ObservableObject
     private void RaiseLock()
     {
         foreach (var n in new[] { nameof(IsLocked), nameof(IsEditing), nameof(EditText), nameof(CanEdit), nameof(IsReadOnly), nameof(QuoteNoEditable), nameof(CopiedFromText),
-                                  nameof(StateText), nameof(IsSavedState) })
+                                  nameof(StateText), nameof(IsSavedState), nameof(InfoText) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();
     }
@@ -633,7 +672,7 @@ public sealed class QuotationsViewModel : ObservableObject
             }
             var reply = res.TryGetProperty("reply", out var rp) ? rp.GetString() ?? "" : "";
             if (res.TryGetProperty("remembered", out var rem) && rem.ValueKind == JsonValueKind.Array && rem.GetArrayLength() > 0)
-                reply += "\n🧠 Remembered: " + string.Join("; ", rem.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()));
+                reply += "\nRemembered: " + string.Join("; ", rem.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()));
             bool changed = false;
             if (res.TryGetProperty("quotation", out var qj) && qj.ValueKind == JsonValueKind.Object) changed = ApplyAgentQuote(qj);
             Chat.Add(new ChatBubble(new ChatMsg { Role = "assistant", Content = (reply.Length > 0 ? reply : "(done)") + (changed ? "\n✔ Quotation updated" : "") }));

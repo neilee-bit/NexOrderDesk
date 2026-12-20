@@ -21,8 +21,64 @@ public sealed record OrderNotice(string Title, string Number, string Name, strin
     public string NumberText => Number.Length == 0 ? "" : Number.StartsWith('#') ? Number : "#" + Number;
 }
 
+/// <summary>
+/// v0.7.4 the kind of a message, from its title: it picks the filter chip in the bell and whether it may pop up
+/// (each kind can be muted for pop-ups; muted messages are still kept under the bell).
+/// </summary>
+public static class NoticeKinds
+{
+    public const string Orders = "orders", Approvals = "approvals", Payments = "payments", Tasks = "tasks", Other = "other";
+    public static readonly (string Key, string Name, string Glyph)[] All =
+    {
+        (Orders, "Orders", "\uE7B8"), (Approvals, "Approvals", "\uE73E"), (Payments, "Payments", "\uE8C7"), (Tasks, "Tasks", "\uE73A"), (Other, "Other", "\uEA8F"),
+    };
+
+    public static string Of(string title, string text = "")
+    {
+        var t = (title + " " + text).ToLowerInvariant();
+        if (t.Contains("payment") || t.Contains("paid") || t.Contains("slip") || t.Contains("invoice") || t.Contains("balance")) return Payments;
+        if (t.Contains("task")) return Tasks;
+        if (t.Contains("approv") || t.Contains("declin") || t.Contains("reject") || t.Contains("correct") || t.Contains("fin. ok") || t.Contains("verified")) return Approvals;
+        if (t.Contains("order") || t.Contains("print") || t.Contains("sublimation") || t.Contains("design") || t.Contains("production") || t.Contains("completed")
+            || t.Contains("ongoing") || t.Contains("deliver")) return Orders;
+        return Other;
+    }
+
+    public static string NameOf(string key) => All.FirstOrDefault(k => k.Key == key).Name ?? "Other";
+}
+
 public static class Notifier
 {
+    // ------------------------------------------------------------------ v0.7.4 do not disturb and muted kinds
+    /// <summary>Pop-ups are paused (the bell still gets everything).</summary>
+    public static bool Paused => UiPrefs.Instance.NotifyPausedUntil is { } t && t > DateTime.Now;
+    public static DateTime? PausedUntil => Paused ? UiPrefs.Instance.NotifyPausedUntil : null;
+
+    /// <summary>Pauses the pop-ups for a while (null or zero resumes them).</summary>
+    public static void PauseFor(TimeSpan? span)
+    {
+        UiPrefs.Instance.NotifyPausedUntil = span is { } s && s > TimeSpan.Zero ? DateTime.Now + s : null;
+        UiPrefs.Instance.Save();
+        if (Paused) CloseAll();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Until tomorrow at 8 in the morning.</summary>
+    public static TimeSpan UntilTomorrow() => DateTime.Today.AddDays(1).AddHours(8) - DateTime.Now;
+
+    public static bool IsMuted(string kind) => UiPrefs.Instance.NotifyMuted.Contains(kind);
+    public static void SetMuted(string kind, bool muted)
+    {
+        var list = UiPrefs.Instance.NotifyMuted;
+        if (muted == list.Contains(kind)) return;
+        if (muted) list.Add(kind); else list.Remove(kind);
+        UiPrefs.Instance.Save();
+        Changed?.Invoke();
+    }
+
+    /// <summary>A message of this title may pop up now (not paused, its kind not muted).</summary>
+    public static bool MayPopUp(string title, string text = "") => !Paused && !IsMuted(NoticeKinds.Of(title, text));
+
     /// <summary>v0.6.11 the PromoSys notification sound (on by default).</summary>
     public static bool Sound
     {
@@ -71,7 +127,7 @@ public static class Notifier
     /// <summary>Shows a card (unless switched off, the same one was shown in the last 10 minutes, or Windows asks for quiet).</summary>
     public static bool Show(string title, string text, Brush? accent = null, Action? click = null, string? key = null, bool test = false)
     {
-        if (!test && (!Enabled || !WindowsAllows())) return false;
+        if (!test && (!Enabled || !WindowsAllows() || !MayPopUp(title, text))) return false;
         key ??= title + "|" + text;
         var now = DateTime.UtcNow;
         foreach (var k in Recent.Where(r => now - r.Value > TimeSpan.FromMinutes(10)).Select(r => r.Key).ToList()) Recent.Remove(k);
@@ -85,7 +141,7 @@ public static class Notifier
     /// <summary>v0.6.11 an order card: round picture, number, name, customer; a View button appears when the mouse comes near.</summary>
     public static bool ShowOrder(OrderNotice n, Action? view = null, string? key = null, bool test = false)
     {
-        if (!test && (!Enabled || !WindowsAllows())) return false;
+        if (!test && (!Enabled || !WindowsAllows() || !MayPopUp(n.Title, n.Text))) return false;
         key ??= n.Title + "|" + n.Number + "|" + n.Name + "|" + n.Text;
         var now = DateTime.UtcNow;
         foreach (var k in Recent.Where(r => now - r.Value > TimeSpan.FromMinutes(10)).Select(r => r.Key).ToList()) Recent.Remove(k);
@@ -280,7 +336,7 @@ public static class Notifier
     public static bool AskOrder(OrderNotice n, string question, Func<Task<string?>> completed, Action ongoing, Action? noAnswer = null,
                                 Action? view = null, int seconds = 50, bool test = false)
     {
-        if (!test && !WindowsAllows()) return false;
+        if (!test && (!WindowsAllows() || Paused)) return false;          // v0.7.4 paused: asked again later
         Queue(() => OpenAsk(n, question, completed, ongoing, noAnswer, view, seconds));
         return true;
     }

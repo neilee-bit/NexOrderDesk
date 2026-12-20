@@ -126,7 +126,7 @@
             <Button DockPanel.Dock="Left" Style="{StaticResource TopIconButton}" Content="&#xE700;" Command="{Binding ToggleSideCommand}" ToolTip="Show / hide the menu names" VerticalAlignment="Center"/>
             <!-- right: update, theme, bell, profile -->
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-              <Button x:Name="UpdatePill" Visibility="Collapsed" Click="OnUpdatePill" Cursor="Hand" Margin="0,0,10,0" ToolTip="See what's new and install the update">
+              <Button x:Name="UpdatePill" Visibility="Collapsed" Click="OnUpdatePill" Cursor="Hand" Margin="0,0,10,0" ToolTip="See what's new and install the update" h:Ui.Icon="&#xE896;">
                 <Button.Template>
                   <ControlTemplate TargetType="Button">
                     <Border Background="{DynamicResource Brand}" CornerRadius="12" Padding="11,4">
@@ -138,86 +138,248 @@
               <Button Style="{StaticResource TopIconButton}" Command="{Binding ToggleThemeCommand}" ToolTip="Day / night mode" Margin="0,0,4,0"
                       AutomationProperties.Name="Day / night mode"><v:SunMoonIcon IsSun="{Binding IsNight, Mode=OneWay}"/></Button>
               <Grid Margin="0,0,10,0">
-                <Button x:Name="BellButton" Style="{StaticResource TopIconButton}" Content="&#xEA8F;" Command="{Binding ToggleNoticesCommand}" ToolTip="Notifications"/>
+                <Button x:Name="BellButton" Command="{Binding ToggleNoticesCommand}" AutomationProperties.Name="Notifications">
+                  <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource TopIconButton}">
+                      <Setter Property="Content" Value="&#xEA8F;"/><Setter Property="ToolTip" Value="Notifications (Alt+N)"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsPaused}" Value="True"><Setter Property="Content" Value="&#xE708;"/><Setter Property="ToolTip" Value="{Binding PausedText}"/></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Button.Style>
+                </Button>
                 <Border Background="#F85149" CornerRadius="7" MinWidth="14" Height="14" Padding="3,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,2,0"
                         IsHitTestVisible="False" Visibility="{Binding HasUnseenNotices, Converter={StaticResource BoolToVis}}">
                   <TextBlock Text="{Binding UnseenNotices}" FontSize="9" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center"/>
                 </Border>
-                <!-- v0.6.15 notifications: grouped by day, read / unread, an icon per kind, click to open; Mark all read · Clear -->
-                <Popup x:Name="NoticesPopup" IsOpen="{Binding NoticesOpen}" StaysOpen="False" PlacementTarget="{Binding ElementName=BellButton}" Placement="Bottom" HorizontalOffset="-330"
+                <!-- v0.6.15 notifications: grouped by day, read / unread, an icon per kind, click to open
+                     v0.7.4 filter chips (All · Unread · Orders · Approvals · Payments · Tasks), mark one read / unread, remind me in 1 hour,
+                     remove; pause the pop-ups (do not disturb); quick settings (pop-ups, sound, seconds, which kinds pop up). Alt+N opens it. -->
+                <Popup x:Name="NoticesPopup" IsOpen="{Binding NoticesOpen}" StaysOpen="False" PlacementTarget="{Binding ElementName=BellButton}" Placement="Bottom" HorizontalOffset="-360"
                        AllowsTransparency="True" PopupAnimation="Fade">
-                  <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="14" Width="380" MaxHeight="540"
-                          Margin="0,8,12,12" Effect="{DynamicResource SoftShadow}">
-                    <DockPanel>
-                      <DockPanel DockPanel.Dock="Top" Margin="16,14,12,8">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                          <Button Style="{StaticResource LinkButton}" Content="Mark all read" FontSize="11.5" Margin="0,0,12,0" Command="{Binding MarkAllReadCommand}"/>
-                          <Button Style="{StaticResource LinkButton}" Content="Clear" FontSize="11.5" Command="{Binding ClearNoticesCommand}" ToolTip="Clear the list (the messages are marked read on the server too)"/>
-                        </StackPanel>
-                        <TextBlock Text="Notifications" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
-                      </DockPanel>
-                      <!-- empty -->
-                      <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center" Margin="0,26,0,34" Visibility="{Binding HasNotices, Converter={StaticResource InvBoolToVis}}">
-                        <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource ShellPanel}" HorizontalAlignment="Center">
-                          <TextBlock Text="&#xEA8F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <TextBlock Text="You're all caught up" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center" Margin="0,10,0,2"/>
-                        <TextBlock Text="New messages about your orders show here." FontSize="11.5" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center"/>
-                      </StackPanel>
-                      <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8,0,8,10">
-                        <ItemsControl ItemsSource="{Binding Notices}">
+                  <Border x:Name="NoticesBox" Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="14" Width="410" MaxHeight="600"
+                          Margin="0,8,12,12" Effect="{DynamicResource SoftShadow}" PreviewKeyDown="OnNoticesKey">
+                    <Grid>
+                      <!-- ===== the list ===== -->
+                      <DockPanel Visibility="{Binding NoticeSettingsOpen, Converter={StaticResource InvBoolToVis}}">
+                        <DockPanel DockPanel.Dock="Top" Margin="16,13,10,6">
+                          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource LinkButton}" Content="Mark all read" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,4,0" Command="{Binding MarkAllReadCommand}"
+                                    Foreground="{DynamicResource BrandText}" ToolTip="Mark every message read"/>
+                            <Button Style="{StaticResource IconButton}" Content="&#xE74D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource ShellMuted}"
+                                    Command="{Binding ClearNoticesCommand}" ToolTip="Clear the list (the messages are marked read on the server too)" AutomationProperties.Name="Clear"/>
+                            <Button Style="{StaticResource IconButton}" Content="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource ShellMuted}"
+                                    Command="{Binding ToggleNoticeSettingsCommand}" ToolTip="Notification settings" AutomationProperties.Name="Notification settings"/>
+                          </StackPanel>
+                          <TextBlock Text="Notifications" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
+                          <Border CornerRadius="8" Padding="7,1" Margin="8,0,0,0" Background="{DynamicResource BrandTint}" VerticalAlignment="Center"
+                                  Visibility="{Binding HasUnreadNotices, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding UnreadText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}"/>
+                          </Border>
+                        </DockPanel>
+                        <!-- filter chips -->
+                        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding NoticeChips}" Margin="14,2,10,6" Visibility="{Binding HasNotices, Converter={StaticResource BoolToVis}}">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:NoticeItem}">
-                              <StackPanel>
-                                <TextBlock Text="{Binding GroupHeader}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellFaint}" Margin="10,8,0,4"
-                                           Visibility="{Binding HasGroup, Converter={StaticResource BoolToVis}}"/>
-                                <Button Cursor="Hand" CommandParameter="{Binding}" Command="{Binding DataContext.OpenNoticeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                        AutomationProperties.Name="{Binding Title}" Focusable="True">
-                                  <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                      <Border x:Name="Bd" CornerRadius="10" Padding="10,9" Background="Transparent"><ContentPresenter/></Border>
-                                      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger></ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                  </Button.Template>
-                                  <DockPanel>
-                                    <Grid DockPanel.Dock="Left" Width="38" Height="38" VerticalAlignment="Top" Margin="0,0,11,0">
-                                      <Ellipse Fill="{Binding Accent}" Opacity="0.16" Visibility="{Binding NoPreview, Converter={StaticResource BoolToVis}}"/>
-                                      <TextBlock Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Foreground="{Binding Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                 Visibility="{Binding NoPreview, Converter={StaticResource BoolToVis}}"/>
-                                      <!-- v0.7.3 the order's picture with a small status badge, like the pop-up notifications -->
-                                      <Border CornerRadius="8" Visibility="{Binding HasPreview, Converter={StaticResource BoolToVis}}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1">
-                                        <Border.Background><ImageBrush ImageSource="{Binding Preview}" Stretch="UniformToFill"/></Border.Background>
-                                      </Border>
-                                      <Border Width="17" Height="17" CornerRadius="9" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4"
-                                              Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"
-                                              Visibility="{Binding HasPreview, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8.5" Foreground="{Binding Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                      </Border>
-                                    </Grid>
-                                    <StackPanel DockPanel.Dock="Right" Margin="8,1,0,0" VerticalAlignment="Top">
-                                      <TextBlock Text="{Binding TimeText}" FontSize="10.5" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Right"/>
-                                      <Ellipse Width="8" Height="8" Fill="{DynamicResource Brand}" HorizontalAlignment="Right" Margin="0,6,1,0" Visibility="{Binding Unread, Converter={StaticResource BoolToVis}}"/>
-                                    </StackPanel>
-                                    <StackPanel>
-                                      <TextBlock Text="{Binding Title}" FontSize="12.5" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis">
-                                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="FontWeight" Value="Normal"/>
-                                          <Style.Triggers><DataTrigger Binding="{Binding Unread}" Value="True"><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
-                                      </TextBlock>
-                                      <TextBlock Text="{Binding Text}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
-                                    </StackPanel>
-                                  </DockPanel>
-                                </Button>
-                              </StackPanel>
+                            <DataTemplate DataType="{x:Type vm:NoticeChip}">
+                              <RadioButton Style="{StaticResource FilterChip}" GroupName="NoticeFilter" Margin="0,0,5,4" Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                           AutomationProperties.Name="{Binding Name}"/>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                      </ScrollViewer>
-                    </DockPanel>
+                        <!-- paused banner -->
+                        <Border DockPanel.Dock="Top" Margin="12,0,12,6" Padding="10,6" CornerRadius="8" Background="{DynamicResource ShellAmberTint}"
+                                Visibility="{Binding IsPaused, Converter={StaticResource BoolToVis}}">
+                          <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Resume" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource ShellAmber}"
+                                    Command="{Binding PauseNoticesCommand}" CommandParameter="0"/>
+                            <TextBlock Text="&#xE708;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource ShellAmber}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding PausedText}" FontSize="11" Foreground="{DynamicResource ShellAmber}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                          </DockPanel>
+                        </Border>
+                        <!-- footer: pause pop-ups, sound -->
+                        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource ShellLine}" BorderThickness="0,1,0,0" Padding="12,6,10,8">
+                          <DockPanel>
+                            <ToggleButton x:Name="SoundToggle" DockPanel.Dock="Right" IsChecked="{Binding SoundOn, Mode=TwoWay}" Cursor="Hand" AutomationProperties.Name="Sound">
+                              <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                  <Border x:Name="Bd" Width="30" Height="28" CornerRadius="7" Background="Transparent">
+                                    <TextBlock x:Name="G" Text="&#xE74F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource ShellMuted}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                  </Border>
+                                  <ControlTemplate.Triggers>
+                                    <Trigger Property="IsChecked" Value="True"><Setter TargetName="G" Property="Text" Value="&#xE767;"/></Trigger>
+                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger>
+                                  </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                              </ToggleButton.Template>
+                              <ToggleButton.ToolTip>
+                                <TextBlock><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="Sound off - click to turn it on"/>
+                                  <Style.Triggers><DataTrigger Binding="{Binding SoundOn}" Value="True"><Setter Property="Text" Value="Sound on - click to turn it off"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                              </ToggleButton.ToolTip>
+                            </ToggleButton>
+                            <Button x:Name="PauseButton" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Click="OnPauseMenu" ToolTip="Pause pop-ups for a while (do not disturb) - the bell still collects everything"
+                                    AutomationProperties.Name="Pause pop-ups">
+                              <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE708;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBlock Text="Pause pop-ups" FontSize="11.5" VerticalAlignment="Center"/>
+                                <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" VerticalAlignment="Center" Margin="6,1,0,0"/>
+                              </StackPanel>
+                            </Button>
+                          </DockPanel>
+                        </Border>
+                        <!-- empty -->
+                        <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center" Margin="0,22,0,30" Visibility="{Binding HasNoticesView, Converter={StaticResource InvBoolToVis}}">
+                          <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource ShellPanel}" HorizontalAlignment="Center">
+                            <TextBlock Text="&#xEA8F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          </Border>
+                          <TextBlock Text="{Binding EmptyNoticesTitle}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center" Margin="0,10,0,2"/>
+                          <TextBlock Text="{Binding EmptyNoticesText}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8,0,8,8">
+                          <ItemsControl ItemsSource="{Binding NoticesView}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate DataType="{x:Type vm:NoticeItem}">
+                                <StackPanel>
+                                  <TextBlock Text="{Binding GroupHeader}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellFaint}" Margin="10,8,0,4"
+                                             Visibility="{Binding HasGroup, Converter={StaticResource BoolToVis}}"/>
+                                  <Grid x:Name="Row">
+                                    <Button Cursor="Hand" CommandParameter="{Binding}" Command="{Binding DataContext.OpenNoticeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            AutomationProperties.Name="{Binding Title}" Focusable="True">
+                                      <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                          <Border x:Name="Bd" CornerRadius="10" Padding="10,9" Background="Transparent"><ContentPresenter/></Border>
+                                          <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger>
+                                          </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                      </Button.Template>
+                                      <DockPanel>
+                                        <Grid DockPanel.Dock="Left" Width="38" Height="38" VerticalAlignment="Top" Margin="0,0,11,0">
+                                          <Ellipse Fill="{Binding Accent}" Opacity="0.16" Visibility="{Binding NoPreview, Converter={StaticResource BoolToVis}}"/>
+                                          <TextBlock Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Foreground="{Binding Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                     Visibility="{Binding NoPreview, Converter={StaticResource BoolToVis}}"/>
+                                          <Border CornerRadius="8" Visibility="{Binding HasPreview, Converter={StaticResource BoolToVis}}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1">
+                                            <Border.Background><ImageBrush ImageSource="{Binding Preview}" Stretch="UniformToFill"/></Border.Background>
+                                          </Border>
+                                          <Border Width="17" Height="17" CornerRadius="9" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4"
+                                                  Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"
+                                                  Visibility="{Binding HasPreview, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8.5" Foreground="{Binding Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                          </Border>
+                                        </Grid>
+                                        <StackPanel DockPanel.Dock="Right" Margin="8,1,0,0" VerticalAlignment="Top" MinWidth="44">
+                                          <TextBlock Text="{Binding TimeText}" FontSize="10.5" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Right"/>
+                                          <Ellipse Width="8" Height="8" Fill="{DynamicResource Brand}" HorizontalAlignment="Right" Margin="0,6,1,0" Visibility="{Binding Unread, Converter={StaticResource BoolToVis}}"/>
+                                        </StackPanel>
+                                        <StackPanel>
+                                          <TextBlock Text="{Binding Title}" FontSize="12.5" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="FontWeight" Value="Normal"/>
+                                              <Style.Triggers><DataTrigger Binding="{Binding Unread}" Value="True"><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                          </TextBlock>
+                                          <TextBlock Text="{Binding Text}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                          <StackPanel Orientation="Horizontal" Margin="0,3,0,0" Visibility="{Binding IsSnoozed, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource BrandText}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                            <TextBlock Text="{Binding RemindText}" FontSize="10.5" Foreground="{DynamicResource BrandText}" VerticalAlignment="Center"/>
+                                          </StackPanel>
+                                        </StackPanel>
+                                      </DockPanel>
+                                    </Button>
+                                    <!-- actions on hover: read / unread · remind me in 1 hour · remove -->
+                                    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,6" Padding="2" CornerRadius="8"
+                                            Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1">
+                                      <Border.Style>
+                                        <Style TargetType="Border">
+                                          <Setter Property="Opacity" Value="0"/><Setter Property="IsHitTestVisible" Value="False"/>
+                                          <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsMouseOver, ElementName=Row}" Value="True">
+                                              <Setter Property="IsHitTestVisible" Value="True"/>
+                                              <DataTrigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></DataTrigger.EnterActions>
+                                              <DataTrigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></DataTrigger.ExitActions>
+                                            </DataTrigger>
+                                          </Style.Triggers>
+                                        </Style>
+                                      </Border.Style>
+                                      <StackPanel Orientation="Horizontal">
+                                        <Button Width="26" Height="24" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource ShellMuted}"
+                                                CommandParameter="{Binding}" Command="{Binding DataContext.ToggleReadCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Read or unread">
+                                          <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                              <Setter Property="Content" Value="&#xE8C3;"/><Setter Property="ToolTip" Value="Mark as unread"/>
+                                              <Style.Triggers><DataTrigger Binding="{Binding Unread}" Value="True"><Setter Property="Content" Value="&#xE73E;"/><Setter Property="ToolTip" Value="Mark as read"/></DataTrigger></Style.Triggers>
+                                            </Style>
+                                          </Button.Style>
+                                        </Button>
+                                        <Button Style="{StaticResource IconButton}" Width="26" Height="24" Content="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource ShellMuted}"
+                                                CommandParameter="{Binding}" Command="{Binding DataContext.RemindLaterCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                ToolTip="Remind me in 1 hour (click again to cancel)" AutomationProperties.Name="Remind me in 1 hour"/>
+                                        <Button Style="{StaticResource IconButton}" Width="26" Height="24" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource ShellMuted}"
+                                                CommandParameter="{Binding}" Command="{Binding DataContext.RemoveNoticeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                ToolTip="Remove from the list" AutomationProperties.Name="Remove notification"/>
+                                      </StackPanel>
+                                    </Border>
+                                  </Grid>
+                                </StackPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </ScrollViewer>
+                      </DockPanel>
+
+                      <!-- ===== quick settings ===== -->
+                      <DockPanel Visibility="{Binding NoticeSettingsOpen, Converter={StaticResource BoolToVis}}" Margin="14,12,14,14">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                          <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="&#xE72B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
+                                  Foreground="{DynamicResource ShellMuted}" Command="{Binding ToggleNoticeSettingsCommand}" ToolTip="Back to the notifications" AutomationProperties.Name="Back" Margin="-6,0,6,0"/>
+                          <TextBlock Text="Notification settings" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <StackPanel>
+                          <DockPanel Margin="0,0,0,8">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PopupsOn, Mode=TwoWay}" AutomationProperties.Name="Pop-up messages"/>
+                            <StackPanel>
+                              <TextBlock Text="Pop-up messages" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+                              <TextBlock Text="A card at the corner of the screen while you work elsewhere" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                          </DockPanel>
+                          <DockPanel Margin="0,0,0,8">
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding SoundOn, Mode=TwoWay}" AutomationProperties.Name="Notification sound"/>
+                            <StackPanel>
+                              <TextBlock Text="Sound" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+                              <TextBlock Text="The PromoSys chime with each new message" FontSize="11" Foreground="{DynamicResource ShellMuted}"/>
+                            </StackPanel>
+                          </DockPanel>
+                          <DockPanel Margin="0,0,0,12">
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource ShellCombo}" Width="92" Height="28" ItemsSource="{Binding NoticeSecondChoices}" SelectedItem="{Binding NoticeSeconds, Mode=TwoWay}"
+                                      ItemStringFormat="{}{0} s" AutomationProperties.Name="Seconds on screen"/>
+                            <StackPanel>
+                              <TextBlock Text="Stays for" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+                              <TextBlock Text="It waits while the mouse is on it" FontSize="11" Foreground="{DynamicResource ShellMuted}"/>
+                            </StackPanel>
+                          </DockPanel>
+                          <TextBlock Text="POP UP FOR" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" Margin="0,0,0,6"/>
+                          <ItemsControl ItemsSource="{Binding NoticeKindSettings}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate DataType="{x:Type vm:NoticeKindSetting}">
+                                <DockPanel Margin="0,0,0,6">
+                                  <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PopsUp, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}"/>
+                                  <TextBlock Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource BrandText}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                  <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
+                                </DockPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <TextBlock Text="Muted kinds still go under the bell. More (corner, how many at once) in My profile." FontSize="10.5" Foreground="{DynamicResource ShellFaint}"
+                                     TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        </StackPanel>
+                      </DockPanel>
+                    </Grid>
                   </Border>
                 </Popup>
               </Grid>
               <!-- profile picture with the connection ring: green online · purple server offline · yellow files waiting · red offline -->
-              <Button Click="OnProfile" Cursor="Hand" ToolTip="{Binding ConnTip}" VerticalAlignment="Center">
+              <!-- v0.7.4 a click opens the profile menu: profile, day / night, notifications, pause, command palette, shortcuts, updates, sign out -->
+              <Button x:Name="ProfileButton" Click="OnProfileMenu" Cursor="Hand" ToolTip="{Binding ConnTip}" VerticalAlignment="Center" AutomationProperties.Name="Profile menu">
                 <Button.Template>
                   <ControlTemplate TargetType="Button">
                     <StackPanel Orientation="Horizontal" Background="Transparent">
@@ -398,8 +560,13 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:ToastItem}">
             <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="11" Margin="0,8,0,0" Effect="{DynamicResource SoftShadow}"
-                    h:Ui.FadeIn="True">
+                    h:Ui.FadeIn="True" MouseEnter="OnToastEnter" MouseLeave="OnToastLeave" ClipToBounds="False">
               <Grid>
+              <!-- v0.7.4 the time left; it stops while the mouse is on the message -->
+              <Border VerticalAlignment="Bottom" Height="2" Margin="12,0,12,1" CornerRadius="1" Background="{Binding Accent}" Opacity="0.55" RenderTransformOrigin="0,0.5"
+                      IsHitTestVisible="False">
+                <Border.RenderTransform><ScaleTransform ScaleX="{Binding Left}"/></Border.RenderTransform>
+              </Border>
               <!-- v0.6.11 order message: round picture, #number name, customer; ✕ and View when the mouse is on it -->
               <Grid x:Name="OrderToast" Margin="12,10,10,10" Visibility="{Binding IsOrder, Converter={StaticResource BoolToVis}}" Background="Transparent">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

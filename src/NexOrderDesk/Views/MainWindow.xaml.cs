@@ -171,7 +171,7 @@ public partial class MainWindow : Window
             if (r.State != UpdateState.Available || r.Manifest == null) return;
             if (string.Equals(SettingsService.Instance.SkippedVersion, r.Manifest.Version, StringComparison.OrdinalIgnoreCase)) return;
             _startupResult = r;
-            UpdatePill.Content = $"⬆  Update {r.Manifest.Version} available";
+            UpdatePill.Content = $"Update {r.Manifest.Version} available";
             UpdatePill.Visibility = Visibility.Visible;
         }
         catch { /* no internet / GitHub unavailable: keep working silently */ }
@@ -250,11 +250,27 @@ public partial class MainWindow : Window
     //  - otherwise a picture goes to the selected image card (or the first empty one) on the front side
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        // Ctrl+K / Ctrl+F (outside the order sheets): search
-        if ((e.Key == Key.K || (e.Key == Key.F && !_vm.IsSheetsSection)) && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; return; }
+        // v0.7.4 shortcuts everywhere (Ctrl+K command palette, Alt+N notifications, Ctrl+1…9 sections, F1 the list ...)
+        if (e.Handled) return;
+        if (GlobalKey(e)) { e.Handled = true; return; }
+        // Ctrl+F (outside the order sheets): search
+        if (e.Key == Key.F && !_vm.IsSheetsSection && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; return; }
+        if (e.Key == Key.Escape && (_vm.NoticesOpen || _vm.SearchOpen)) { _vm.NoticesOpen = false; _vm.SearchOpen = false; e.Handled = true; return; }
         if (!_vm.IsSheetsSection) return;                       // keys belong to the order sheets only
         var tab = _vm.SelectedTab;
         bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        // v0.7.4 Ctrl+Tab / Ctrl+Shift+Tab: the next / previous open order
+        if (e.Key == Key.Tab && ctrl)
+        {
+            var open = _vm.TabsView.Cast<OrderViewModel>().ToList();
+            if (open.Count > 1)
+            {
+                int i = tab == null ? -1 : open.IndexOf(tab);
+                int step = (Keyboard.Modifiers & ModifierKeys.Shift) != 0 ? -1 : 1;
+                _vm.SelectedTab = open[((i + step) % open.Count + open.Count) % open.Count];
+            }
+            e.Handled = true; return;
+        }
         if (e.Key == Key.P && ctrl && tab != null) { if (tab.ShowPrintPdf) tab.PrintCommand.Execute(null); e.Handled = true; return; }
         // Ctrl+N: new order (opens the order-type menu); Ctrl+Shift+N: new order of the same type as this tab
         if (e.Key == Key.N && ctrl)

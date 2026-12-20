@@ -19,12 +19,16 @@ public static class NoticeStore
         public string? OrderId { get; set; }
         public string? Section { get; set; }
         public bool Read { get; set; }
+        /// <summary>v0.7.4 "Remind me later": it comes back unread at this time.</summary>
+        public DateTime? RemindAt { get; set; }
     }
 
     private sealed class Data
     {
         public List<long> Shown { get; set; } = new();
         public List<Saved> Items { get; set; } = new();
+        /// <summary>v0.7.4 the bell was last opened (the red count shows only what came after).</summary>
+        public DateTime LastOpened { get; set; }
     }
 
     private static Data _d = new();
@@ -57,6 +61,9 @@ public static class NoticeStore
         Save();
         return true;
     }
+
+    /// <summary>v0.7.4 when the bell was last opened.</summary>
+    public static DateTime LastOpened { get => _d.LastOpened; set { _d.LastOpened = value; Save(); } }
 
     public static void Put(IEnumerable<Saved> items) { _d.Items = items.Take(60).ToList(); Save(); }
 

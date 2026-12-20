@@ -232,33 +232,7 @@ public static partial class SelfTest
         Check("v0.7.3 quotation: items move down too", q.Lines.IndexOf(l) > q.Lines.IndexOf(copy), "");
         Check("v0.7.3 quotation: folded parts say what is inside", q.SettingsSummary.Contains("valid") && q.SignSummary.Length > 0 && q.StateText == "Draft", q.SettingsSummary);
 
-        foreach (var (w, h, name) in new[] { (1366.0, 768.0, "1366x768"), (1280.0, 1024.0, "1280x1024"), (1024.0, 768.0, "1024x768"), (1920.0, 1080.0, "1920x1080") })
-            foreach (var dark in name == "1280x1024" ? new[] { false, true } : new[] { false })
-            {
-                ShellTheme.Apply(dark);
-                var view = new Views.QuotationsView { DataContext = q };
-                view.SetResourceReference(Control.BackgroundProperty, "ShellBg");
-                var win = Host(view, w - 230, h - 70);          // the side bar and top bar take their part
-                try
-                {
-                    Pump(); Pump();
-                    var texts = Texts(view);
-                    var buttons = FindAll<Button>(view).ToList();
-                    bool save = buttons.Any(b => b.Content as string == "Save quotation" && b.IsVisible);
-                    bool noPrint = !buttons.Any(b => b.Content as string is "Print" or "PDF" or "WhatsApp" && b.IsVisible);
-                    var items = FindAll<Button>(view).Where(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Copy item below").ToList();
-                    bool copyVisible = items.Count >= 2 && items.All(b => b.IsVisible && b.ActualWidth > 10);
-                    var editor = (FrameworkElement)view.FindName("EditorScroll");
-                    Check($"v0.7.3 quotation editor at {name}{(dark ? " night" : "")}: folded sections, title always, copy buttons, Save only until saved",
-                          texts.Contains("Customer") && texts.Contains("Items & pricing") && texts.Contains("Quotation settings") && texts.Contains("Message & terms")
-                          && texts.Contains("TITLE") && !texts.Contains("OPENING LINE") && save && noPrint && copyVisible && editor.ActualWidth >= 360,
-                          $"save={save} noPrint={noPrint} copy={copyVisible} editor={editor.ActualWidth:0}");
-                    var bad = ContrastIssues(view);
-                    Check($"v0.7.3 quotation readable at {name}{(dark ? " night" : "")}", bad.Count == 0, string.Join(" | ", bad.Take(6)));
-                    UiShot(view, $"v073_quotation_{name}{(dark ? "_night" : "")}");
-                }
-                finally { win.Close(); }
-            }
+        // v0.7.4 the editor's layout is checked in V074Quotation (thin rows, icon-only actions)
         ShellTheme.Apply(false);
     }
 

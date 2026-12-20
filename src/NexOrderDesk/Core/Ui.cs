@@ -72,6 +72,12 @@ public static class Ui
         c.ContentTemplate = new DataTemplate { VisualTree = panel };
     }
 
+    /// <summary>v0.7.4 a faint hint inside an empty text box (ShellTextBox / ShellMultiBox), so fields need no label above them.</summary>
+    public static readonly DependencyProperty HintProperty = DependencyProperty.RegisterAttached(
+        "Hint", typeof(string), typeof(Ui), new PropertyMetadata(null));
+    public static string? GetHint(DependencyObject d) => (string?)d.GetValue(HintProperty);
+    public static void SetHint(DependencyObject d, string? value) => d.SetValue(HintProperty, value);
+
     /// <summary>v0.6: a soft fade + rise every time the element becomes visible (sections, toasts).</summary>
     public static readonly DependencyProperty FadeInProperty = DependencyProperty.RegisterAttached(
         "FadeIn", typeof(bool), typeof(Ui), new PropertyMetadata(false, (d, e) =>

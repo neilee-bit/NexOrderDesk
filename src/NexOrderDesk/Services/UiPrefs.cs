@@ -41,6 +41,10 @@ public sealed class UiPrefs
     public bool NotifySeconds10 { get; set; }
     /// <summary>v0.7.3 the shared order types already merged on this PC.</summary>
     public int SharedTypesVersion { get; set; }
+    /// <summary>v0.7.4 pop-ups paused (do not disturb) until this time; the bell still collects everything.</summary>
+    public DateTime? NotifyPausedUntil { get; set; }
+    /// <summary>v0.7.4 kinds of message that never pop up (they still go under the bell): orders, approvals, payments, tasks, other.</summary>
+    public List<string> NotifyMuted { get; set; } = new();
     /// <summary>v0.6.11 play the notification sound.</summary>
     public bool NotifySound { get; set; } = true;
     /// <summary>v0.6.5 "PromoSys is still running in the tray" was shown once.</summary>
