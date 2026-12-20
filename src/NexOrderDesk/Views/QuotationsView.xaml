@@ -87,7 +87,7 @@
     <!-- ============ list ============ -->
     <Border Style="{StaticResource Card}">
       <DockPanel>
-        <Button DockPanel.Dock="Top" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE710;" Content="New quotation" Padding="8,6" FontSize="12" Command="{Binding NewCommand}"
+        <Button DockPanel.Dock="Top" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE710;" Content="New" Padding="8,6" FontSize="12" Command="{Binding NewCommand}" AutomationProperties.Name="New quotation"
                 ToolTip="A new, empty quotation with the next quotation number"/>
         <Grid DockPanel.Dock="Top" Margin="0,8,0,6">
           <TextBox x:Name="SearchBox" Style="{StaticResource ShellTextBox}" Height="28" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"/>
