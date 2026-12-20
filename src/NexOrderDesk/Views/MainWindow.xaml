@@ -171,11 +171,13 @@
                             <Button Style="{StaticResource IconButton}" Content="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource ShellMuted}"
                                     Command="{Binding ToggleNoticeSettingsCommand}" ToolTip="Notification settings" AutomationProperties.Name="Notification settings"/>
                           </StackPanel>
-                          <TextBlock Text="Notifications" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
-                          <Border CornerRadius="8" Padding="7,1" Margin="8,0,0,0" Background="{DynamicResource BrandTint}" VerticalAlignment="Center"
-                                  Visibility="{Binding HasUnreadNotices, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="{Binding UnreadText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}"/>
-                          </Border>
+                          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Notifications" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
+                            <Border CornerRadius="8" Padding="7,1" Margin="8,0,0,0" Background="{DynamicResource BrandTint}" VerticalAlignment="Center"
+                                    Visibility="{Binding HasUnreadNotices, Converter={StaticResource BoolToVis}}">
+                              <TextBlock Text="{Binding UnreadText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}"/>
+                            </Border>
+                          </StackPanel>
                         </DockPanel>
                         <!-- filter chips -->
                         <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding NoticeChips}" Margin="14,2,10,6" Visibility="{Binding HasNotices, Converter={StaticResource BoolToVis}}">
