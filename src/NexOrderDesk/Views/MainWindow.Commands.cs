@@ -126,7 +126,7 @@ public partial class MainWindow
         var head = new StackPanel { Margin = new Thickness(12, 6, 12, 8) };
         var name = new TextBlock { Text = _vm.UserName, FontSize = 13, FontWeight = FontWeights.SemiBold };
         name.SetResourceReference(TextBlock.ForegroundProperty, "ShellText");
-        var sub = new TextBlock { Text = _vm.DepartmentName + "  ·  " + _vm.ConnTip, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300 };
+        var sub = new TextBlock { Text = _vm.DepartmentName + "  ·  " + _vm.ConnTip.Split('\n')[0].Trim(), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300 };
         sub.SetResourceReference(TextBlock.ForegroundProperty, "ShellMuted");
         head.Children.Add(name); head.Children.Add(sub);
         menu.Items.Add(new MenuItem { Header = head, IsHitTestVisible = false, Focusable = false });

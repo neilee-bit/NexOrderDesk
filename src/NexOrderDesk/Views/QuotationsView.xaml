@@ -419,15 +419,8 @@
                   <Button DockPanel.Dock="Left" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE710;" Content="Item" Padding="10,5" FontSize="11.5" Command="{Binding AddLineCommand}"
                           VerticalAlignment="Top" ToolTip="Add an empty item at the bottom" AutomationProperties.Name="Add item"/>
                   <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                    <Border Height="30" Width="120" Margin="0,0,6,0" Background="{DynamicResource ShellInput}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1" CornerRadius="6"
-                            ToolTip="Discount (taken off the total)">
-                      <DockPanel Margin="8,0">
-                        <TextBlock DockPanel.Dock="Left" Text="&#xE8EC;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBox Text="{Binding Discount, UpdateSourceTrigger=PropertyChanged}" Background="Transparent" BorderThickness="0" Padding="0" TextAlignment="Right"
-                                 Foreground="{DynamicResource ShellText}" CaretBrush="{DynamicResource ShellText}" FontSize="12" VerticalAlignment="Center" IsReadOnly="{Binding IsReadOnly}"
-                                 AutomationProperties.Name="Discount"/>
-                      </DockPanel>
-                    </Border>
+                    <TextBox Style="{StaticResource CellBox}" Width="120" Margin="0,0,6,0" TextAlignment="Right" h:Ui.Hint="Discount" Text="{Binding Discount, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Discount (taken off the total)" AutomationProperties.Name="Discount"/>
                     <Border Background="{DynamicResource BrandTint}" CornerRadius="7" Padding="10,0" Height="30" MinWidth="140" ToolTip="Total">
                       <DockPanel VerticalAlignment="Center">
                         <TextBlock DockPanel.Dock="Left" Text="Total" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="0,0,10,0"/>

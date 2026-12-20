@@ -164,6 +164,7 @@ public static partial class SelfTest
             {
                 ShellTheme.Apply(dark);
                 var tag = dark ? "night" : "day";
+                MainViewModel.TestApprovalTabs = true;           // the side list and the approver's tabs without being online
                 var view = new Views.SheetsView { DataContext = vm };
                 var win = Host(view, 1280, 760);
                 try
@@ -176,7 +177,7 @@ public static partial class SelfTest
                     Check($"v0.7.4 many order types ({tag}): two columns, a search box, and the menu stays compact", cols == 2 && search && height > 0 && height <= 520,
                           $"cols={cols} search={search} h={height:0}");
                     var find = (TextBox)view.FindName("TypeSearch");
-                    find.Text = "sheet 12"; Pump();
+                    find.Text = "sheet 5"; Pump();
                     var shown = FindAll<Button>(box!).Count(b => IsShown(b) && Name(b).StartsWith("Skirt"));
                     Check($"v0.7.4 many order types ({tag}): typing finds the type", shown == 1, shown.ToString());
                     find.Text = ""; Pump();
@@ -189,7 +190,6 @@ public static partial class SelfTest
                     ((ToggleButton)view.FindName("AddToggle")).IsChecked = false; Pump();
 
                     // the approver's tabs: "Waiting" with its count is not cut
-                    MainViewModel.TestApprovalTabs = true;
                     vm.IsSideWaiting = true; Pump(); Pump();
                     var waiting = FindAll<RadioButton>(view).FirstOrDefault(r => Name(r) == "Waiting");
                     bool fits = waiting != null && IsShown(waiting) && FindAll<TextBlock>(waiting).All(t => t.ActualWidth + 0.5 >= t.DesiredSize.Width && t.DesiredSize.Width > 0);

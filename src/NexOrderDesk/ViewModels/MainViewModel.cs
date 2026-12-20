@@ -432,7 +432,7 @@ public partial class MainViewModel : ObservableObject
     public string LayoutName => _marketingLayout ? "Marketing" : "Order Clerk";
     public string SideTitle => IsSideWaiting ? "WAITING FOR APPROVAL" : IsSideApproved ? "APPROVED FOR PRINTING" : _marketingLayout ? "MY ORDERS" : "INCOMING ORDERS";
     /// <summary>The side list is only useful online.</summary>
-    public bool ShowSideList => AppSession.IsOnline;
+    public bool ShowSideList => AppSession.IsOnline || TestApprovalTabs;
 
     // ---------------------------------------------------------------- order lists
     public ObservableCollection<CloudOrderItem> Incoming { get; } = new();
