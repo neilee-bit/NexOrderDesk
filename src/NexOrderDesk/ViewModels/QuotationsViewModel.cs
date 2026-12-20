@@ -26,6 +26,9 @@ public sealed class QuoteLine : ObservableObject
     public bool HasPriceLines => ParsePrices(_prices).Count > 0;
     public string AmountText => HasPriceLines ? "price lines" : QuoteRenderer.Money(Math.Round(Qty * Unit, 2));
 
+    /// <summary>v0.7.3 the same item again (title, quantity, price, specifications, price lines).</summary>
+    public QuoteLine Copy() => new() { Description = _description, QtyText = _qty, UnitText = _unit, SpecsText = _specs, PricesText = _prices };
+
     public static List<string> SplitLines(string text) =>
         text.Replace("\r", "").Split('\n').Select(l => l.Trim().TrimStart('-', '•', '*', '■', '▪').Trim()).Where(l => l.Length > 0).ToList();
 
@@ -105,6 +108,13 @@ public sealed class QuotationsViewModel : ObservableObject
         AddLineCommand = new RelayCommand(_ => Lines.Add(new QuoteLine()), _ => CanEdit);
         RemoveLineCommand = new RelayCommand(p => { if (p is QuoteLine l) Lines.Remove(l); }, _ => CanEdit);
         MoveUpCommand = new RelayCommand(p => { if (p is QuoteLine l && Lines.IndexOf(l) is > 0 and var i) Lines.Move(i, i - 1); }, _ => CanEdit);
+        // v0.7.3 move down, and a copy of an item right under it (the same flag / T-shirt in another material)
+        MoveDownCommand = new RelayCommand(p => { if (p is QuoteLine l && Lines.IndexOf(l) is var i && i >= 0 && i < Lines.Count - 1) Lines.Move(i, i + 1); }, _ => CanEdit);
+        DuplicateLineCommand = new RelayCommand(p =>
+        {
+            if (p is not QuoteLine l || Lines.IndexOf(l) is not (>= 0 and var i)) return;
+            Lines.Insert(i + 1, l.Copy());
+        }, _ => CanEdit);
         SendCommand = new RelayCommand(async _ => await SendChatAsync(), _ => !_chatBusy && _chatInput.Trim().Length > 0 && CanEdit);
         ClearChatCommand = new RelayCommand(_ => { Chat.Clear(); Touch(); Status = "New chat - the assistant only sees the quotation as it is now."; }, _ => Chat.Count > 0 && CanEdit);
         OpenCommand = new RelayCommand(async p => { if (p is QuotationRow r) await OpenAsync(r.Id); });
@@ -247,6 +257,8 @@ public sealed class QuotationsViewModel : ObservableObject
     public ICommand AddLineCommand { get; }
     public ICommand RemoveLineCommand { get; }
     public ICommand MoveUpCommand { get; }
+    public ICommand MoveDownCommand { get; }
+    public ICommand DuplicateLineCommand { get; }
     public ICommand SendCommand { get; }
     public ICommand ClearChatCommand { get; }
     public ICommand OpenCommand { get; }
@@ -254,9 +266,27 @@ public sealed class QuotationsViewModel : ObservableObject
     public ICommand EditCommand { get; }
     public ICommand ClearCommand { get; }
 
+    // ---- v0.7.3 the editor shows less: rarely changed parts are folded, each with a one-line summary
+    public string StateText => _id == null ? "Draft" : _locked ? "Saved" : "Editing";
+    public bool IsSavedState => _id != null && _locked;
+    public string QuoteNoText => _quoteNo.Length > 0 ? _quoteNo : "New";
+    public string SettingsSummary => string.Join("  ·  ", new[] { IsPro ? ProName : IroName, _date.ToString("dd MMM yyyy"),
+        int.TryParse(_validDays, out var d) && d > 0 ? $"valid {d} days" : "", _showPayment ? "account details" : "" }.Where(x => x.Length > 0));
+    public string MessageSummary
+    {
+        get
+        {
+            int terms = QuoteLine.SplitLines(_notes).Count;
+            return string.Join("  ·  ", new[] { _salutation.Trim(), _intro.Trim().Length > 0 ? "opening line" : "", terms > 0 ? $"{terms} terms" : "", _closing.Trim().Length > 0 ? "closing" : "" }
+                .Where(x => x.Length > 0));
+        }
+    }
+    public string SignSummary => _signName.Trim().Length == 0 ? "Not signed yet" : string.Join("  ·  ", new[] { _signName.Trim(), _signTitle.Trim(), _signPhone.Trim() }.Where(x => x.Length > 0));
+
     private void Touch()
     {
         OnPropertyChanged(nameof(SubtotalText)); OnPropertyChanged(nameof(TotalText)); OnPropertyChanged(nameof(HasChat));
+        OnPropertyChanged(nameof(SettingsSummary)); OnPropertyChanged(nameof(MessageSummary)); OnPropertyChanged(nameof(SignSummary)); OnPropertyChanged(nameof(QuoteNoText));
         if (_loading) return;
         _dirty = true;
         _previewTimer.Stop(); _previewTimer.Start();
@@ -317,6 +347,8 @@ public sealed class QuotationsViewModel : ObservableObject
         finally { _loading = false; }
         _dirty = false;
         RaiseLock();
+        foreach (var n in new[] { nameof(StateText), nameof(IsSavedState), nameof(QuoteNoText), nameof(SettingsSummary), nameof(MessageSummary), nameof(SignSummary) })
+            OnPropertyChanged(n);
         foreach (var n in new[] { nameof(HeaderText), nameof(OwnerText), nameof(CanEdit), nameof(IsReadOnly), nameof(QuoteNoEditable), nameof(HasChat),
                      nameof(SubtotalText), nameof(TotalText), nameof(LetterheadReady), nameof(ProName), nameof(IroName) })
             OnPropertyChanged(n);
@@ -326,7 +358,8 @@ public sealed class QuotationsViewModel : ObservableObject
 
     private void RaiseLock()
     {
-        foreach (var n in new[] { nameof(IsLocked), nameof(IsEditing), nameof(EditText), nameof(CanEdit), nameof(IsReadOnly), nameof(QuoteNoEditable), nameof(CopiedFromText) })
+        foreach (var n in new[] { nameof(IsLocked), nameof(IsEditing), nameof(EditText), nameof(CanEdit), nameof(IsReadOnly), nameof(QuoteNoEditable), nameof(CopiedFromText),
+                                  nameof(StateText), nameof(IsSavedState) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();
     }

@@ -8,7 +8,7 @@ namespace NexOrderDesk.Services;
 /// is probably finished but not marked done. The people holding it are asked, on a 50-second card with the order's picture:
 /// <b>Ongoing</b> (ask again tomorrow) or <b>Completed</b>.
 /// - A section worker (printing, pressing ...): Completed marks their own section done.
-/// - The Order Clerk, Finance, the Owners and the Admin: Completed completes the whole order.
+/// - v0.7.3: nobody else is asked (not Finance, not the Order Clerk) - only the sections given progress access.
 /// No answer: asked again a few hours later. At most a few cards at a time, only in working hours.
 /// </summary>
 public static class ForgottenOrders
@@ -22,7 +22,8 @@ public static class ForgottenOrders
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan FirstAfter = TimeSpan.FromMinutes(2);
     public static readonly TimeSpan NoAnswerAgain = TimeSpan.FromHours(4);
-    public const int Seconds = 50;
+    /// <summary>v0.7.3 like every other notification: the user's time (10 seconds by default); longer while the mouse is on it.</summary>
+    public static int Seconds => Notifier.Seconds;
 
     /// <summary>One question: the order, the section to mark done (null = the whole order) and why it is asked.</summary>
     public sealed record Ask(OrderRow Row, string? Stage, string Why)
@@ -40,7 +41,7 @@ public static class ForgottenOrders
     {
         var list = new List<(Ask a, DateTime since)>();
         if (me is not { Active: true }) return new();
-        bool whole = ClosesWholeOrder(me);
+        if (me.StagePermissions.Count == 0) return new();           // v0.7.3 only the sections the Admin gave progress access to
         foreach (var r in rows)
         {
             if (r.Status != "approved" || r.IsCompleted || r.FinanceHold) continue;
@@ -48,17 +49,11 @@ public static class ForgottenOrders
             var idle = now - idleSince;
             var late = r.DeliveryDate is { } d ? (now.Date - d.Date).Days : 0;
             Ask? ask = null;
-            if (whole)
-            {
-                if (idle >= OrderIdle || late >= OrderLateDays)
-                    ask = new Ask(r, null, late >= OrderLateDays ? $"Delivery was {Days(late)} ago" : $"No progress for {Days((int)idle.TotalDays)}");
-            }
-            else if (me.IsRelevant(r))
-            {
-                var stage = new ProgressItem(r, me, now.Date).ActionStage;
-                if (stage != null && stage != Workflow.FinalApproval && (idle >= SectionIdle || late >= 1))
-                    ask = new Ask(r, stage, late >= 1 ? $"Delivery was {Days(late)} ago" : $"{Workflow.NameOf(stage)} open for {Days(Math.Max(1, (int)idle.TotalDays))}");
-            }
+            // v0.7.3 asked only of the people responsible for the section the order is waiting in (their progress access),
+            // never of Finance, the Order Clerk or others without that section
+            var stage = new ProgressItem(r, me, now.Date).ActionStage;
+            if (stage != null && stage != Workflow.FinalApproval && me.HasStage(stage) && (idle >= SectionIdle || late >= 1))
+                ask = new Ask(r, stage, late >= 1 ? $"Delivery was {Days(late)} ago" : $"{Workflow.NameOf(stage)} open for {Days(Math.Max(1, (int)idle.TotalDays))}");
             if (ask == null) continue;
             if (snoozed.TryGetValue(Key(me, ask), out var until) && until > now) continue;
             list.Add((ask, idleSince));

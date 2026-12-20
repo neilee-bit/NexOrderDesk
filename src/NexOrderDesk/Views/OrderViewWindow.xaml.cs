@@ -27,6 +27,7 @@ public partial class OrderViewWindow : Window
 
     public static void Show(OrderRow row)
     {
+        if (PrintApproval.PdfWaits(row)) { MessageBox.Show(Application.Current?.MainWindow!, PrintApproval.PdfWaitsText, AppInfo.ProductName); return; }
         var w = new OrderViewWindow(row);
         var owner = Application.Current?.MainWindow;
         if (owner != null && owner.IsVisible) w.Owner = owner; else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;

@@ -24,6 +24,11 @@ public sealed class SheetDto
     [JsonPropertyName("typeName")] public string TypeName { get; set; } = "";
     [JsonPropertyName("layout")] public string Layout { get; set; } = "";
     [JsonPropertyName("accent")] public string? CustomAccent { get; set; }
+    /// <summary>v0.7.3 the order type as the sender had it (its sheet title, colour and icon), so every PC shows the same type even
+    /// when the type was added or renamed on one PC only.</summary>
+    [JsonPropertyName("sheetTitle")] public string? SheetTitle { get; set; }
+    [JsonPropertyName("typeAccent")] public string? TypeAccent { get; set; }
+    [JsonPropertyName("typeIcon")] public string? TypeIcon { get; set; }
 
     // tops
     [JsonPropertyName("neck")] public string? NeckType { get; set; }

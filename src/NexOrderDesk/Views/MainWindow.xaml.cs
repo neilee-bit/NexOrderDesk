@@ -202,6 +202,12 @@ public partial class MainWindow : Window
     }
 
     private void OnSignOut(object sender, RoutedEventArgs e) { Uncheck(sender); SignOut(null, ask: true); }
+    /// <summary>v0.7.3 the bug icon: report a problem or request a feature.</summary>
+    private void OnFeedback(object sender, RoutedEventArgs e)
+    {
+        Uncheck(sender);
+        FeedbackWindow.Open(this, DataContext is MainViewModel vm ? vm.Section.ToString() : "");
+    }
 
     /// <summary>v0.3: profile (picture, access, keep me signed in).</summary>
     private void OnProfile(object sender, RoutedEventArgs e)

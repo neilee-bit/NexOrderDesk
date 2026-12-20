@@ -172,7 +172,7 @@ public sealed partial class AdminViewModel : ObservableObject
             Departments.Clear(); foreach (var d in depts) Departments.Add(d);
             var keep = _selected?.Id;
             foreach (var u in users) u.DepartmentLabel = depts.FirstOrDefault(d => d.Key == u.Department)?.Name ?? u.Department;
-            Users.Clear(); foreach (var u in users) Users.Add(u);
+            Users.Clear(); foreach (var u in users) Users.Add(u); OnPropertyChanged(nameof(ApproverChoices)); OnPropertyChanged(nameof(ApproverId));
             var sel = Users.FirstOrDefault(u => u.Id == keep) ?? Users.FirstOrDefault();
             _selected = sel; OnPropertyChanged(nameof(SelectedUser));
             if (sel != null) Edit(sel.Clone(), false); else if (!IsLeaderMode) StartNew();

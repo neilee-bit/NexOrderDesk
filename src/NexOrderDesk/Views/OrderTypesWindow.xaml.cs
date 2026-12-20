@@ -148,6 +148,9 @@ public partial class OrderTypesWindow : Window
     private void OnDown(object sender, RoutedEventArgs e) => Move(1);
     private void OnClose(object sender, RoutedEventArgs e) { _s.Save(); Close(); }
 
+    /// <summary>v0.7.3 closing the window shares this PC's order types (Order Clerk / Admin) with every PC.</summary>
+    protected override void OnClosed(EventArgs e) { base.OnClosed(e); _ = Services.CentralSync.ShareOrderTypesAsync(); }
+
     /// <summary>v0.7.1 the icon in the text colour of the theme.</summary>
     private static System.Windows.Shapes.Path IconPath(string key)
     {

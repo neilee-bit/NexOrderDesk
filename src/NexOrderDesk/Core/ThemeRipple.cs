@@ -17,7 +17,7 @@ namespace NexOrderDesk.Core;
 /// </summary>
 public static class ThemeRipple
 {
-    public const double Ms = 780;            // 600-900 ms: calm, not in the way
+    public const double Ms = 1150;           // v0.7.3 slower and softer: the new colours flow across the window
     public const double FadeMs = 220;        // the simpler transition
     private static bool _busy;
     private static bool? _then;
@@ -111,9 +111,9 @@ public static class ThemeRipple
         ShellTheme.Apply(dark);
 
         // 4) the wave
-        var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+        var ease = new SineEase { EasingMode = EasingMode.EaseInOut };     // v0.7.3 a gentle S-curve: slow start, glide, slow finish
         var dur = TimeSpan.FromMilliseconds(Ms);
-        const double band = 0.16, end = 1.0;               // the soft band is 16 % of the radius wide
+        const double band = 0.24, end = 1.0;               // v0.7.3 a wider, softer band (24 % of the radius)
         DoubleAnimation Wave(double a, double b)
         {
             var x = new DoubleAnimation(a, b, dur) { EasingFunction = ease };

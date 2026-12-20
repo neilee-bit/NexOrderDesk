@@ -167,6 +167,7 @@ public sealed class ProgressViewModel : ObservableObject
 
     private static async Task OpenRowPdfAsync(OrderRow r)
     {
+        if (Cloud.PrintApproval.PdfWaits(r)) { System.Windows.MessageBox.Show(Cloud.PrintApproval.PdfWaitsText, Core.AppInfo.ProductName); return; }
         try
         {
             string? path = r.PdfPath;

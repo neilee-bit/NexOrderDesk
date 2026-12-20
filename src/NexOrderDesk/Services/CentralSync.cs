@@ -51,6 +51,16 @@ public static class CentralSync
                     try { Directory.CreateDirectory(AppInfo.DataDir); File.WriteAllText(CachePath, JsonSerializer.Serialize(c, Json)); } catch { }
                 }
             }
+            else if (s.Key == "order_types_shared")
+            {
+                // v0.7.3 order types added or renamed by the Order Clerk / Admin: new ones join this PC's list, shared ones follow her names
+                if (s.Version > UiPrefs.Instance.SharedTypesVersion && s.Value.ValueKind == JsonValueKind.Array)
+                {
+                    var types = s.Value.Deserialize<List<Data.OrderTypeDto>>(Json) ?? new();
+                    if (MergeSharedTypes(types) > 0) message ??= "New order types were added by the Order Clerk.";
+                    UiPrefs.Instance.SharedTypesVersion = s.Version; UiPrefs.Instance.Save();
+                }
+            }
             else if (s.Key == "options")
             {
                 OptionsVersion = s.Version; OptionsBy = s.UpdatedByName; OptionsAt = s.UpdatedAt;
@@ -67,6 +77,38 @@ public static class CentralSync
             }
         }
         return message;
+    }
+
+    /// <summary>v0.7.3 adds the shared order types this PC does not have and updates the ones it has; returns how many were added.</summary>
+    public static int MergeSharedTypes(IEnumerable<Data.OrderTypeDto> types)
+    {
+        var settings = SettingsService.Instance;
+        int added = 0;
+        foreach (var t in types.Where(t => t.Id.Length > 0 && t.Name.Length > 0))
+        {
+            var layout = Enum.TryParse<Models.SheetLayout>(t.Layout, true, out var l) ? l : Models.SheetLayout.Tops;
+            var have = settings.OrderTypes.FirstOrDefault(x => x.Id == t.Id);
+            if (have == null) { settings.OrderTypes.Add(new Models.OrderTypeDef(t.Id, t.Name, t.SheetTitle.Length > 0 ? t.SheetTitle : t.Name.ToUpperInvariant() + " SPECIFICATION SHEET", t.AccentHex, layout, t.Icon)); added++; }
+            else
+            {
+                have.Name = t.Name; if (t.SheetTitle.Length > 0) have.SheetTitle = t.SheetTitle; have.Layout = layout;
+            }
+        }
+        settings.Save();
+        return added;
+    }
+
+    /// <summary>v0.7.3 the Order Clerk / Admin shares this PC's order types (names, sheet titles, colours, layouts, icons).</summary>
+    public static async Task ShareOrderTypesAsync()
+    {
+        if (!AppSession.IsOnline || !(AppSession.CanUseClerk || AppSession.IsAdmin)) return;
+        try
+        {
+            var dtos = SettingsService.Instance.OrderTypes.Select(t => new Data.OrderTypeDto
+            { Id = t.Id, Name = t.Name, SheetTitle = t.SheetTitle, AccentHex = t.AccentHex, Layout = t.Layout.ToString(), Icon = t.IconKey }).ToList();
+            await PromoApi.Instance.ShareOrderTypesAsync(dtos);
+        }
+        catch (CloudException) { /* shared next time */ }
     }
 
     /// <summary>Admin: publishes this PC's option lists and order types as the company default for every section.</summary>

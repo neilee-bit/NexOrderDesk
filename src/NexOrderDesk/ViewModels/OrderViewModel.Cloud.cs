@@ -106,7 +106,31 @@ public partial class OrderViewModel
     public bool FinanceHold { get => _financeHold; set { if (Set(ref _financeHold, value)) RaiseCloudUi(); } }
     private bool _financeHold;
     /// <summary>Print / PDF wait for FIN. OK (Finance and the Admin can still print).</summary>
-    public bool PrintWaitsForFinance => _financeHold && _cloudStatus == "approved" && !AppSession.CanFinance && AppSession.User?.IsAdmin != true;
+    /// <summary>v0.7.3 Print / PDF wait for the approver ("Approval before printing" on): until the order is online, approved by
+    /// the Order Clerk and approved for printing. Off: they open as soon as the order is submitted.</summary>
+    public bool PrintWaitsForFinance => !IsEditable && !UsesMarketingHeader && !PrintApproval.PrintAllowed(_cloudId != null, _cloudStatus, _financeHold, AppSession.User);
+    public string PrintWaitText => PrintApproval.ApproverName.Length > 0 ? "Print after approval (" + PrintApproval.ApproverName + ")" : "Print after approval";
+    /// <summary>v0.7.3 the approver approves the order for printing right on the sheet.</summary>
+    public bool ShowApproveForPrint => _financeHold && _cloudStatus == "approved" && _cloudId != null && PrintApproval.CanApproveNow && !IsEditable;
+    public ICommand ApproveForPrintCommand => _approvePrintCmd ??= new RelayCommand(async _ =>
+    {
+        if (_cloudId is not { } id) return;
+        IsCloudBusy = true;
+        try
+        {
+            var row = await PromoApi.Instance.ApproveForPrintAsync(id);
+            FinanceHold = row.FinanceHold;
+            ShowStatus("✔  Approved for printing - the Order Clerk can print it now and it goes into production", 8);
+            ApprovedForPrint?.Invoke();
+        }
+        catch (CloudException ex) { ShowStatus(ex.Message, 8); }
+        finally { IsCloudBusy = false; }
+    }, _ => ShowApproveForPrint && !IsCloudBusy);
+    private ICommand? _approvePrintCmd;
+    /// <summary>Refresh the lists after an approval.</summary>
+    public static event Action? ApprovedForPrint;
+    /// <summary>The approval setting changed: Print / PDF / Approve show or hide.</summary>
+    public void RaisePrintUi() => RaiseCloudUi();
     private string _financeStatus = "";
     // v0.6.5: also the orders the Order Clerk adds (already in production) wait for Finance
     public bool ShowFinanceTools => IsFinanceReview && _cloudStatus is ("submitted" or "approved") && _financeStatus == "pending" && !_financeEditing;
@@ -276,12 +300,12 @@ public partial class OrderViewModel
     private void RaiseCloudUi()
     {
         foreach (var n in new[] { nameof(ShowPaysPaymentsButton), nameof(CanUsePayments), nameof(IsMarketingSheet), nameof(IsClerkReview), nameof(ShowHeaderBar), nameof(ShowMarketingBar),
-                     nameof(ShowReviewTools), nameof(ShowSubmitEdit), nameof(CanEditSheet), nameof(ShowPrintPdf), nameof(ShowFinance), nameof(FinanceEditable),
+                     nameof(ShowReviewTools), nameof(ShowSubmitEdit), nameof(CanEditSheet), nameof(ShowPrintPdf), nameof(ShowFinance), nameof(FinanceEditable), nameof(ShowClerkChanges),
                      nameof(FinanceReadOnly), nameof(MarketingStatusText), nameof(MarketingStatusBrush), nameof(IsDeclined), nameof(DeclinedText), nameof(TabTitle),
                      nameof(ModeBadge), nameof(HasModeBadge), nameof(SubmittedByText), nameof(ShowShareConfirmation), nameof(OrderNumberLocked), nameof(CanFinanceSetNumber),
                      nameof(IsFinanceReview), nameof(UsesMarketingHeader), nameof(NumberColumnWidth), nameof(CustomerNoColumnWidth),
                      nameof(ShowOrderNumberCard), nameof(ShowCustomerNoCard), nameof(ShowCustomerNoHint), nameof(ShowLastOrder),
-                     nameof(ShowFinanceTools), nameof(FinanceOk), nameof(FinanceStatus), nameof(FinanceHold), nameof(PrintWaitsForFinance), nameof(CanUsePayments), nameof(ShowSaveDraft),
+                     nameof(ShowFinanceTools), nameof(FinanceOk), nameof(FinanceStatus), nameof(FinanceHold), nameof(PrintWaitsForFinance), nameof(ShowApproveForPrint), nameof(PrintWaitText), nameof(CanUsePayments), nameof(ShowSaveDraft),
                      nameof(ShowDeclineBanner), nameof(DeclinedByText), nameof(AwaitingFinance), nameof(CanFinanceEdit), nameof(FinanceEditing) })
             OnPropertyChanged(n);
         CommandManager.InvalidateRequerySuggested();
@@ -290,6 +314,7 @@ public partial class OrderViewModel
     partial void OnEditableChanged()
     {
         OnPropertyChanged(nameof(ShowPrintPdf)); OnPropertyChanged(nameof(FinanceEditable)); OnPropertyChanged(nameof(FinanceReadOnly));
+        OnPropertyChanged(nameof(PrintWaitsForFinance)); OnPropertyChanged(nameof(ShowApproveForPrint)); OnPropertyChanged(nameof(ShowClerkChanges));
         OnPropertyChanged(nameof(ShowSavePrices)); OnPropertyChanged(nameof(NoSizesToPrice)); OnPropertyChanged(nameof(IsClerkOwnOnline));
         OnPropertyChanged(nameof(ShowShareConfirmation)); OnPropertyChanged(nameof(ShowSaveDraft)); OnPropertyChanged(nameof(ShowDeclineBanner)); OnPropertyChanged(nameof(NumberSuggested));
         RaiseImageLayout();
@@ -395,6 +420,7 @@ public partial class OrderViewModel
             OrderNumber = OrderNumber, DeliveryDate = DeliveryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), OrderName = OrderName,
             Customer = Customer, CustomerNumber = CustomerNumber, Coordinator = Coordinator, Notes = Notes,
             TypeId = Type.Id, TypeName = Type.Name, Layout = Layout.ToString(), CustomAccent = HasCustomAccent ? AccentHex : null,
+            SheetTitle = (TitleOverride ?? Type.SheetTitle).Trim(), TypeAccent = Type.AccentHex, TypeIcon = Type.IconKey,
             NeckType = NeckType, CollarColor = CollarColor, SleeveType = SleeveType, SleeveLength = SleeveLength,
             PlacketText = PlacketText, ButtonText = ButtonText, PlacketType = PlacketType, ButtonCount = ButtonCount,
             HasPiping = HasPiping, PipingText = PipingText, PipingType = PipingType, PipingColor = PipingColor?.Name,

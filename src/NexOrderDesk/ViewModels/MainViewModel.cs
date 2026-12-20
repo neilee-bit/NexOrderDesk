@@ -417,6 +417,7 @@ public partial class MainViewModel : ObservableObject
             if (!Set(ref _marketingLayout, value)) return;
             ShowApproved = false;
             OnPropertyChanged(nameof(IsClerkLayout)); OnPropertyChanged(nameof(LayoutName)); OnPropertyChanged(nameof(SideTitle));
+            OnPropertyChanged(nameof(ShowClerkPanel)); OnPropertyChanged(nameof(ShowMarketingPanel));
             OnPropertyChanged(nameof(EmptyText));
             TabsView.Refresh();
             SelectedTab = Tabs.FirstOrDefault(t => t.IsMarketingSheet == value);
@@ -692,12 +693,10 @@ public partial class MainViewModel : ObservableObject
         var rowTask = api.OrderAsync(id);
         var finTask = AppSession.CanUseClerk || AppSession.CanUseMarketing || CanSeeFinance ? SafeFinanceAsync(id) : Task.FromResult<OrderFinance?>(null);
         var row = await rowTask ?? throw new CloudException("The order was not found (it may have been deleted).");
-        var type = Settings.OrderTypes.FirstOrDefault(t => t.Id == row.OrderTypeId)
-                   ?? Settings.OrderTypes.FirstOrDefault(t => t.Layout.ToString() == row.Layout)
-                   ?? Settings.OrderTypes.First();
         var sheetJson = row.SheetArchived ? await OrderArchive.LoadSheetAsync(row.Id) ?? throw new CloudException(
             "This old order's sheet is kept on the company server, which cannot be reached right now.") : row.Sheet;
         var dto = SheetDto.FromJson(sheetJson) ?? new SheetDto();
+        var type = ResolveType(row.OrderTypeId, row.OrderTypeName, row.Layout, dto);
         var fin = await finTask;
         var adv = AdvanceDto.FromJson(fin?.Advance);
         var images = await AssetStore.LoadAsync(dto.ImageHashes().Concat(adv.Items.Where(i => i.Image != null).Select(i => i.Image!)));
@@ -706,6 +705,8 @@ public partial class MainViewModel : ObservableObject
         o.Mode = mode;
         o.CloudId = row.Id;
         o.ApplySheet(dto, images, includeHeader: false);
+        o.TitleOverride = dto.SheetTitle;                               // v0.7.3 the title the order was sent with
+        o.ClerkChanges = row.ClerkChanges;                              // v0.7.3 what the Order Clerk changed (Marketing orders)
         o.ApplyAdvance(adv, fin?.Price ?? "", images);
         o.ApplyPricing(PricingDto.FromJson(fin?.Pricing), fin);
         o.OrderCreatedAt = row.CreatedAt;
@@ -716,6 +717,15 @@ public partial class MainViewModel : ObservableObject
         var coord = row.Coordinator.Length > 0 ? row.Coordinator : row.CreatedByName;
         if (coord.Length > 0) o.Coordinator = PickCoordinator(coord);
         if (row.DeliveryDate is { } dd) o.DeliveryDate = dd;
+        // v0.7.3 a Marketing order the Order Clerk reviews: remember it as Marketing sent it (to list her changes when she approves)
+        if (mode == SheetMode.ClerkReview && row.Status == "submitted" && row.Origin == "marketing")
+        {
+            var baseline = SheetDto.FromJson(sheetJson) ?? new SheetDto();
+            baseline.OrderName = row.OrderName; baseline.Customer = row.Customer; baseline.CustomerNumber = row.CustomerNumber;
+            baseline.Coordinator = row.Coordinator.Length > 0 ? row.Coordinator : row.CreatedByName;
+            baseline.DeliveryDate = row.DeliveryDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? baseline.DeliveryDate;
+            o.ReviewBaseline = baseline;
+        }
         if (mode == SheetMode.ClerkReview && row.Status == "submitted" && o.OrderNumber.Trim().Length == 0)
             await SuggestNumberAsync(o);
         o.CloudStatus = row.Status; o.DeclineReason = row.DeclineReason;
@@ -742,12 +752,10 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var row = await PromoApi.Instance.OrderAsync(orderId) ?? throw new CloudException("The order was not found (it may have been deleted).");
-            var type = Settings.OrderTypes.FirstOrDefault(t => t.Id == row.OrderTypeId)
-                       ?? Settings.OrderTypes.FirstOrDefault(t => t.Layout.ToString() == row.Layout)
-                       ?? Settings.OrderTypes.First();
             var sheetJson = row.SheetArchived ? await OrderArchive.LoadSheetAsync(row.Id) ?? throw new CloudException(
                 "This old order's sheet is kept on the company server, which cannot be reached right now.") : row.Sheet;
             var dto = SheetDto.FromJson(sheetJson) ?? new SheetDto();
+            var type = ResolveType(row.OrderTypeId, row.OrderTypeName, row.Layout, dto);
             ClearQuantities(dto);
             var images = await AssetStore.LoadAsync(dto.ImageHashes());
 
@@ -816,10 +824,48 @@ public partial class MainViewModel : ObservableObject
             try { max = Math.Max(max, await api.SuggestNumberAsync() - 1); } catch (CloudException) { }
             next = (max + 1).ToString();
         }
-        // another tab of this PC already took it (not approved yet): count on
-        while (Tabs.Any(t => t != o && t.OrderNumber.Trim().Equals(next, StringComparison.OrdinalIgnoreCase)))
-            next = Increment(next);
+        // v0.7.3 however many sheets are open: the latest number no open sheet uses (never one below a number already taken here)
+        next = LatestFree(next, Tabs.Where(t => t != o).Select(t => t.OrderNumber));
         o.SetSuggestedNumber(next);
+    }
+
+    /// <summary>
+    /// v0.7.3 the order type of an online order: this PC's type with the same id; else the type as the order was sent (its name,
+    /// sheet title, colour and icon are in the sheet) - added to this PC's list, so a type the Order Clerk made on her PC shows
+    /// the same everywhere; else a type with the same layout.
+    /// </summary>
+    internal OrderTypeDef ResolveType(string id, string rowName, string layout, SheetDto dto)
+    {
+        var local = Settings.OrderTypes.FirstOrDefault(t => t.Id == id);
+        if (local != null) return local;
+        var name = dto.TypeName.Trim().Length > 0 ? dto.TypeName.Trim() : rowName.Trim();
+        if (id.Trim().Length > 0 && name.Length > 0 && Enum.TryParse<Models.SheetLayout>(layout.Length > 0 ? layout : dto.Layout, true, out var lay))
+        {
+            var title = dto.SheetTitle?.Trim() is { Length: > 0 } st ? st : name.ToUpperInvariant() + " SPECIFICATION SHEET";
+            var t = new OrderTypeDef(id.Trim(), name, title, dto.TypeAccent ?? "#FFC914", lay, dto.TypeIcon ?? "tshirt");
+            Settings.OrderTypes.Add(t);
+            Settings.Save();
+            return t;
+        }
+        return Settings.OrderTypes.FirstOrDefault(t => t.Layout.ToString() == layout) ?? Settings.OrderTypes.First();
+    }
+
+    /// <summary>v0.7.3 the suggestion moved past every number the open sheets already hold ("1338" with sheets 1338 and 1340 → "1341").</summary>
+    internal static string LatestFree(string next, IEnumerable<string> taken)
+    {
+        static (string pre, long n, int width, string post)? Parse(string v)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(v.Trim(), @"^(.*?)(\d+)(\D*)$");
+            return m.Success && long.TryParse(m.Groups[2].Value, out var n) ? (m.Groups[1].Value, n, m.Groups[2].Value.Length, m.Groups[3].Value) : null;
+        }
+        var used = taken.Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
+        if (Parse(next) is { } p)
+        {
+            long top = used.Select(Parse).Where(x => x is { } q && q.pre.Equals(p.pre, StringComparison.OrdinalIgnoreCase)).Select(x => x!.Value.n).DefaultIfEmpty(0).Max();
+            if (top >= p.n) next = p.pre + (top + 1).ToString().PadLeft(p.width, '0') + p.post;
+        }
+        while (used.Any(t => t.Equals(next, StringComparison.OrdinalIgnoreCase))) next = Increment(next);
+        return next;
     }
 
     /// <summary>"PT-1090" → "PT-1091", "0099" → "0100".</summary>
@@ -849,6 +895,7 @@ public partial class MainViewModel : ObservableObject
 
     private async Task OpenPdfAsync(CloudOrderItem i)
     {
+        if (PrintApproval.PdfWaits(i.Row)) { MessageBox.Show(Application.Current.MainWindow, PrintApproval.PdfWaitsText, AppInfo.ProductName); return; }
         try
         {
             if (i.IsArchiveOnly)
@@ -896,6 +943,8 @@ public partial class MainViewModel : ObservableObject
         if (!AppSession.IsOnline || AppSession.User is not { } me) return;
         if (_syncing) { _again = true; return; }          // an action happened during a refresh: refresh once more afterwards
         _syncing = true; _again = false;
+        if (_approvalLoaded == DateTime.MinValue || DateTime.Now - _approvalLoaded > TimeSpan.FromSeconds(60))
+        { _approvalLoaded = DateTime.Now; EnsureApprovalHooks(); _ = PrintApproval.LoadAsync(); }            // v0.7.3 approval before printing (every PC within a minute)
         _lastSync = DateTime.UtcNow;
         try
         {
@@ -928,13 +977,14 @@ public partial class MainViewModel : ObservableObject
                 Progress.Update(approved.Where(r => !r.FinanceHold).ToList());
                 Replace(WaitingFinance, approved.Where(r => r.FinanceHold).OrderBy(r => r.ApprovedAt).Select(r => new CloudOrderItem(r)));
                 OnPropertyChanged(nameof(HasWaitingFinance)); OnPropertyChanged(nameof(WaitingFinanceCount));
+                UpdateApprovals(approved);                                       // v0.7.3 the approver's lists
                 // open sheets: FIN. OK given (or Finance asked for a correction) meanwhile
                 foreach (var t in Tabs.Where(t => t.CloudId != null && t.CloudStatus == "approved"))
                     if (_approvedCache.TryGetValue(t.CloudId!, out var ar) && (ar.FinanceHold != t.FinanceHold || ar.FinanceStatus != t.FinanceStatus))
                     {
                         t.FinanceHold = ar.FinanceHold;
                         if (!t.ShowFinanceTools) t.FinanceStatus = ar.FinanceStatus;
-                        if (!ar.FinanceHold && ar.FinanceOk) t.ShowStatus("✔  FIN. OK - the order is in production. You can print it now.", 10);
+                        if (!ar.FinanceHold && (ar.FinanceOk || ar.PrintApprovedAt != null)) t.ShowStatus("✔  Approved - the order is in production. You can print it now.", 10);
                     }
                 Replace(Approved, approved.Select(r => new CloudOrderItem(r)));
                 if (_recordsMode == "approved") FilterApproved();

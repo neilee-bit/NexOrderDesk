@@ -55,7 +55,12 @@ public static class Notifier
     /// <summary>Seconds a card stays (it stays while the mouse is on it).</summary>
     public static int Seconds
     {
-        get => Math.Clamp(UiPrefs.Instance.NotifySeconds, 3, 30);
+        get
+        {
+            var p = UiPrefs.Instance;
+            if (!p.NotifySeconds10) { p.NotifySeconds10 = true; p.NotifySeconds = 10; p.Save(); }   // v0.7.3 the new default for everyone
+            return Math.Clamp(p.NotifySeconds, 3, 30);
+        }
         set { UiPrefs.Instance.NotifySeconds = Math.Clamp(value, 3, 30); UiPrefs.Instance.Save(); Changed?.Invoke(); }
     }
 

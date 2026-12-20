@@ -250,6 +250,17 @@ public sealed class CloudActions : ICloudActions
             var header = o.Header(); header.WorkflowKey = workflow.Length > 0 ? workflow : null; header.WorkflowStages = stages;
             var json = sheet.ToJson();
             var row = await Api.ApproveAsync(o.CloudId, header, json, pdfPath, fileName);
+            // v0.7.3 a Marketing order: record what the Order Clerk changed (Marketing and the approver see it, one by one)
+            if (o.ReviewBaseline != null)
+            {
+                var changes = o.ComputeClerkChanges(sheet);
+                o.ReviewBaseline = null;
+                if (changes.Count > 0)
+                {
+                    try { await Api.SetClerkChangesAsync(row.Id, changes); o.ClerkChanges = changes; }
+                    catch (CloudException) { /* the order is approved; the list of changes is optional */ }
+                }
+            }
             o.CloudStatus = row.Status; o.CloudUpdatedAt = row.UpdatedAt; o.OrderDate = row.ApprovedAt ?? DateTimeOffset.Now;
             o.FinanceStatus = row.FinanceStatus; o.FinanceHold = row.FinanceHold;
             o.SetEditable(false);

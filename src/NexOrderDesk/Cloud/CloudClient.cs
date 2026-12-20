@@ -85,6 +85,7 @@ public sealed class CloudClient
         Url = url.TrimEnd('/'); Key = key;
         _http = handler == null ? new HttpClient() : new HttpClient(handler);
         _http.Timeout = TimeSpan.FromSeconds(60);
+        _http.MaxResponseContentBufferSize = 96L * 1024 * 1024;     // v0.7.3 no single answer larger than 96 MB
     }
 
     public string Url { get; }
@@ -163,8 +164,19 @@ public sealed class CloudClient
     /// <summary>GET /rest/v1/{pathAndQuery}, e.g. "orders?select=*&amp;status=eq.approved".</summary>
     public async Task<T> GetAsync<T>(string pathAndQuery, CancellationToken ct = default)
     {
+        pathAndQuery = Capped(pathAndQuery);
         var json = await SendAsync(HttpMethod.Get, $"{Url}/rest/v1/{pathAndQuery}", null, ct).ConfigureAwait(false);
         return JsonSerializer.Deserialize<T>(json, Json) ?? throw new CloudException("The server sent an empty answer.");
+    }
+
+    /// <summary>v0.7.3 the most rows one list request returns (a query that needs more asks with its own limit / offset).</summary>
+    public const int MaxRows = 1000;
+
+    /// <summary>v0.7.3 every list request is capped: "limit=1000" is added when the query has no limit of its own.</summary>
+    public static string Capped(string pathAndQuery)
+    {
+        if (pathAndQuery.Contains("limit=", StringComparison.Ordinal)) return pathAndQuery;
+        return pathAndQuery + (pathAndQuery.Contains('?') ? "&" : "?") + "limit=" + MaxRows;
     }
 
     /// <summary>Calls a database function (POST /rest/v1/rpc/{fn}) with named arguments.</summary>

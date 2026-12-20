@@ -104,12 +104,12 @@ public static partial class SelfTest
             // rapid clicks: back to day, then night again - only the last wish counts, nothing breaks
             ThemeRipple.Switch(false, w); ThemeRipple.Switch(true, w); ThemeRipple.Switch(false, w);
             bool stillOne = root.Children.Count == before + 1;
-            var until = DateTime.Now.AddSeconds(4);
+            var until = DateTime.Now.AddSeconds(6);
             while ((ThemeRipple.IsBusy || root.Children.Count != before) && DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(15); }
             Check("v0.7.1 theme wave: one overlay, the new colours at once, rapid clicks queued, ends in the last choice",
                   layer && appliedAtOnce && stillOne && !ThemeRipple.IsBusy && root.Children.Count == before && !ShellTheme.IsDark,
                   $"layer={layer} applied={appliedAtOnce} one={stillOne} busy={ThemeRipple.IsBusy} children={root.Children.Count} dark={ShellTheme.IsDark}");
-            Check("v0.7.1 theme wave: 600-900 ms", ThemeRipple.Ms is >= 600 and <= 900, ThemeRipple.Ms.ToString());
+            Check("v0.7.3 theme wave: slow and smooth (0.9-1.3 s)", ThemeRipple.Ms is >= 900 and <= 1300, ThemeRipple.Ms.ToString());
 
             // reduced motion: a short cross-fade, still correct
             Motion.Enabled = false;
@@ -390,11 +390,10 @@ public static partial class SelfTest
         Check("v0.7.1 forgotten orders: Ongoing → asked again the next day", after.Count == asks.Count - 1 && nextDay.Count == asks.Count, $"{after.Count} / {nextDay.Count}");
         var finance = new Profile { Id = "v071-fin", DisplayName = "Iresha", Department = "finance", CanFinanceCheck = true, Active = true };
         var fasks = ForgottenOrders.Find(rows, finance, now, none);
-        Check("v0.7.1 forgotten orders: Finance / Order Clerk / Admin are asked to complete whole orders that are long untouched or well past delivery",
-              fasks.Count == 1 && fasks[0].Row.OrderNumber == "1403" && fasks[0].Whole && ForgottenOrders.ClosesWholeOrder(finance) && !ForgottenOrders.ClosesWholeOrder(printer),
+        Check("v0.7.3 forgotten orders: never asked of Finance (or anyone without that section's progress access)", fasks.Count == 0,
               string.Join(", ", fasks.Select(a => a.Row.OrderNumber)));
         Check("v0.7.1 forgotten orders: only in working hours, a few at a time, 50 seconds", ForgottenOrders.WorkingHours(now) && !ForgottenOrders.WorkingHours(now.Date.AddHours(21))
-              && !ForgottenOrders.WorkingHours(new DateTime(2026, 12, 20, 10, 0, 0)) && ForgottenOrders.PerRound <= 3 && ForgottenOrders.Seconds == 50, "");
+              && !ForgottenOrders.WorkingHours(new DateTime(2026, 12, 20, 10, 0, 0)) && ForgottenOrders.PerRound <= 3 && ForgottenOrders.Seconds == Notifier.Seconds, "");
 
         // the card: picture, order, question, Ongoing / Completed
         Notifier.CloseAll(); Pump();
@@ -403,7 +402,7 @@ public static partial class SelfTest
             ShellTheme.Apply(dark);
             int done = 0, later = 0, timeout = 0;
             var notice = new OrderNotice("Forgotten order?", "1403", "Club jerseys", "Sumedha College", "", StatusBrushes.Amber, "f3", "Delivery was 3 days ago");
-            Notifier.AskOrder(notice, ForgottenOrders.Question(fasks[0]), async () => { done++; await Task.Yield(); return null; }, () => later++, () => timeout++, null, 50, test: true);
+            Notifier.AskOrder(notice, "Still ongoing, or is this order completed?", async () => { done++; await Task.Yield(); return null; }, () => later++, () => timeout++, null, 50, test: true);
             Pump();
             var card = Notifier.Cards.LastOrDefault();
             var texts = card == null ? new List<string>() : Texts(card);

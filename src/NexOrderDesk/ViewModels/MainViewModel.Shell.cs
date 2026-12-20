@@ -51,6 +51,13 @@ public sealed class NoticeItem : ObservableObject
     }
     public bool CanOpen => OrderId != null || Section != null;
     public void Touch() => OnPropertyChanged(nameof(TimeText));
+    // v0.7.3 the order's picture, like the pop-up notifications
+    private ImageSource? _preview;
+    public ImageSource? Preview { get => _preview; set { if (Set(ref _preview, value)) { OnPropertyChanged(nameof(HasPreview)); OnPropertyChanged(nameof(NoPreview)); } } }
+    public bool HasPreview => _preview != null;
+    public bool NoPreview => _preview == null;
+    /// <summary>The picture was looked for (found or not).</summary>
+    internal bool PreviewTried { get; set; }
 }
 
 /// <summary>A search result in the top bar.</summary>
@@ -303,6 +310,7 @@ public partial class MainViewModel
         {
             if (!Set(ref _noticesOpen, value)) return;
             foreach (var n in Notices) n.Touch();
+            if (value) _ = LoadNoticePreviewsAsync();                    // v0.7.3 order pictures in the list
             if (!value) { MarkAllNoticesRead(); }
             UnseenNotices = value ? 0 : Notices.Count(n => n.Unread);
             CommandManager.InvalidateRequerySuggested();
@@ -320,18 +328,67 @@ public partial class MainViewModel
             catch (CloudException) { }
         }
     }, _ => Notices.Count > 0);
+    /// <summary>v0.7.3 a notice about an order opens the order's preview card (picture, details, where it is) with buttons for
+    /// Order progress, the order sheet and the details; other notices open their section as before.</summary>
     public ICommand OpenNoticeCommand => _openNoticeCmd ??= new RelayCommand(async p =>
     {
         if (p is not NoticeItem n) return;
         n.Read = true; SaveNotices();
         NoticesOpen = false;
-        if (n.Section is { } sec) Section = sec;
         if (n.OrderId is { Length: > 0 } id)
         {
-            if (n.Section is AppSection.Sheets or AppSection.Finance) await OpenOrderByIdAsync(id, false);
-            else if (n.Section is AppSection.Progress) await OpenProgressByIdAsync(id);
+            OrderRow? row = FindKnownRow(id);
+            if (row == null) { try { row = await PromoApi.Instance.OrderHeaderAsync(id); } catch (CloudException) { } }
+            if (row != null) { ShowPreviewCard(row, n.Preview); return; }
+        }
+        if (n.Section is { } sec) Section = sec;
+        if (n.OrderId is { Length: > 0 } oid)
+        {
+            if (n.Section is AppSection.Sheets or AppSection.Finance) await OpenOrderByIdAsync(oid, false);
+            else if (n.Section is AppSection.Progress) await OpenProgressByIdAsync(oid);
         }
     });
+
+    /// <summary>v0.7.3 the order preview card: Order progress · Order sheet · Details.</summary>
+    internal void ShowPreviewCard(OrderRow row, ImageSource? picture)
+    {
+        var card = new Views.OrderPreviewWindow(row, picture,
+            progress: CanSeeProgress && row.Status == "approved" && !row.FinanceHold ? () => _ = OpenProgressByIdAsync(row.Id) : null,
+            sheet: CanSeeSheets ? () => _ = OpenOrderByIdAsync(row.Id, false) : null,
+            details: row.Status == "approved" ? () => OpenDetail(row) : null);
+        card.ShowNear(System.Windows.Application.Current?.MainWindow);
+    }
+
+    /// <summary>An order this PC already has in one of its lists (no request needed).</summary>
+    private OrderRow? FindKnownRow(string id)
+    {
+        if (_approvedCache.TryGetValue(id, out var r)) return r;
+        foreach (var list in new[] { Incoming, IncomingAtFinance, WaitingFinance, Approved })
+            if (list.FirstOrDefault(i => i.Id == id) is { } item) return item.Row;
+        return null;
+    }
+
+    private async Task LoadNoticePreviewsAsync()
+    {
+        var want = Notices.Where(n => n.OrderId is { Length: > 0 } && !n.PreviewTried).Take(30).ToList();
+        if (want.Count == 0 || !AppSession.IsOnline) return;
+        var hashes = new Dictionary<NoticeItem, string>();
+        int asked = 0;
+        foreach (var n in want)
+        {
+            n.PreviewTried = true;
+            var row = FindKnownRow(n.OrderId!);
+            if (row == null && asked++ < 12) { try { row = await PromoApi.Instance.OrderHeaderAsync(n.OrderId!); } catch (CloudException) { } }
+            if (row?.Preview is { Length: > 0 } h) hashes[n] = h;
+        }
+        if (hashes.Count == 0) return;
+        try
+        {
+            var imgs = await AssetStore.LoadThumbsAsync(hashes.Values.Distinct(), 120);
+            foreach (var (n, h) in hashes) if (imgs.TryGetValue(h, out var img)) n.Preview = img;
+        }
+        catch (Exception) { /* the icon stays */ }
+    }
     private ICommand? _markAllCmd, _clearNoticesCmd, _openNoticeCmd;
 
     private void MarkAllNoticesRead()

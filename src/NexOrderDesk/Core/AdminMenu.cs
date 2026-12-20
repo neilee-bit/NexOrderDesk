@@ -25,8 +25,9 @@ public static class AdminMenu
             if (!AppSession.IsAdmin || RowOf(fe.DataContext) == null) { args.Handled = true; return; }
         };
         if (!AppSession.IsAdmin) return;
-        var item = new MenuItem { Header = "Delete order…", Foreground = System.Windows.Media.Brushes.Firebrick, FontWeight = FontWeights.SemiBold,
+        var item = new MenuItem { Header = "Delete order…", FontWeight = FontWeights.SemiBold,
                                   ToolTip = "Admin: delete this order completely (sheet, progress, history, PDFs and attachments)" };
+        item.SetResourceReference(Control.ForegroundProperty, "ShellRed");
         item.Click += async (_, _) =>
         {
             if (RowOf(fe.DataContext) is { } row && DeleteRequested != null) await DeleteRequested(row);

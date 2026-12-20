@@ -36,7 +36,11 @@ public sealed class UiPrefs
     public bool NotifyEnabled { get; set; } = true;
     public string NotifyCorner { get; set; } = "br";
     public int NotifyMax { get; set; } = 3;
-    public int NotifySeconds { get; set; } = 6;
+    public int NotifySeconds { get; set; } = 10;
+    /// <summary>v0.7.3 every PC moved once to 10 seconds (the new default for all notifications).</summary>
+    public bool NotifySeconds10 { get; set; }
+    /// <summary>v0.7.3 the shared order types already merged on this PC.</summary>
+    public int SharedTypesVersion { get; set; }
     /// <summary>v0.6.11 play the notification sound.</summary>
     public bool NotifySound { get; set; } = true;
     /// <summary>v0.6.5 "PromoSys is still running in the tray" was shown once.</summary>

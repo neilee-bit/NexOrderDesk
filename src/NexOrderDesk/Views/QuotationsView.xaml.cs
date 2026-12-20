@@ -169,6 +169,78 @@ public partial class QuotationsView : UserControl
         catch (Exception ex) { _vm.Status = "The clipboard is busy - try again. " + ex.Message; }
     }
 
+    /// <summary>v0.7.3 More: picture, copy picture, delete (rarely used, so out of the way).</summary>
+    private void OnMore(object sender, RoutedEventArgs e)
+    {
+        if (_vm == null || sender is not FrameworkElement fe) return;
+        var m = new ContextMenu { PlacementTarget = fe, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        MenuItem Item(string text, string glyph, RoutedEventHandler click, bool enabled = true)
+        {
+            var i = new MenuItem { Header = text, IsEnabled = enabled, Icon = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 13 } };
+            i.Click += click; return i;
+        }
+        m.Items.Add(Item("Save as picture", "\uE8B9", OnPng, _vm.IsLocked));
+        m.Items.Add(Item("Copy page 1 as a picture", "\uE8C8", OnCopyPicture, _vm.IsLocked));
+        m.Items.Add(Item("Open pages full size", "\uE740", OnFullSize));
+        m.Items.Add(new Separator());
+        var del = Item("Delete quotation", "\uE74D", (_, _) => { if (_vm.DeleteCommand.CanExecute(null)) _vm.DeleteCommand.Execute(null); }, _vm.DeleteCommand.CanExecute(null));
+        del.SetResourceReference(ForegroundProperty, "ShellRed");
+        m.Items.Add(del);
+        m.IsOpen = true;
+    }
+
+    /// <summary>v0.7.3 Print (only after saving): the pages through the Windows print dialog.</summary>
+    private async void OnPrint(object sender, RoutedEventArgs e)
+    {
+        var pages = await PagesForExportAsync();
+        if (pages == null || _vm == null) return;
+        var dlg = new PrintDialog();
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            var doc = new System.Windows.Documents.FixedDocument();
+            foreach (var p in pages)
+            {
+                var fp = new System.Windows.Documents.FixedPage { Width = QuoteRenderer.A4W, Height = QuoteRenderer.A4H };
+                fp.Children.Add(p);
+                var pc = new System.Windows.Documents.PageContent();
+                ((System.Windows.Markup.IAddChild)pc).AddChild(fp);
+                doc.Pages.Add(pc);
+            }
+            dlg.PrintDocument(doc.DocumentPaginator, _vm.FileBaseName);
+            _vm.Status = "✔  Sent to the printer.";
+            MemoryTrim.AfterBigWork();
+        }
+        catch (Exception ex) { MessageBox.Show(Window.GetWindow(this), "The quotation could not be printed: " + ex.Message, AppInfo.ProductName); }
+    }
+
+    /// <summary>v0.7.3 WhatsApp: page 1 goes to the clipboard as a picture and WhatsApp opens for the customer's number.</summary>
+    private void OnWhatsApp(object sender, RoutedEventArgs e)
+    {
+        if (_vm == null || _pages.Count == 0) return;
+        try { Clipboard.SetImage(QuoteRenderer.Render(_pages[0], 150)); }
+        catch (Exception ex) { _vm.Status = "The clipboard is busy - try again. " + ex.Message; return; }
+        var phone = WhatsAppNumber(_vm.Phone);
+        var app = phone.Length > 0 ? $"whatsapp://send?phone={phone}" : "whatsapp://";
+        var web = phone.Length > 0 ? $"https://wa.me/{phone}" : "https://web.whatsapp.com/";
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(app) { UseShellExecute = true }); }
+        catch (Exception)
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(web) { UseShellExecute = true }); }
+            catch (Exception ex) { _vm.Status = "WhatsApp could not be opened: " + ex.Message; return; }
+        }
+        _vm.Status = "✔  Page 1 is copied - paste it in the WhatsApp chat (Ctrl+V).";
+    }
+
+    /// <summary>"077 123 4567" → "94771234567" (Sri Lanka numbers get 94; others are used as typed).</summary>
+    internal static string WhatsAppNumber(string phone)
+    {
+        var d = new string(phone.Where(char.IsDigit).ToArray());
+        if (d.Length == 10 && d.StartsWith('0')) return "94" + d[1..];
+        if (d.Length == 9 && d[0] == '7') return "94" + d;
+        return d.Length >= 9 ? d : "";
+    }
+
     /// <summary>v0.6: the pages large (in the PromoSys viewer).</summary>
     private void OnFullSize(object sender, RoutedEventArgs e)
     {
@@ -199,11 +271,17 @@ public partial class QuotationsView : UserControl
     }
 
     /// <summary>v0.6.5 small screens: narrower list and smaller minimum widths for the editor and the preview.</summary>
-    private void OnLayoutSize(object sender, SizeChangedEventArgs e)
+    private void OnLayoutSize(object sender, SizeChangedEventArgs e) => ApplyLayout(e.NewSize.Width);
+
+    /// <summary>
+    /// v0.7.3 the three columns share the width by screen: wide screens give the preview the most; square (5:4, 1280 x 1024) and
+    /// 4:3 screens (1024 x 768) give the editor more, so the item rows never get cut. (v0.6.5 had fixed minimum widths only.)
+    /// </summary>
+    internal void ApplyLayout(double w)
     {
-        double w = e.NewSize.Width;
-        if (w >= 1180) { ListCol.Width = new GridLength(186); EditCol.MinWidth = 400; PreviewCol.MinWidth = 560; }
-        else if (w >= 820) { ListCol.Width = new GridLength(176); EditCol.MinWidth = 330; PreviewCol.MinWidth = 280; }
-        else { ListCol.Width = new GridLength(150); EditCol.MinWidth = 280; PreviewCol.MinWidth = Math.Max(160, w - 150 - 20 - 280); }
+        if (w >= 1400) { ListCol.Width = new GridLength(186); EditCol.Width = new GridLength(1, GridUnitType.Star); PreviewCol.Width = new GridLength(1.35, GridUnitType.Star); EditCol.MinWidth = 440; PreviewCol.MinWidth = 520; }
+        else if (w >= 1100) { ListCol.Width = new GridLength(170); EditCol.Width = new GridLength(1.15, GridUnitType.Star); PreviewCol.Width = new GridLength(1, GridUnitType.Star); EditCol.MinWidth = 420; PreviewCol.MinWidth = 300; }
+        else if (w >= 820) { ListCol.Width = new GridLength(146); EditCol.Width = new GridLength(1.4, GridUnitType.Star); PreviewCol.Width = new GridLength(1, GridUnitType.Star); EditCol.MinWidth = 400; PreviewCol.MinWidth = 220; }
+        else { ListCol.Width = new GridLength(130); EditCol.Width = new GridLength(1, GridUnitType.Star); PreviewCol.Width = new GridLength(0.6, GridUnitType.Star); EditCol.MinWidth = 380; PreviewCol.MinWidth = 140; }
     }
 }

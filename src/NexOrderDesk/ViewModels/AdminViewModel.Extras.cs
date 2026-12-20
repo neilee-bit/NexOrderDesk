@@ -167,8 +167,9 @@ public sealed partial class AdminViewModel
         try
         {
             int released = await PromoApi.Instance.SetFinanceFirstAsync(on);
-            Message = on ? "Finance first is on: orders the Order Clerk approves wait for FIN. OK before printing and production."
-                         : "Finance first is off: approved orders go straight to production (Finance still checks them)."
+            await Cloud.PrintApproval.LoadAsync();
+            Message = on ? "Approval before printing is on: orders the Order Clerk approves wait for the approver before printing and production."
+                         : "Approval before printing is off: Print and PDF open right after an order is submitted."
                            + (released > 0 ? $" {released} waiting order(s) were released to production." : "");
         }
         catch (Exception ex)
@@ -176,6 +177,31 @@ public sealed partial class AdminViewModel
             Message = "Could not save: " + ex.Message;
             _ffLoaded = false; FinanceFirst = !on; _ffLoaded = true;
         }
+    }
+
+    // ---- v0.7.3 approval before printing: the one approver (Finance / an Owner; the Admin always can)
+    public sealed record ApproverChoice(string Id, string Name);
+    private string _approverId = "";
+    private bool _approverLoaded;
+    /// <summary>Active Finance and Owner accounts (and "Any Finance / Owner").</summary>
+    public IReadOnlyList<ApproverChoice> ApproverChoices => new[] { new ApproverChoice("", "Any Finance / Owner") }
+        .Concat(Users.Where(u => u.Active && (u.CanFinanceCheck || u.Department == Cloud.Workflow.OwnerDept || u.IsAdmin))
+                     .OrderBy(u => u.DisplayName).Select(u => new ApproverChoice(u.Id, u.DisplayName + (u.IsAdmin ? " (Admin)" : u.Department == Cloud.Workflow.OwnerDept ? " (Owner)" : " (Finance)"))))
+        .ToList();
+    public string ApproverId
+    {
+        get => _approverId;
+        set { if (Set(ref _approverId, value ?? "") && _approverLoaded) _ = SaveApproverAsync(_approverId); }
+    }
+    private async Task SaveApproverAsync(string id)
+    {
+        try
+        {
+            await PromoApi.Instance.SetPrintApproverAsync(id);
+            await Cloud.PrintApproval.LoadAsync();
+            Message = id.Length == 0 ? "Any Finance or Owner account can approve orders for printing." : $"{Cloud.PrintApproval.ApproverName} approves orders for printing (the Admin can too).";
+        }
+        catch (Exception ex) { Message = "Could not save: " + ex.Message; }
     }
 
     // ---- v0.6.2 animation style for everyone
@@ -209,9 +235,15 @@ public sealed partial class AdminViewModel
     {
         try { if ((await PromoApi.Instance.SettingAsync<AnimationSetting>("animations"))?.Style is { } st && Core.Motion.Styles.Contains(st)) _animStyle = st; }
         catch { /* offline */ }
-        try { _financeFirst = (await PromoApi.Instance.SettingAsync<FinanceFirstSetting>("finance_first"))?.Enabled ?? true; }
+        try
+        {
+            var ff = await PromoApi.Instance.SettingAsync<FinanceFirstSetting>("finance_first");
+            _financeFirst = ff?.Enabled ?? true; _approverId = ff?.Approver ?? "";
+            Cloud.PrintApproval.Use(ff);
+        }
         catch { /* offline */ }
         _ffLoaded = true; OnPropertyChanged(nameof(FinanceFirst));
+        _approverLoaded = true; OnPropertyChanged(nameof(ApproverChoices)); OnPropertyChanged(nameof(ApproverId));
         _animLoaded = true;
         OnPropertyChanged(nameof(AnimationStyleIndex));
     }

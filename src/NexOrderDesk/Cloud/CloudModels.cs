@@ -78,7 +78,8 @@ public sealed class OrderRow
         "id,order_number,order_name,customer,customer_number,coordinator,delivery_date,order_type_id,order_type_name,layout," +
         "status,origin,submit_count,created_by,created_by_name,submitted_at,approved_at,approved_by_name,declined_at,decline_reason," +
         "current_stage,production_status,completed_at,pdf_path,activity_at,created_at,updated_at,workflow_key,workflow_stages," +
-        "finance_status,finance_by_name,finance_at,finance_note,preview,print_methods,designer,finance_hold";
+        "finance_status,finance_by_name,finance_at,finance_note,preview,print_methods,designer,finance_hold," +
+        "print_approved_at,print_approved_by_name,clerk_changes";
 
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("order_number")] public string OrderNumber { get; set; } = "";
@@ -124,6 +125,11 @@ public sealed class OrderRow
     [JsonPropertyName("finance_note")] public string FinanceNote { get; set; } = "";
     /// <summary>v0.6.10 "Finance first": approved by the Order Clerk, waiting for FIN. OK - not printed, not in production yet.</summary>
     [JsonPropertyName("finance_hold")] public bool FinanceHold { get; set; }
+    /// <summary>v0.7.3 approved for printing by the approver (approval before printing).</summary>
+    [JsonPropertyName("print_approved_at")] public DateTimeOffset? PrintApprovedAt { get; set; }
+    [JsonPropertyName("print_approved_by_name")] public string PrintApprovedByName { get; set; } = "";
+    /// <summary>v0.7.3 what the Order Clerk changed on a Marketing order before approving it.</summary>
+    [JsonPropertyName("clerk_changes")] public List<ClerkChange> ClerkChanges { get; set; } = new();
     /// <summary>v0.4: hash of the first picture on the sheet (payment cards).</summary>
     [JsonPropertyName("preview")] public string Preview { get; set; } = "";
     /// <summary>v0.6.9 the designer of the order (Isuru, Nadeeja, "From the customer", ...; "" = not chosen).</summary>
@@ -261,6 +267,35 @@ public sealed class AppSetting
 public sealed class FinanceFirstSetting
 {
     [JsonPropertyName("Enabled")] public bool Enabled { get; set; } = true;
+    /// <summary>v0.7.3 the one person (Finance / an Owner) who approves orders for printing ("" = any Finance / Owner).</summary>
+    [JsonPropertyName("Approver")] public string Approver { get; set; } = "";
+    [JsonPropertyName("ApproverName")] public string ApproverName { get; set; } = "";
+}
+
+/// <summary>v0.7.3 one change the Order Clerk made to a Marketing order (field, before, after).</summary>
+public sealed class ClerkChange
+{
+    [JsonPropertyName("field")] public string Field { get; set; } = "";
+    [JsonPropertyName("before")] public string Before { get; set; } = "";
+    [JsonPropertyName("after")] public string After { get; set; } = "";
+}
+
+/// <summary>v0.7.3 a problem report or feature request (sidebar bug icon).</summary>
+public sealed class FeedbackReport
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("kind")] public string Kind { get; set; } = "bug";
+    [JsonPropertyName("title")] public string Title { get; set; } = "";
+    [JsonPropertyName("details")] public string Details { get; set; } = "";
+    [JsonPropertyName("section")] public string Section { get; set; } = "";
+    [JsonPropertyName("app_version")] public string AppVersion { get; set; } = "";
+    [JsonPropertyName("picture")] public string Picture { get; set; } = "";
+    [JsonPropertyName("status")] public string Status { get; set; } = "open";
+    [JsonPropertyName("admin_note")] public string AdminNote { get; set; } = "";
+    [JsonPropertyName("created_by")] public string CreatedBy { get; set; } = "";
+    [JsonPropertyName("created_by_name")] public string CreatedByName { get; set; } = "";
+    [JsonPropertyName("created_at")] public DateTimeOffset CreatedAt { get; set; }
+    [JsonPropertyName("updated_at")] public DateTimeOffset UpdatedAt { get; set; }
 }
 
 /// <summary>v0.6.10 a cloud copy older than 90 days.</summary>

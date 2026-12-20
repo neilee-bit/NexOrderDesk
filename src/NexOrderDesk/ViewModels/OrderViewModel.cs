@@ -141,8 +141,8 @@ public partial class OrderViewModel : ObservableObject
 
         FlipCommand = new RelayCommand(_ => { if (IsAdvanceSide) IsAdvanceSide = false; else IsBackSide = !IsBackSide; });
         // Print / PDF only for submitted orders (the buttons are hidden while the order is being created or edited)
-        PrintCommand = new RelayCommand(_ => { if (CanOutput()) Views.PrintPreviewWindow.Open(this, false); }, _ => !IsEditable);
-        PdfCommand = new RelayCommand(_ => { if (CanOutput()) Views.PrintPreviewWindow.Open(this, true); }, _ => !IsEditable);
+        PrintCommand = new RelayCommand(_ => { if (CanOutput()) Views.PrintPreviewWindow.Open(this, false); }, _ => !IsEditable && !PrintWaitsForFinance);
+        PdfCommand = new RelayCommand(_ => { if (CanOutput()) Views.PrintPreviewWindow.Open(this, true); }, _ => !IsEditable && !PrintWaitsForFinance);
         OpenDocumentsCommand = new RelayCommand(_ => SheetOutput.OpenFolder(LastPdfPath));
 
         SubmitCommand = new RelayCommand(_ => Submit(), _ => IsEditable && !IsCloudBusy);
@@ -152,7 +152,7 @@ public partial class OrderViewModel : ObservableObject
 
     private bool CanOutput()
     {
-        if (PrintWaitsForFinance) { ShowStatus("Waiting for Finance - Print and PDF open after FIN. OK (you get a notification)", 6); return false; }
+        if (PrintWaitsForFinance) { ShowStatus("Waiting for approval - Print and PDF open once the order is approved for printing (you get a notification)", 6); return false; }
         if (!IsEditable) return true;
         ShowStatus("Submit the order first - Print and PDF are available for submitted orders", 5);
         return false;
@@ -183,7 +183,14 @@ public partial class OrderViewModel : ObservableObject
     public bool IsGarment => IsTops || IsBottoms || IsJacket;
     /// <summary>Bottoms / shorts / flags mostly use coloured material: bigger, easier colour picker.</summary>
     public bool ProminentColor => IsBottoms || IsFlags;
-    public string SheetTitle => IsEmb ? EmbTitle : Type.SheetTitle;
+    public string SheetTitle => IsEmb ? EmbTitle : _titleOverride ?? Type.SheetTitle;
+    private string? _titleOverride;
+    /// <summary>v0.7.3 the sheet title the order was sent with (another PC may have renamed its order type).</summary>
+    public string? TitleOverride
+    {
+        get => _titleOverride;
+        set { var v = string.IsNullOrWhiteSpace(value) || value!.Trim() == Type.SheetTitle.Trim() ? null : value!.Trim(); if (Set(ref _titleOverride, v)) OnPropertyChanged(nameof(SheetTitle)); }
+    }
 
     // ---- v0.6.1 embroidery: the sheet becomes the EMB order spec sheet (red, for this order only) ----
     public const string EmbRed = "#D62828";
@@ -197,7 +204,7 @@ public partial class OrderViewModel : ObservableObject
     {
         get
         {
-            var t = Type.SheetTitle.Trim();
+            var t = (_titleOverride ?? Type.SheetTitle).Trim();
             if (Type.Id == "tshirt") return "EMB ORDER SPECIFICATION SHEET";
             return t.StartsWith("EMB ", StringComparison.OrdinalIgnoreCase) ? t : "EMB " + t;
         }

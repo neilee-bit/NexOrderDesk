@@ -520,6 +520,26 @@ public sealed class PromoApi
 
     /// <summary>Payment terms of one order: "" (as the customer), advance, credit (pay after the job), sample.</summary>
     /// <summary>v0.6.10 the Admin switches "Finance first" on / off; returns how many waiting orders were released (off).</summary>
+    // ---- v0.7.3 approval before printing, the Order Clerk's changes, problem reports
+    public Task<OrderRow> ApproveForPrintAsync(string orderId, CancellationToken ct = default) =>
+        Client.RpcAsync<OrderRow>("approve_for_print", A(("p_order", orderId)), ct);
+    public Task SetPrintApproverAsync(string? userId, CancellationToken ct = default) =>
+        Client.RpcAsync("set_print_approver", new Dictionary<string, object?> { ["p_user"] = string.IsNullOrEmpty(userId) ? null : userId }, ct);
+    public Task SetClerkChangesAsync(string orderId, List<ClerkChange> changes, CancellationToken ct = default) =>
+        Client.RpcAsync("set_clerk_changes", new Dictionary<string, object?> { ["p_order"] = orderId, ["p_changes"] = changes }, ct);
+    public Task<int> ShareOrderTypesAsync(IEnumerable<Data.OrderTypeDto> types, CancellationToken ct = default) =>
+        Client.RpcAsync<int>("share_order_types", new Dictionary<string, object?> { ["p_types"] = types.ToList() }, ct);
+    public Task<List<FeedbackReport>> FeedbackAsync(int limit = 200, CancellationToken ct = default) =>
+        Client.GetAsync<List<FeedbackReport>>($"feedback_reports?select=*&order=created_at.desc&limit={limit}", ct);
+    public Task<FeedbackReport?> AddFeedbackAsync(string kind, string title, string details, string section, string picture, CancellationToken ct = default) =>
+        Client.InsertAsync<FeedbackReport>("feedback_reports", new Dictionary<string, object?>
+        {
+            ["kind"] = kind, ["title"] = title, ["details"] = details, ["section"] = section, ["app_version"] = Core.AppInfo.Version, ["picture"] = picture,
+        }, ct);
+    public async Task UpdateFeedbackAsync(string id, string status, string note, CancellationToken ct = default) =>
+        await Client.PatchAsync<FeedbackReport>("feedback_reports", $"id=eq.{Q(id)}", new Dictionary<string, object?> { ["status"] = status, ["admin_note"] = note }, ct);
+    public Task DeleteFeedbackAsync(string id, CancellationToken ct = default) => Client.DeleteAsync("feedback_reports", $"id=eq.{Q(id)}", ct);
+
     public Task<int> SetFinanceFirstAsync(bool on, CancellationToken ct = default) =>
         Client.RpcAsync<int>("set_finance_first", new Dictionary<string, object?> { ["p_on"] = on }, ct);
 

@@ -5,11 +5,41 @@
     <!-- Each open order tab renders as an A5-landscape sheet: 840 x 592 design canvas (1 unit = 0.25 mm), scaled uniformly.
          A back side set to A4 portrait is 840 x 1188 (same scale). -->
     <DataTemplate DataType="{x:Type vm:OrderViewModel}">
-      <Viewbox Stretch="Uniform" Margin="8,6,8,6">
-        <Border Width="840" Height="{Binding DisplayHeight}" CornerRadius="4" Background="{DynamicResource SheetBrush}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1">
-          <s:OrderSheetView/>
+      <Grid>
+        <Viewbox Stretch="Uniform" Margin="8,6,8,6">
+          <Border Width="840" Height="{Binding DisplayHeight}" CornerRadius="4" Background="{DynamicResource SheetBrush}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1">
+            <s:OrderSheetView/>
+          </Border>
+        </Viewbox>
+        <!-- v0.7.3 what the Order Clerk changed on this Marketing order: one change at a time, old (red, struck through) → new (green) -->
+        <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,18" Width="330" Padding="14,11,12,12" CornerRadius="12"
+                Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellAmber}" BorderThickness="1" Effect="{DynamicResource SoftShadow}"
+                Visibility="{Binding ShowClerkChanges, Converter={StaticResource BoolToVis}}">
+          <StackPanel>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE711;" Content="" Command="{Binding CloseChangesCommand}"
+                      ToolTip="Hide the changes" AutomationProperties.Name="Hide the changes"/>
+              <TextBlock Text="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource ShellAmber}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+              <TextBlock Text="{Binding ChangesTitle}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
+            </DockPanel>
+            <TextBlock Text="{Binding ChangeField}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" Margin="0,9,0,4"/>
+            <Border Background="{DynamicResource ShellRedTint}" CornerRadius="6" Padding="8,4">
+              <TextBlock Text="{Binding ChangeBefore}" FontSize="12" Foreground="{DynamicResource ShellRed}" TextDecorations="Strikethrough" TextWrapping="Wrap"/>
+            </Border>
+            <TextBlock Text="&#xE74B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" Margin="0,3"/>
+            <Border Background="{DynamicResource ShellGreenTint}" CornerRadius="6" Padding="8,4">
+              <TextBlock Text="{Binding ChangeAfter}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellGreen}" TextWrapping="Wrap"/>
+            </Border>
+            <DockPanel Margin="0,9,0,0">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Style="{StaticResource RoundIconButton}" Content="&#xE76B;" Command="{Binding PrevChangeCommand}" ToolTip="Previous change" AutomationProperties.Name="Previous change"/>
+                <Button Style="{StaticResource RoundIconButton}" Content="&#xE76C;" Command="{Binding NextChangeCommand}" ToolTip="Next change" AutomationProperties.Name="Next change" Margin="4,0,0,0"/>
+              </StackPanel>
+              <TextBlock Text="{Binding ChangePosText}" FontSize="11" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center"/>
+            </DockPanel>
+          </StackPanel>
         </Border>
-      </Viewbox>
+      </Grid>
     </DataTemplate>
 
     <!-- Order Clerk: incoming order -->
@@ -20,6 +50,19 @@
           <DockPanel>
             <TextBlock DockPanel.Dock="Right" Text="{Binding WhenText}" FontSize="10" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center"/>
             <Ellipse Width="8" Height="8" Fill="{Binding TypeBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+            <!-- v0.7.3 the order number: given by the Order Clerk; a turning loop while it is still pending -->
+            <Border DockPanel.Dock="Right" CornerRadius="4" Padding="5,0" Margin="0,0,6,0" VerticalAlignment="Center" Background="{DynamicResource ShellAmberTint}"
+                    Visibility="{Binding HasOrderNumber, Converter={StaticResource InvBoolToVis}}" ToolTip="Order number pending - it is given when you open the order">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE895;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Foreground="{DynamicResource ShellAmber}" VerticalAlignment="Center"
+                           RenderTransformOrigin="0.5,0.5" h:Spin.On="True">
+                  <TextBlock.RenderTransform><RotateTransform/></TextBlock.RenderTransform>
+                </TextBlock>
+                <TextBlock Text="No." FontSize="9" FontWeight="Bold" Foreground="{DynamicResource ShellAmber}" VerticalAlignment="Center" Margin="4,0,0,0"/>
+              </StackPanel>
+            </Border>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding OrderNumberText}" FontSize="10.5" FontWeight="ExtraBold" Foreground="{DynamicResource BrandText}" Margin="0,0,6,0"
+                       VerticalAlignment="Center" Visibility="{Binding HasOrderNumber, Converter={StaticResource BoolToVis}}"/>
             <TextBlock Text="{Binding TypeName}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
           <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="15,3,0,0" TextTrimming="CharacterEllipsis">
@@ -180,12 +223,27 @@
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <!-- layout switch (Admin-authorised members only) -->
-        <Border Style="{StaticResource SegGroup}" Margin="10,10,10,0" Visibility="{Binding CanSwitchLayout, Converter={StaticResource BoolToVis}}">
-          <UniformGrid Rows="1">
-            <RadioButton Style="{StaticResource SegButton}" GroupName="SheetLayout" Content="Order Clerk" IsChecked="{Binding IsClerkLayout, Mode=TwoWay}"/>
-            <RadioButton Style="{StaticResource SegButton}" GroupName="SheetLayout" Content="Marketing" IsChecked="{Binding IsMarketingLayout, Mode=TwoWay}"/>
-          </UniformGrid>
-        </Border>
+        <StackPanel>
+          <Border Style="{StaticResource SegGroup}" Margin="10,10,10,0" Visibility="{Binding CanSwitchLayout, Converter={StaticResource BoolToVis}}">
+            <UniformGrid Rows="1">
+              <RadioButton Style="{StaticResource SegButton}" GroupName="SheetLayout" Content="Order Clerk" IsChecked="{Binding IsClerkLayout, Mode=TwoWay}"/>
+              <RadioButton Style="{StaticResource SegButton}" GroupName="SheetLayout" Content="Marketing" IsChecked="{Binding IsMarketingLayout, Mode=TwoWay}"/>
+            </UniformGrid>
+          </Border>
+          <!-- v0.7.3 the approver: orders waiting for approval before printing, and the ones approved -->
+          <Border Style="{StaticResource SegGroup}" Margin="10,8,10,0" Visibility="{Binding ShowApprovalTabs, Converter={StaticResource BoolToVis}}">
+            <UniformGrid Rows="1">
+              <RadioButton Style="{StaticResource SegButton}" GroupName="SideApprovals" Content="Orders" IsChecked="{Binding IsSideOrders, Mode=TwoWay}"
+                           ToolTip="The usual order lists"/>
+              <RadioButton Style="{StaticResource SegButton}" GroupName="SideApprovals" IsChecked="{Binding IsSideWaiting, Mode=TwoWay}"
+                           ToolTip="Waiting for your approval before printing">
+                <TextBlock><Run Text="Waiting "/><Run Text="{Binding WaitingFinanceCount, Mode=OneWay}" FontWeight="Bold"/></TextBlock>
+              </RadioButton>
+              <RadioButton Style="{StaticResource SegButton}" GroupName="SideApprovals" Content="Approved" IsChecked="{Binding IsSideApproved, Mode=TwoWay}"
+                           ToolTip="Approved for printing (last 14 days)"/>
+            </UniformGrid>
+          </Border>
+        </StackPanel>
         <DockPanel Grid.Row="1" Margin="14,12,12,8">
           <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE72C;" Content="" Command="{Binding RefreshCommand}" ToolTip="Refresh now"/>
           <TextBlock Text="{Binding SideTitle}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
@@ -197,8 +255,20 @@
 
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="10,0,8,0">
           <Grid>
+            <!-- v0.7.3 approver: waiting for approval / approved -->
+            <StackPanel Visibility="{Binding IsSideWaiting, Converter={StaticResource BoolToVis}}">
+              <TextBlock Text="{Binding ApproverText}" FontSize="10.5" Foreground="{DynamicResource ShellFaint}" Margin="4,0,4,6"/>
+              <ItemsControl ItemsSource="{Binding WaitingFinance}" ItemTemplate="{StaticResource HeldItem}"/>
+              <TextBlock Text="Nothing waiting. Orders the Order Clerk approves (hers and Marketing's) come here before they can be printed." FontSize="11"
+                         Foreground="{DynamicResource ShellFaint}" TextWrapping="Wrap" Margin="4,6,4,0" Visibility="{Binding HasWaitingFinance, Converter={StaticResource InvBoolToVis}}"/>
+            </StackPanel>
+            <StackPanel Visibility="{Binding IsSideApproved, Converter={StaticResource BoolToVis}}">
+              <ItemsControl ItemsSource="{Binding ApprovedForPrint}" ItemTemplate="{StaticResource HeldItem}"/>
+              <TextBlock Text="No orders approved in the last 14 days." FontSize="11" Foreground="{DynamicResource ShellFaint}" TextWrapping="Wrap" Margin="4,6,4,0"
+                         Visibility="{Binding HasApprovedForPrint, Converter={StaticResource InvBoolToVis}}"/>
+            </StackPanel>
             <!-- Order Clerk: oldest at the top, new and corrected orders at the bottom -->
-            <StackPanel Visibility="{Binding IsClerkLayout, Converter={StaticResource BoolToVis}}">
+            <StackPanel Visibility="{Binding ShowClerkPanel, Converter={StaticResource BoolToVis}}">
               <ItemsControl ItemsSource="{Binding Incoming}" ItemTemplate="{StaticResource IncomingItem}"/>
               <TextBlock Text="No orders waiting. New Marketing orders appear here after Finance gives FIN. OK." FontSize="11" Foreground="{DynamicResource ShellFaint}"
                          TextWrapping="Wrap" Margin="4,6,4,0" Visibility="{Binding HasIncoming, Converter={StaticResource InvBoolToVis}}"/>
@@ -219,14 +289,14 @@
                   <Border Background="{DynamicResource ShellAmberTint}" CornerRadius="7" Padding="6,0" Margin="7,0,0,0" DockPanel.Dock="Right">
                     <TextBlock Text="{Binding WaitingFinanceCount}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource ShellAmber}"/>
                   </Border>
-                  <TextBlock Text="APPROVED - WAITING FOR FINANCE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellAmber}" VerticalAlignment="Center"
-                             ToolTip="You approved these orders. Finance checks the price and advance first - then you get a notification, Print opens and the order goes to Active orders."/>
+                  <TextBlock Text="APPROVED - WAITING FOR APPROVAL TO PRINT" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellAmber}" VerticalAlignment="Center"
+                             ToolTip="You approved these orders. They wait for approval before printing - then you get a notification, Print opens and the order goes to Active orders."/>
                 </DockPanel>
                 <ItemsControl ItemsSource="{Binding WaitingFinance}" ItemTemplate="{StaticResource HeldItem}"/>
               </StackPanel>
             </StackPanel>
             <!-- Marketing (v0.4): Submitted Orders / Draft Orders -->
-            <StackPanel Visibility="{Binding IsMarketingLayout, Converter={StaticResource BoolToVis}}">
+            <StackPanel Visibility="{Binding ShowMarketingPanel, Converter={StaticResource BoolToVis}}">
               <Border Style="{StaticResource SegGroup}" Margin="0,0,0,8">
                 <UniformGrid Rows="1">
                   <RadioButton Style="{StaticResource SegButton}" GroupName="MineView" IsChecked="{Binding ShowSubmitted, Mode=TwoWay}">
