@@ -29,7 +29,7 @@
           <TextBlock Text="{Binding Message}" FontSize="12" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,10,0,0"/>
           <Button Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE724;" Content="Send" HorizontalAlignment="Right" Padding="18,7" Margin="0,10,0,0" Command="{Binding SendCommand}"/>
         </StackPanel>
-        <TextBox Style="{StaticResource ShellTextBox}" Text="{Binding Details, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="4000"
+        <TextBox Style="{StaticResource ShellMultiBox}" Text="{Binding Details, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="4000"
                  VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" Height="Auto" MinHeight="120" AutomationProperties.Name="Details"
                  ToolTip="What did you do, what did you expect, what happened instead"/>
       </DockPanel>

@@ -54,7 +54,7 @@ public static partial class SelfTest
             o.Mode = SheetMode.ClerkReview; o.CloudId = Guid.NewGuid().ToString(); o.CloudStatus = "approved"; o.FinanceStatus = "pending"; o.FinanceHold = true;
             o.OrderNumber = "1301"; o.SetEditable(false);
             var live = Host(o); Pump();
-            var badge = FindAll<TextBlock>(live).FirstOrDefault(t => t.Text.Contains("Print after FIN. OK"));
+            var badge = FindAll<TextBlock>(live).FirstOrDefault(t => t.Text.Contains("Print after approval"));
             Check("v0.6.10 finance first: no Print / PDF for the Order Clerk while Finance checks", o.PrintWaitsForFinance && !o.ShowPrintPdf
                   && !IsShown(Find<FrameworkElement>(live, "PrintButton")) && badge != null && IsShown(badge), "");
             o.FinanceHold = false; o.FinanceStatus = "approved"; Pump();

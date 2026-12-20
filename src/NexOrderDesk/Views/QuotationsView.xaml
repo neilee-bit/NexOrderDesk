@@ -278,19 +278,11 @@
                 <ItemsControl ItemsSource="{Binding Lines}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:QuoteLine}">
-                      <Border Background="{DynamicResource ShellRaised}" BorderBrush="{DynamicResource ShellLineSoft}" BorderThickness="1" CornerRadius="8" Padding="9,8" Margin="0,0,0,7">
-                        <Grid>
-                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="64"/><ColumnDefinition Width="96"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
-                          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                          <TextBlock Text="Item title" Style="{StaticResource Hint}" Margin="2,0,0,2"/>
-                          <TextBlock Grid.Column="1" Text="Qty" Style="{StaticResource Hint}" Margin="7,0,0,2"/>
-                          <TextBlock Grid.Column="2" Text="Unit price" Style="{StaticResource Hint}" Margin="7,0,0,2"/>
-                          <TextBox Grid.Row="1" Style="{StaticResource CellBox}" FontWeight="SemiBold" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" MaxLength="500"
-                                   ToolTip="e.g. Short Sleeve T-shirt with following specifications"/>
-                          <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource CellBox}" Margin="5,0,0,0" TextAlignment="Right" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged}"/>
-                          <TextBox Grid.Row="1" Grid.Column="2" Style="{StaticResource CellBox}" Margin="5,0,0,0" TextAlignment="Right" Text="{Binding UnitText, UpdateSourceTrigger=PropertyChanged}"
-                                   IsEnabled="{Binding HasPriceLines, Converter={StaticResource InvBool}}" ToolTip="One price - or use the price lines below (e.g. per size range)"/>
-                          <StackPanel Grid.Row="1" Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right">
+                  <!-- v0.7.3 one item: a small header with its buttons; title, qty and price on one line; specifications and price lines below -->
+                  <Border Background="{DynamicResource ShellRaised}" BorderBrush="{DynamicResource ShellLineSoft}" BorderThickness="1" CornerRadius="8" Padding="9,5,9,9" Margin="0,0,0,7">
+                    <StackPanel>
+                      <DockPanel Margin="0,0,0,3">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE74A;" Content="" ToolTip="Move up" AutomationProperties.Name="Move up" CommandParameter="{Binding}"
                                     Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}"/>
                             <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE74B;" Content="" ToolTip="Move down" AutomationProperties.Name="Move down" CommandParameter="{Binding}"
@@ -301,19 +293,36 @@
                             <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE74D;" Content="" ToolTip="Remove this item" AutomationProperties.Name="Remove item" CommandParameter="{Binding}"
                                     Command="{Binding DataContext.RemoveLineCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}"/>
                           </StackPanel>
-                          <StackPanel Grid.Row="2" Margin="0,6,0,0">
-                            <TextBlock Text="Specifications (one per line)" Style="{StaticResource Hint}"/>
-                            <TextBox Style="{StaticResource MultiBox}" MinHeight="56" Text="{Binding SpecsText, UpdateSourceTrigger=PropertyChanged}" MaxLength="3000"
+                        <TextBlock Text="Item" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                      </DockPanel>
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="120"/><ColumnDefinition Width="62"/><ColumnDefinition Width="94"/></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <TextBlock Text="Title" Style="{StaticResource Hint}" Margin="2,0,0,2"/>
+                        <TextBlock Grid.Column="1" Text="Qty" Style="{StaticResource Hint}" Margin="8,0,0,2"/>
+                        <TextBlock Grid.Column="2" Text="Unit price" Style="{StaticResource Hint}" Margin="8,0,0,2"/>
+                        <TextBox Grid.Row="1" Style="{StaticResource CellBox}" FontWeight="SemiBold" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" MaxLength="500"
+                                   ToolTip="e.g. Short Sleeve T-shirt with following specifications"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource CellBox}" Margin="6,0,0,0" TextAlignment="Right" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Row="1" Grid.Column="2" Style="{StaticResource CellBox}" Margin="6,0,0,0" TextAlignment="Right" Text="{Binding UnitText, UpdateSourceTrigger=PropertyChanged}"
+                                   IsEnabled="{Binding HasPriceLines, Converter={StaticResource InvBool}}" ToolTip="One price - or use the price lines below (e.g. per size range)"/>
+                      </Grid>
+                      <Grid Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="120"/><ColumnDefinition Width="6"/><ColumnDefinition Width="0.6*" MinWidth="110" MaxWidth="190"/></Grid.ColumnDefinitions>
+                        <StackPanel>
+                          <TextBlock Text="Specifications (one per line)" Style="{StaticResource Hint}"/>
+                          <TextBox Style="{StaticResource MultiBox}" MinHeight="56" Text="{Binding SpecsText, UpdateSourceTrigger=PropertyChanged}" MaxLength="3000"
                                      ToolTip="Material - Wet look 160GSM 1st quality material&#x0a;With Full Sublimation"/>
-                          </StackPanel>
-                          <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Margin="5,6,0,0">
-                            <TextBlock Text="Price lines (optional)" Style="{StaticResource Hint}"/>
-                            <TextBox Style="{StaticResource MultiBox}" MinHeight="56" Text="{Binding PricesText, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000"
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                          <TextBlock Text="Price lines (optional)" Style="{StaticResource Hint}"/>
+                          <TextBox Style="{StaticResource MultiBox}" MinHeight="56" Text="{Binding PricesText, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000"
                                      ToolTip="One per line, e.g.&#x0a;KS to 2XS = 1000&#x0a;2XS to M = 1150&#x0a;M &amp; above = 1200"/>
-                          </StackPanel>
-                        </Grid>
-                      </Border>
-                    </DataTemplate>
+                        </StackPanel>
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <DockPanel Margin="0,2,0,0">
