@@ -108,7 +108,7 @@ public partial class OrderViewModel
     /// <summary>Print / PDF wait for FIN. OK (Finance and the Admin can still print).</summary>
     /// <summary>v0.7.3 Print / PDF wait for the approver ("Approval before printing" on): until the order is online, approved by
     /// the Order Clerk and approved for printing. Off: they open as soon as the order is submitted.</summary>
-    public bool PrintWaitsForFinance => !IsEditable && !UsesMarketingHeader && !PrintApproval.PrintAllowed(_cloudId != null, _cloudStatus, _financeHold, AppSession.User);
+    public bool PrintWaitsForFinance => !UsesMarketingHeader && (_cloudId != null || PrintApproval.On) && !PrintApproval.PrintAllowed(_cloudId != null, _cloudStatus, _financeHold, AppSession.User);
     public string PrintWaitText => PrintApproval.ApproverName.Length > 0 ? "Print after approval (" + PrintApproval.ApproverName + ")" : "Print after approval";
     /// <summary>v0.7.3 the approver approves the order for printing right on the sheet.</summary>
     public bool ShowApproveForPrint => _financeHold && _cloudStatus == "approved" && _cloudId != null && PrintApproval.CanApproveNow && !IsEditable;

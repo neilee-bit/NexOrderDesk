@@ -58,19 +58,24 @@ public static partial class SelfTest
         foreach (var dark in new[] { true, false })
         {
             ShellTheme.Apply(dark);
-            var menu = new ContextMenu();
-            menu.Items.Add(new MenuItem { Header = "Overall (busiest department)", FontWeight = FontWeights.SemiBold, InputGestureText = "●" });
-            menu.Items.Add(new MenuItem { Header = "Design", IsCheckable = true, IsChecked = true });
-            menu.Items.Add(new Separator());
-            menu.Items.Add(new MenuItem { Header = "Quit PromoSys" });
-            var panel = new Border { Padding = new Thickness(10), Child = menu };
-            panel.SetResourceReference(Border.BackgroundProperty, "ShellBg");
+            // the menu items as they sit in a right-click menu (a ContextMenu itself cannot be placed in a window)
+            var list = new StackPanel { Width = 260 };
+            list.Children.Add(new MenuItem { Header = "Overall (busiest department)", FontWeight = FontWeights.SemiBold, InputGestureText = "●" });
+            list.Children.Add(new MenuItem { Header = "Design", IsCheckable = true, IsChecked = true });
+            list.Children.Add(new Separator { Style = (Style)Application.Current.FindResource(MenuItem.SeparatorStyleKey) });
+            list.Children.Add(new MenuItem { Header = "Quit PromoSys" });
+            var panel = new Border { Padding = new Thickness(5), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Child = list };
+            panel.SetResourceReference(Border.BackgroundProperty, "ShellCard");
+            panel.SetResourceReference(Border.BorderBrushProperty, "ShellLine");
+            var cmStyle = Application.Current.TryFindResource(typeof(ContextMenu)) as Style;
+            var cmTemplate = cmStyle?.Setters.OfType<Setter>().FirstOrDefault(x => x.Property == Control.TemplateProperty)?.Value as ControlTemplate;
+            Check("v0.7.3 right-click and tray menus have PromoSys's own template (no Windows icon strip)", cmTemplate != null, "");
             Window? w = null;
             try
             {
                 w = Host(panel, 320, 200);
                 // the icon strip at the left of the first item: the menu's own colour, never white at night
-                var c = PixelAt(panel, 22, 30);
+                var c = PixelAt(panel, 12, 16);
                 var card = Res("ShellCard");
                 bool sameAsCard = Math.Abs(c.R - card.R) + Math.Abs(c.G - card.G) + Math.Abs(c.B - card.B) < 40;
                 Check($"v0.7.3 menus ({(dark ? "night" : "day")}): no white box at the left, the menu's own colour", sameAsCard, $"pixel #{c.R:X2}{c.G:X2}{c.B:X2} card {HexOf(card)}");
