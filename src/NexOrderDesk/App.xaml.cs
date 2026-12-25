@@ -9,6 +9,8 @@ public partial class App : Application
     {
         // Safety net: an unexpected error shows a message (and is logged) instead of closing the app and losing the order.
         DispatcherUnhandledException += OnUnhandled;
+        TaskScheduler.UnobservedTaskException += (_, e) => { NexOrderDesk.Services.ErrorReporter.Report("Background task", e.Exception.GetBaseException()); e.SetObserved(); };
+        NexOrderDesk.Core.PressFeedback.Enable();             // 1.0 every button gives a small press (under 150 ms)
     }
 
     private static bool _selfTest;
@@ -106,6 +108,7 @@ public partial class App : Application
             File.AppendAllText(Path.Combine(dir, "error_log.txt"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {e.Exception}\n\n");
         }
         catch { }
+        NexOrderDesk.Services.ErrorReporter.Report("Unexpected error", e.Exception);       // 1.0 the Admin sees it (Admin → Errors)
         if (_selfTest) { e.Handled = true; return; }
         MessageBox.Show("Something went wrong, but your open orders are safe.\n\n" + e.Exception.Message +
                         "\n\n(Details saved to %LocalAppData%\\PromoSys\\error_log.txt)", NexOrderDesk.Core.AppInfo.ProductName,

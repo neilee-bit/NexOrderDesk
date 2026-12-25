@@ -133,7 +133,7 @@
     <Grid>
       <TextBlock Text="{Binding EmptyText}" FontSize="13" Foreground="{DynamicResource ShellMuted}" Margin="4,16,0,0" TextWrapping="Wrap"
                  Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
-      <TextBlock Text="Loading…" FontSize="13" Foreground="{DynamicResource ShellMuted}" Margin="4,16,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+      <ContentControl Template="{StaticResource SkeletonRows}" Margin="0,10,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
       <!-- compact order list -->
       <ListBox x:Name="List" ItemsSource="{Binding Lines}" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel" ItemContainerStyle="{StaticResource PlainListItem}"

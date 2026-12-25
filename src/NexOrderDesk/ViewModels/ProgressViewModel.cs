@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using NexOrderDesk.Cloud;
 using NexOrderDesk.Core;
+using NexOrderDesk.Services;
 namespace NexOrderDesk.ViewModels;
 
 /// <summary>Order Progress dashboard: All Orders (ongoing) / Completed Orders, filters, counts, quick "done" buttons.</summary>
@@ -209,7 +210,7 @@ public sealed class ProgressViewModel : ObservableObject
         set
         {
             if (!Set(ref _filter, value ?? "all")) return;
-            foreach (var n in new[] { nameof(FilterAll), nameof(FilterDelayed), nameof(FilterDue), nameof(FilterAwaiting), nameof(FilterMine) }) OnPropertyChanged(n);
+            foreach (var n in new[] { nameof(FilterAll), nameof(FilterDelayed), nameof(FilterDue), nameof(FilterAwaiting), nameof(FilterMine), nameof(FilterDone) }) OnPropertyChanged(n);
             Rebuild();
         }
     }
@@ -219,6 +220,22 @@ public sealed class ProgressViewModel : ObservableObject
     public bool FilterDue { get => _filter == "due"; set { if (value) Filter = "due"; } }
     public bool FilterAwaiting { get => _filter == "awaiting"; set { if (value) Filter = "awaiting"; } }
     public bool FilterMine { get => _filter == "mine"; set { if (value) Filter = "mine"; } }
+    /// <summary>1.0 the orders my sections have finished (also the completed ones).</summary>
+    public bool FilterDone { get => _filter == "done"; set { if (value) Filter = "done"; } }
+    public int DoneCount { get; private set; }
+
+    /// <summary>1.0 one of my sections on this order is finished (the order went past it, or the order is completed).</summary>
+    public static bool DoneByMe(OrderRow r, Profile? me)
+    {
+        var mine = me?.StagePermissions;
+        if (mine == null || mine.Count == 0) return false;
+        var stages = r.Stages.ToList();
+        var idx = stages.Select((k, i) => (k, i)).Where(x => mine.Contains(x.k)).Select(x => x.i).ToList();
+        if (idx.Count == 0) return false;
+        if (r.IsCompleted) return true;
+        int cur = r.CurrentStage == null ? -1 : stages.IndexOf(r.CurrentStage);
+        return cur >= 0 && idx.Any(i => i < cur);
+    }
     /// <summary>"My section" only makes sense for accounts that complete production sections.</summary>
     public bool ShowMineFilter => AppSession.User?.StagePermissions.Count > 0;
 
@@ -292,10 +309,13 @@ public sealed class ProgressViewModel : ObservableObject
         AwaitingCount = ongoing.Count(i => i.Row.ProductionStatus == "awaiting_final");
         CompletedCount = items.Count - ongoing.Count;
         MineCount = ongoing.Count(i => i.CanAct);
+        DoneCount = items.Count(i => DoneByMe(i.Row, me));
 
         IEnumerable<ProgressItem> view;
         if (_completedView)
             view = Sorted(items.Where(i => i.Row.IsCompleted), true);
+        else if (_filter == "done")
+            view = items.Where(i => DoneByMe(i.Row, me)).OrderByDescending(i => i.Row.CompletedAt ?? i.Row.UpdatedAt);      // 1.0 newest finished first
         else
         {
             view = ongoing.Where(i => _filter switch
@@ -320,7 +340,7 @@ public sealed class ProgressViewModel : ObservableObject
         foreach (var i in view) Items.Add(i);
         if (_isGrid) _ = LoadPreviewsAsync(Items.ToList());
         foreach (var n in new[] { nameof(OngoingCount), nameof(DelayedCount), nameof(DueSoonCount), nameof(AwaitingCount),
-                     nameof(CompletedCount), nameof(MineCount), nameof(IsEmpty), nameof(EmptyText), nameof(ShowMineFilter) })
+                     nameof(CompletedCount), nameof(MineCount), nameof(DoneCount), nameof(IsEmpty), nameof(EmptyText), nameof(ShowMineFilter) })
             OnPropertyChanged(n);
     }
 
@@ -353,12 +373,28 @@ public sealed class ProgressViewModel : ObservableObject
         if (MessageBox.Show(Application.Current.MainWindow, what, AppInfo.ProductName, MessageBoxButton.OKCancel, MessageBoxImage.Question)
             != MessageBoxResult.OK) return;
         _busy = true;
+        // 1.0 optimistic: the order moves on at once; if the server refuses, it moves back and a short message says why
+        var r = i.Row;
+        var (stage, status) = (r.CurrentStage, r.ProductionStatus);
+        var stages = r.Stages.ToList();
+        var skip = new HashSet<string>(i.AlsoCompletes.Append(i.ActionStage));
+        int at = stages.IndexOf(i.ActionStage);
+        var next = at < 0 ? null : stages.Skip(at + 1).FirstOrDefault(k => !skip.Contains(k));
         try
         {
-            await PromoApi.Instance.CompleteStageAsync(i.Id, i.ActionStage);
-            if (Reload != null) await Reload();
+            bool ok = await Optimistic.RunAsync(
+                apply: () =>
+                {
+                    if (i.ActionStage == Workflow.FinalApproval || next == null) { r.ProductionStatus = "completed"; r.CurrentStage = null; r.CompletedAt = DateTimeOffset.Now; }
+                    else { r.CurrentStage = next; if (next == Workflow.FinalApproval) r.ProductionStatus = "awaiting_final"; }
+                    _signature = ""; Rebuild();
+                },
+                undo: () => { r.CurrentStage = stage; r.ProductionStatus = status; if (status != "completed") r.CompletedAt = null; _signature = ""; Rebuild(); },
+                save: () => PromoApi.Instance.CompleteStageAsync(i.Id, i.ActionStage),
+                what: $"\"{Workflow.ShortNameOf(i.ActionStage)} done\" for order #{i.OrderNumber}",
+                queue: ("complete_stage", new Dictionary<string, string> { ["order"] = i.Id, ["stage"] = i.ActionStage }));
+            if (ok && Reload != null) await Reload();
         }
-        catch (CloudException ex) { MessageBox.Show(Application.Current.MainWindow, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
         finally { _busy = false; CommandManager.InvalidateRequerySuggested(); }
     }
 }

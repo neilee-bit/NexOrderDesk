@@ -1,0 +1,217 @@
+<Window x:Class="NexOrderDesk.Views.DailyScheduleWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:h="clr-namespace:NexOrderDesk.Core" xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" xmlns:s="clr-namespace:NexOrderDesk.Services"
+        Title="Daily production schedule" Width="1400" Height="880" MinWidth="1000" MinHeight="600" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ShellBg}" Foreground="{DynamicResource ShellText}" FontFamily="Segoe UI Variable Text, Segoe UI" UseLayoutRounding="True">
+  <!-- 1.0 Order progress → Daily schedule: the unfinished orders on paper. Left: how it looks. Middle: today's list (leave a row out,
+       add a note, move it). Right: the pages exactly as they print / save as PDF. -->
+  <Window.Resources>
+    <Style x:Key="ToolHead" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="10"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/><Setter Property="Margin" Value="0,14,0,6"/>
+    </Style>
+  </Window.Resources>
+  <DockPanel>
+    <!-- top bar -->
+    <Border DockPanel.Dock="Top" Background="{DynamicResource ShellPanel}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="0,0,0,1" Padding="18,12">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="Refresh" Padding="12,6" Margin="0,0,8,0" Command="{Binding RefreshCommand}"
+                  ToolTip="Load the unfinished orders again (completed orders drop off)"/>
+          <Button x:Name="PrintButton" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE749;" Content="Print" Padding="14,6" Margin="0,0,8,0" Click="OnPrint" ToolTip="Print (Ctrl+P)"/>
+          <Button x:Name="PdfButton" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xEA90;" Content="Save PDF" Padding="14,6" Click="OnPdf" ToolTip="Save as PDF (Ctrl+S)"/>
+        </StackPanel>
+        <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrandTint}" Margin="0,0,12,0">
+          <TextBlock Text="&#xE787;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="17" Foreground="{DynamicResource BrandText}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Daily production schedule" FontSize="17" FontWeight="SemiBold"/>
+          <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}"><Run Text="{Binding SummaryText, Mode=OneWay}"/><Run Text="   ·   "/><Run Text="{Binding LastPrintedText, Mode=OneWay}"/></TextBlock>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <!-- finished since the last schedule -->
+    <Border DockPanel.Dock="Top" Background="{DynamicResource ShellGreenTint}" Padding="18,7" Visibility="{Binding HasFinished, Converter={StaticResource BoolToVis}}">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource ShellGreen}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+        <TextBlock Text="{Binding FinishedText}" FontSize="11.5" Foreground="{DynamicResource ShellGreen}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                   ToolTip="{Binding FinishedText}"/>
+      </DockPanel>
+    </Border>
+    <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="18,4,18,6" TextTrimming="CharacterEllipsis"/>
+
+    <Grid Margin="14,12,14,4">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.05*" MinWidth="380"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1*" MinWidth="320"/></Grid.ColumnDefinitions>
+
+      <!-- ===== how it looks ===== -->
+      <Border Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="12" Padding="14,4,14,14">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <TextBlock Text="TITLE" Style="{StaticResource ToolHead}"/>
+            <TextBox Style="{StaticResource ShellTextBox}" Height="30" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged, Delay=300}" MaxLength="80" AutomationProperties.Name="Title"/>
+            <DatePicker Style="{StaticResource ShellDate}" Height="30" Margin="0,6,0,0" SelectedDate="{Binding ScheduleDate}" AutomationProperties.Name="Date"/>
+            <TextBlock Text="PAGE" Style="{StaticResource ToolHead}"/>
+            <Border Style="{StaticResource SegGroup}">
+              <UniformGrid Columns="2">
+                <RadioButton Style="{StaticResource SegButton}" GroupName="Orient" IsChecked="{Binding Portrait, Mode=TwoWay}">
+                  <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7C3;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center"/><TextBlock Text="Portrait"/></StackPanel>
+                </RadioButton>
+                <RadioButton Style="{StaticResource SegButton}" GroupName="Orient" IsChecked="{Binding Landscape, Mode=TwoWay}">
+                  <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE7C3;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"><TextBlock.RenderTransform><RotateTransform Angle="90"/></TextBlock.RenderTransform></TextBlock><TextBlock Text="Landscape"/></StackPanel>
+                </RadioButton>
+              </UniformGrid>
+            </Border>
+            <DockPanel Margin="0,8,0,0">
+              <ComboBox DockPanel.Dock="Right" Style="{StaticResource ShellCombo}" Width="100" Height="28" ItemsSource="{Binding Scales}" SelectedItem="{Binding Scale, Mode=TwoWay}"
+                        ItemStringFormat="{}{0:P0}" AutomationProperties.Name="Text size"/>
+              <TextBlock Text="Text size" FontSize="12" VerticalAlignment="Center"/>
+            </DockPanel>
+            <DockPanel Margin="0,8,0,0">
+              <ComboBox x:Name="SortBox" DockPanel.Dock="Right" Style="{StaticResource ShellCombo}" Width="130" Height="28" ItemsSource="{Binding SortChoices}" SelectedItem="{Binding Sort, Mode=TwoWay}"
+                        AutomationProperties.Name="Order of the rows">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock>
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Text" Value="Delivery date"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding}" Value="number"><Setter Property="Text" Value="Order number"/></DataTrigger>
+                            <DataTrigger Binding="{Binding}" Value="customer"><Setter Property="Text" Value="Customer"/></DataTrigger>
+                            <DataTrigger Binding="{Binding}" Value="ocd"><Setter Property="Text" Value="OCD"/></DataTrigger>
+                            <DataTrigger Binding="{Binding}" Value="manual"><Setter Property="Text" Value="My order"/></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Text="Rows in order of" FontSize="12" VerticalAlignment="Center"/>
+            </DockPanel>
+            <TextBlock Text="COLUMNS" Style="{StaticResource ToolHead}"/>
+            <ItemsControl ItemsSource="{Binding Columns}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:ColumnToggle}">
+                  <CheckBox Style="{StaticResource ShellCheck}" Content="{Binding Header}" IsChecked="{Binding On, Mode=TwoWay}" Margin="0,0,0,6" FontSize="11.5"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="MARKS" Style="{StaticResource ToolHead}"/>
+            <CheckBox Style="{StaticResource ShellCheck}" Content="Late deliveries in red, today in amber" IsChecked="{Binding MarkLate, Mode=TwoWay}" Margin="0,0,0,6" FontSize="11.5"/>
+            <CheckBox Style="{StaticResource ShellCheck}" Content="Shade orders new since the last schedule" IsChecked="{Binding MarkNew, Mode=TwoWay}" Margin="0,0,0,6" FontSize="11.5"/>
+            <CheckBox Style="{StaticResource ShellCheck}" Content="Striped rows" IsChecked="{Binding Stripes, Mode=TwoWay}" Margin="0,0,0,6" FontSize="11.5"/>
+            <CheckBox Style="{StaticResource ShellCheck}" Content="Orders waiting for the final OK" IsChecked="{Binding IncludeFinalOk, Mode=TwoWay}" Margin="0,0,0,6" FontSize="11.5"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <!-- ===== today's list ===== -->
+      <Border Grid.Column="2" Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="12" Padding="10">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="4,0,0,8">
+            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Put all back" FontSize="11.5" Command="{Binding IncludeAllCommand}" Margin="8,0,0,0"
+                    ToolTip="Every order on the schedule again"/>
+            <TextBox Style="{StaticResource ShellTextBox}" Height="30" h:Ui.Hint="Find an order" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Find an order"/>
+          </DockPanel>
+          <Grid DockPanel.Dock="Top" Margin="8,0,8,4">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="64"/><ColumnDefinition Width="0.8*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="1" Text="NO." FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}"/>
+            <TextBlock Grid.Column="2" Text="ORDER" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}"/>
+            <TextBlock Grid.Column="3" Text="DELIVERY" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}"/>
+            <TextBlock Grid.Column="4" Text="NOTE ON THE PAPER" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}"/>
+          </Grid>
+          <Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl x:Name="RowList" ItemsSource="{Binding VisibleLines}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type s:ScheduleLine}">
+                    <Border x:Name="Row" CornerRadius="8" Padding="8,5" Margin="0,0,0,3">
+                      <Border.Style>
+                        <Style TargetType="Border">
+                          <Setter Property="Background" Value="Transparent"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsNew}" Value="True"><Setter Property="Background" Value="{DynamicResource BrandTint}"/></DataTrigger>
+                            <DataTrigger Binding="{Binding Include}" Value="False"><Setter Property="Opacity" Value="0.45"/></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Border.Style>
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="64"/><ColumnDefinition Width="0.8*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                        <CheckBox Style="{StaticResource ShellCheck}" IsChecked="{Binding Include, Mode=TwoWay}" VerticalAlignment="Center" ToolTip="On the schedule (untick to leave it off today)"
+                                  AutomationProperties.Name="On the schedule"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Row.OrderNumber}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,6,0">
+                          <TextBlock Text="{Binding Row.Description}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Row.Description}"/>
+                          <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Row.Customer, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Row.Methods, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding StageText, Mode=OneWay}"/>
+                          </TextBlock>
+                        </StackPanel>
+                        <TextBlock Grid.Column="3" Text="{Binding DeliveryText}" FontSize="11.5" VerticalAlignment="Center">
+                          <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                              <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsToday}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ShellAmber}"/><Setter Property="FontWeight" Value="Bold"/></DataTrigger>
+                                <DataTrigger Binding="{Binding IsLate}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ShellRed}"/><Setter Property="FontWeight" Value="Bold"/></DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </TextBlock.Style>
+                        </TextBlock>
+                        <TextBox Grid.Column="4" Style="{StaticResource ShellTextBox}" Height="26" FontSize="11" h:Ui.Hint="Note" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged, Delay=400}"
+                                 MaxLength="60" AutomationProperties.Name="Note"/>
+                        <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right">
+                          <Button Style="{StaticResource IconButton}" Width="24" Height="24" Content="&#xE70E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
+                                  Foreground="{DynamicResource ShellMuted}" CommandParameter="{Binding}" ToolTip="Move up" AutomationProperties.Name="Move up"
+                                  Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                          <Button Style="{StaticResource IconButton}" Width="24" Height="24" Content="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
+                                  Foreground="{DynamicResource ShellMuted}" CommandParameter="{Binding}" ToolTip="Move down" AutomationProperties.Name="Move down"
+                                  Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <!-- loading: rows of placeholders shaped like the list -->
+            <ItemsControl x:Name="Skeleton" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" ItemsSource="{x:Static h:Skeletons.Ten}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid Margin="8,6,8,8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="50"/><ColumnDefinition Width="*"/><ColumnDefinition Width="64"/><ColumnDefinition Width="0.8*"/></Grid.ColumnDefinitions>
+                    <Border Width="14" Height="14" CornerRadius="3" Style="{StaticResource SkeletonBar}" HorizontalAlignment="Left"/>
+                    <Border Grid.Column="1" Width="32" Height="12" Style="{StaticResource SkeletonBar}" HorizontalAlignment="Left"/>
+                    <StackPanel Grid.Column="2" Margin="0,0,10,0"><Border Height="12" Style="{StaticResource SkeletonBar}"/><Border Height="9" Width="120" Margin="0,6,0,0" Style="{StaticResource SkeletonBar}" HorizontalAlignment="Left"/></StackPanel>
+                    <Border Grid.Column="3" Width="40" Height="12" Style="{StaticResource SkeletonBar}" HorizontalAlignment="Left"/>
+                    <Border Grid.Column="4" Height="22" Style="{StaticResource SkeletonBar}"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+        </DockPanel>
+      </Border>
+
+      <!-- ===== the pages ===== -->
+      <Border Grid.Column="4" Background="{DynamicResource ShellPanel}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="12">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="14,10,14,6">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding PageCountText}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
+            <TextBlock Text="Preview" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          </DockPanel>
+          <ScrollViewer x:Name="PreviewScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="14,0,14,14">
+            <ItemsControl x:Name="PageList" ItemsSource="{Binding Pages}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Margin="0,0,0,14" Background="White" Effect="{DynamicResource SoftShadow}">
+                    <Viewbox Stretch="Uniform"><ContentPresenter Content="{Binding}"/></Viewbox>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

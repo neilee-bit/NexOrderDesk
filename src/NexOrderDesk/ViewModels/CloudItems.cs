@@ -282,6 +282,10 @@ public sealed class ProgressItem : ObservableObject
     public string? ActionStage { get; }
     public bool CanAct => ActionStage != null;
     public string ActionText => ActionStage == Workflow.FinalApproval ? "✔  Order OK" : "✔  " + (Workflow.Find(ActionStage)?.ShortName ?? "") + " done";
+    /// <summary>1.0 the card button: the section name only (it shrinks to fit, never cut); the tooltip says the whole thing.</summary>
+    public string ActionShort => ActionStage == Workflow.FinalApproval ? "Order OK" : (Workflow.Find(ActionStage)?.ShortName ?? "Done");
+    public string ActionTip => ActionStage == Workflow.FinalApproval ? "Mark the order OK (final approval)"
+        : $"Mark {Workflow.Find(ActionStage)?.ShortName ?? "your section"} done - the order moves to the next section";
     /// <summary>Stages that this Done completes too (skipped stages, the final OK in Cut and Print / Print and Press).</summary>
     public List<string> AlsoCompletes => ActionStage == null ? new() :
         Workflow.Completes(ActionStage, Workflow.DoneFromCurrent(Row.CurrentStage, Row.ProductionStatus, Row.Stages), Row.Stages, Row.WorkflowKey).Skip(1).ToList();

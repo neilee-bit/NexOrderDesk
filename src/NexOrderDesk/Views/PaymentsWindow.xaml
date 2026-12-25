@@ -253,7 +253,7 @@
             </ItemsControl>
           </ScrollViewer>
           <TextBlock x:Name="EmptyText" Text="No payments yet." FontSize="12" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          <TextBlock x:Name="BusyText" Text="Loading…" FontSize="12" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+          <ContentControl x:Name="BusyText" Template="{StaticResource SkeletonRows}" Background="{DynamicResource ShellCard}" Visibility="Collapsed"/>
         </Grid>
       </DockPanel>
     </Border>
@@ -344,7 +344,7 @@
             </StackPanel>
           </Grid>
         </ScrollViewer>
-        <TextBlock x:Name="PaysBusy" Text="Loading…" FontSize="12" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+        <ContentControl x:Name="PaysBusy" Template="{StaticResource SkeletonRows}" Background="{DynamicResource ShellCard}" Visibility="Collapsed"/>
       </Grid>
     </Border>
   </Grid>

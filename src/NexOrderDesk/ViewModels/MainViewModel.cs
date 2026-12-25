@@ -100,6 +100,8 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel()
     {
         Settings = SettingsService.Instance;
+        Optimistic.Undone += OnUndone;                          // 1.0 an optimistic change the server refused
+        Optimistic.Queued += OnQueued; OfflineQueue.Note += OnQueued;      // 1.0 kept on this PC / sent later
         _cloud = new CloudActions(RefreshAsync, o => RemoveTab(o), SuggestNumberAsync, Duplicate);
         // v0.2 fix (duplicate tabs): the view follows the collection by itself. Calling Refresh() inside CollectionChanged
         // rebuilt the view before the view handled the same Add, so every new / opened order appeared as two tabs.
@@ -953,6 +955,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var api = PromoApi.Instance;
+            if (OfflineQueue.Count > 0) await OfflineQueue.FlushAsync();          // 1.0 what was done while offline
             if (++_tick % 6 == 0)
             {
                 await CheckAccountAsync(me);
@@ -960,6 +963,7 @@ public partial class MainViewModel : ObservableObject
                 catch (CloudException) { /* central settings not available: keep this PC's settings */ }
             }
             if (_tick % 30 == 0) await LoadCatalogAsync();
+            if (_tick % 60 == 0) { try { await api.TouchPresenceAsync(); } catch (CloudException) { } }      // 1.0 last used (Admin)
             if (_tick % 6 == 1) await LoadCompanySettingsAsync();
             // v0.4: registered customers (every 10 minutes) and Payment Management (open section / Finance's count)
             await CustomerStore.LoadAsync();
@@ -979,6 +983,8 @@ public partial class MainViewModel : ObservableObject
                 if (_tick == 4 || _tick % 8640 == 4)
                     _ = Task.Run(async () => { await CloudMirror.CleanUpAsync(); await CloudMirror.BackfillPreviewsAsync(approved); });
                 Progress.Update(approved.Where(r => !r.FinanceHold).ToList());
+                ScreenCache.Save(me.Id, "approved", approved);                       // 1.0 shown first at the next start
+                ShowingCached = false;
                 Replace(WaitingFinance, approved.Where(r => r.FinanceHold).OrderBy(r => r.ApprovedAt).Select(r => new CloudOrderItem(r)));
                 OnPropertyChanged(nameof(HasWaitingFinance)); OnPropertyChanged(nameof(WaitingFinanceCount)); OnPropertyChanged(nameof(SideCount));
                 UpdateApprovals(approved);                                       // v0.7.3 the approver's lists
@@ -1118,6 +1124,10 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    private bool _showingCached;
+    /// <summary>1.0 the lists show the copy kept on this PC while the fresh ones load.</summary>
+    public bool ShowingCached { get => _showingCached; private set => Set(ref _showingCached, value); }
+
     /// <summary>Raised when the server ends the session (account switched off / signed out): the window goes back to sign-in.</summary>
     public event EventHandler<string>? SessionEnded;
 
@@ -1126,6 +1136,13 @@ public partial class MainViewModel : ObservableObject
     private async Task StartOnlineAsync()
     {
         LoadNotices();
+        // 1.0 the last screens first (from this PC), then the fresh data from the server
+        if (AppSession.User is { } u0 && (CanSeeProgress || AppSession.CanUseClerk) && ScreenCache.Load<List<OrderRow>>(u0.Id, "approved", TimeSpan.FromDays(3)) is { Count: > 0 } cached)
+        {
+            ShowingCached = true;
+            Progress.Update(cached.Where(r => !r.FinanceHold).ToList());
+        }
+        _ = Task.Run(async () => { try { await PromoApi.Instance.TouchPresenceAsync(); } catch { } });        // 1.0 last used (Admin)
         try { await LoadCatalogAsync(); } catch (CloudException) { }
         try { if (await CentralSync.PullAsync() is { } note) SyncNote(note); } catch (CloudException) { }
         await RefreshAsync();
@@ -1138,6 +1155,8 @@ public partial class MainViewModel : ObservableObject
     }
 
     private void SyncNote(string note) => Toast("Admin update", note, StatusBrushes.Green);
+    private void OnQueued(string message) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() => ShowToastOnly(new ToastItem("Offline", message, StatusBrushes.Blue))));
+    private void OnUndone(string message) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() => ShowToastOnly(new ToastItem("Not saved", message, StatusBrushes.Red))));
 
     /// <summary>
     /// v0.6.14 orders the Order Clerk submitted on this PC that never reached production (the send failed, the tab or
@@ -1353,6 +1372,7 @@ public partial class MainViewModel : ObservableObject
     public void Stop()
     {
         _timer.Stop();
+        Optimistic.Undone -= OnUndone; Optimistic.Queued -= OnQueued; OfflineQueue.Note -= OnQueued;
         // v0.6.4: let go of everything this session holds (after a sign-out the old window, its sheets and lists were kept in
         // memory by these app-wide events, and timers kept running)
         _sessionTimer?.Stop(); _topSearchTimer?.Stop(); _searchTimer?.Stop(); _remindTimer?.Stop();

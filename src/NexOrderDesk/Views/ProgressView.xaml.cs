@@ -79,6 +79,9 @@ public partial class ProgressView : UserControl
         else if (e.Key == Key.Escape && Vm != null) { Vm.SearchText = ""; e.Handled = true; }
     }
 
+    /// <summary>1.0 the daily production schedule (print / PDF).</summary>
+    private void OnDailySchedule(object sender, RoutedEventArgs e) => DailyScheduleWindow.Open(Window.GetWindow(this));
+
     private async void OnRefresh(object sender, RoutedEventArgs e)
     {
         if (DataContext is MainViewModel m) await m.RefreshAsync();

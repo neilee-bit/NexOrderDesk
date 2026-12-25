@@ -46,11 +46,56 @@ public class PriceLine : ObservableObject
     public string UnitDisplay => Unit > 0 ? Money.Text(Unit) : "-";
     /// <summary>The sizes with a quantity (PAYS "Order items").</summary>
     public List<SizeQty> Sizes { get => _sizes; set => Set(ref _sizes, value); }
+    // ---- 1.0 Manual mode: a size range ("XS to XL") or one size ("2XL") with its own unit price; the quantity is counted
+    //      from the size table (the server counts the same)
+    /// <summary>A range or single-size line (Manual mode).</summary>
+    public bool IsRange => Key.StartsWith("range", StringComparison.Ordinal);
+    private string _from = "", _to = "", _sleeve = "";
+    private bool _single;
+    // a size picker that loses its selection (its list changed) sends an empty value: keep the size
+    public string From { get => _from; set { if (string.IsNullOrWhiteSpace(value)) return; if (Set(ref _from, value)) { if (_single) { _to = _from; OnPropertyChanged(nameof(To)); } RangeEdited(); } } }
+    public string To { get => _to; set { if (string.IsNullOrWhiteSpace(value)) return; if (Set(ref _to, value)) RangeEdited(); } }
+    /// <summary>"" every sleeve, "s" short sleeve (and the sizes without a sleeve), "l" long sleeve.</summary>
+    public string Sleeve { get => _sleeve; set { if (Set(ref _sleeve, value ?? "")) { OnPropertyChanged(nameof(SleeveText)); RangeEdited(); } } }
+    public string SleeveText => _sleeve switch { "s" => "S/S", "l" => "L/S", _ => "All" };
+    /// <summary>One size only (the "Single" button): no "to" box.</summary>
+    public bool IsSingle { get => _single; set { if (Set(ref _single, value)) { OnPropertyChanged(nameof(IsSpan)); if (value) To = From; } } }
+    public bool IsSpan => IsRange && !_single;
+    public string RangeText => !IsRange ? Label : _single || _from == _to ? _from : $"{_from} to {_to}";
+    /// <summary>Range lines are saved as "range3:XS:XL" or "range3:XS:XL:s".</summary>
+    public string SaveKey => !IsRange ? Key : $"{Key}:{_from}:{(_single ? _from : _to)}{(_sleeve.Length > 0 ? ":" + _sleeve : "")}";
+    public event Action<PriceLine>? RangeChanged;
+    private void RangeEdited()
+    {
+        OnPropertyChanged(nameof(RangeText)); OnPropertyChanged(nameof(SaveKey));
+        Label = RangeText + (_sleeve.Length > 0 ? " " + SleeveText : "");
+        RangeChanged?.Invoke(this);
+    }
+    /// <summary>Sets a range without counting it again for each part.</summary>
+    internal void SetRange(string from, string to, string sleeve, bool single)
+    {
+        _from = from; _to = single ? from : to; _sleeve = sleeve; _single = single;
+        foreach (var n in new[] { nameof(From), nameof(To), nameof(Sleeve), nameof(SleeveText), nameof(IsSingle), nameof(IsSpan) }) OnPropertyChanged(n);
+        RangeEdited();
+    }
+
     public event Action? AmountChanged;
     private void Changed() { OnPropertyChanged(nameof(Amount)); OnPropertyChanged(nameof(AmountText)); OnPropertyChanged(nameof(UnitDisplay)); AmountChanged?.Invoke(); }
 }
 
 public sealed record SizeQty(string Size, int Qty);
+
+/// <summary>1.0 a size in the Manual-mode size pickers: its label and how many the order has (kept, only the count changes).</summary>
+public sealed class SizeChoice : ObservableObject
+{
+    private int _qty;
+    public SizeChoice(string label, int qty) { Label = label; _qty = qty; }
+    public string Label { get; }
+    public int Qty { get => _qty; set { if (Set(ref _qty, value)) { OnPropertyChanged(nameof(HasQty)); OnPropertyChanged(nameof(QtyText)); } } }
+    public bool HasQty => _qty > 0;
+    public string QtyText => _qty > 0 ? _qty.ToString() : "";
+    public override string ToString() => Label;
+}
 
 public partial class OrderViewModel
 {
@@ -114,6 +159,7 @@ public partial class OrderViewModel
         {
             l = new PriceLine(key, label);
             l.AmountChanged += RaiseTotals;
+            l.RangeChanged += _ => RefreshPriceLines();
             _priceLines[key] = l;
         }
         else l.Label = label;
@@ -136,6 +182,197 @@ public partial class OrderViewModel
     }
     private ICommand? _splitKidsCmd;
     public ICommand ToggleKidsSplitCommand => _splitKidsCmd ??= new RelayCommand(_ => SplitKidsPrice = !SplitKidsPrice, _ => FinanceEditable);
+
+
+    // ================================================================ 1.0 PAYS Manual mode: size ranges and single sizes
+    /// <summary>Every size in order, smallest to biggest: pre-schools, kids, adults (a range counts the sizes between its two ends).</summary>
+    public static readonly string[] SizeOrder =
+    {
+        "P4XS", "P3XS", "P2XS", "PXS", "PS", "PM", "PL", "PXL",
+        "K3XS", "K2XS", "KXS", "KS", "KM", "KL", "KXL", "K2XL", "K3XL",
+        "4XS", "3XS", "2XS", "XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL",
+    };
+    public static int SizeIndex(string label) => Array.FindIndex(SizeOrder, x => string.Equals(x, label.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>True when a size label is in a range (a size that is not in the list matches only a single size with its own name).</summary>
+    public static bool InRange(string label, string from, string to)
+    {
+        int i = SizeIndex(label), a = SizeIndex(from), b = SizeIndex(to);
+        if (i < 0 || a < 0 || b < 0) return string.Equals(label.Trim(), from.Trim(), StringComparison.OrdinalIgnoreCase) && string.Equals(from.Trim(), to.Trim(), StringComparison.OrdinalIgnoreCase);
+        return i >= Math.Min(a, b) && i <= Math.Max(a, b);
+    }
+
+    private bool _paysManual;
+    /// <summary>Auto: one line per size group (as before). Manual: the size ranges and single sizes typed on PAYS.</summary>
+    public bool PaysManual
+    {
+        get => _paysManual;
+        set
+        {
+            if (!Set(ref _paysManual, value)) return;
+            if (value && !_priceLines.Values.Any(l => l.IsRange)) StartRangesFromGroups();
+            OnPropertyChanged(nameof(PaysAuto));
+            RefreshPriceLines();
+        }
+    }
+    public bool PaysAuto { get => !_paysManual; set { if (value) PaysManual = false; } }
+    /// <summary>Each open sheet has its own Auto / Manual switch.</summary>
+    public string PaysModeGroup { get; } = "pays-" + Guid.NewGuid().ToString("N");
+    /// <summary>The Auto / Manual switch shows on orders with a size table.</summary>
+    public bool ShowPaysModeSwitch => IsGarment;
+    public bool IsPaysManual => _paysManual && IsGarment;
+
+    /// <summary>The sleeve groups a range can pick from: "s" short sleeve (plus kids S/S, pre-schools, bottoms, other sizes), "l" long sleeve.</summary>
+    private IEnumerable<(string Key, ObservableCollection<SizeEntry> Rows)> RangeGroups(string sleeve) => SizeListsByKey()
+        .Where(g => sleeve switch { "s" => g.Item1 is not ("adultLong" or "kidsLong"), "l" => g.Item1 is "adultLong" or "kidsLong", _ => true })
+        .Select(g => (g.Item1, g.Item2));
+
+    /// <summary>The sizes of a range with their quantities (the same count the server makes).</summary>
+    public List<SizeQty> RangeSizes(string from, string to, string sleeve)
+    {
+        var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (_, rows) in RangeGroups(sleeve))
+            foreach (var r in rows.Where(r => r.IsActive && (r.Quantity ?? 0) > 0 && r.Label.Trim().Length > 0 && InRange(r.Label, from, to)))
+                map[r.Label.Trim()] = (map.TryGetValue(r.Label.Trim(), out var q) ? q : 0) + r.Quantity!.Value;
+        return map.OrderBy(kv => SizeIndex(kv.Key) is var i && i >= 0 ? i : 999).ThenBy(kv => kv.Key).Select(kv => new SizeQty(kv.Key, kv.Value)).ToList();
+    }
+
+    /// <summary>The sizes this order has (biggest list first: the ones with a quantity), for the size pickers.</summary>
+    public ObservableCollection<SizeChoice> SizeChoices { get; } = new();
+    /// <summary>The order has both short and long sleeves, so a range can be for one of them.</summary>
+    public bool HasSleeveChoice =>
+        (Has(AdultShort) && Has(AdultLong)) || (Has(Kids) && Has(KidsLong));
+    private static bool Has(IEnumerable<SizeEntry> rows) => rows.Any(r => r.IsActive && (r.Quantity ?? 0) > 0);
+    public string[] SleeveChoices { get; } = { "", "s", "l" };
+
+    private void RefreshSizeChoices()
+    {
+        var totals = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (_, rows) in SizeListsByKey())
+            foreach (var r in rows.Where(r => r.IsActive && r.Label.Trim().Length > 0))
+                totals[r.Label.Trim()] = (totals.TryGetValue(r.Label.Trim(), out var q) ? q : 0) + (r.Quantity ?? 0);
+        // the list sizes stay the same objects (a picker keeps its selection); typed sizes come and go at the end
+        if (SizeChoices.Count == 0) foreach (var x in SizeOrder) SizeChoices.Add(new SizeChoice(x, 0));
+        foreach (var c in SizeChoices) c.Qty = totals.TryGetValue(c.Label, out var q) ? q : 0;
+        var extra = totals.Where(kv => SizeIndex(kv.Key) < 0 && kv.Value > 0).Select(kv => kv.Key).ToList();
+        foreach (var c in SizeChoices.Where(c => SizeIndex(c.Label) < 0 && !extra.Contains(c.Label, StringComparer.OrdinalIgnoreCase)).ToList()) SizeChoices.Remove(c);
+        foreach (var x in extra.Where(x => !SizeChoices.Any(c => string.Equals(c.Label, x, StringComparison.OrdinalIgnoreCase)))) SizeChoices.Add(new SizeChoice(x, totals[x]));
+    }
+
+    /// <summary>Not counted by any range (Manual mode): e.g. "2XL 3 · 3XL 1".</summary>
+    public string UncoveredText { get; private set; } = "";
+    /// <summary>Counted by two ranges (Manual mode): the amount would be counted twice.</summary>
+    public string OverlapText { get; private set; } = "";
+    public bool HasUncovered => UncoveredText.Length > 0;
+    public bool HasOverlap => OverlapText.Length > 0;
+
+    private void CheckCoverage(List<PriceLine> ranges)
+    {
+        string unc = "", ovl = "";
+        if (IsPaysManual)
+        {
+            var count = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var missing = new List<string>();
+            var twice = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (key, rows) in SizeListsByKey())
+                foreach (var r in rows.Where(r => r.IsActive && (r.Quantity ?? 0) > 0 && r.Label.Trim().Length > 0))
+                {
+                    bool longSleeve = key is "adultLong" or "kidsLong";
+                    int hits = ranges.Count(l => (l.Sleeve == "" || (l.Sleeve == "l") == longSleeve) && InRange(r.Label, l.From, l.IsSingle ? l.From : l.To));
+                    if (hits == 0) missing.Add($"{r.Label.Trim()}{(HasSleeveChoice ? (longSleeve ? " L/S" : " S/S") : "")} {r.Quantity}");
+                    else if (hits > 1) twice.Add(r.Label.Trim());
+                }
+            unc = string.Join("  ·  ", missing);
+            ovl = string.Join(", ", twice.OrderBy(x => SizeIndex(x)));
+        }
+        if (unc != UncoveredText) { UncoveredText = unc; OnPropertyChanged(nameof(UncoveredText)); OnPropertyChanged(nameof(HasUncovered)); }
+        if (ovl != OverlapText) { OverlapText = ovl; OnPropertyChanged(nameof(OverlapText)); OnPropertyChanged(nameof(HasOverlap)); }
+    }
+
+    private PriceLine NewRange(string from, string to, string sleeve, bool single, string unit = "")
+    {
+        int n = Enumerable.Range(1, 40).FirstOrDefault(i => !_priceLines.ContainsKey("range" + i));
+        if (n == 0) n = 40;
+        var l = Line("range" + n, "");
+        l.SetRange(from, to, sleeve, single);
+        if (unit.Length > 0) l.UnitText = unit;
+        return l;
+    }
+
+    /// <summary>Switching to Manual the first time: one range per size group that has quantities (its smallest to biggest size, its price).</summary>
+    private void StartRangesFromGroups()
+    {
+        void From(ObservableCollection<SizeEntry> rows, string sleeve, string baseKey)
+        {
+            var have = rows.Where(r => r.IsActive && (r.Quantity ?? 0) > 0 && SizeIndex(r.Label) >= 0).Select(r => r.Label.Trim()).ToList();
+            if (have.Count == 0) return;
+            var a = have.OrderBy(SizeIndex).First(); var b = have.OrderBy(SizeIndex).Last();
+            var unit = _priceLines.Values.FirstOrDefault(l => l.BaseKey == baseKey && l.UnitText.Length > 0)?.UnitText ?? "";
+            NewRange(a, b, sleeve, a == b, unit);
+        }
+        bool both = HasSleeveChoice;
+        if (IsBottoms) From(BottomSizes, "", "bottom");
+        else { From(AdultShort, both ? "s" : "", "adultShort"); From(AdultLong, both ? "l" : "", "adultLong"); }
+        From(Kids, both && Has(KidsLong) ? "s" : "", "kids");
+        From(KidsLong, both ? "l" : "", "kidsLong");
+        From(Preschool, "", "ps");
+        if (!_priceLines.Values.Any(l => l.IsRange)) NewRange("XS", "XL", "", false);
+    }
+
+    private ICommand? _addRangeCmd, _addSingleCmd, _removeRangeCmd, _cycleSleeveCmd;
+    /// <summary>Adds a size range ("XS to XL"), starting after the last range.</summary>
+    public ICommand AddRangeCommand => _addRangeCmd ??= new RelayCommand(_ =>
+    {
+        var (a, b) = NextFreeSpan();
+        NewRange(a, b, "", false);
+        RefreshPriceLines();
+    }, _ => FinanceEditable && IsPaysManual);
+    /// <summary>Adds one size with its own price ("2XL").</summary>
+    public ICommand AddSingleCommand => _addSingleCmd ??= new RelayCommand(_ =>
+    {
+        var (a, _) = NextFreeSpan();
+        NewRange(a, a, "", true);
+        RefreshPriceLines();
+    }, _ => FinanceEditable && IsPaysManual);
+    public ICommand RemoveRangeCommand => _removeRangeCmd ??= new RelayCommand(p =>
+    {
+        if (p is not PriceLine l || !(l.IsRange || l.IsItem)) return;
+        l.AmountChanged -= RaiseTotals;
+        _priceLines.Remove(l.Key);
+        RefreshPriceLines();
+    }, _ => FinanceEditable);
+    /// <summary>All → S/S → L/S on a range.</summary>
+    public ICommand CycleSleeveCommand => _cycleSleeveCmd ??= new RelayCommand(p =>
+    {
+        if (p is PriceLine { IsRange: true } l) l.Sleeve = l.Sleeve switch { "" => "s", "s" => "l", _ => "" };
+    }, _ => FinanceEditable);
+
+    /// <summary>The first sizes (with a quantity) no range counts yet, for a new range.</summary>
+    private (string, string) NextFreeSpan()
+    {
+        var ranges = _priceLines.Values.Where(l => l.IsRange).ToList();
+        var free = SizeChoices.Where(c => c.HasQty && !ranges.Any(r => InRange(c.Label, r.From, r.IsSingle ? r.From : r.To))).Select(c => c.Label).ToList();
+        if (free.Count == 0) return ("XS", "XL");
+        var canon = free.Where(f => SizeIndex(f) >= 0).ToList();
+        if (canon.Count == 0) return (free[0], free[0]);
+        // the free sizes next to each other in the size order, from the first one
+        int start = SizeIndex(canon[0]), end = start;
+        foreach (var f in canon.Skip(1)) { int i = SizeIndex(f); if (SizeChoices.Where(c => c.HasQty && SizeIndex(c.Label) > end && SizeIndex(c.Label) < i).Any()) break; end = i; }
+        return (SizeOrder[start], SizeOrder[end]);
+    }
+
+    private void RefreshRanges(List<PriceLine> wanted)
+    {
+        var ranges = _priceLines.Values.Where(l => l.IsRange).OrderBy(l => int.TryParse(l.Key[5..], out var n) ? n : 99).ToList();
+        foreach (var r in ranges)
+        {
+            var sizes = RangeSizes(r.From, r.IsSingle ? r.From : r.To, r.Sleeve);
+            r.Sizes = sizes;
+            r.Qty = sizes.Sum(x => x.Qty);
+            wanted.Add(r);
+        }
+        CheckCoverage(ranges);
+    }
 
     /// <summary>Quantities per size group, straight from the size table (the server computes the same).</summary>
     public void RefreshPriceLines()
@@ -171,7 +408,9 @@ public partial class OrderViewModel
             }
             else Group(key, label, rows);
         }
-        if (IsGarment)
+        RefreshSizeChoices();
+        if (IsGarment && _paysManual) RefreshRanges(wanted);              // 1.0 Manual mode: the size ranges and single sizes
+        else if (IsGarment)
         {
             if (IsBottoms)
             {
@@ -212,6 +451,8 @@ public partial class OrderViewModel
             foreach (var l in wanted) _visibleLines.Add(l);
             OnPropertyChanged(nameof(HasPriceLines)); OnPropertyChanged(nameof(NoSizesToPrice));
         }
+        if (!(IsGarment && _paysManual)) CheckCoverage(new());
+        OnPropertyChanged(nameof(HasSleeveChoice)); OnPropertyChanged(nameof(IsPaysManual)); OnPropertyChanged(nameof(ShowPaysModeSwitch));
         RaiseTotals();
     }
 
@@ -322,8 +563,10 @@ public partial class OrderViewModel
         {
             // v0.7 a hidden line is kept for its price only when no shown line covers the same sizes (a split line and the
             // whole group never both count)
-            Lines = _priceLines.Values.Where(l => _visibleLines.Contains(l) || (l.Unit > 0 && !_visibleLines.Any(v => v.BaseKey == l.BaseKey)))
-                .Select(l => new PriceLineDto { Key = l.Key, Label = l.Label, Unit = l.Unit, Qty = l.Qty }).ToList(),
+            // 1.0 Manual mode saves only its ranges, single sizes and items; Auto mode never saves a range
+            Lines = (IsPaysManual ? _visibleLines.ToList()
+                     : _priceLines.Values.Where(l => !l.IsRange && (_visibleLines.Contains(l) || (l.Unit > 0 && !_visibleLines.Any(v => v.BaseKey == l.BaseKey)))).ToList())
+                .Select(l => new PriceLineDto { Key = l.SaveKey, Label = l.Label, Unit = l.Unit, Qty = l.Qty }).ToList(),
             Discount = Discount, Extra = Extra,
         };
     }
@@ -333,12 +576,25 @@ public partial class OrderViewModel
     {
         EnsurePays();
         if (p.Lines.Any(l => l.Key.EndsWith(":big", StringComparison.Ordinal))) _splitKids = true;      // v0.7 saved with K2XL-K3XL apart
+        bool manual = false;
         foreach (var d in p.Lines)
         {
+            if (d.Key.StartsWith("range", StringComparison.Ordinal))
+            {
+                // 1.0 "range3:XS:XL[:s]"
+                var parts = d.Key.Split(':');
+                var r = Line(parts[0], d.Label);
+                string a = parts.Length > 1 ? parts[1] : "", b = parts.Length > 2 ? parts[2] : a, sl = parts.Length > 3 ? parts[3] : "";
+                r.SetRange(a, b, sl, string.Equals(a, b, StringComparison.OrdinalIgnoreCase));
+                r.UnitText = d.Unit > 0 ? Money.Text(d.Unit) : "";
+                manual = true;
+                continue;
+            }
             var l = Line(d.Key, d.Label);
             l.UnitText = d.Unit > 0 ? Money.Text(d.Unit) : "";
             if (l.IsManual) l.Qty = d.Qty;
         }
+        if (manual != _paysManual) { _paysManual = manual; OnPropertyChanged(nameof(PaysManual)); OnPropertyChanged(nameof(PaysAuto)); }
         DiscountText = p.Discount > 0 ? Money.Text(p.Discount) : "";
         ExtraText = p.Extra > 0 ? Money.Text(p.Extra) : "";
         if (f != null) { Paid = f.Paid; PendingPaid = f.Pending; PayStatus = f.PayStatus; }

@@ -80,6 +80,9 @@
             </TextBlock.Style>
           </TextBlock>
         </Grid>
+        <!-- 1.0 the daily production schedule: every unfinished order on paper (PDF / print), finished orders drop off by themselves -->
+        <Button x:Name="ScheduleButton" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE787;" Content="Daily schedule" Margin="8,0,0,0" Height="32" Padding="12,0"
+                Click="OnDailySchedule" ToolTip="The daily production schedule - every unfinished order, ready to print or save as PDF" AutomationProperties.Name="Daily schedule"/>
         <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="" Margin="8,0,0,0" Height="32" Click="OnRefresh" ToolTip="Refresh now (it also refreshes by itself)"/>
       </StackPanel>
       <StackPanel VerticalAlignment="Center">
@@ -156,6 +159,11 @@
         <RadioButton Style="{StaticResource FilterChip}" GroupName="ProgressFilter" IsChecked="{Binding FilterMine, Mode=TwoWay}"
                      Visibility="{Binding ShowMineFilter, Converter={StaticResource BoolToVis}}" ToolTip="Orders waiting for one of your sections">
           <TextBlock><Run Text="My sections "/><Run Text="{Binding MineCount, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource BrandText}"/></TextBlock>
+        </RadioButton>
+        <!-- 1.0 what my sections have finished (also completed orders) -->
+        <RadioButton Style="{StaticResource FilterChip}" GroupName="ProgressFilter" IsChecked="{Binding FilterDone, Mode=TwoWay}"
+                     Visibility="{Binding ShowMineFilter, Converter={StaticResource BoolToVis}}" ToolTip="Orders your sections have finished (newest first), also the completed ones">
+          <TextBlock><Run Text="Done by my sections "/><Run Text="{Binding DoneCount, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource ShellGreen}"/></TextBlock>
         </RadioButton>
       </StackPanel>
     </DockPanel>
@@ -321,9 +329,17 @@
                             Foreground="{DynamicResource ShellText}" Content="&#xEA90;" FontSize="12" Margin="6,0,0,0"
                             Command="{Binding DataContext.Progress.OpenPdfCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ProgressView}}}" CommandParameter="{Binding}"
                             ToolTip="Open the order PDF" AutomationProperties.Name="Open PDF"/>
-                    <Button Style="{StaticResource BrandButton}" Content="{Binding ActionText}" Padding="8,5" FontSize="11" HorizontalAlignment="Stretch"
+                    <!-- 1.0 the section name shrinks to fit the button (it was cut off: "Fabric & Cutti") -->
+                    <Button Style="{StaticResource BrandButton}" Padding="8,5" FontSize="11" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                             Command="{Binding DataContext.Progress.DoneCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ProgressView}}}" CommandParameter="{Binding}"
-                            Visibility="{Binding CanAct, Converter={StaticResource BoolToVis}}" ToolTip="Mark your section as done - the order moves to the next section"/>
+                            Visibility="{Binding CanAct, Converter={StaticResource BoolToVis}}" ToolTip="{Binding ActionTip}" AutomationProperties.Name="{Binding ActionTip}">
+                      <Viewbox StretchDirection="DownOnly" Stretch="Uniform" MaxHeight="16">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" Margin="0,1,6,0"/>
+                          <TextBlock Text="{Binding ActionShort}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                      </Viewbox>
+                    </Button>
                     <TextBlock Text="{Binding HealthNote}" FontSize="10.5" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                Visibility="{Binding CanAct, Converter={StaticResource InvBoolToVis}}"/>
                   </DockPanel>

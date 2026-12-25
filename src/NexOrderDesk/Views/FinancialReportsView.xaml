@@ -199,8 +199,7 @@
                     Foreground="{DynamicResource ShellText}" FontSize="12" Margin="1,1,1,0" ToolTip="Double-click a line to open the order's payments"/>
           <TextBlock Text="{Binding EmptyText}" FontSize="13" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Center"
                      Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
-          <TextBlock Text="Loading…" FontSize="13" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                     Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+          <ContentControl Template="{StaticResource SkeletonRows}" Background="{DynamicResource ShellCard}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
         </Grid>
       </Border>
     </DockPanel>

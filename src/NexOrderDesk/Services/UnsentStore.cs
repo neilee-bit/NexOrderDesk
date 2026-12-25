@@ -25,6 +25,7 @@ public static class AppLog
             }
         }
         catch { /* logging must never break anything */ }
+        if (ex != null && ex is not System.Net.Http.HttpRequestException && ex is not TaskCanceledException) ErrorReporter.Report(what, ex);   // 1.0 to the Admin
     }
 }
 

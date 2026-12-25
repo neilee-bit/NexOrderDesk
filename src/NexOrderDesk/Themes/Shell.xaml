@@ -357,6 +357,36 @@
     </Setter>
   </Style>
 
+  <!-- 1.0 skeleton placeholder bars for loading lists: a soft pulse instead of a spinner -->
+  <Style x:Key="SkeletonBar" TargetType="Border">
+    <Setter Property="Background" Value="{DynamicResource ShellRaised}"/><Setter Property="CornerRadius" Value="5"/><Setter Property="Height" Value="12"/>
+    <Style.Triggers>
+      <EventTrigger RoutedEvent="Loaded">
+        <BeginStoryboard>
+          <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.45" Duration="0:0:0.75"><DoubleAnimation.EasingFunction><SineEase EasingMode="EaseInOut"/></DoubleAnimation.EasingFunction></DoubleAnimation>
+          </Storyboard>
+        </BeginStoryboard>
+      </EventTrigger>
+    </Style.Triggers>
+  </Style>
+  <!-- 1.0 a loading list: six placeholder rows shaped like the real ones (picture, two lines, an amount) -->
+  <ControlTemplate x:Key="SkeletonRows" TargetType="ContentControl">
+    <ItemsControl ItemsSource="{x:Static h:Skeletons.Six}" Background="{TemplateBinding Background}" IsHitTestVisible="False" VerticalAlignment="Top">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <DockPanel Margin="12,10,12,10">
+            <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="17" Style="{StaticResource SkeletonBar}" Margin="0,0,12,0"/>
+            <Border DockPanel.Dock="Right" Width="70" Height="12" Style="{StaticResource SkeletonBar}" Margin="12,0,0,0"/>
+            <StackPanel VerticalAlignment="Center">
+              <Border Height="12" Width="220" HorizontalAlignment="Left" Style="{StaticResource SkeletonBar}"/>
+              <Border Height="9" Width="140" HorizontalAlignment="Left" Margin="0,7,0,0" Style="{StaticResource SkeletonBar}"/>
+            </StackPanel>
+          </DockPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </ControlTemplate>
   <Style x:Key="ShellCheck" TargetType="CheckBox">
     <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
     <Setter Property="FontSize" Value="12"/>

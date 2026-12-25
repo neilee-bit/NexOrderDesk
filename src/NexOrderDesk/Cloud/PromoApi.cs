@@ -702,6 +702,23 @@ public sealed class PromoApi
         ["active"] = p.Active,
     };
 
+    // ---------------------------------------------------------------- 1.0 daily schedule, presence, errors, admin tools
+    public Task<List<ScheduleRow>> DailyScheduleAsync(CancellationToken ct = default) =>
+        Client.RpcAsync<List<ScheduleRow>>("daily_schedule", new Dictionary<string, object?>(), ct);
+    public Task TouchPresenceAsync(CancellationToken ct = default) =>
+        Client.RpcAsync("touch_presence", new Dictionary<string, object?> { ["p_version"] = Core.AppInfo.Version }, ct);
+    public Task ReportErrorAsync(string place, string message, string detail, CancellationToken ct = default) =>
+        Client.RpcAsync("report_error", new Dictionary<string, object?>
+            { ["p_place"] = place, ["p_message"] = message, ["p_detail"] = detail, ["p_version"] = Core.AppInfo.Version }, ct);
+    public Task<List<AdminUserRow>> AdminUsersAsync(CancellationToken ct = default) =>
+        Client.RpcAsync<List<AdminUserRow>>("admin_users", new Dictionary<string, object?>(), ct);
+    public Task<List<ClientErrorRow>> ClientErrorsAsync(CancellationToken ct = default) =>
+        Client.GetAsync<List<ClientErrorRow>>("client_errors?select=*&order=at.desc&limit=300", ct);
+    public Task ClearClientErrorsAsync(CancellationToken ct = default) =>
+        Client.DeleteAsync("client_errors", "id=gt.0", ct);
+    public Task<List<AuditRow>> AuditAsync(CancellationToken ct = default) =>
+        Client.GetAsync<List<AuditRow>>("admin_audit?select=*&order=at.desc&limit=400", ct);
+
     /// <summary>Creates a user and returns (user id, access code). The code is only shown this once.</summary>
     public async Task<(string UserId, string Code)> CreateUserAsync(Profile p, CancellationToken ct = default)
     {
