@@ -153,8 +153,9 @@ public static partial class SelfTest
                 var pickers = FindAll<ComboBox>(manual).Where(IsShown).ToList();
                 // every picker fully inside the Order Items card (both ends of a range visible)
                 var cut = pickers.Where(c => { var r = c.TransformToAncestor(manual).TransformBounds(new Rect(0, 0, c.ActualWidth, c.ActualHeight)); return r.Right > manual.ActualWidth + 0.5 || r.Width < 30; }).ToList();
+                var widths = string.Join(",", pickers.Select(c => c.TransformToAncestor(manual).TransformBounds(new Rect(0, 0, c.ActualWidth, c.ActualHeight)).Width.ToString("0")));
                 Check($"1.0 PAYS Manual page ({(dark ? "night" : "day")}): both ends of every range fit in the card", cut.Count == 0 && pickers.Count(c => Name(c) == "To size") >= 4,
-                      $"{cut.Count} cut of {pickers.Count}, {pickers.Count(c => Name(c) == "To size")} 'to'");
+                      $"{cut.Count} cut of {pickers.Count}, {pickers.Count(c => Name(c) == "To size")} 'to', widths {widths}, card {manual.ActualWidth:0}");
                 Check($"1.0 PAYS Manual page ({(dark ? "night" : "day")}): range rows with size pickers, Range and Single buttons with icons",
                       IsShown(manual) && IsShown(addRange) && IsShown(addSingle) && pickers.Count >= 6,
                       $"{pickers.Count} pickers");
