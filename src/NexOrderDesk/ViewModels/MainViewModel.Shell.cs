@@ -122,11 +122,11 @@ public partial class MainViewModel
     public ICommand ToggleThemeCommand => _themeCmd ??= new RelayCommand(_ => IsNight = !IsNight);
 
     // ------------------------------------------------------------------ new sections
-    public bool CanSeeReports => AppSession.User is { Active: true } u && (u.IsAdmin || u.Department == "owner" || u.CanFinanceCheck);
-    public bool CanSeeTasks => AppSession.User is { Active: true };
-    public bool CanSeeCalendar => AppSession.User is { Active: true } u && (u.IsAdmin || u.SeesProgress || u.SeesSheets || u.Department == "owner");
-    public bool CanSeeProducts => CanSeeQuotes || CanSeeReports;
-    public bool CanSeeCustomers => CanUseCustomers || CanSeeReports;
+    public bool CanSeeReports => Services.Features.On("reports") && AppSession.User is { Active: true } u && (u.IsAdmin || u.Department == "owner" || u.CanFinanceCheck);
+    public bool CanSeeTasks => Services.Features.On("tasks") && AppSession.User is { Active: true };
+    public bool CanSeeCalendar => Services.Features.On("calendar") && AppSession.User is { Active: true } u && (u.IsAdmin || u.SeesProgress || u.SeesSheets || u.Department == "owner");
+    public bool CanSeeProducts => Services.Features.On("products") && (CanSeeQuotes || CanSeeReports);
+    public bool CanSeeCustomers => Services.Features.On("customers") && (CanUseCustomers || CanSeeReports);
     public bool IsOwner => AppSession.User?.Department == "owner";
 
     public bool IsCustomersSection { get => _section == AppSection.Customers; set { if (value) Section = AppSection.Customers; else OnPropertyChanged(); } }
@@ -137,7 +137,7 @@ public partial class MainViewModel
     public string BuildBrainNavText => AppSession.User?.IsDeptWorker == true ? "My work" : "Build Brain";
     public string BuildBrainNavTip => AppSession.User?.IsDeptWorker == true ? "My work - the orders at my section today and coming next" : "Build Brain - production status, schedule and orders needing attention";
     /// <summary>v0.7 Build Brain is for the Admin only (the calendar and order progress stay for everyone who had them).</summary>
-    public bool CanSeeBuildBrain => AppSession.User is { Active: true, IsAdmin: true };
+    public bool CanSeeBuildBrain => Services.Features.On("buildbrain") && AppSession.User is { Active: true, IsAdmin: true };
     public bool IsBuildBrainSection { get => _section == AppSection.BuildBrain; set { if (value) Section = AppSection.BuildBrain; else OnPropertyChanged(); } }
     public bool IsProductsSection { get => _section == AppSection.Products; set { if (value) Section = AppSection.Products; else OnPropertyChanged(); } }
 

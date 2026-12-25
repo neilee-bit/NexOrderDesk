@@ -10,11 +10,21 @@ public sealed class AnimationSetting
 
 public partial class MainViewModel
 {
+    /// <summary>1.0 a feature switch changed: the side bar and sections follow.</summary>
+    private void OnFeatures()
+    {
+        foreach (var n in new[] { nameof(CanSeeQuotes), nameof(CanSeeTasks), nameof(CanSeeReports), nameof(CanSeeProducts), nameof(CanSeeCustomers),
+                                  nameof(CanSeeBuildBrain), nameof(CanSeeCalendar), nameof(CanUseCustomers), nameof(ShowSchedule) })
+            OnPropertyChanged(n);
+    }
+    /// <summary>1.0 the Daily schedule button in Order progress.</summary>
+    public bool ShowSchedule => Services.Features.On("schedule");
     /// <summary>The company animation style (checked now and then with the other company settings).</summary>
     internal static async Task LoadCompanySettingsAsync()
     {
         try { if ((await PromoApi.Instance.SettingAsync<AnimationSetting>("animations"))?.Style is { } st) Core.Motion.Style = st; }
         catch { /* offline: keep the last one */ }
+        await Services.Features.LoadAsync();                  // 1.0 feature switches
     }
 
     /// <summary>

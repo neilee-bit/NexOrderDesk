@@ -600,7 +600,7 @@
           </DockPanel>
         </Border>
         <Button x:Name="ChatFab" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,14,14" Width="56" Height="56" Cursor="Hand" Click="OnToggleChat"
-                ToolTip="AI quotation assistant">
+                ToolTip="AI quotation assistant" Visibility="{Binding ShowAssistant, Converter={StaticResource BoolToVis}}">
           <Button.Template>
             <ControlTemplate TargetType="Button">
               <Grid>

@@ -18,7 +18,7 @@ public partial class MainViewModel
 
     public bool CanSeeHome => AppSession.User is { Active: true };
     /// <summary>Quotations: the Admin, Marketing / the Order Clerk (order sheets) and Finance.</summary>
-    public bool CanSeeQuotes => AppSession.User is { Active: true } u && (u.IsAdmin || u.CanUseMarketing || u.CanUseClerk || u.CanFinanceCheck || u.Department == "owner" || AppSession.CanSeeSheets);
+    public bool CanSeeQuotes => Services.Features.On("quotations") && AppSession.User is { Active: true } u && (u.IsAdmin || u.CanUseMarketing || u.CanUseClerk || u.CanFinanceCheck || u.Department == "owner" || AppSession.CanSeeSheets);
     public bool CanUseCustomers => AppSession.User is { Active: true } u && (u.IsAdmin || u.CanUseMarketing || u.CanUseClerk || u.CanFinanceCheck || u.Department == "owner");
 
     public bool IsHomeSection

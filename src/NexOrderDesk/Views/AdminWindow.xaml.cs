@@ -16,6 +16,16 @@ public partial class AdminWindow : Window
         DataContext = _vm;
         _vm.ShowCode = (name, code) => PromptWindow.ShowCode(this, name, code);
         // v0.6.14 Build Brain production configuration (the database saves it for the Admin only)
+        // 1.0 Activity: people, errors, feature switches, change log
+        _vm.ActivityOpened = () =>
+        {
+            if (ActivityPane.DataContext is not AdminActivityViewModel act)
+            {
+                ActivityPane.DataContext = act = new AdminActivityViewModel { ShowCode = (name, code) => PromptWindow.ShowCode(this, name, code) };
+                act.KnownOrders = () => (Owner?.DataContext as MainViewModel)?.Progress.AllRows ?? Array.Empty<NexOrderDesk.Cloud.OrderRow>();
+            }
+            _ = act.LoadAsync();
+        };
         _vm.BuildBrainOpened = () =>
         {
             if (BbSettings.DataContext is not BuildBrainViewModel bb) BbSettings.DataContext = bb = new BuildBrainViewModel();

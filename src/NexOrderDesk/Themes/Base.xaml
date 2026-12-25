@@ -23,6 +23,7 @@
   <h:ZeroToVisibilityConverter x:Key="ZeroToVis"/>
   <h:RatioToWidthConverter x:Key="RatioToWidth"/>
   <h:InverseBoolConverter x:Key="InvBool"/>
+  <h:NullToCollapsedConverter x:Key="NullToCollapsed"/>
   
   <SolidColorBrush x:Key="BottomsDot" Color="#3B8BEB"/>
   <Geometry x:Key="TrashGeometry">M3,6 H21 M8,6 V3 H16 V6 M6,6 L7,21 H17 L18,6 M10,10 V17 M14,10 V17</Geometry>

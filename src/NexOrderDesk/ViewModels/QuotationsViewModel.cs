@@ -76,6 +76,8 @@ public sealed class ChatBubble
 /// </summary>
 public sealed class QuotationsViewModel : ObservableObject
 {
+    /// <summary>1.0 the AI assistant button (the Admin can switch the assistant off for everyone).</summary>
+    public bool ShowAssistant => Services.Features.On("assistant");
     private string _search = "", _status = "", _chatInput = "", _quoteNo = "", _letterhead = "pro", _customer = "", _phone = "", _address = "",
                    _title = "", _notes = "", _discount = "", _validDays = "14",
                    _salutation = "Dear Sir,", _intro = "", _closing = "", _signName = "", _signTitle = "", _signPhone = "", _copiedFrom = "";

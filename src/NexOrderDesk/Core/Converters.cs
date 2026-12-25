@@ -33,6 +33,14 @@ public sealed class CountToVisibilityConverter : IValueConverter
     public object ConvertBack(object value, Type t, object p, System.Globalization.CultureInfo c) => Binding.DoNothing;
 }
 
+/// <summary>1.0 null → Collapsed (a panel shown only when something is selected).</summary>
+public sealed class NullToCollapsedConverter : IValueConverter
+{
+    public object Convert(object value, Type t, object p, System.Globalization.CultureInfo c) =>
+        value == null ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
+    public object ConvertBack(object value, Type t, object p, System.Globalization.CultureInfo c) => Binding.DoNothing;
+}
+
 /// <summary>v0.6: 0 → Visible ("nothing found" texts).</summary>
 public sealed class ZeroToVisibilityConverter : IValueConverter
 {

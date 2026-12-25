@@ -21,6 +21,8 @@
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Default options" Padding="14,4" IsChecked="{Binding TabOptions, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Customers" Padding="14,4" IsChecked="{Binding TabCustomers, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Quotations" Padding="14,4" IsChecked="{Binding TabQuotes, Mode=TwoWay}"/>
+          <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Activity" Padding="14,4" IsChecked="{Binding TabActivity, Mode=TwoWay}"
+                       ToolTip="People (last sign-in, last used, what they see), errors, feature switches and the change log"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Build Brain" Padding="14,4" IsChecked="{Binding TabBuildBrain, Mode=TwoWay}"
                        ToolTip="Production configuration: workforce, machines, pressing capacity, standards, working hours, holidays"/>
         </StackPanel>
@@ -273,6 +275,9 @@
 
     <!-- ============================== v0.6.14 Build Brain → Production configuration (Admin only) ============================== -->
     <local:BuildBrainSettingsView x:Name="BbSettings" Grid.Row="1" Visibility="{Binding TabBuildBrain, Converter={StaticResource BoolToVis}}"/>
+
+    <!-- ============================== 1.0 Activity: people, errors, feature switches, change log ============================== -->
+    <local:AdminActivityView x:Name="ActivityPane" Grid.Row="1" Visibility="{Binding TabActivity, Converter={StaticResource BoolToVis}}"/>
 
     <!-- ============================== v0.5 Quotations: letterheads + AI assistant ============================== -->
     <local:QuoteSettingsPanel Grid.Row="1" Visibility="{Binding TabQuotes, Converter={StaticResource BoolToVis}}"/>

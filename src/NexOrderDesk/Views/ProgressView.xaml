@@ -82,6 +82,7 @@
         </Grid>
         <!-- 1.0 the daily production schedule: every unfinished order on paper (PDF / print), finished orders drop off by themselves -->
         <Button x:Name="ScheduleButton" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE787;" Content="Daily schedule" Margin="8,0,0,0" Height="32" Padding="12,0"
+                Visibility="{Binding DataContext.ShowSchedule, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
                 Click="OnDailySchedule" ToolTip="The daily production schedule - every unfinished order, ready to print or save as PDF" AutomationProperties.Name="Daily schedule"/>
         <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="" Margin="8,0,0,0" Height="32" Click="OnRefresh" ToolTip="Refresh now (it also refreshes by itself)"/>
       </StackPanel>
