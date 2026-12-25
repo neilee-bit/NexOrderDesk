@@ -25,7 +25,8 @@ public partial class MonthCalendar : UserControl
     {
         InitializeComponent();
         _clock.Tick += (_, _) => Clock.Text = DateTime.Now.ToString("hh:mm tt");
-        Loaded += (_, _) => { Clock.Text = DateTime.Now.ToString("hh:mm tt"); _clock.Start(); };
+        // 1.0 on Home the big clock card sits above the calendar, so the small clock is not shown there
+        Loaded += (_, _) => { Clock.Visibility = Compact ? Visibility.Collapsed : Visibility.Visible; if (Compact) return; Clock.Text = DateTime.Now.ToString("hh:mm tt"); _clock.Start(); };
         Unloaded += (_, _) => _clock.Stop();
     }
 

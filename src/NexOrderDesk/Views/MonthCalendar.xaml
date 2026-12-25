@@ -6,7 +6,7 @@
     <DockPanel Margin="0,0,0,12">
       <TextBlock DockPanel.Dock="Right" x:Name="Clock" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <TextBlock Text="Calendar" FontSize="15" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+        <TextBlock Text="Calendar" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,10,0"/>
         <Button Style="{StaticResource TopIconButton}" Width="26" Height="26" Content="&#xE76B;" Command="{Binding PrevCommand}" ToolTip="Previous month" AutomationProperties.Name="Previous month"/>
         <Button Style="{StaticResource LinkButton}" Content="{Binding MonthText}" FontSize="11.5" Command="{Binding TodayCommand}" ToolTip="Back to today" Margin="2,0" VerticalAlignment="Center"/>
         <Button Style="{StaticResource TopIconButton}" Width="26" Height="26" Content="&#xE76C;" Command="{Binding NextCommand}" ToolTip="Next month" AutomationProperties.Name="Next month"/>
@@ -54,7 +54,7 @@
             </DataTrigger>
             <MultiDataTrigger>
               <MultiDataTrigger.Conditions><Condition Binding="{Binding IsToday}" Value="True"/><Condition Binding="{Binding HasWork}" Value="False"/></MultiDataTrigger.Conditions>
-              <Setter TargetName="Cell" Property="BorderBrush" Value="{DynamicResource ShellTeal}"/>
+              <Setter TargetName="Cell" Property="BorderBrush" Value="{DynamicResource Brand}"/>
             </MultiDataTrigger>
           </DataTemplate.Triggers>
         </DataTemplate>

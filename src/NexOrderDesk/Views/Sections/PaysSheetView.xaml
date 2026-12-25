@@ -45,7 +45,7 @@
       </Setter>
     </Style>
     <Style x:Key="SizePick" TargetType="ComboBox">
-      <Setter Property="Width" Value="52"/><Setter Property="Height" Value="24"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Width" Value="42"/><Setter Property="Height" Value="24"/><Setter Property="FontSize" Value="10.5"/><Setter Property="FontWeight" Value="Bold"/>
       <Setter Property="Foreground" Value="#1E1E1E"/><Setter Property="Cursor" Value="Hand"/><Setter Property="IsEditable" Value="False"/>
       <Setter Property="SelectedValuePath" Value="Label"/>
       <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><WrapPanel Width="212" Margin="4"/></ItemsPanelTemplate></Setter.Value></Setter>
@@ -303,7 +303,7 @@
               </StackPanel>
             </StackPanel>
             <Grid DockPanel.Dock="Top" Margin="4,0,4,3">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="40"/><ColumnDefinition Width="74"/><ColumnDefinition Width="70"/><ColumnDefinition Width="18"/></Grid.ColumnDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="30"/><ColumnDefinition Width="56"/><ColumnDefinition Width="64"/><ColumnDefinition Width="14"/></Grid.ColumnDefinitions>
               <TextBlock Text="Size range" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98"/>
               <TextBlock Grid.Column="1" Text="Qty" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98" HorizontalAlignment="Center"/>
               <TextBlock Grid.Column="2" Text="Unit price" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98" HorizontalAlignment="Right"/>
@@ -315,23 +315,26 @@
                   <DataTemplate DataType="{x:Type vm:PriceLine}">
                     <Border BorderBrush="#ECEEF0" BorderThickness="1" CornerRadius="7" Padding="5,4" Margin="0,0,0,4" Background="#FBFBFC" ToolTip="{Binding RangeText}">
                       <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="40"/><ColumnDefinition Width="74"/><ColumnDefinition Width="70"/><ColumnDefinition Width="18"/></Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="30"/><ColumnDefinition Width="56"/><ColumnDefinition Width="64"/><ColumnDefinition Width="14"/></Grid.ColumnDefinitions>
                         <!-- range: [from] to [to] (sleeve); single: [size]; item: its name -->
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding IsRange, Converter={StaticResource BoolToVis}}">
+                        <!-- 1.0.0 shrinks a little (never grows) when the card is narrow, so both ends of the range always show -->
+                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,0,3,0" Visibility="{Binding IsRange, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                           <ComboBox Style="{StaticResource SizePick}" SelectedValue="{Binding From, Mode=TwoWay}" AutomationProperties.Name="From size"
                                     ItemsSource="{Binding DataContext.SizeChoices, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                     IsEnabled="{Binding DataContext.FinanceEditable, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
-                          <TextBlock Text="to" FontSize="9.5" Foreground="#8A8F98" VerticalAlignment="Center" Margin="5,0" Visibility="{Binding IsSpan, Converter={StaticResource BoolToVis}}"/>
+                          <TextBlock Text="to" FontSize="9" Foreground="#8A8F98" VerticalAlignment="Center" Margin="3,0" Visibility="{Binding IsSpan, Converter={StaticResource BoolToVis}}"/>
                           <ComboBox Style="{StaticResource SizePick}" SelectedValue="{Binding To, Mode=TwoWay}" AutomationProperties.Name="To size"
                                     ItemsSource="{Binding DataContext.SizeChoices, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                     IsEnabled="{Binding DataContext.FinanceEditable, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                     Visibility="{Binding IsSpan, Converter={StaticResource BoolToVis}}"/>
-                          <Button Content="{Binding SleeveText}" FontSize="8.5" FontWeight="Bold" Height="18" Padding="5,0" Margin="5,0,0,0" Cursor="Hand" Focusable="False"
+                          <Button Content="{Binding SleeveText}" FontSize="8.5" FontWeight="Bold" Height="18" Padding="4,0" Margin="3,0,0,0" Cursor="Hand" Focusable="False"
                                   Background="#EEF2FF" Foreground="#2563EB" BorderBrush="#C7D2FE" BorderThickness="1" CommandParameter="{Binding}"
                                   Command="{Binding DataContext.CycleSleeveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                   Visibility="{Binding DataContext.HasSleeveChoice, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
                                   ToolTip="Which sleeve this range counts: All, S/S or L/S (click to change)" AutomationProperties.Name="Sleeve"/>
                         </StackPanel>
+                        </Viewbox>
                         <TextBox Style="{StaticResource MoneyBox}" TextAlignment="Left" FontWeight="SemiBold" MaxLength="60" Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}"
                                  Visibility="{Binding IsItem, Converter={StaticResource BoolToVis}}" Margin="0,0,4,0"
                                  IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Item name"/>
@@ -341,11 +344,11 @@
                         <TextBox Grid.Column="1" Margin="3,0" Style="{StaticResource MoneyBox}" TextAlignment="Center" Text="{Binding QtyText, UpdateSourceTrigger=PropertyChanged}"
                                  Visibility="{Binding IsManual, Converter={StaticResource BoolToVis}}" ToolTip="Quantity"
                                  IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
-                        <TextBox Grid.Column="2" Margin="4,0,0,0" Height="24" Style="{StaticResource MoneyBox}" FontSize="11.5" Text="{Binding UnitText, UpdateSourceTrigger=PropertyChanged}"
+                        <TextBox Grid.Column="2" Margin="3,0,0,0" Height="24" Style="{StaticResource MoneyBox}" FontSize="11" Text="{Binding UnitText, UpdateSourceTrigger=PropertyChanged}"
                                  IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Unit price (LKR)"
                                  AutomationProperties.Name="Unit price"/>
-                        <TextBlock Grid.Column="3" Text="{Binding AmountText}" FontSize="11.5" FontWeight="ExtraBold" Foreground="#1E1E1E" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                        <Button Grid.Column="4" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" Width="16" Height="18" Padding="0" HorizontalAlignment="Right"
+                        <Viewbox Grid.Column="3" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock Text="{Binding AmountText}" FontSize="11.5" FontWeight="ExtraBold" Foreground="#1E1E1E" VerticalAlignment="Center"/></Viewbox>
+                        <Button Grid.Column="4" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" Width="13" Height="18" Padding="0" HorizontalAlignment="Right"
                                 Background="Transparent" BorderThickness="0" Foreground="#9AA0A6" Cursor="Hand" CommandParameter="{Binding}" ToolTip="Remove"
                                 AutomationProperties.Name="Remove line"
                                 Command="{Binding DataContext.RemoveRangeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"

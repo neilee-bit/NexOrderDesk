@@ -63,6 +63,8 @@ public static class DailySchedule
         public Dictionary<string, string> Notes { get; set; } = new();
         public List<string> Order { get; set; } = new();
         public List<string> LastPrinted { get; set; } = new();
+        /// <summary>Every order known when the schedule was printed (on it or left off): an order not in here is new.</summary>
+        public List<string> Known { get; set; } = new();
         public Dictionary<string, string> LastPrintedNames { get; set; } = new();
         public DateTime? LastPrintedAt { get; set; }
         public ScheduleOptions Options { get; set; } = new();

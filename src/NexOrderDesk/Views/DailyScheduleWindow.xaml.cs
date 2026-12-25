@@ -78,3 +78,9 @@ public partial class DailyScheduleWindow : Window
         catch (Exception ex) { Mouse.OverrideCursor = null; MessageBox.Show(this, "The PDF could not be saved: " + ex.Message, AppInfo.ProductName); }
     }
 }
+
+/// <summary>1.0 the preview list: the pages are elements themselves, so without this they would skip the template (no scaling to fit).</summary>
+public sealed class PagePreviewList : ItemsControl
+{
+    protected override bool IsItemItsOwnContainerOverride(object item) => false;
+}

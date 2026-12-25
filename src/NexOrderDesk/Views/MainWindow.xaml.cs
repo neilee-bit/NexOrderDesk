@@ -167,6 +167,7 @@ public partial class MainWindow : Window
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         StartPrompts();
+        if (NexOrderDesk.Core.SelfTest.IsRunning) return;          // the self-test sets the update state itself
         if (!AppInfo.UpdatesConfigured || !SettingsService.Instance.AutoCheckUpdates) return;
         try
         {

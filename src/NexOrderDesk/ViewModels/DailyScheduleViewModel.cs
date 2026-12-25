@@ -118,7 +118,7 @@ public sealed class DailyScheduleViewModel : ObservableObject
             "manual" => rows.OrderBy(r => _mem.Order.IndexOf(r.Id) is var i && i >= 0 ? i : int.MaxValue).ThenBy(r => r.Delivery ?? DateTime.MaxValue),
             _ => rows.OrderBy(r => r.Delivery ?? DateTime.MaxValue).ThenBy(r => int.TryParse(r.OrderNumber, out var n) ? n : int.MaxValue),
         };
-        var printed = _mem.LastPrinted.ToHashSet();
+        var printed = (_mem.Known.Count > 0 ? _mem.Known : _mem.LastPrinted).ToHashSet();
         Lines.Clear();
         foreach (var r in sorted)
         {
@@ -182,6 +182,7 @@ public sealed class DailyScheduleViewModel : ObservableObject
     {
         var on = Lines.Where(l => l.Include).ToList();
         _mem.LastPrinted = on.Select(l => l.Row.Id).ToList();
+        _mem.Known = _rows.Select(r => r.Id).ToList();
         _mem.LastPrintedNames = on.ToDictionary(l => l.Row.Id, l => $"{l.Row.OrderNumber} {l.Row.OrderName}".Trim());
         _mem.LastPrintedAt = DateTime.Now;
         DailySchedule.Save(_mem);

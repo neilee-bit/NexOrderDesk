@@ -151,6 +151,10 @@ public static partial class SelfTest
                 var addRange = (FrameworkElement)pays.FindName("AddRangeButton");
                 var addSingle = (FrameworkElement)pays.FindName("AddSingleButton");
                 var pickers = FindAll<ComboBox>(manual).Where(IsShown).ToList();
+                // every picker fully inside the Order Items card (both ends of a range visible)
+                var cut = pickers.Where(c => { var r = c.TransformToAncestor(manual).TransformBounds(new Rect(0, 0, c.ActualWidth, c.ActualHeight)); return r.Right > manual.ActualWidth + 0.5 || r.Width < 30; }).ToList();
+                Check($"1.0 PAYS Manual page ({(dark ? "night" : "day")}): both ends of every range fit in the card", cut.Count == 0 && pickers.Count(c => Name(c) == "To size") >= 4,
+                      $"{cut.Count} cut of {pickers.Count}, {pickers.Count(c => Name(c) == "To size")} 'to'");
                 Check($"1.0 PAYS Manual page ({(dark ? "night" : "day")}): range rows with size pickers, Range and Single buttons with icons",
                       IsShown(manual) && IsShown(addRange) && IsShown(addSingle) && pickers.Count >= 6,
                       $"{pickers.Count} pickers");
@@ -186,8 +190,11 @@ public static partial class SelfTest
         var vm = new DailyScheduleViewModel();
         var rows = ScheduleRows(46);
         vm.Use(rows); Pump();
-        Check("1.0 daily schedule: unfinished orders in delivery order, Final OK left out by default", vm.Lines.Count == 45
-              && vm.Lines.Select(l => l.Row.Delivery).SequenceEqual(vm.Lines.Select(l => l.Row.Delivery).OrderBy(d => d)), vm.Lines.Count.ToString());
+        int withFinal = vm.Lines.Count;
+        vm.IncludeFinalOk = false; Pump();
+        Check("1.0 daily schedule: unfinished orders in delivery order; orders waiting for the final OK can be left out", withFinal == 46 && vm.Lines.Count == 45
+              && vm.Lines.Select(l => l.Row.Delivery).SequenceEqual(vm.Lines.Select(l => l.Row.Delivery).OrderBy(d => d)), $"{withFinal} / {vm.Lines.Count}");
+        vm.IncludeFinalOk = true; Pump();
         Check("1.0 daily schedule: the paper's columns (No, Description, Customer, Material, Item, Order type, Qty, OCD, Delivery)",
               new[] { "no", "description", "customer", "material", "item", "type", "qty", "ocd", "delivery" }.All(k => vm.Options.Columns.Contains(k)), string.Join(",", vm.Options.Columns));
         Check("1.0 daily schedule: methods and job words like the paper (EMB + SUBP, '(cut & print)')", rows[0].Methods == "EMB + SUBP" && rows[0].Description.EndsWith("(cut & print)")
@@ -212,7 +219,7 @@ public static partial class SelfTest
         var later = rows.Where(r => r.Id is not ("v100-0" or "v100-5")).Append(new ScheduleRow { Id = "v100-new", OrderNumber = "1501", OrderName = "new order", Delivery = DateTime.Today.AddDays(3), ProductionStatus = "in_production" }).ToList();
         again.Use(later); Pump();
         Check("1.0 daily schedule: finished orders drop off and are listed; new orders are marked", again.HasFinished && again.FinishedText.StartsWith("2 finished")
-              && again.Lines.All(l => l.Row.Id != "v100-0") && again.Lines.Single(l => l.Row.Id == "v100-new").IsNew && again.NewCount == 1, again.FinishedText);
+              && again.Lines.All(l => l.Row.Id != "v100-0") && again.Lines.Single(l => l.Row.Id == "v100-new").IsNew && again.NewCount == 1, $"{again.FinishedText} | new {again.NewCount}");
 
         foreach (var dark in new[] { false, true })
         {
@@ -297,23 +304,24 @@ public static partial class SelfTest
     {
         AppSession.SignedIn(new Profile { Id = "v100-adm", DisplayName = "Neilee", Department = "admin", IsAdmin = true, Active = true });
         var now = DateTimeOffset.UtcNow;
-        var dsg = new Profile { Id = "u2", DisplayName = "Isuru Design", Department = "design", StagePermissions = { "design" }, Active = true };
+        var dsg = new Profile { Id = "u2", DisplayName = "Isuru Design", Department = "design", StagePermissions = { "design" }, CanViewProgress = true, Active = true };
         var people = new List<PersonRow>
         {
-            new(new AdminUserRow { Id = "u1", DisplayName = "Neilee", Department = "admin", IsAdmin = true, Active = true, CreatedAt = now.AddDays(-200), LastSignInAt = now.AddHours(-3), LastSeenAt = now.AddMinutes(-2), AppVersion = "1.0.0" }, null),
+            new(new AdminUserRow { Id = "u1", DisplayName = "Neilee", Department = "admin", IsAdmin = true, Active = true, CreatedAt = now.AddDays(-200), LastSignInAt = now.AddHours(-3), LastSeenAt = now.AddSeconds(-40), AppVersion = "1.0.0" }, null),
             new(new AdminUserRow { Id = "u2", DisplayName = "Isuru Design", Department = "design", Active = true, CreatedAt = now.AddDays(-90), LastSignInAt = now.AddDays(-2), LastSeenAt = now.AddHours(-5), AppVersion = "0.7.4" }, dsg),
             new(new AdminUserRow { Id = "u3", DisplayName = "Iresha Finance", Department = "finance", Active = false, CreatedAt = now.AddDays(-30) }, null),
         };
         var errors = new List<ClientErrorRow> { new() { Id = 1, At = now.AddMinutes(-40), UserName = "Isuru Design", AppVersion = "0.7.4", Place = "Order progress", Message = "NullReferenceException: Object reference not set", Detail = "at ProgressView…" } };
         var audit = new List<AuditLine> { new(new AuditRow { Id = 1, At = now.AddHours(-1), ActorName = "Neilee", Table = "profiles", Op = "update", Target = "Isuru Design",
-                                                             Changes = System.Text.Json.JsonDocument.Parse("{\"department\":{\"old\":\"marketing\",\"new\":\"design\"}}").RootElement }) };
+                                                             Changes = System.Text.Json.JsonDocument.Parse("{\"department\":{\"from\":\"marketing\",\"to\":\"design\"}}").RootElement }) };
         var vm = new AdminActivityViewModel();
         vm.Use(people, errors, audit);
         vm.Search = "isu";
         bool found = vm.People.Count() == 1 && vm.People.First().Name == "Isuru Design";
         vm.Search = "";
         Check("1.0 Admin activity: users with added, last sign-in, last used, plan; the search finds anyone", found && people[0].IsOnline && people[0].LastUsed == "Just now"
-              && people[1].LastSignIn == "2 d ago" && people[2].LastSignIn == "Never" && people[2].State == "Switched off" && vm.PeopleSummary.StartsWith("3 users"), vm.PeopleSummary);
+              && people[1].LastSignIn == "2 d ago" && people[2].LastSignIn == "Never" && people[2].State == "Switched off" && vm.PeopleSummary.StartsWith("3 users"),
+              $"found={found} {people[0].LastUsed} {people[1].LastSignIn} {people[2].LastSignIn} {people[2].State} {vm.PeopleSummary}");
         var see = AdminActivityViewModel.WhatTheySee(dsg);
         Check("1.0 Admin activity: what a person sees (read-only)", see.Any(l => l.Name.StartsWith("Active orders") && l.Detail.Contains("Design")) && see.Any(l => l.Name == "Reports" && !l.On), string.Join(" | ", see.Select(l => l.Name + ": " + l.Detail)));
         Check("1.0 Admin activity: errors with who hit them; the change log reads like a sentence", vm.HasErrors && vm.Errors[0].UserName == "Isuru Design"
@@ -454,8 +462,9 @@ public static partial class SelfTest
                 }
                 for (int i = 0; i < 20 && !task.IsCompleted; i++) { Pump(); System.Threading.Thread.Sleep(20); }
                 var now = DateTime.Now;
-                Check($"1.0 update ({tag}): Later asks again after five and a half hours", task.IsCompleted && !UpdateNotice.ShouldPrompt(now) && !UpdateNotice.ShouldPrompt(now.AddHours(5))
-                      && UpdateNotice.ShouldPrompt(now.AddHours(6)) && CenterPrompt.Current == null, UiPrefs.Instance.UpdateLaterUntil?.ToString("t") ?? "none");
+                bool a1 = task.IsCompleted, a2 = !UpdateNotice.ShouldPrompt(now), a3 = !UpdateNotice.ShouldPrompt(now.AddHours(5)), a4 = UpdateNotice.ShouldPrompt(now.AddHours(6)), a5 = CenterPrompt.Current == null;
+                Check($"1.0 update ({tag}): Later asks again after five and a half hours", a1 && a2 && a3 && a4 && a5,
+                      $"done={a1} now={a2} 5h={a3} 6h={a4} closed={a5} until={UiPrefs.Instance.UpdateLaterUntil:t} v={UiPrefs.Instance.UpdateLaterVersion} skipped={SettingsService.Instance.SkippedVersion}");
                 UiPrefs.Instance.UpdateLaterUntil = null;
                 UpdateNotice.SetForTest(null);
 
@@ -487,7 +496,8 @@ public static partial class SelfTest
         var t = new DateTime(2026, 12, 25, 9, 0, 0);
         var ids = new[] { "99484403-228e-43de-9311-d1ce6cc74837", "8946a699-8ccb-42be-92ff-8dc6b9779881", "89a3b9d0-de33-4354-bf20-46770c7ad86e", "a1", "b2", "c3" };
         var sameTime = ids.Select(id => DailyQuote.ForUser(id, t)).ToList();
-        var week = Enumerable.Range(0, DailyQuote.Lines.Length).Select(i => DailyQuote.ForUser(ids[0], t.AddHours(6 * i))).ToList();
+        // four parts of the day, one after another (morning 9:00, afternoon 14:00, evening 18:00, night 22:00)
+        var week = Enumerable.Range(0, DailyQuote.Lines.Length).Select(i => DailyQuote.ForUser(ids[0], t.Date.AddDays(i / 4).AddHours(new[] { 9, 14, 18, 22 }[i % 4]))).ToList();
         Check("1.0 daily lines: different people see different lines at the same time", sameTime.Distinct().Count() >= ids.Length - 1, string.Join(" | ", sameTime));
         Check($"1.0 daily lines: {DailyQuote.Lines.Length} lines, each person sees every one before any comes back", DailyQuote.Lines.Length >= 100
               && week.Distinct().Count() == DailyQuote.Lines.Length && DailyQuote.ForUser(ids[0], t) == DailyQuote.ForUser(ids[0], t.AddHours(2)), $"{week.Distinct().Count()}");
