@@ -732,6 +732,10 @@ public partial class MainViewModel
         foreach (var w in want) DeclineNotices.Add(w);
         OnPropertyChanged(nameof(HasDeclineNotices));
     }
+
+    /// <summary>1.0 a new version is waiting: a small dot on the profile picture (the menu has "Update to …").</summary>
+    public bool UpdateReady => UpdateNotice.Available;
+    private void OnUpdateNotice() => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(UpdateReady)));
 }
 
 
@@ -756,4 +760,5 @@ public sealed class NoticeKindSetting : ObservableObject
     public string Glyph { get; }
     public bool PopsUp { get => !Notifier.IsMuted(Key); set { Notifier.SetMuted(Key, !value); OnPropertyChanged(); } }
     public void Raise() => OnPropertyChanged(nameof(PopsUp));
+
 }

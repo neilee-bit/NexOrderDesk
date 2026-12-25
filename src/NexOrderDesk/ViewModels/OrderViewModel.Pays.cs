@@ -274,12 +274,14 @@ public partial class OrderViewModel
             var count = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var missing = new List<string>();
             var twice = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool adultsBoth = Has(AdultShort) && Has(AdultLong), kidsBoth = Has(Kids) && Has(KidsLong);
             foreach (var (key, rows) in SizeListsByKey())
                 foreach (var r in rows.Where(r => r.IsActive && (r.Quantity ?? 0) > 0 && r.Label.Trim().Length > 0))
                 {
                     bool longSleeve = key is "adultLong" or "kidsLong";
                     int hits = ranges.Count(l => (l.Sleeve == "" || (l.Sleeve == "l") == longSleeve) && InRange(r.Label, l.From, l.IsSingle ? l.From : l.To));
-                    if (hits == 0) missing.Add($"{r.Label.Trim()}{(HasSleeveChoice ? (longSleeve ? " L/S" : " S/S") : "")} {r.Quantity}");
+                    bool both = key is "adultShort" or "adultLong" ? adultsBoth : key is "kids" or "kidsLong" ? kidsBoth : false;
+                    if (hits == 0) missing.Add($"{r.Label.Trim()}{(both ? (longSleeve ? " L/S" : " S/S") : "")} {r.Quantity}");
                     else if (hits > 1) twice.Add(r.Label.Trim());
                 }
             unc = string.Join("  ·  ", missing);

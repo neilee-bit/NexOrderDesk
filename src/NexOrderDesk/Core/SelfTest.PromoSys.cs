@@ -786,8 +786,10 @@ public static partial class SelfTest
                 var pw = new Views.ProfileWindow("Admin", () => { }) { ShowActivated = false, ShowInTaskbar = false, Left = -4000, Top = -4000, WindowStartupLocation = WindowStartupLocation.Manual };
                 pw.Show(); Pump();
                 var pwa = WindowFrame.WorkArea(pw);
-                var texts = Texts(pw);
-                Check($"v0.6.5 profile ({(dark ? "night" : "day")}): account, appearance, notifications, session", new[] { "ACCOUNT INFORMATION", "APPEARANCE", "DESKTOP NOTIFICATIONS", "SESSION" }
+                var texts = new List<string>();
+                foreach (var page in Views.ProfileWindow.PageNames) { pw.ShowPage(page); Pump(); texts.AddRange(Texts(pw)); }
+                pw.ShowPage("account"); Pump();
+                Check($"v0.6.5 profile ({(dark ? "night" : "day")}): account, appearance, notifications, session", new[] { "ACCOUNT INFORMATION", "LOOK & PERFORMANCE", "ACCENT COLOUR", "DESKTOP NOTIFICATIONS", "SESSION", "PROMOSYS" }
                       .All(k => texts.Any(t => t.Contains(k))), string.Join(" | ", texts.Take(20)));
                 Check("v0.6.5 profile: switches (dark, animations, Lite, notifications, keep signed in)",
                       FindAll<CheckBox>(pw).Count(c => c.Style == (Style)pw.FindResource("ToggleSwitch")) >= 5, "");
@@ -796,12 +798,15 @@ public static partial class SelfTest
                 Check("v0.6.5 profile: screen preview with 4 corners and a 1-5 count bar", corners.Count == 4 && counts.Count == 5
                       && corners.Count(c => c.IsChecked == true) == 1 && counts.Count(c => c.IsChecked == true) == 1, $"{corners.Count} corners, {counts.Count} counts");
                 Check("v0.6.5 profile: never taller than the screen (scrolls)", pw.ActualHeight <= pwa.Height + 1, $"{pw.ActualHeight:0} / {pwa.Height:0}");
-                Check("v0.6.10 profile: compact window (at most 440 x 560)", pw.ActualWidth <= 441 && pw.ActualHeight <= 561, $"{pw.ActualWidth:0} x {pw.ActualHeight:0}");
-                var bad = ContrastIssues((FrameworkElement)pw.Content);
+                Check("1.0 profile: pages window (at most 860 x 620)", pw.ActualWidth <= 861 && pw.ActualHeight <= 621, $"{pw.ActualWidth:0} x {pw.ActualHeight:0}");
+                var bad = new List<string>();
+                foreach (var page in Views.ProfileWindow.PageNames)
+                {
+                    pw.ShowPage(page); Pump();
+                    bad.AddRange(ContrastIssues((FrameworkElement)pw.Content).Select(b => page + ": " + b));
+                    UiShot((FrameworkElement)pw.Content, "profile_" + page + "_" + (dark ? "night" : "day"));
+                }
                 Check($"v0.6.5 profile readable ({(dark ? "night" : "day")})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
-                UiShot((FrameworkElement)pw.Content, "profile_" + (dark ? "night" : "day"));
-                // the bottom part (notifications, session) too
-                if (FindAll<ScrollViewer>(pw).FirstOrDefault(v => v.Name == "Scroller") is { } sv) { sv.ScrollToEnd(); Pump(); UiShot((FrameworkElement)pw.Content, "profile_bottom_" + (dark ? "night" : "day")); }
                 pw.Close();
             }
             ShellTheme.Apply(true); Pump();

@@ -58,6 +58,14 @@
   <SolidColorBrush x:Key="TintTealLine" Color="#22474A"/>
   <SolidColorBrush x:Key="TintBlue" Color="#1A2536"/>
   <SolidColorBrush x:Key="TintBlueLine" Color="#2A4366"/>
+  <SolidColorBrush x:Key="TintGreen" Color="#162A24"/>
+  <SolidColorBrush x:Key="TintGreenLine" Color="#24493C"/>
+  <SolidColorBrush x:Key="TintAmber" Color="#2A2416"/>
+  <SolidColorBrush x:Key="TintAmberLine" Color="#4D4026"/>
+  <SolidColorBrush x:Key="IconGreen" Color="#2634C77B"/>
+  <SolidColorBrush x:Key="IconAmber" Color="#26F5BE36"/>
+  <SolidColorBrush x:Key="ClockInk" Color="#D6F0FF"/>
+  <SolidColorBrush x:Key="ClockTrack" Color="#22FFFFFF"/>
   <SolidColorBrush x:Key="TintRed" Color="#2A1F25"/>
   <SolidColorBrush x:Key="TintRedLine" Color="#523339"/>
   <SolidColorBrush x:Key="TintPurple" Color="#211F33"/>

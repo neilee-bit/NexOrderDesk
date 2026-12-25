@@ -102,6 +102,7 @@ public partial class MainViewModel : ObservableObject
         Settings = SettingsService.Instance;
         Optimistic.Undone += OnUndone;                          // 1.0 an optimistic change the server refused
         Features.Changed += OnFeatures;
+        UpdateNotice.Changed += OnUpdateNotice;
         Optimistic.Queued += OnQueued; OfflineQueue.Note += OnQueued;      // 1.0 kept on this PC / sent later
         _cloud = new CloudActions(RefreshAsync, o => RemoveTab(o), SuggestNumberAsync, Duplicate);
         // v0.2 fix (duplicate tabs): the view follows the collection by itself. Calling Refresh() inside CollectionChanged
@@ -1374,6 +1375,7 @@ public partial class MainViewModel : ObservableObject
     {
         _timer.Stop();
         Features.Changed -= OnFeatures;
+        UpdateNotice.Changed -= OnUpdateNotice;
         Optimistic.Undone -= OnUndone; Optimistic.Queued -= OnQueued; OfflineQueue.Note -= OnQueued;
         // v0.6.4: let go of everything this session holds (after a sign-out the old window, its sheets and lists were kept in
         // memory by these app-wide events, and timers kept running)

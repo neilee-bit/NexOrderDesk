@@ -81,6 +81,16 @@ public static class ShellTheme
         ("TintRedLine",    "#523339", "#F0CFCB"),
         ("TintPurple",     "#211F33", "#F3F1FB"),
         ("TintPurpleLine", "#3E3863", "#D9D2F1"),
+        // 1.0 the Home shortcut cards like the new design: Orders blue · Products green · Reports purple · Tasks amber
+        ("TintGreen",      "#162A24", "#EAF7F0"),
+        ("TintGreenLine",  "#24493C", "#C3E6D2"),
+        ("TintAmber",      "#2A2416", "#FDF4E3"),
+        ("TintAmberLine",  "#4D4026", "#F2DDB0"),
+        ("IconGreen",      "#2634C77B", "#1F177543"),
+        ("IconAmber",      "#26F5BE36", "#1F8A5E00"),
+        // 1.0 the Home clock
+        ("ClockInk",       "#D6F0FF", "#0E2554"),
+        ("ClockTrack",     "#22FFFFFF", "#1A0E2554"),
         ("IconTeal",       "#2636C8B2", "#1F13796E"),
         ("IconBlue",       "#26559BFA", "#1F1F66BE"),
         ("IconRed",        "#26F4736B", "#1FC2342C"),
@@ -104,9 +114,46 @@ public static class ShellTheme
             b.Freeze();
             res[key] = b;
         }
+        ApplyAccent(res, dark);
         WindowFrame.RefreshAll();
         Changed?.Invoke();
     }
+
+    /// <summary>1.0 the accent colour from My profile → Appearance, with its day / night versions.</summary>
+    public static string AccentKey { get; private set; } = Accent.DefaultKey;
+    public static string AccentHex { get; private set; } = "";
+    public static event Action? AccentChanged;
+
+    /// <summary>Sets the accent (kept on this PC) and re-colours everything at once.</summary>
+    public static void SetAccent(string key, string hex)
+    {
+        AccentKey = key; AccentHex = hex;
+        var res = Application.Current?.Resources;
+        if (res != null) ApplyAccent(res, IsDark);
+        WindowFrame.RefreshAll();
+        AccentChanged?.Invoke();
+        Changed?.Invoke();
+    }
+
+    /// <summary>At start: the accent saved on this PC.</summary>
+    public static void LoadAccent(string key, string hex) { AccentKey = string.IsNullOrEmpty(key) ? Accent.DefaultKey : key; AccentHex = hex ?? ""; }
+
+    private static void ApplyAccent(ResourceDictionary res, bool dark)
+    {
+        var hex = AccentHex.Length > 0 ? AccentHex : Accent.Palette.FirstOrDefault(p => p.Key == AccentKey)?.Hex ?? "#2468D8";
+        var t = Accent.Tokens(AccentKey, hex, dark);
+        void Put(string k, Color c) { var b = new SolidColorBrush(c); b.Freeze(); res[k] = b; }
+        foreach (var (k, c) in t) Put(k, c);
+        var brand = t["Brand"];
+        Put("ShellSelect", Color.FromArgb(dark ? (byte)0x24 : (byte)0x26, brand.R, brand.G, brand.B));
+        Put("StageCurrent", brand);
+        Put("StageCurrentInk", t["OnBrand"]);
+        var card = (Color)ColorConverter.ConvertFromString(dark ? "#1A2028" : "#FFFFFF");
+        Put("StageDone", Mix(brand, card, dark ? 0.62 : 0.72));
+    }
+
+    private static Color Mix(Color a, Color b, double wa) =>
+        Color.FromRgb((byte)(a.R * wa + b.R * (1 - wa)), (byte)(a.G * wa + b.G * (1 - wa)), (byte)(a.B * wa + b.B * (1 - wa)));
 
     public static void Toggle() => Apply(!IsDark);
 }

@@ -158,26 +158,23 @@ public partial class MainWindow : Window
     public bool IsSigningOut => _signingOut;
 
     // ---------------------------------------------------------------- online updates
-    private UpdateCheckResult? _startupResult;
 
-    /// <summary>Start-up check (if switched on): quiet - only a small "Update available" button appears. Offline = nothing happens.</summary>
+    /// <summary>
+    /// Start-up: the New Year greeting (once a year), then the update check (if switched on). 1.0 no button in the top bar any more:
+    /// a waiting update shows as a prompt in the middle (Update / Later - "Later" asks again after five and a half hours) and as
+    /// a highlighted "Check for updates" in the profile menu. Offline = nothing happens.
+    /// </summary>
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        StartPrompts();
         if (!AppInfo.UpdatesConfigured || !SettingsService.Instance.AutoCheckUpdates) return;
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(3));            // let the app finish starting first
-            var r = await UpdateService.CheckAsync();
-            if (r.State != UpdateState.Available || r.Manifest == null) return;
-            if (string.Equals(SettingsService.Instance.SkippedVersion, r.Manifest.Version, StringComparison.OrdinalIgnoreCase)) return;
-            _startupResult = r;
-            UpdatePill.Content = $"Update {r.Manifest.Version} available";
-            UpdatePill.Visibility = Visibility.Visible;
+            await CheckUpdatesQuietlyAsync();
         }
         catch { /* no internet / GitHub unavailable: keep working silently */ }
     }
-
-    private void OnUpdatePill(object sender, RoutedEventArgs e) => UpdateWindow.Open(_startupResult);
 
     private void OnCheckUpdates(object sender, RoutedEventArgs e) => UpdateWindow.Open();
 

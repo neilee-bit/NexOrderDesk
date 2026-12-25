@@ -59,7 +59,7 @@ public partial class MainWindow
         if (_vm.CanManageUsers) list.Add(new PaletteCommand(_vm.AdminButtonText, "\uE713", "PromoSys", "", () => OnAdmin(this, new RoutedEventArgs()), "users permissions settings"));
         list.Add(new PaletteCommand("Keyboard shortcuts", "\uE765", "Help", "F1", () => ShortcutsWindow.Open(this), "keys help"));
         list.Add(new PaletteCommand("Report a problem or request a feature", "\uEBE8", "Help", "", () => OnFeedback(this, new RoutedEventArgs()), "bug feedback idea"));
-        if (AppInfo.UpdatesConfigured) list.Add(new PaletteCommand("Check for updates", "\uE896", "Help", "", () => UpdateWindow.Open(), "version new"));
+        if (AppInfo.UpdatesConfigured) list.Add(new PaletteCommand(UpdateNotice.Available ? "Update to " + UpdateNotice.Version : "Check for updates", "\uE896", "Help", "", () => UpdateWindow.Open(UpdateNotice.Latest), "version new update"));
         list.Add(new PaletteCommand("Sign out", "\uE7E8", "PromoSys", "", () => SignOut(null, ask: true), "log out exit"));
         return list;
     }
@@ -142,11 +142,32 @@ public partial class MainWindow
         menu.Items.Add(Item("Keyboard shortcuts", "\uE765", "F1", () => ShortcutsWindow.Open(this)));
         menu.Items.Add(Item("Show / hide the menu names", "\uE700", "Ctrl+B", () => _vm.ToggleSideCommand.Execute(null)));
         menu.Items.Add(Item("Refresh now", "\uE72C", "F5", () => _vm.RefreshCommand.Execute(null)));
-        if (AppInfo.UpdatesConfigured) menu.Items.Add(Item("Check for updates", "\uE896", "", () => UpdateWindow.Open()));
+        if (AppInfo.UpdatesConfigured) menu.Items.Add(UpdateItem());
         menu.Items.Add(Item("Report a problem", "\uEBE8", "", () => OnFeedback(this, new RoutedEventArgs())));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Sign out", "\uE7E8", "", () => SignOut(null, ask: true)));
         return menu;
+    }
+
+    /// <summary>1.0 "Check for updates" - highlighted in the accent colour, with the new version, when one is waiting.</summary>
+    internal static MenuItem UpdateItem()
+    {
+        if (!UpdateNotice.Available) return Item("Check for updates", "\uE896", "", () => UpdateWindow.Open());
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var t = new TextBlock { Text = "Update to " + UpdateNotice.Version, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        t.SetResourceReference(TextBlock.ForegroundProperty, "BrandText");
+        var pill = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 1, 7, 1), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        pill.SetResourceReference(Border.BackgroundProperty, "Brand");
+        var nt = new TextBlock { Text = "New", FontSize = 10, FontWeight = FontWeights.Bold };
+        nt.SetResourceReference(TextBlock.ForegroundProperty, "OnBrand");
+        pill.Child = nt;
+        row.Children.Add(t); row.Children.Add(pill);
+        var m = Item("", "\uE896", "", () => UpdateWindow.Open(UpdateNotice.Latest));
+        m.Header = row;
+        m.Tag = "update-ready";
+        if (m.Icon is TextBlock ic) ic.SetResourceReference(TextBlock.ForegroundProperty, "BrandText");
+        m.SetResourceReference(Control.BackgroundProperty, "BrandTint");
+        return m;
     }
 
     private IEnumerable<(string Label, string Arg)> PauseChoices()

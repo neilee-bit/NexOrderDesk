@@ -17,8 +17,13 @@ namespace NexOrderDesk.Core;
 /// </summary>
 public static class ThemeRipple
 {
-    public const double Ms = 1150;           // v0.7.3 slower and softer: the new colours flow across the window
-    public const double FadeMs = 220;        // the simpler transition
+    public const double Ms = 1150;           // v0.7.3 the wave (kept for "Wave" in My profile → Appearance)
+    public const double FadeMs = 280;        // 1.0 the default: one picture of the old look fades out over the new colours
+    /// <summary>
+    /// 1.0 double-buffered snapshot fade (default): the old look is one picture, the new colours are applied underneath at once,
+    /// and only that one picture fades - no control re-colours itself over time. Off: the wave from the button.
+    /// </summary>
+    public static bool SnapshotFade { get; set; } = true;
     private static bool _busy;
     private static bool? _then;
     /// <summary>For the self-test: switches waiting while one is playing.</summary>
@@ -36,7 +41,7 @@ public static class ThemeRipple
             return;
         }
         // reduced motion (animations off in PromoSys or in Windows): a short cross-fade. Lite mode keeps the wave at 30 frames a second.
-        bool reduced = Motion.Off || !SystemParameters.ClientAreaAnimation;
+        bool reduced = SnapshotFade || Motion.Off || !SystemParameters.ClientAreaAnimation;
         int? fps = LiteMode.On ? 30 : null;
 
         // 1) the old look, as a picture (device pixels, so text stays sharp)
@@ -90,7 +95,8 @@ public static class ThemeRipple
             // the simpler transition: the old look fades out over the new one
             root.Children.Add(layer);
             ShellTheme.Apply(dark);
-            var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(Motion.Off ? 1 : FadeMs)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
+            var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(Motion.Off ? 1 : FadeMs)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            if (fps != null) Timeline.SetDesiredFrameRate(fade, fps);
             fade.Completed += (_, _) => Done();
             old.BeginAnimation(UIElement.OpacityProperty, fade);
             return;

@@ -56,6 +56,7 @@ public static partial class SelfTest
             Step("promosys v0.7.1: day / night palette, theme wave, reports (designers, marketing, advantage), marketing team, forgotten orders"); PromoV071(s);
             Step("promosys v0.7.3: menus, sun / moon, approval before printing, Order Clerk changes, quotations, notifications, problem reports"); PromoV073(s);
             Step("promosys v0.7.4: quotation thin rows, date boxes, order types, bell, command palette, profile menu, shortcuts"); PromoV074(s);
+            Step("promosys 1.0: PAYS ranges, daily schedule, reliability, Admin activity, new Home, accent colours, profile pages, update prompt, New Year"); PromoV100(s);
             Step("coordinator / T-shirt"); Coordinator(s, SheetLayout.Tops);
             Step("coordinator / jacket"); Coordinator(s, SheetLayout.Jacket);
             Step("print-pdf / T-shirt"); PrintPdfVisibility(s, SheetLayout.Tops);

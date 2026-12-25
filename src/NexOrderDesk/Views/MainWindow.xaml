@@ -124,17 +124,9 @@
           <!-- top bar -->
           <DockPanel x:Name="TopBar" Margin="18,0,18,0">
             <Button DockPanel.Dock="Left" Style="{StaticResource TopIconButton}" Content="&#xE700;" Command="{Binding ToggleSideCommand}" ToolTip="Show / hide the menu names" VerticalAlignment="Center"/>
-            <!-- right: update, theme, bell, profile -->
+            <!-- right: theme, bell, profile -->
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-              <Button x:Name="UpdatePill" Visibility="Collapsed" Click="OnUpdatePill" Cursor="Hand" Margin="0,0,10,0" ToolTip="See what's new and install the update" h:Ui.Icon="&#xE896;">
-                <Button.Template>
-                  <ControlTemplate TargetType="Button">
-                    <Border Background="{DynamicResource Brand}" CornerRadius="12" Padding="11,4">
-                      <ContentPresenter TextElement.FontSize="11" TextElement.FontWeight="Bold" TextElement.Foreground="{DynamicResource OnBrand}"/>
-                    </Border>
-                  </ControlTemplate>
-                </Button.Template>
-              </Button>
+              <!-- 1.0 no update button here: a waiting update shows as a prompt and in the profile menu -->
               <Button Style="{StaticResource TopIconButton}" Command="{Binding ToggleThemeCommand}" ToolTip="Day / night mode" Margin="0,0,4,0"
                       AutomationProperties.Name="Day / night mode"><v:SunMoonIcon IsSun="{Binding IsNight, Mode=OneWay}"/></Button>
               <Grid Margin="0,0,10,0">
@@ -399,6 +391,9 @@
                             <Ellipse.Fill><ImageBrush ImageSource="{Binding Avatar}" Stretch="UniformToFill"/></Ellipse.Fill>
                           </Ellipse>
                         </Grid>
+                        <!-- 1.0 a new version is waiting -->
+                        <Ellipse Width="11" Height="11" Fill="{DynamicResource Brand}" Stroke="{DynamicResource ShellPanel}" StrokeThickness="2" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                 Margin="0,-1,-1,0" Visibility="{Binding UpdateReady, Converter={StaticResource BoolToVis}}" ToolTip="A new version is ready"/>
                       </Grid>
                     </StackPanel>
                   </ControlTemplate>

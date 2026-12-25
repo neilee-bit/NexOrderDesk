@@ -41,6 +41,18 @@ public sealed class UiPrefs
     public bool NotifySeconds10 { get; set; }
     /// <summary>v0.7.3 the shared order types already merged on this PC.</summary>
     public int SharedTypesVersion { get; set; }
+    /// <summary>1.0 the accent colour (My profile → Appearance): "ocean", "gold" or a palette key with its colour.</summary>
+    public string AccentKey { get; set; } = Core.Accent.DefaultKey;
+    public string AccentHex { get; set; } = "";
+    /// <summary>1.0 the last accent colours picked (newest first).</summary>
+    public List<string> AccentRecent { get; set; } = new();
+    /// <summary>1.0 day / night switch: the snapshot fade (default) or the wave.</summary>
+    public bool ThemeWave { get; set; }
+    /// <summary>1.0 the update prompt: "Later" until this time.</summary>
+    public DateTime? UpdateLaterUntil { get; set; }
+    public string UpdateLaterVersion { get; set; } = "";
+    /// <summary>1.0 the New Year greeting: the year it was last shown, per account (a shared PC greets everyone).</summary>
+    public Dictionary<string, int> NewYearShownBy { get; set; } = new();
     /// <summary>v0.7.4 pop-ups paused (do not disturb) until this time; the bell still collects everything.</summary>
     public DateTime? NotifyPausedUntil { get; set; }
     /// <summary>v0.7.4 kinds of message that never pop up (they still go under the bell): orders, approvals, payments, tasks, other.</summary>

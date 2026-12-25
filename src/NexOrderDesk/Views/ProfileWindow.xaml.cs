@@ -16,8 +16,9 @@ public partial class ProfileWindow : Window
         _changed = changed;
         InitializeComponent();
         NexOrderDesk.Core.WindowFrame.Attach(this);
-        // v0.6.10 compact: never more than 560 px high (less on small screens) - the page scrolls inside
-        Height = Math.Min(560, Math.Max(380, SystemParameters.WorkArea.Height - 120));
+        // 1.0 pages with a list on the left; never taller than the screen
+        Height = Math.Min(620, Math.Max(440, SystemParameters.WorkArea.Height - 100));
+        Width = Math.Min(860, Math.Max(720, SystemParameters.WorkArea.Width - 120));
         var me = AppSession.User!;
         NameText.Text = me.DisplayName;
         DeptText.Text = department + (me.IsAdmin ? " · Admin" : "") + (me.IsSectionLeader ? " · Section leader" : "");
@@ -73,7 +74,159 @@ public partial class ProfileWindow : Window
         Notifier.Changed += ShowNotifications;                    // the tray menu can switch them off while this is open
         Closed += (_, _) => Notifier.Changed -= ShowNotifications;
         ShowPicture(me.Avatar);
+        BuildAccent();
+        WaveBox.IsChecked = UiPrefs.Instance.ThemeWave;
+        ShowAbout();
+        UpdateNotice.Changed += ShowAboutLater;
+        Closed += (_, _) => UpdateNotice.Changed -= ShowAboutLater;
     }
+
+    // ---------------------------------------------------------------- 1.0 pages
+    /// <summary>The page names, in the order of the list on the left.</summary>
+    internal static readonly string[] PageNames = { "account", "look", "notify", "security", "about" };
+
+    /// <summary>Shows one page (also for the self-test and "Check for updates" from the menu).</summary>
+    internal void ShowPage(string name)
+    {
+        var pages = new (string Name, FrameworkElement Page, RadioButton Nav)[]
+        {
+            ("account", PageAccount, NavAccount), ("look", PageLook, NavLook), ("notify", PageNotify, NavNotify),
+            ("security", PageSecurity, NavSecurity), ("about", PageAbout, NavAbout),
+        };
+        foreach (var (n, page, nav) in pages)
+        {
+            bool on = n == name;
+            page.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (on) nav.IsChecked = true;
+        }
+        Scroller.ScrollToTop();
+        CurrentPage = name;
+    }
+
+    internal string CurrentPage { get; private set; } = "account";
+
+    private void OnNav(object sender, RoutedEventArgs e)
+    {
+        if (sender == NavAccount) ShowPage("account");
+        else if (sender == NavLook) ShowPage("look");
+        else if (sender == NavNotify) ShowPage("notify");
+        else if (sender == NavSecurity) ShowPage("security");
+        else ShowPage("about");
+    }
+
+    // ---------------------------------------------------------------- 1.0 accent colour
+    private void BuildAccent()
+    {
+        Swatches.Children.Clear();
+        foreach (var p in Core.Accent.Palette) Swatches.Children.Add(Swatch(p.Key, p.Name, p.Hex));
+        RecentSwatches.Children.Clear();
+        foreach (var r in UiPrefs.Instance.AccentRecent.Take(6))
+        {
+            var parts = r.Split('|');
+            if (parts.Length != 2) continue;
+            var preset = Core.Accent.Palette.FirstOrDefault(x => x.Key == parts[0]);
+            RecentSwatches.Children.Add(Swatch(parts[0], preset?.Name ?? parts[1], parts[1]));
+        }
+        RecentLabel.Visibility = RecentSwatches.Visibility = RecentSwatches.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var now = Core.Accent.Palette.FirstOrDefault(x => x.Key == Core.ShellTheme.AccentKey);
+        AccentName.Text = now?.Name ?? "Custom colour";
+    }
+
+    private RadioButton Swatch(string key, string name, string hex)
+    {
+        var c = Core.Accent.Parse(hex);
+        var fill = new SolidColorBrush(c); fill.Freeze();
+        var check = new TextBlock { Text = "\uE73E", FontFamily = Core.Ui.IconFont, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                                    Foreground = Models.ColorMath.Contrast(Colors.White, c) >= 3 ? Brushes.White : Brushes.Black };
+        var rb = new RadioButton
+        {
+            GroupName = null, Width = 38, Height = 38, Margin = new Thickness(0, 0, 6, 6),
+            Cursor = System.Windows.Input.Cursors.Hand, ToolTip = name, Tag = key + "|" + hex, IsChecked = key == Core.ShellTheme.AccentKey,
+            Template = SwatchTemplate(fill, check),
+        };
+        System.Windows.Automation.AutomationProperties.SetName(rb, name);
+        rb.Checked += (_, _) => PickAccent(key, hex);
+        return rb;
+    }
+
+    private static ControlTemplate SwatchTemplate(Brush fill, TextBlock check)
+    {
+        // a rounded square; the chosen one has a ring and a tick
+        var t = new ControlTemplate(typeof(RadioButton));
+        var ring = new FrameworkElementFactory(typeof(Border), "Ring");
+        ring.SetValue(Border.CornerRadiusProperty, new CornerRadius(9));
+        ring.SetValue(Border.BorderThicknessProperty, new Thickness(2));
+        ring.SetValue(Border.BorderBrushProperty, Brushes.Transparent);
+        ring.SetValue(Border.PaddingProperty, new Thickness(2));
+        var box = new FrameworkElementFactory(typeof(Border));
+        box.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
+        box.SetValue(Border.BackgroundProperty, fill);
+        var tick = new FrameworkElementFactory(typeof(TextBlock), "Tick");
+        tick.SetValue(TextBlock.TextProperty, check.Text);
+        tick.SetValue(TextBlock.FontFamilyProperty, check.FontFamily);
+        tick.SetValue(TextBlock.FontSizeProperty, check.FontSize);
+        tick.SetValue(TextBlock.ForegroundProperty, check.Foreground);
+        tick.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        tick.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        tick.SetValue(VisibilityProperty, Visibility.Hidden);
+        box.AppendChild(tick);
+        ring.AppendChild(box);
+        t.VisualTree = ring;
+        var chosen = new Trigger { Property = System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, Value = true };
+        chosen.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("ShellText"), "Ring"));
+        chosen.Setters.Add(new Setter(VisibilityProperty, Visibility.Visible, "Tick"));
+        var hover = new Trigger { Property = IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("ShellLine"), "Ring"));
+        t.Triggers.Add(hover);
+        t.Triggers.Add(chosen);
+        return t;
+    }
+
+    /// <summary>Applies the colour at once and keeps it (with the recent colours) on this PC.</summary>
+    internal void PickAccent(string key, string hex)
+    {
+        if (key == Core.ShellTheme.AccentKey && (hex == Core.ShellTheme.AccentHex || Core.ShellTheme.AccentHex.Length == 0)) { SyncSwatches(); return; }
+        Core.ShellTheme.SetAccent(key, hex);
+        var p = UiPrefs.Instance;
+        p.AccentKey = key; p.AccentHex = hex;
+        p.AccentRecent.RemoveAll(x => x.StartsWith(key + "|"));
+        p.AccentRecent.Insert(0, key + "|" + hex);
+        if (p.AccentRecent.Count > 6) p.AccentRecent.RemoveRange(6, p.AccentRecent.Count - 6);
+        p.Save();
+        Dispatcher.BeginInvoke(BuildAccent, System.Windows.Threading.DispatcherPriority.Background);
+        StatusText.Text = "Accent colour changed.";
+    }
+
+    private void SyncSwatches()
+    {
+        foreach (var panel in new[] { Swatches, RecentSwatches })
+            foreach (var rb in panel.Children.OfType<RadioButton>())
+                rb.IsChecked = ((string)rb.Tag).StartsWith(Core.ShellTheme.AccentKey + "|");
+    }
+
+    private void OnWave(object sender, RoutedEventArgs e)
+    {
+        UiPrefs.Instance.ThemeWave = WaveBox.IsChecked == true; UiPrefs.Instance.Save();
+        Core.ThemeRipple.SnapshotFade = !UiPrefs.Instance.ThemeWave;
+    }
+
+    // ---------------------------------------------------------------- 1.0 about & updates
+    private void ShowAboutLater() => Dispatcher.BeginInvoke(ShowAbout);
+
+    private void ShowAbout()
+    {
+        VersionText.Text = "PromoSys " + Core.AppInfo.DisplayVersion;
+        bool ready = UpdateNotice.Available;
+        UpdateDot.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+        UpdateStateText.Text = !Core.AppInfo.UpdatesConfigured ? "Updates are not set up on this PC."
+                             : ready ? $"Version {UpdateNotice.Version} is ready to install." : "Press the button to look for a new version.";
+        CheckUpdateButton.Content = ready ? "Update to " + UpdateNotice.Version : "Check for updates";
+        CheckUpdateButton.IsEnabled = Core.AppInfo.UpdatesConfigured;
+    }
+
+    private void OnCheckUpdates(object sender, RoutedEventArgs e) => UpdateWindow.Open(UpdateNotice.Latest);
+
+    private void OnShortcuts(object sender, RoutedEventArgs e) => ShortcutsWindow.Open(Owner ?? this);
 
     private void ShowPicture(string? avatar)
     {

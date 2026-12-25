@@ -29,7 +29,7 @@ public static partial class SelfTest
             V071Forgotten();
         }
         catch (Exception ex) { Fail("v0.7.1: " + ex.GetType().Name + ": " + ex.Message + " " + ex.StackTrace?.Split('\n').FirstOrDefault()); }
-        finally { ShellTheme.Apply(false); AppSession.SignOut(); MarketingTeam.SetForTest(Array.Empty<string>()); AdvantageRules.Use(null); }
+        finally { ShellTheme.SetAccent(Accent.DefaultKey, ""); ShellTheme.Apply(false); AppSession.SignOut(); MarketingTeam.SetForTest(Array.Empty<string>()); AdvantageRules.Use(null); }
     }
 
     private static Color Res(string key) => (Application.Current.Resources[key] as SolidColorBrush)?.Color ?? Colors.Transparent;
@@ -37,6 +37,7 @@ public static partial class SelfTest
 
     private static void V071Palette()
     {
+        ShellTheme.SetAccent("gold", "");          // 1.0 these checks are for the PromoSys gold accent (the default is now Ocean blue)
         ShellTheme.Apply(false); Pump();
         // v0.7.2 premium neutral / silver day palette
         var day = new[] { ("ShellBg", "#F3F4F6"), ("ShellSide", "#EAECEF"), ("ShellPanel", "#F7F8FA"), ("ShellCard", "#FFFFFF"), ("ShellRaised", "#F5F6F8"),
