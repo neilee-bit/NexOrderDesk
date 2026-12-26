@@ -55,11 +55,12 @@ public static partial class SelfTest
         Check("v0.7.2 day: the background is not plain white; every text colour readable (4.5:1) on every surface", dayNotWhite && dayIssues.Count == 0, string.Join(", ", dayIssues));
 
         ShellTheme.Apply(true); Pump();
-        var night = new[] { ("ShellBg", "#101216"), ("ShellSide", "#0C0F13"), ("ShellPanel", "#13171D"), ("ShellCard", "#1A2028"), ("ShellRaised", "#202731"),
-                            ("ShellInput", "#171D25"), ("ShellLine", "#303946"), ("ShellLineSoft", "#252D38"), ("ShellText", "#F4F6FA"), ("ShellMuted", "#B0BAC8"),
-                            ("ShellFaint", "#8491A2"), ("Brand", "#F5BE36"), ("ShellTeal", "#36C8B2"), ("ShellBlue", "#559BFA") };
+        // 1.0.1 a darker, near-black night (like the new design)
+        var night = new[] { ("ShellBg", "#08090C"), ("ShellSide", "#06080A"), ("ShellPanel", "#0C0F13"), ("ShellCard", "#11151B"), ("ShellRaised", "#161B23"),
+                            ("ShellInput", "#0E1217"), ("ShellLine", "#232B36"), ("ShellLineSoft", "#1A2029"), ("ShellText", "#F4F6FA"), ("ShellMuted", "#A6B1C0"),
+                            ("ShellFaint", "#808B9C"), ("Brand", "#F5BE36"), ("ShellTeal", "#36C8B2"), ("ShellBlue", "#559BFA") };
         wrong = night.Where(x => HexOf(Res(x.Item1)) != x.Item2).Select(x => $"{x.Item1}={HexOf(Res(x.Item1))}").ToList();
-        Check("v0.7.2 night colours: charcoal / graphite / gunmetal surfaces, silver text, golden, teal and blue accents", wrong.Count == 0, string.Join(", ", wrong));
+        Check("1.0.1 night colours: near-black surfaces, silver text, golden, teal and blue accents", wrong.Count == 0, string.Join(", ", wrong));
         var nightIssues = new List<string>();
         foreach (var bg in new[] { "ShellCard", "ShellRow", "ShellRaised", "ShellBg", "ShellSide" })
             foreach (var fg in new[] { "ShellText", "ShellMuted", "ShellFaint", "BrandText", "ShellRed", "ShellGreen", "ShellAmber", "ShellBlue", "ShellTeal", "ShellOrange" })

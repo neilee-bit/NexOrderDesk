@@ -387,7 +387,7 @@ public static partial class SelfTest
             foreach (var dark in new[] { false, true })
             {
                 var t = Accent.Tokens(p.Key, p.Hex, dark);
-                foreach (var bg in dark ? new[] { "#1A2028", "#202731", "#101216", "#13171D" } : new[] { "#FFFFFF", "#F3F4F6", "#F5F6F8", "#EAECEF" })
+                foreach (var bg in dark ? new[] { "#11151B", "#161B23", "#08090C", "#0C0F13", "#1A212B" } : new[] { "#FFFFFF", "#F3F4F6", "#F5F6F8", "#EAECEF" })
                     if (ColorMath.Contrast(t["BrandText"], Accent.Parse(bg)) < 4.5) issues.Add($"{p.Name} {(dark ? "night" : "day")} on {bg}");
                 if (ColorMath.Contrast(t["OnBrand"], t["Brand"]) < 3) issues.Add($"{p.Name} ink {ColorMath.Contrast(t["OnBrand"], t["Brand"]):0.0}");
             }
