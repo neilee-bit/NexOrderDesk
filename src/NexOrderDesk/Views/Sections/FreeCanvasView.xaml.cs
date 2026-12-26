@@ -261,7 +261,7 @@ public partial class FreeCanvasView : UserControl
         {
             Width = 12, Height = 12, Cursor = Cursors.Hand, StrokeThickness = 1.5, Fill = Brushes.White,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -24, 0, 0),
-            ToolTip = "Drag to rotate (snaps to straight angles, hold Shift for 15° steps) · double-click = straight"
+            ToolTip = "Rotate (Shift: 15° steps)"
         };
         knob.SetResourceReference(Shape.StrokeProperty, "AccentDarkBrush");
         HookRotate(knob, it, host);
@@ -275,7 +275,7 @@ public partial class FreeCanvasView : UserControl
             var crop = new Button
             {
                 Content = "\u2702", Width = 17, Height = 17, FontSize = 10, Padding = new Thickness(0), Cursor = Cursors.Hand,
-                ToolTip = "Crop (or double-click the picture). The original is kept - restore it any time.",
+                ToolTip = "Crop (double-click)",
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(-9, 0, 0, -9),
                 Style = TryFindResource("ActionButton") as Style
             };

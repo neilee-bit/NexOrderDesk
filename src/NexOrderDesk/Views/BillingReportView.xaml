@@ -94,7 +94,7 @@
         <Button Style="{StaticResource IconButton}" h:Ui.Icon="&#xE72C;" Foreground="{DynamicResource ShellText}" Command="{Binding RefreshCommand}" ToolTip="Load the invoices again" Margin="0,0,8,0" VerticalAlignment="Center"/>
 
         <Button Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE896;" Content="Export to Excel" Padding="12,6" Command="{Binding ExportCommand}"
-                ToolTip="Save the report as it is shown (filters, order) as an Excel workbook"/>
+                ToolTip="Export to Excel"/>
       </StackPanel>
       <StackPanel Margin="0,0,12,0">
         <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
@@ -105,14 +105,14 @@
     <!-- search, filters, sort -->
     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
       <TextBox Style="{StaticResource ShellTextBox}" Width="230" Height="32" Margin="0,0,8,6" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}"
-               ToolTip="Search customer name, contact number or invoice number" AutomationProperties.Name="Search the report"/>
+               ToolTip="Search" AutomationProperties.Name="Search the report"/>
       <ComboBox Style="{StaticResource ShellCombo}" Width="180" Height="32" Margin="0,0,8,6" ItemsSource="{Binding Shows}" SelectedItem="{Binding Show}" ToolTip="Which invoices"/>
       <ComboBox Style="{StaticResource ShellCombo}" Width="150" Height="32" Margin="0,0,8,6" ItemsSource="{Binding ProductLines}" SelectedItem="{Binding ProductLine}"
                 Visibility="{Binding IsOutstanding, Converter={StaticResource BoolToVis}}" ToolTip="Product line"/>
       <ComboBox Style="{StaticResource ShellCombo}" Width="150" Height="32" Margin="0,0,8,6" ItemsSource="{Binding Periods}" SelectedItem="{Binding Period}"
                 Visibility="{Binding IsOutstanding, Converter={StaticResource BoolToVis}}" ToolTip="Invoice date"/>
       <ComboBox Style="{StaticResource ShellCombo}" Width="150" Height="32" Margin="0,0,8,6" ItemsSource="{Binding Ages}" SelectedItem="{Binding Age}"
-                ToolTip="Age of what is owed: days since the invoice date"/>
+                ToolTip="Days since invoice"/>
       <StackPanel Orientation="Horizontal" Margin="0,0,14,6">
         <TextBlock Text="Sort by" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="2,0,6,0"/>
         <ComboBox Style="{StaticResource ShellCombo}" Width="180" Height="32" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort}" AutomationProperties.Name="Sort by"/>
@@ -185,7 +185,7 @@
                   VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto"
                   ColumnHeaderStyle="{StaticResource ReportHead}" RowStyle="{StaticResource ReportRow}" CellStyle="{StaticResource ReportCell}"
                   Foreground="{DynamicResource ShellText}" FontSize="12" Margin="1,1,1,0"
-                  ToolTip="Double-click a line to open the customer">
+                  ToolTip="Open customer (double-click)">
           <DataGrid.Columns>
             <DataGridTextColumn x:Name="ColCustomer" Header="Customer Name" Binding="{Binding Customer}" SortMemberPath="customer" Width="2*" MinWidth="150" ElementStyle="{StaticResource CellText}"/>
             <DataGridTextColumn x:Name="ColPhone" Header="Contact Number" Binding="{Binding Phone}" SortMemberPath="phone" Width="112" ElementStyle="{StaticResource CellNum}" HeaderStyle="{StaticResource ReportHeadRight}"/>

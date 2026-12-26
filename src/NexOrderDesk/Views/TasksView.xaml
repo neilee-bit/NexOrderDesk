@@ -66,7 +66,7 @@
               <TextBlock Text="{Binding Row.CommentCount}" FontSize="11" Foreground="{DynamicResource ShellMuted}"/>
             </StackPanel>
             <TextBlock Text="{Binding Row.Category}" FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="0,0,10,4" Visibility="{Binding HasCategory, Converter={StaticResource BoolToVis}}"/>
-            <StackPanel Orientation="Horizontal" Margin="0,0,10,4" Visibility="{Binding Row.NeedsApproval, Converter={StaticResource BoolToVis}}" ToolTip="A manager approves it (Checking → Done)">
+            <StackPanel Orientation="Horizontal" Margin="0,0,10,4" Visibility="{Binding Row.NeedsApproval, Converter={StaticResource BoolToVis}}" ToolTip="Manager approval">
               <TextBlock Text="&#xE8D7;" Style="{StaticResource Glyph}" Foreground="{DynamicResource ShellAmber}" Margin="0,0,4,0"/>
               <TextBlock Text="Approval" FontSize="11" Foreground="{DynamicResource ShellAmber}"/>
             </StackPanel>

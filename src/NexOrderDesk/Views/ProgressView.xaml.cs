@@ -17,12 +17,12 @@ public partial class ProgressView : UserControl
 
     private void OnCardsSize(object sender, SizeChangedEventArgs e) => FitCards();
 
-    /// <summary>1.0.1 near the end of the cards: the next page of orders is drawn.</summary>
-    private void OnCardsScroll(object sender, ScrollChangedEventArgs e)
+    /// <summary>1.0.2 another page was chosen: back to the top of the list.</summary>
+    private void OnPageShown()
     {
-        if (sender is ScrollViewer sv && sv.ExtentHeight > 0 && sv.VerticalOffset + sv.ViewportHeight > sv.ExtentHeight - 500) Pvm?.ShowMoreCards();
+        CardScroll.ScrollToTop(); TileScroll.ScrollToTop();
+        if (OrderList.Items.Count > 0) OrderList.ScrollIntoView(OrderList.Items[0]);
     }
-    private void OnMoreCards(object sender, RoutedEventArgs e) => Pvm?.ShowMoreCards();
 
     // ---- v0.6.11 View ▾ (card sizes, tiles, list, compact) and Sort ▾
     public static readonly DependencyProperty TileWidthProperty = DependencyProperty.Register(nameof(TileWidth), typeof(double), typeof(ProgressView), new PropertyMetadata(340.0));
@@ -38,8 +38,8 @@ public partial class ProgressView : UserControl
         var vm = Pvm;
         if (vm != null && !ReferenceEquals(vm, _watched))
         {
-            if (_watched != null) _watched.PropertyChanged -= OnVmChanged;
-            _watched = vm; vm.PropertyChanged += OnVmChanged;
+            if (_watched != null) { _watched.PropertyChanged -= OnVmChanged; _watched.PageShown -= OnPageShown; }
+            _watched = vm; vm.PropertyChanged += OnVmChanged; vm.PageShown += OnPageShown;
         }
         double min = vm?.CardMin ?? CardMin, gap = vm?.Compact == true ? 6 : CardGap;
         CardMargin = new Thickness(gap / 2);

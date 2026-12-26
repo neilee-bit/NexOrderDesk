@@ -474,7 +474,8 @@ public static partial class SelfTest
                 var menu = main.BuildProfileMenu();
                 Check($"1.0 update ({tag}): 'Update to 1.0.1' highlighted in the profile menu, a dot on the picture", menu.Items.OfType<MenuItem>().Any(m => (m.Tag as string) == "update-ready") && mvm.UpdateReady, "");
                 var task = main.PromptUpdateAsync(); Pump(); Pump(); Pump();
-                var layer = CenterPrompt.Current;
+                var panel = Views.UpdatePanel.Current;
+                var layer = panel?.Layer as Grid;
                 var t = layer != null ? Texts(layer) : new List<string>();
                 Check($"1.0 update ({tag}): a prompt in the middle over a blurred picture of the app, Update / Later", layer != null && t.Contains("PromoSys 1.0.1 is ready")
                       && t.Contains("Update now") && t.Contains("Later") && layer.Children.OfType<Image>().Any(), string.Join(" | ", t));
@@ -483,11 +484,19 @@ public static partial class SelfTest
                     var bad = ContrastIssues(layer);
                     Check($"1.0 update prompt readable ({tag})", bad.Count == 0, string.Join(" | ", bad.Take(5)));
                     UiShot((FrameworkElement)main.Content, "v100_update_prompt_" + tag);
+                    // 1.0.2 after the download the same card offers Install now (no second window)
+                    int windowsBefore = Application.Current.Windows.Count;
+                    panel!.Ready(UpdateNotice.Latest!.Manifest!); Pump();
+                    var t2 = Texts(layer);
+                    Check($"1.0.2 update ({tag}): what's new, the download bar and Install now in the same card, in the app's colours, no other window",
+                          panel.State == "ready" && t2.Contains("Install now") && t2.Any(x => x.Contains("downloaded and checked")) && Views.UpdatePanel.Current == panel
+                          && Application.Current.Windows.Count == windowsBefore && ContrastIssues(layer).Count == 0, string.Join(" | ", t2.Take(12)));
+                    UiShot((FrameworkElement)main.Content, "v102_update_ready_" + tag);
                     FindAll<Button>(layer).First(b => b.Content as string == "Later").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 }
                 for (int i = 0; i < 20 && !task.IsCompleted; i++) { Pump(); System.Threading.Thread.Sleep(20); }
                 var now = DateTime.Now;
-                bool a1 = task.IsCompleted, a2 = !UpdateNotice.ShouldPrompt(now), a3 = !UpdateNotice.ShouldPrompt(now.AddHours(5)), a4 = UpdateNotice.ShouldPrompt(now.AddHours(6)), a5 = CenterPrompt.Current == null;
+                bool a1 = task.IsCompleted, a2 = !UpdateNotice.ShouldPrompt(now), a3 = !UpdateNotice.ShouldPrompt(now.AddHours(5)), a4 = UpdateNotice.ShouldPrompt(now.AddHours(6)), a5 = Views.UpdatePanel.Current == null;
                 Check($"1.0 update ({tag}): Later asks again after five and a half hours", a1 && a2 && a3 && a4 && a5,
                       $"done={a1} now={a2} 5h={a3} 6h={a4} closed={a5} until={UiPrefs.Instance.UpdateLaterUntil:t} v={UiPrefs.Instance.UpdateLaterVersion} skipped={SettingsService.Instance.SkippedVersion}");
                 UiPrefs.Instance.UpdateLaterUntil = null;

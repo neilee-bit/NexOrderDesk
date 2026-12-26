@@ -59,7 +59,7 @@ public partial class MainWindow
         if (_vm.CanManageUsers) list.Add(new PaletteCommand(_vm.AdminButtonText, "\uE713", "PromoSys", "", () => OnAdmin(this, new RoutedEventArgs()), "users permissions settings"));
         list.Add(new PaletteCommand("Keyboard shortcuts", "\uE765", "Help", "F1", () => ShortcutsWindow.Open(this), "keys help"));
         list.Add(new PaletteCommand("Report a problem or request a feature", "\uEBE8", "Help", "", () => OnFeedback(this, new RoutedEventArgs()), "bug feedback idea"));
-        if (AppInfo.UpdatesConfigured) list.Add(new PaletteCommand(UpdateNotice.Available ? "Update to " + UpdateNotice.Version : "Check for updates", "\uE896", "Help", "", () => UpdateWindow.Open(UpdateNotice.Latest), "version new update"));
+        if (AppInfo.UpdatesConfigured) list.Add(new PaletteCommand(UpdateNotice.Available ? "Update to " + UpdateNotice.Version : "Check for updates", "\uE896", "Help", "", () => UpdatePanel.Open(UpdateNotice.Latest), "version new update"));
         list.Add(new PaletteCommand("Sign out", "\uE7E8", "PromoSys", "", () => SignOut(null, ask: true), "log out exit"));
         return list;
     }
@@ -152,7 +152,7 @@ public partial class MainWindow
     /// <summary>1.0 "Check for updates" - highlighted in the accent colour, with the new version, when one is waiting.</summary>
     internal static MenuItem UpdateItem()
     {
-        if (!UpdateNotice.Available) return Item("Check for updates", "\uE896", "", () => UpdateWindow.Open());
+        if (!UpdateNotice.Available) return Item("Check for updates", "\uE896", "", () => UpdatePanel.Open());
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         var t = new TextBlock { Text = "Update to " + UpdateNotice.Version, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         t.SetResourceReference(TextBlock.ForegroundProperty, "BrandText");
@@ -162,7 +162,7 @@ public partial class MainWindow
         nt.SetResourceReference(TextBlock.ForegroundProperty, "OnBrand");
         pill.Child = nt;
         row.Children.Add(t); row.Children.Add(pill);
-        var m = Item("", "\uE896", "", () => UpdateWindow.Open(UpdateNotice.Latest));
+        var m = Item("", "\uE896", "", () => UpdatePanel.Open(UpdateNotice.Latest));
         m.Header = row;
         m.Tag = "update-ready";
         if (m.Icon is TextBlock ic) ic.SetResourceReference(TextBlock.ForegroundProperty, "BrandText");

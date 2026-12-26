@@ -49,6 +49,9 @@ public sealed class DayCell
     public string Level { get; init; } = "none";
     public bool Closed { get; init; }
     public string Holiday { get; init; } = "";
+    /// <summary>1.0.2 a Sri Lanka public holiday / Poya / observance (the number is yellow).</summary>
+    public string SlHoliday { get; init; } = "";
+    public bool IsHoliday => SlHoliday.Length > 0;
     public bool HasWork => Level != "none";
     /// <summary>v0.6.14 unique active orders scheduled on the day (the number shown in the day; never a percentage).</summary>
     public int Count { get; init; }
@@ -173,7 +176,8 @@ public sealed class CalendarViewModel : ObservableObject
 
     private DayCell MakeCell(BbPlan? plan, DateTime d, bool inMonth, int tasks)
     {
-        if (plan == null) return new DayCell { Date = d, InMonth = inMonth, Tasks = tasks, Tip = d.ToString("dddd d MMMM") };
+        var sl = Views.CalendarPage.HolidayOn(d) ?? "";
+        if (plan == null) return new DayCell { Date = d, InMonth = inMonth, Tasks = tasks, SlHoliday = sl, Tip = d.ToString("dddd d MMMM") + (sl.Length > 0 ? "\n" + sl : "") };
         var cal = plan.Calendar;
         bool closed = !cal.IsWorkingDay(d);
         var (util, dept, load) = plan.Heat(d, _dept.Length > 0 ? _dept : null);
@@ -184,10 +188,11 @@ public sealed class CalendarViewModel : ObservableObject
         if (closed) tip = $"{d:dddd d MMMM}\n{(cal.HolidayName(d) is { Length: > 0 } h ? h : "Not a working day")}";
         else if (count == 0) tip = $"{d:dddd d MMMM}\nNo outstanding work" + (_dept.Length > 0 ? $" in {BbConfig.DeptName(_dept)}" : "");
         else tip = $"{d:dddd d MMMM}\n{count} order{(count == 1 ? "" : "s")} scheduled · {BbColors.Name(level)}\nClick to see them";
+        if (sl.Length > 0 && !tip.Contains(sl)) tip = tip.Insert(tip.IndexOf('\n') < 0 ? tip.Length : tip.IndexOf('\n'), "\n" + sl);
         return new DayCell
         {
             Date = d, InMonth = inMonth, Tasks = tasks, Count = count, Utilization = util, Dept = dept, LoadHours = load / 60, Level = level, Closed = closed,
-            Holiday = cal.HolidayName(d), Tip = tip,
+            Holiday = cal.HolidayName(d), SlHoliday = sl, Tip = tip,
         };
     }
 
@@ -196,6 +201,9 @@ public sealed class CalendarViewModel : ObservableObject
         Orders().Where(o => o.Status == "approved" && o.DeliveryDate == day.Date)
                 .Select(o => new ProgressItem(o, AppSession.User, DateTime.Today))
                 .OrderBy(i => i.Row.IsCompleted).ThenBy(i => i.StageNumber).ToList();
+
+    /// <summary>1.0.2 one day's cell for the big calendar (any month).</summary>
+    public DayCell CellFor(DateTime day) => MakeCell(Plan(), day.Date, true, TaskRows().Count(t => !t.Done && t.DueDate == day.Date));
 
     public void Select(DateTime day)
     {

@@ -45,7 +45,7 @@
             <ComboBox Style="{StaticResource ShellCombo}" DockPanel.Dock="Left" Width="110" Height="30" ItemsSource="{Binding Source={x:Static vm:ProductsViewModel.Kinds}}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding NewKind}" Margin="0,0,8,0"/>
             <Button DockPanel.Dock="Right" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE710;" Content="Add" Padding="12,0" Margin="8,0,0,0" Command="{Binding AddCommand}"/>
             <TextBox Style="{StaticResource ShellTextBox}" Height="30" Text="{Binding NewText, UpdateSourceTrigger=PropertyChanged}" MaxLength="600"
-                     ToolTip="e.g. Wetlook 160 GSM full sublimation T-shirt - Rs 1,150 each for 100+ pcs"/>
+                     ToolTip="Item description"/>
           </DockPanel>
           <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,6,0,8"/>
         </StackPanel>

@@ -45,14 +45,14 @@
     <!-- Order Clerk: incoming order -->
     <DataTemplate x:Key="IncomingItem" DataType="{x:Type vm:CloudOrderItem}">
       <Button Style="{StaticResource RowButton}" Margin="0,0,0,6" Command="{Binding DataContext.OpenCloudOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
-              ToolTip="Open to check, complete and approve or decline" h:AdminMenu.DeleteOrder="True">
+              ToolTip="Open order" h:AdminMenu.DeleteOrder="True">
         <StackPanel Margin="10,8,10,9">
           <DockPanel>
             <TextBlock DockPanel.Dock="Right" Text="{Binding WhenText}" FontSize="10" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center"/>
             <Ellipse Width="8" Height="8" Fill="{Binding TypeBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
             <!-- v0.7.3 the order number: given by the Order Clerk; a turning loop while it is still pending -->
             <Border DockPanel.Dock="Right" CornerRadius="4" Padding="5,0" Margin="0,0,6,0" VerticalAlignment="Center" Background="{DynamicResource ShellAmberTint}"
-                    Visibility="{Binding HasOrderNumber, Converter={StaticResource InvBoolToVis}}" ToolTip="Order number pending - it is given when you open the order">
+                    Visibility="{Binding HasOrderNumber, Converter={StaticResource InvBoolToVis}}" ToolTip="Number given on open">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="&#xE895;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Foreground="{DynamicResource ShellAmber}" VerticalAlignment="Center"
                            RenderTransformOrigin="0.5,0.5" h:Spin.On="True">
@@ -91,7 +91,7 @@
     <!-- v0.6.10 "Finance first": approved by the Order Clerk, waiting for FIN. OK -->
     <DataTemplate x:Key="HeldItem" DataType="{x:Type vm:CloudOrderItem}">
       <Button Style="{StaticResource RowButton}" Margin="0,0,0,6" Command="{Binding DataContext.OpenCloudOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
-              ToolTip="Open the order - printing and production start after FIN. OK" h:AdminMenu.DeleteOrder="True">
+              ToolTip="Open order" h:AdminMenu.DeleteOrder="True">
         <StackPanel Margin="10,8,10,9">
           <DockPanel>
             <Border DockPanel.Dock="Right" Background="{DynamicResource Brand}" CornerRadius="4" Padding="6,0" VerticalAlignment="Center">
@@ -154,7 +154,7 @@
             <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8BD;" Content="Customer message" FontSize="10.5" Padding="9,3" HorizontalAlignment="Left" Margin="15,6,0,0"
                     Command="{Binding DataContext.CustomerMessageCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
                     Visibility="{Binding CanCopyMessage, Converter={StaticResource BoolToVis}}"
-                    ToolTip="Copy the confirmation message for the customer (order details, delivery date and payment summary)"/>
+                    ToolTip="Copy confirmation message"/>
             <Button Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE74D;" Content="Delete draft" FontSize="10" HorizontalAlignment="Left" Margin="15,3,0,0"
                     Command="{Binding DataContext.DeleteMyOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
                     Visibility="{Binding IsDraft, Converter={StaticResource BoolToVis}}"/>
@@ -198,11 +198,11 @@
               </Border>
               <Button Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE8BD;" Content="Message" FontSize="10" Margin="0,0,10,0"
                       Command="{Binding DataContext.CustomerMessageCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
-                      Visibility="{Binding CanCopyMessage, Converter={StaticResource BoolToVis}}" ToolTip="The confirmation message for the customer"/>
+                      Visibility="{Binding CanCopyMessage, Converter={StaticResource BoolToVis}}" ToolTip="Confirmation message"/>
               <Button Style="{StaticResource LinkButton}" h:Ui.Icon="&#xE8C8;" Content="Additional qty" FontSize="10" Margin="0,0,10,0"
                       Command="{Binding DataContext.AdditionalQtyCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}" CommandParameter="{Binding}"
                       Visibility="{Binding IsApproved, Converter={StaticResource BoolToVis}}"
-                      ToolTip="Same details, empty size quantities - processed as a new order with a new number"/>
+                      ToolTip="Duplicate order"/>
             </WrapPanel>
             <TextBlock Text="{Binding DeclineReason}" FontSize="10" Foreground="{DynamicResource ShellRed}" TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis" Margin="13,2,0,0"
                        Visibility="{Binding IsDeclined, Converter={StaticResource BoolToVis}}"/>
@@ -238,7 +238,7 @@
               <RadioButton Style="{StaticResource SegButton}" Padding="4,4" GroupName="SideApprovals" Content="Orders" IsChecked="{Binding IsSideOrders, Mode=TwoWay}"
                            ToolTip="The usual order lists"/>
               <RadioButton Grid.Column="1" Style="{StaticResource SegButton}" Padding="4,4" GroupName="SideApprovals" IsChecked="{Binding IsSideWaiting, Mode=TwoWay}"
-                           ToolTip="Waiting for your approval before printing" AutomationProperties.Name="Waiting">
+                           ToolTip="Waiting for your approval" AutomationProperties.Name="Waiting">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="Waiting" VerticalAlignment="Center"/>
                   <Border CornerRadius="7" MinWidth="16" Height="15" Padding="4,0" Margin="5,0,0,0" VerticalAlignment="Center" Background="{DynamicResource ShellAmberTint}"
@@ -248,7 +248,7 @@
                 </StackPanel>
               </RadioButton>
               <RadioButton Grid.Column="2" Style="{StaticResource SegButton}" Padding="4,4" GroupName="SideApprovals" Content="Approved" IsChecked="{Binding IsSideApproved, Mode=TwoWay}"
-                           ToolTip="Approved for printing (last 14 days)"/>
+                           ToolTip="Approved for printing"/>
             </Grid>
           </Border>
         </StackPanel>
@@ -290,7 +290,7 @@
                     <TextBlock Text="{Binding AtFinanceCount}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource ShellAmber}"/>
                   </Border>
                   <TextBlock Text="PENDING (FINANCE)" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellAmber}" VerticalAlignment="Center"
-                             ToolTip="Sent by Marketing - Finance checks the prices and payments first. You can open them to look; Approve comes after FIN. OK."/>
+                             ToolTip="Waiting for Finance"/>
                 </DockPanel>
                 <ItemsControl ItemsSource="{Binding IncomingAtFinance}" ItemTemplate="{StaticResource IncomingItem}" Opacity="0.72"/>
               </StackPanel>
@@ -301,7 +301,7 @@
                     <TextBlock Text="{Binding WaitingFinanceCount}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource ShellAmber}"/>
                   </Border>
                   <TextBlock Text="APPROVED - WAITING FOR APPROVAL TO PRINT" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellAmber}" VerticalAlignment="Center"
-                             ToolTip="You approved these orders. They wait for approval before printing - then you get a notification, Print opens and the order goes to Active orders."/>
+                             ToolTip="Waiting for print approval"/>
                 </DockPanel>
                 <ItemsControl ItemsSource="{Binding WaitingFinance}" ItemTemplate="{StaticResource HeldItem}"/>
               </StackPanel>
@@ -328,7 +328,7 @@
 
         <!-- bottom (dark grey): Approved Orders -->
         <Border Grid.Row="3" Background="{DynamicResource ShellCardHover}" Padding="10" Visibility="{Binding CanSeeRecords, Converter={StaticResource BoolToVis}}">
-          <ToggleButton IsChecked="{Binding ShowApproved, Mode=TwoWay}" Cursor="Hand" ToolTip="Approved and declined orders, their PDFs, history and the search of all old orders">
+          <ToggleButton IsChecked="{Binding ShowApproved, Mode=TwoWay}" Cursor="Hand" ToolTip="Order history">
             <ToggleButton.Template>
               <ControlTemplate TargetType="ToggleButton">
                 <Border x:Name="Bd" Background="{DynamicResource ShellRaised}" CornerRadius="7" Padding="11,8" BorderBrush="Transparent" BorderThickness="1">
@@ -359,7 +359,7 @@
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
             <TextBlock Text="{Binding LayoutName, StringFormat='{}{0} layout'}" FontSize="10.5" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
             <Button Style="{StaticResource ToolbarButton}" Content="Export options" Command="{Binding ExportCommand}" ToolTip="Back up option lists to a JSON file"/>
-            <Button Style="{StaticResource ToolbarButton}" Content="Import options" Command="{Binding ImportCommand}" ToolTip="Restore option lists from a JSON file"/>
+            <Button Style="{StaticResource ToolbarButton}" Content="Import options" Command="{Binding ImportCommand}" ToolTip="Restore option lists"/>
           </StackPanel>
           <!-- v0.7.4 many open orders: the tabs scroll sideways (mouse wheel) and the + stays in view -->
           <Grid x:Name="TabStrip" VerticalAlignment="Bottom" SizeChanged="OnTabStripSize">
@@ -396,7 +396,7 @@
                   <TextBox x:Name="TypeSearch" DockPanel.Dock="Top" Style="{StaticResource ShellTextBox}" Height="28" Margin="4,0,4,6" FontSize="11.5" h:Ui.Hint="Find a type"
                            TextChanged="OnTypeSearch" PreviewKeyDown="OnTypeSearchKey" AutomationProperties.Name="Find an order type" Visibility="Collapsed"/>
                   <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource ShellLine}" BorderThickness="0,1,0,0" Margin="4,4,4,0" Padding="0,4,0,0">
-                    <Button Style="{StaticResource MenuRowButton}" Click="OnManageTypes" ToolTip="Add your own order types and change any type's theme colour">
+                    <Button Style="{StaticResource MenuRowButton}" Click="OnManageTypes" ToolTip="Order types">
                       <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource ShellBlue}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <TextBlock Text="Order types &amp; colours" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource ShellBlue}" VerticalAlignment="Center"/>
@@ -467,7 +467,7 @@
           </UniformGrid>
         </Border>
         <TextBox Style="{StaticResource ShellTextBox}" Height="32" HorizontalAlignment="Left" Width="340"
-                 Text="{Binding ApprovedSearch, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search by customer, order number, order name or phone"/>
+                 Text="{Binding ApprovedSearch, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search"/>
       </DockPanel>
       <ListBox Grid.Row="2" ItemsSource="{Binding ApprovedView}" Background="Transparent" BorderThickness="0" Margin="22,0,14,10"
                ItemContainerStyle="{StaticResource PlainListItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -502,15 +502,15 @@
                   <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8A5;" Content="PDF" Margin="0,0,6,0" Command="{Binding DataContext.OpenDocumentCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
                           CommandParameter="{Binding}" ToolTip="Open the approved order PDF"/>
                   <Button Style="{StaticResource ShellButton}" Content="View" Margin="0,0,6,0" Command="{Binding DataContext.ViewOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
-                          CommandParameter="{Binding}" ToolTip="View the order as the software sheet (the PDF is the backup copy)"/>
+                          CommandParameter="{Binding}" ToolTip="View sheet"/>
                   <Button Style="{StaticResource ShellButton}" Content="History" Margin="0,0,6,0" Command="{Binding DataContext.OpenProgressDetailCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
-                          CommandParameter="{Binding}" ToolTip="Approval and production history with dates and times"
+                          CommandParameter="{Binding}" ToolTip="Order history"
                           Visibility="{Binding CanOpenSheet, Converter={StaticResource BoolToVis}}"/>
                   <Button Style="{StaticResource ShellButton}" Content="Additional qty" Margin="0,0,6,0" Command="{Binding DataContext.AdditionalQtyCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
-                          CommandParameter="{Binding}" ToolTip="Same details, empty size quantities - processed as a new order with a new number"
+                          CommandParameter="{Binding}" ToolTip="Duplicate order"
                           Visibility="{Binding IsApproved, Converter={StaticResource BoolToVis}}"/>
                   <Button Style="{StaticResource ShellButton}" Content="Open sheet" Command="{Binding DataContext.OpenCloudOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SheetsView}}}"
-                          CommandParameter="{Binding}" ToolTip="Open the order sheet (Edit + Submit makes a corrected PDF version)"
+                          CommandParameter="{Binding}" ToolTip="Open order sheet"
                           Visibility="{Binding CanOpenSheet, Converter={StaticResource BoolToVis}}"/>
                 </StackPanel>
               </Grid>

@@ -50,6 +50,7 @@ public partial class OrderViewModel : ObservableObject
         _leg = Pick(_s.LegOpenings, DefaultOptions.DefaultLeg);
 
         MaterialColors = new ObservableCollection<MaterialColorEntry> { NewMaterial(true) };
+        Workspace.Items.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CanFillFromWorkspace));   // 1.0.2
         AddMaterialCommand = new RelayCommand(_ => MaterialColors.Add(NewMaterial(false)), _ => IsEditable && MaterialColors.Count < (IsFlags ? 4 : 3));
         RemoveMaterialCommand = new RelayCommand(p => { if (p is MaterialColorEntry e && !e.IsPrimary) MaterialColors.Remove(e); });
 

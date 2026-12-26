@@ -75,6 +75,13 @@ public partial class MainViewModel
     public IReadOnlyList<OrderRow> RecentOrders => _recentOrders;
 
     private string _quoteSlot = "";
+    private DailyLineDto? _personal;
+    private DateTime _personalDay;
+    private string _lineFrom = "";
+    /// <summary>1.0.2 under a personal daily line: who wrote it.</summary>
+    public string LineFrom { get => _lineFrom; private set { if (Set(ref _lineFrom, value)) OnPropertyChanged(nameof(HasLineFrom)); } }
+    public bool HasLineFrom => _lineFrom.Length > 0;
+    internal static string PersonalFrom(string by) => by.Trim().Length > 0 ? "— from " + by.Trim() : "— from the Admin";
     /// <summary>v0.6.1: a new AI line when the part of the day changes (morning, afternoon, evening, night).</summary>
     private async Task RefreshQuoteAsync()
     {
@@ -82,7 +89,14 @@ public partial class MainViewModel
         if (key == _quoteSlot) return;
         _quoteSlot = key;
         var (q, a) = await DailyQuote.NowAsync(AppSession.User?.DisplayName.Split(' ').FirstOrDefault() ?? "");
-        QuoteText = q; QuoteAuthor = a;
+        QuoteText = q; QuoteAuthor = a; LineFrom = "";
+        // 1.0.2 a line the Admin wrote for this person (one a day, in turn) takes the place of the general line, with who wrote it
+        if (AppSession.IsOnline && _personalDay != DateTime.Today)
+        {
+            try { _personal = await PromoApi.Instance.MyDailyLineAsync(); } catch { _personal = null; }
+            _personalDay = DateTime.Today;
+        }
+        if (_personal is { Body.Length: > 0 } pl) { QuoteText = pl.Body; QuoteAuthor = ""; LineFrom = PersonalFrom(pl.By); }
         foreach (var n in new[] { nameof(WelcomeText), nameof(Greeting), nameof(WelcomeWord), nameof(WelcomeName), nameof(WelcomeSep) }) OnPropertyChanged(n);
     }
 

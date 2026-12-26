@@ -135,7 +135,7 @@ public partial class MainViewModel
     public bool IsCalendarSection { get => _section == AppSection.Calendar; set { if (value) Section = AppSection.Calendar; else OnPropertyChanged(); } }
     /// <summary>v0.6.14 a department employee sees "My work" (their section's orders) instead of the factory overview.</summary>
     public string BuildBrainNavText => AppSession.User?.IsDeptWorker == true ? "My work" : "Build Brain";
-    public string BuildBrainNavTip => AppSession.User?.IsDeptWorker == true ? "My work - the orders at my section today and coming next" : "Build Brain - production status, schedule and orders needing attention";
+    public string BuildBrainNavTip => AppSession.User?.IsDeptWorker == true ? "My work" : "Build Brain";
     /// <summary>v0.7 Build Brain is for the Admin only (the calendar and order progress stay for everyone who had them).</summary>
     public bool CanSeeBuildBrain => Services.Features.On("buildbrain") && AppSession.User is { Active: true, IsAdmin: true };
     public bool IsBuildBrainSection { get => _section == AppSection.BuildBrain; set { if (value) Section = AppSection.BuildBrain; else OnPropertyChanged(); } }

@@ -61,7 +61,7 @@ public static class DesignerMenu
         if (row.Designer.Length > 0 && !names.Contains(row.Designer, StringComparer.OrdinalIgnoreCase))
             m.Items.Add(new MenuItem { Header = row.Designer, IsCheckable = true, IsChecked = true, IsEnabled = false });
         m.Items.Add(new Separator());
-        var add = new MenuItem { Header = "Add designer…", ToolTip = "Add a new designer to the list (for every PC)",
+        var add = new MenuItem { Header = "Add designer…", ToolTip = "Add designer",
             Icon = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 12 } };
         add.Click += async (_, _) => await AddAsync(row);
         m.Items.Add(add);

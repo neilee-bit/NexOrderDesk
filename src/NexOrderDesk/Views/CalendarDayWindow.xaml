@@ -27,7 +27,7 @@
                     <local:StagePills Grid.Column="2" Segments="{Binding Item.Segments}" Completed="{Binding Item.Row.IsCompleted}" PillHeight="18" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
                       <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE70B;" Content="Note" Padding="10,5" Margin="0,0,6,0" Click="OnNote" Tag="{Binding}"
-                              ToolTip="Write why the order waits in your section (everyone sees it)"/>
+                              ToolTip="Waiting reason"/>
                       <Button Style="{StaticResource BrandButton}" Content="View" Padding="14,5" Click="OnView" Tag="{Binding}"/>
                     </StackPanel>
                   </Grid>

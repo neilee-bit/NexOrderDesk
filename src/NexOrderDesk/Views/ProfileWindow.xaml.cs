@@ -217,7 +217,7 @@ public partial class ProfileWindow : Window
         StartupText.Text = Core.StartupTrace.Summary;
     }
 
-    private void OnCheckUpdates(object sender, RoutedEventArgs e) => UpdateWindow.Open(UpdateNotice.Latest);
+    private void OnCheckUpdates(object sender, RoutedEventArgs e) => UpdatePanel.Open(UpdateNotice.Latest);
 
     private void OnShortcuts(object sender, RoutedEventArgs e) => ShortcutsWindow.Open(Owner ?? this);
 

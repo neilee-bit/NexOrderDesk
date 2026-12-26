@@ -313,7 +313,7 @@ public partial class OrderViewModel
 
     partial void OnEditableChanged()
     {
-        DtfShown();
+        DtfShown(); AutoFillSide();
         OnPropertyChanged(nameof(ShowPrintPdf)); OnPropertyChanged(nameof(FinanceEditable)); OnPropertyChanged(nameof(FinanceReadOnly));
         OnPropertyChanged(nameof(PrintWaitsForFinance)); OnPropertyChanged(nameof(ShowApproveForPrint)); OnPropertyChanged(nameof(ShowClerkChanges));
         OnPropertyChanged(nameof(ShowSavePrices)); OnPropertyChanged(nameof(NoSizesToPrice)); OnPropertyChanged(nameof(IsClerkOwnOnline));
@@ -420,7 +420,7 @@ public partial class OrderViewModel
         {
             OrderNumber = OrderNumber, DeliveryDate = DeliveryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), OrderName = OrderName,
             Customer = Customer, CustomerNumber = CustomerNumber, Coordinator = Coordinator, Notes = Notes,
-            DtfMaterial = IsDtf ? DtfMaterial.Trim() : null, DtfQty = IsDtf ? DtfQty.Trim() : null, SpecialNote = IsDtf ? SpecialNote.Trim() : null,
+            DtfMaterial = IsDtf ? DtfMaterial.Trim() : null, DtfQty = IsDtf ? DtfQty.Trim() : null, SpecialNote = IsDtf || IsFlags ? SpecialNote.Trim() : null,
             TypeId = Type.Id, TypeName = Type.Name, Layout = Layout.ToString(), CustomAccent = HasCustomAccent ? AccentHex : null,
             SheetTitle = (TitleOverride ?? Type.SheetTitle).Trim(), TypeAccent = Type.AccentHex, TypeIcon = Type.IconKey,
             NeckType = NeckType, CollarColor = CollarColor, SleeveType = SleeveType, SleeveLength = SleeveLength,

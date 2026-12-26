@@ -282,7 +282,7 @@ public partial class PaymentsWindow : Window
         _suggestedInvoice = next;
         RefBox.Text = next;
         InvoiceHint.Text = next.Length > 0 ? "next number" : "";
-        if (next.Length == 0) RefBox.ToolTip = "Type the first invoice number - the next payments continue from it.";
+        if (next.Length == 0) RefBox.ToolTip = "First invoice number";
     }
 
     public static bool IsPdf(string name) => name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);

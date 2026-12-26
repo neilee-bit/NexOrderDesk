@@ -21,20 +21,20 @@
       <!-- 2.9.1: in a narrow workspace the toolbar shrinks a little instead of running out of the box -->
       <Viewbox DockPanel.Dock="Left" StretchDirection="DownOnly" Stretch="Uniform" HorizontalAlignment="Left" MaxHeight="22">
       <StackPanel Orientation="Horizontal">
-        <Button Style="{StaticResource ToolBtn}" Click="OnAddText" ToolTip="Add a text box (or double-click empty space)">
+        <Button Style="{StaticResource ToolBtn}" Click="OnAddText" ToolTip="Add text box">
           <TextBlock><Run Text="T" FontWeight="ExtraBold"/><Run Text="  Text"/></TextBlock>
         </Button>
-        <Button Style="{StaticResource ToolBtn}" h:Ui.Icon="&#xE8B9;" Content="Images…" Click="OnAddImages" ToolTip="Import one or more pictures (PNG, JPG, WEBP, SVG, GIF, BMP, TIFF…)"/>
+        <Button Style="{StaticResource ToolBtn}" h:Ui.Icon="&#xE8B9;" Content="Images…" Click="OnAddImages" ToolTip="Import pictures"/>
         <Rectangle Width="1" Fill="#D9DCE1" Margin="3,2,6,2"/>
         <Button Style="{StaticResource ToolBtn}" Content="A&#x2212;" Click="OnFontMinus" ToolTip="Smaller text (selected text box)"/>
         <Button Style="{StaticResource ToolBtn}" Content="A+" Click="OnFontPlus" ToolTip="Bigger text (selected text box)"/>
         <Button Style="{StaticResource ToolBtn}" Content="B" FontWeight="ExtraBold" Click="OnBold" ToolTip="Bold on / off (selected text box)"/>
-        <Button Style="{StaticResource ToolBtn}" Click="OnColor" ToolTip="Text colour: black / red / blue (selected text box)">
+        <Button Style="{StaticResource ToolBtn}" Click="OnColor" ToolTip="Text colour">
           <Ellipse x:Name="ColorDot" Width="10" Height="10" Fill="#1E1E1E"/>
         </Button>
         <Rectangle Width="1" Fill="#D9DCE1" Margin="3,2,6,2"/>
-        <Button Style="{StaticResource ToolBtn}" h:Ui.Icon="&#xE7A8;" Content="Crop" Click="OnCrop" ToolTip="Crop the selected picture (or double-click it). The original is kept."/>
-        <Button Style="{StaticResource ToolBtn}" h:Ui.Icon="&#xE72C;" Content="90°" Click="OnRotate90" ToolTip="Rotate the selected object 90° (or drag its round handle)"/>
+        <Button Style="{StaticResource ToolBtn}" h:Ui.Icon="&#xE7A8;" Content="Crop" Click="OnCrop" ToolTip="Crop (double-click)"/>
+        <Button Style="{StaticResource ToolBtn}" h:Ui.Icon="&#xE72C;" Content="90°" Click="OnRotate90" ToolTip="Rotate 90°"/>
         <Rectangle Width="1" Fill="#D9DCE1" Margin="3,2,6,2"/>
         <Button Style="{StaticResource ToolBtn}" Content="Delete" Click="OnDeleteSelected" ToolTip="Remove the selected object (Del)"/>
         <Button Style="{StaticResource ToolBtn}" Content="Clear" Click="OnClear" ToolTip="Remove every text box and picture"/>

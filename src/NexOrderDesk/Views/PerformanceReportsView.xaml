@@ -20,7 +20,7 @@
         <ComboBox Style="{StaticResource ShellCombo}" Width="190" Margin="0,0,12,0" ItemsSource="{Binding Sorts}" DisplayMemberPath="Name" SelectedValuePath="Key"
                   SelectedValue="{Binding Sort, Mode=TwoWay}" AutomationProperties.Name="Sort by" VerticalAlignment="Center"/>
         <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE713;" Content="Rules" Padding="12,6" Margin="0,0,8,0" Command="{Binding EditRulesCommand}"
-                ToolTip="Change which orders are High, Medium or Low (Admin)" Visibility="{Binding ShowRulesButton, Converter={StaticResource BoolToVis}}"/>
+                ToolTip="Priority rules (Admin)" Visibility="{Binding ShowRulesButton, Converter={StaticResource BoolToVis}}"/>
         <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="Refresh" Padding="12,6" Command="{Binding RefreshCommand}"/>
       </StackPanel>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -110,7 +110,7 @@
       <Border Style="{StaticResource Stat}" Visibility="{Binding IsMarketing, Converter={StaticResource BoolToVis}}"><StackPanel><TextBlock Text="Payments received" Style="{StaticResource StatLabel}"/><TextBlock Text="{Binding PaidText}" Style="{StaticResource StatValue}" Foreground="{DynamicResource ShellGreen}"/></StackPanel></Border>
       <Border Style="{StaticResource Stat}" Visibility="{Binding IsMarketing, Converter={StaticResource BoolToVis}}"><StackPanel><TextBlock Text="Outstanding" Style="{StaticResource StatLabel}"/><TextBlock Text="{Binding OutstandingText}" Style="{StaticResource StatValue}" Foreground="{DynamicResource ShellAmber}"/><TextBlock Text="{Binding PendingText}" FontSize="10.5" Foreground="{DynamicResource ShellFaint}"/></StackPanel></Border>
       <!-- v0.7.2 the month's orders of this person by advantage (words, not colour alone) -->
-      <Border Style="{StaticResource Stat}" ToolTip="High: garment (GMT) orders, big quantities or many 2XL+ · Medium: Cut &amp; Print, Print &amp; Press · Low: flags, DTF, caps, applique, numbers, uncommon">
+      <Border Style="{StaticResource Stat}" ToolTip="Priority rules">
         <StackPanel>
           <TextBlock Text="Advantage" Style="{StaticResource StatLabel}"/>
           <StackPanel Orientation="Horizontal" Margin="0,5,0,0">

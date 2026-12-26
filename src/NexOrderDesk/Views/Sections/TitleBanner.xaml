@@ -3,7 +3,7 @@
     <!-- order type icon -->
     <!-- order type icon: click it (while editing) to upload your own icon for this order type -->
     <Border HorizontalAlignment="Left" Margin="44,0,0,0" Width="34" Height="34" Background="Transparent" Cursor="Hand"
-            ToolTip="Click to upload your own icon for this order type (PNG, JPG, SVG, ICO…)" MouseLeftButtonUp="OnIconClick"
+            ToolTip="Upload icon" MouseLeftButtonUp="OnIconClick"
             IsHitTestVisible="{Binding IsEditable}">
       <Viewbox>
         <Grid><Path Data="{Binding Icon}" Fill="{DynamicResource OnBannerBrush}" Visibility="{Binding NoIconImage, Converter={StaticResource BoolToVis}}"/>
@@ -72,7 +72,7 @@
             </StackPanel>
             <Button Content="Reset to the order type colour" Height="24" Margin="0,10,0,0" Click="OnReset" Style="{StaticResource ActionButton}" FontSize="11"/>
             <Button x:Name="SaveDefault" Content="Save as default for this order type" Height="24" Margin="0,6,0,0" Click="OnSaveDefault"
-                    Style="{StaticResource ActionButton}" FontSize="11" ToolTip="Every new order of this type will use this colour"/>
+                    Style="{StaticResource ActionButton}" FontSize="11" ToolTip="Default colour"/>
           </StackPanel>
         </Border>
       </Popup>

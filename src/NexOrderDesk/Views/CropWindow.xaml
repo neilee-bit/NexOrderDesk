@@ -68,7 +68,7 @@
 
     <DockPanel Grid.Row="2" Margin="14,10,14,14">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-        <Button Style="{StaticResource DlgButton}" Content="Restore original" Click="OnRestore" ToolTip="Show the whole original picture again (nothing is lost)"/>
+        <Button Style="{StaticResource DlgButton}" Content="Restore original" Click="OnRestore" ToolTip="Restore original"/>
         <Button Style="{StaticResource DlgButton}" Content="Cancel" IsCancel="True" Click="OnCancel"/>
         <Button Style="{StaticResource DlgButton}" h:Ui.Icon="&#xE73E;" Content="Apply crop" Background="{DynamicResource AccentBrush}" Foreground="{DynamicResource OnAccentBrush}" IsDefault="True" Click="OnApply" Margin="0"/>
       </StackPanel>

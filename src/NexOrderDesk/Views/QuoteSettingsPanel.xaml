@@ -131,7 +131,7 @@
           </StackPanel>
         </StackPanel>
         <TextBox x:Name="KnowledgeBox" Style="{StaticResource ShellMultiBox}" MaxLength="30000" FontFamily="Consolas" FontSize="11.5"
-                 ToolTip="e.g. price list per product and quantity, print prices, delivery times, advance %, validity. The assistant only uses prices written here."/>
+                 ToolTip="Assistant price notes"/>
       </DockPanel>
     </Border>
   </Grid>

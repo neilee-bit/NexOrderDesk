@@ -24,8 +24,8 @@
             <StackPanel Orientation="Horizontal">
               <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Income" IsChecked="{Binding ShowIncome, Mode=TwoWay}"/>
               <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Financial reports" IsChecked="{Binding ShowFinancial, Mode=TwoWay}"/>
-              <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Designers" IsChecked="{Binding ShowDesigners, Mode=TwoWay}" ToolTip="Designer performance: designs finished each month"/>
-              <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Marketing" IsChecked="{Binding ShowMarketing, Mode=TwoWay}" ToolTip="Marketing sales: orders, income and payments of each marketing team member"/>
+              <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Designers" IsChecked="{Binding ShowDesigners, Mode=TwoWay}" ToolTip="Designer performance"/>
+              <RadioButton Style="{StaticResource SegButton}" GroupName="ReportsTab" Content="Marketing" IsChecked="{Binding ShowMarketing, Mode=TwoWay}" ToolTip="Marketing sales"/>
             </StackPanel>
           </Border>
         </StackPanel>
@@ -102,7 +102,7 @@
         <Border Background="{DynamicResource ShellCard}" CornerRadius="14" Padding="18,14">
           <StackPanel>
             <DockPanel Margin="0,0,0,10">
-              <TextBox DockPanel.Dock="Right" Style="{StaticResource ShellTextBox}" Width="220" Height="30" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" ToolTip="Order no., name, customer, invoice no."/>
+              <TextBox DockPanel.Dock="Right" Style="{StaticResource ShellTextBox}" Width="220" Height="30" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search"/>
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Payments" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,14,0"/>
                 <RadioButton Style="{StaticResource FilterChip}" GroupName="PayF" Content="All" IsChecked="True" Command="{Binding PayFilterCommand}" CommandParameter="all"/>
@@ -150,7 +150,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type c:OutstandingRow}">
                   <Button Command="{Binding DataContext.PayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Cursor="Hand" Margin="0,0,0,6"
-                          ToolTip="Open the customer: orders and payments">
+                          ToolTip="Open customer">
                     <Button.Template><ControlTemplate TargetType="Button"><Border x:Name="Bd" Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="12,8"><ContentPresenter/></Border>
                       <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellCardHover}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Button.Template>
                     <DockPanel>

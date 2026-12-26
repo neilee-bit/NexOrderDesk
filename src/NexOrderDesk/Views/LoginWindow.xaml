@@ -144,7 +144,7 @@
 
       <DockPanel VerticalAlignment="Bottom" Margin="22,0,22,14">
         <Button x:Name="OfflineButton" DockPanel.Dock="Left" Style="{StaticResource LinkButton}" Content="Work offline (order sheets on this PC only)" Foreground="#A0A6AE"
-                Click="OnOffline" Visibility="Collapsed" ToolTip="Like NexOrderDesk 2.9: order sheets, Print and PDF on this PC. Nothing is shared until you sign in."/>
+                Click="OnOffline" Visibility="Collapsed" ToolTip="Offline mode"/>
         <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="10" Foreground="#5E6668" VerticalAlignment="Center" Text="{x:Static h:AppInfo.Title}"/>
       </DockPanel>
     </Grid>

@@ -42,7 +42,7 @@
       <Border DockPanel.Dock="Bottom" Padding="0,10,0,0">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-            <Button Style="{StaticResource ShellButton}" Content="Starting values" Command="{Binding ResetCommand}" Margin="0,0,8,0" Height="32" ToolTip="Load the starting values into the form (Save to use them)"/>
+            <Button Style="{StaticResource ShellButton}" Content="Starting values" Command="{Binding ResetCommand}" Margin="0,0,8,0" Height="32" ToolTip="Load defaults"/>
             <Button Style="{StaticResource ShellButton}" Content="Discard" Command="{Binding DiscardCommand}" Margin="0,0,8,0" Height="32"/>
             <Button Style="{StaticResource BrandButton}" Content="Save for every PC" Command="{Binding SaveCommand}" Height="32" Padding="16,0"/>
           </StackPanel>
@@ -58,7 +58,7 @@
               <TextBlock Text="The whole sublimation pressing department (8 AM - 5 PM, breaks included) presses this many garment-equivalent units a day. It is not multiplied by the number of operators. A short day or a holiday gets its share of the day." Style="{StaticResource Hint}" Margin="0,0,0,10"/>
               <WrapPanel>
                 <StackPanel Margin="0,0,14,6"><TextBlock Text="Conservative / day" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.ConservativeUnits}" AutomationProperties.Name="Conservative units a day"/></StackPanel>
-                <StackPanel Margin="0,0,14,6"><TextBlock Text="Planning target / day" Style="{StaticResource Label}" Foreground="{DynamicResource ShellText}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.PlanUnits}" AutomationProperties.Name="Planning target units a day" ToolTip="The units Build Brain plans with (kept between the conservative and the upper value)"/></StackPanel>
+                <StackPanel Margin="0,0,14,6"><TextBlock Text="Planning target / day" Style="{StaticResource Label}" Foreground="{DynamicResource ShellText}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.PlanUnits}" AutomationProperties.Name="Planning target units a day" ToolTip="Planning units"/></StackPanel>
                 <StackPanel Margin="0,0,14,6"><TextBlock Text="Upper / day" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding Draft.Pressing.UpperUnits}" AutomationProperties.Name="Upper units a day"/></StackPanel>
               </WrapPanel>
               <TextBlock Text="UNITS PER GARMENT (complexity)" Style="{StaticResource Label}" Margin="0,8,0,4"/>
@@ -156,7 +156,7 @@
                           <StackPanel Margin="0,0,12,6" Visibility="{Binding IsPrinting, Converter={StaticResource BoolToVis}}"><TextBlock Text="Width (ft)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding D.MachineWidthFt}"/></StackPanel>
                           <StackPanel Margin="0,0,12,6" Visibility="{Binding IsPrinting, Converter={StaticResource BoolToVis}}"><TextBlock Text="Sq ft / hour / machine" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding D.SqFtPerHour}"/></StackPanel>
                           <StackPanel Margin="0,0,12,6"><TextBlock Text="Efficiency %" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding EfficiencyPct}"/></StackPanel>
-                          <StackPanel Margin="0,0,12,6"><TextBlock Text="Max per order" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding D.MaxPerOrder}" ToolTip="Most people or machines on one order at a time (0 = all)"/></StackPanel>
+                          <StackPanel Margin="0,0,12,6"><TextBlock Text="Max per order" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding D.MaxPerOrder}" ToolTip="Max people per order"/></StackPanel>
                           <StackPanel Margin="0,0,12,6"><TextBlock Text="Overtime min / person" Style="{StaticResource Label}"/><TextBox Style="{StaticResource Num}" Text="{Binding D.OvertimeMinutes}"/></StackPanel>
                           <StackPanel Margin="0,0,12,6" Visibility="{Binding IsDesign, Converter={StaticResource BoolToVis}}"><TextBlock Text="Designer names (comma separated)" Style="{StaticResource Label}"/><TextBox Style="{StaticResource ShellTextBox}" Width="260" Height="28" Text="{Binding PeopleText}"/></StackPanel>
                         </WrapPanel>

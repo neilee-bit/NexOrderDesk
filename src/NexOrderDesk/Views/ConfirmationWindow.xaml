@@ -73,7 +73,7 @@
       <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
         <WrapPanel>
           <Button Style="{StaticResource BrandButton}" Content="Copy message" Margin="0,0,8,8" Click="OnCopyText" ToolTip="Copy the text again"/>
-          <Button Style="{StaticResource ShellButton}" Content="Copy picture" Margin="0,0,8,8" Click="OnCopyPicture" ToolTip="Copy the confirmation card as a picture"/>
+          <Button Style="{StaticResource ShellButton}" Content="Copy picture" Margin="0,0,8,8" Click="OnCopyPicture" ToolTip="Copy card as picture"/>
           <Button Style="{StaticResource ShellButton}" Content="Save picture…" Margin="0,0,8,8" Click="OnSavePicture"/>
           <Button Style="{StaticResource ShellButton}" Content="Close" Margin="0,0,0,8" IsCancel="True" Click="OnClose"/>
         </WrapPanel>

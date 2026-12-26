@@ -140,7 +140,7 @@
               </Button.ToolTip>
             </Button>
             <Button Style="{StaticResource SquareIcon}" h:Ui.Icon="&#xE894;" Content="" Command="{Binding ClearCommand}" ToolTip="Clear - empty every field" AutomationProperties.Name="Clear"/>
-            <Button Style="{StaticResource SquareIcon}" h:Ui.Icon="&#xE8C8;" Content="" Command="{Binding CopyCommand}" ToolTip="Duplicate - a new quotation from this one (its own number)"
+            <Button Style="{StaticResource SquareIcon}" h:Ui.Icon="&#xE8C8;" Content="" Command="{Binding CopyCommand}" ToolTip="Duplicate quotation"
                     AutomationProperties.Name="Duplicate"/>
             <Button x:Name="MoreButton" Style="{StaticResource SquareIcon}" h:Ui.Icon="&#xE712;" Content="" Margin="0" Click="OnMore" ToolTip="More" AutomationProperties.Name="More"/>
           </StackPanel>
@@ -200,18 +200,18 @@
             </StackPanel>
           </Border>
           <CheckBox Style="{StaticResource IconToggle}" Tag="&#xE825;" IsChecked="{Binding ShowPayment}" IsEnabled="{Binding CanEdit}"
-                    ToolTip="Account details - the bank details box next to the signature" AutomationProperties.Name="Account details"/>
+                    ToolTip="Account details" AutomationProperties.Name="Account details"/>
           <CheckBox Style="{StaticResource IconToggle}" Tag="&#xE8EF;" IsChecked="{Binding ShowTotal}" IsEnabled="{Binding CanEdit}"
-                    ToolTip="Show total - a total row under the table (qty × unit price, less the discount)" AutomationProperties.Name="Show total"/>
+                    ToolTip="Show total" AutomationProperties.Name="Show total"/>
         </WrapPanel>
 
         <!-- bottom bar: New · Quotation History · (status) · saved → Print · WhatsApp · PDF / editing → Save quotation -->
         <Border DockPanel.Dock="Bottom" Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="10" Padding="8,7" Margin="0,6,0,0">
           <DockPanel>
             <Button DockPanel.Dock="Left" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE710;" Content="New" Padding="12,6" Margin="0,0,6,0" Command="{Binding NewCommand}"
-                    ToolTip="A new, empty quotation with the next number (Ctrl+N)" AutomationProperties.Name="New quotation"/>
+                    ToolTip="New quotation (Ctrl+N)" AutomationProperties.Name="New quotation"/>
             <Grid DockPanel.Dock="Left" Margin="0,0,8,0">
-              <ToggleButton x:Name="HistoryToggle" IsChecked="{Binding IsHistoryOpen, Mode=TwoWay}" Cursor="Hand" ToolTip="Quotation History - open an earlier quotation"
+              <ToggleButton x:Name="HistoryToggle" IsChecked="{Binding IsHistoryOpen, Mode=TwoWay}" Cursor="Hand" ToolTip="Quotation history"
                             AutomationProperties.Name="Quotation History">
                 <ToggleButton.Template>
                   <ControlTemplate TargetType="ToggleButton">
@@ -298,11 +298,11 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IsLocked, Converter={StaticResource BoolToVis}}">
               <Button Style="{StaticResource SquareIcon}" h:Ui.Icon="&#xE749;" Content="" Click="OnPrint" ToolTip="Print" AutomationProperties.Name="Print"/>
               <Button Style="{StaticResource SquareIcon}" h:Ui.Icon="&#xE8BD;" Content="" Click="OnWhatsApp" AutomationProperties.Name="WhatsApp"
-                      ToolTip="WhatsApp - copies page 1 as a picture and opens the customer's chat; paste it there (Ctrl+V)"/>
+                      ToolTip="WhatsApp (Ctrl+V to paste)"/>
               <Button Style="{StaticResource SquareBrandIcon}" h:Ui.Icon="&#xEA90;" Content="" Margin="0" Click="OnPdf" ToolTip="Save as PDF" AutomationProperties.Name="PDF"/>
             </StackPanel>
             <Button DockPanel.Dock="Right" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE74E;" Content="Save quotation" Padding="14,6" Command="{Binding SaveCommand}"
-                    Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}" ToolTip="Save (Ctrl+S) - then Print, WhatsApp and PDF appear"/>
+                    Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}" ToolTip="Save (Ctrl+S)"/>
             <TextBlock Text="{Binding Status}" FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="2,0,8,0"
                        ToolTip="{Binding Status}"/>
           </DockPanel>
@@ -325,7 +325,7 @@
                   <TextBox x:Name="CustomerBox" Style="{StaticResource CellBox}" h:Ui.Hint="Customer name" Text="{Binding Customer, UpdateSourceTrigger=PropertyChanged, Delay=250}" MaxLength="120"
                            LostKeyboardFocus="OnSuggestBoxLeft" AutomationProperties.Name="Customer name"/>
                   <Button Grid.Column="1" Style="{StaticResource SquareIcon}" Height="30" Width="30" Margin="6,0,0,0" h:Ui.Icon="&#xE716;" Content="" Command="{Binding PickCustomerCommand}"
-                          ToolTip="Customers - pick a registered customer (phone and address are filled in) or register a new one" AutomationProperties.Name="Customers"/>
+                          ToolTip="Customers" AutomationProperties.Name="Customers"/>
                   <TextBox Grid.Column="3" Style="{StaticResource CellBox}" h:Ui.Hint="Phone" Text="{Binding Phone, UpdateSourceTrigger=PropertyChanged}" MaxLength="40"
                            AutomationProperties.Name="Phone"/>
                     <Popup x:Name="CustomerPopup" PlacementTarget="{Binding ElementName=CustomerBox}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
@@ -388,13 +388,13 @@
                                      AutomationProperties.Name="Qty" ToolTip="Quantity"/>
                             <TextBox Grid.Column="2" Style="{StaticResource CellBox}" Margin="5,0,0,0" TextAlignment="Right" h:Ui.Hint="Price" Text="{Binding UnitText, UpdateSourceTrigger=PropertyChanged}"
                                      IsEnabled="{Binding HasPriceLines, Converter={StaticResource InvBool}}" AutomationProperties.Name="Unit price"
-                                     ToolTip="Unit price - or use the price lines below (e.g. per size range)"/>
+                                     ToolTip="Unit price"/>
                             <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="4,0,0,0" VerticalAlignment="Center">
                               <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE74A;" Content="" ToolTip="Move up" AutomationProperties.Name="Move up" CommandParameter="{Binding}"
                                       Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}"/>
                               <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE74B;" Content="" ToolTip="Move down" AutomationProperties.Name="Move down" CommandParameter="{Binding}"
                                       Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}"/>
-                              <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE8C8;" Content="" ToolTip="Copy this item below (e.g. the same item in another material)"
+                              <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE8C8;" Content="" ToolTip="Duplicate item"
                                       AutomationProperties.Name="Copy item below" CommandParameter="{Binding}"
                                       Command="{Binding DataContext.DuplicateLineCommand, RelativeSource={RelativeSource AncestorType={x:Type local:QuotationsView}}}"/>
                               <Button Style="{StaticResource MiniIcon}" h:Ui.Icon="&#xE74D;" Content="" ToolTip="Remove this item" AutomationProperties.Name="Remove item" CommandParameter="{Binding}"
@@ -405,10 +405,10 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="110"/><ColumnDefinition Width="5"/><ColumnDefinition Width="0.6*" MinWidth="100" MaxWidth="190"/></Grid.ColumnDefinitions>
                             <TextBox Style="{StaticResource MultiBox}" MinHeight="48" h:Ui.Hint="Specifications - one per line" Text="{Binding SpecsText, UpdateSourceTrigger=PropertyChanged}"
                                      MaxLength="3000" AutomationProperties.Name="Specifications"
-                                     ToolTip="One per line, e.g.&#x0a;Material - Wet look 160GSM 1st quality material&#x0a;With Full Sublimation"/>
+                                     ToolTip="Description lines"/>
                             <TextBox Grid.Column="2" Style="{StaticResource MultiBox}" MinHeight="48" h:Ui.Hint="Price lines (optional)" Text="{Binding PricesText, UpdateSourceTrigger=PropertyChanged}"
                                      MaxLength="1000" AutomationProperties.Name="Price lines"
-                                     ToolTip="One per line, e.g.&#x0a;KS to 2XS = 1000&#x0a;2XS to M = 1150&#x0a;M &amp; above = 1200"/>
+                                     ToolTip="Price lines"/>
                           </Grid>
                         </StackPanel>
                       </Border>
@@ -450,7 +450,7 @@
                            ToolTip="Opening line" AutomationProperties.Name="Opening line"/>
                 </Grid>
                 <TextBox Style="{StaticResource MultiBox}" Height="66" Margin="0,6,0,0" h:Ui.Hint="Terms &amp; conditions - one per line" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}"
-                         MaxLength="4000" ToolTip="Terms &amp; conditions - one per line" AutomationProperties.Name="Terms and conditions"/>
+                         MaxLength="4000" ToolTip="Terms &amp; conditions" AutomationProperties.Name="Terms and conditions"/>
                 <TextBox Style="{StaticResource MultiBox}" Height="38" Margin="0,6,0,0" h:Ui.Hint="Closing" Text="{Binding Closing, UpdateSourceTrigger=PropertyChanged}" MaxLength="300"
                          ToolTip="Closing" AutomationProperties.Name="Closing"/>
               </StackPanel>
@@ -547,17 +547,17 @@
               <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="Quotation assistant" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
                 <ComboBox Style="{StaticResource ShellCombo}" Height="24" FontSize="10.5" Margin="0,3,8,0" ItemsSource="{Binding AgentModels}" SelectedItem="{Binding SelectedModel}"
-                          Visibility="{Binding HasModelChoice, Converter={StaticResource BoolToVis}}" ToolTip="The AI model the assistant uses (the Admin chooses which ones are available)"/>
+                          Visibility="{Binding HasModelChoice, Converter={StaticResource BoolToVis}}" ToolTip="AI model"/>
               </StackPanel>
             </DockPanel>
             <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
               <Button DockPanel.Dock="Right" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE724;" Content="" Width="40" Margin="8,0,0,0" Command="{Binding SendCommand}" ToolTip="Send (Enter)"/>
               <TextBox x:Name="ChatBox" Style="{StaticResource ShellMultiBox}" Height="54" Text="{Binding ChatInput, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="OnChatKey"
-                       ToolTip="Enter sends, Shift+Enter makes a new line"/>
+                       ToolTip="Send (Enter) · new line (Shift+Enter)"/>
             </DockPanel>
             <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
               <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="New chat" FontSize="10.5" Command="{Binding ClearChatCommand}"
-                      ToolTip="Start the chat again - the assistant only sees the quotation as it is now (New quotation clears everything)"/>
+                      ToolTip="Restart chat"/>
               <TextBlock FontSize="9.5" Foreground="{DynamicResource ShellFaint}" TextWrapping="Wrap" VerticalAlignment="Center"
                          Text="English, Sinhala or Singlish. Say &quot;remember …&quot; to teach it a price."/>
             </DockPanel>

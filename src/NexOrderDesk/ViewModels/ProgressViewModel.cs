@@ -16,6 +16,7 @@ public sealed class ProgressViewModel : ObservableObject
 
     public ProgressViewModel()
     {
+        Pager.PageChanged += () => { Rebuild(); PageShown?.Invoke(); };
         ShowAllCommand = new RelayCommand(_ => CompletedView = false);
         ShowCompletedCommand = new RelayCommand(_ => CompletedView = true);
         FilterCommand = new RelayCommand(p => { if (p is string f) Filter = f; });
@@ -57,7 +58,7 @@ public sealed class ProgressViewModel : ObservableObject
             if (_isGrid != grid) { _isGrid = grid; OnPropertyChanged(nameof(IsGrid)); OnPropertyChanged(nameof(IsList)); }
             foreach (var n in new[] { nameof(IsCards), nameof(IsTiles), nameof(CardMin), nameof(PictureHeight), nameof(ViewText) }) OnPropertyChanged(n);
             try { Services.UiPrefs.Instance.ProgressView = value; Services.UiPrefs.Instance.ProgressGrid = grid; Services.UiPrefs.Instance.Save(); } catch { }
-            _cardLimit = CardPage; Rebuild();          // 1.0.1 cards draw a page at a time; the list shows everything (it draws only what is visible)
+            Pager.Reset(); Rebuild();          // 1.0.2 every view shows 30 orders a page
         }
     }
     public string ViewText => "View: " + ViewChoices.First(c => c.Key == _viewMode).Name + (_compact ? " · compact" : "");
@@ -85,7 +86,7 @@ public sealed class ProgressViewModel : ObservableObject
             if (value == null || !SortChoices.Any(c => c.Key == value) || !Set(ref _sort, value)) return;
             OnPropertyChanged(nameof(SortText));
             try { Services.UiPrefs.Instance.ProgressSort = value; Services.UiPrefs.Instance.Save(); } catch { }
-            _cardLimit = CardPage; Rebuild();
+            Pager.Reset(); Rebuild();
         }
     }
     public string SortText => SortChoices.First(c => c.Key == _sort).Name;
@@ -193,14 +194,11 @@ public sealed class ProgressViewModel : ObservableObject
     // 1.0.1 an order that did not change keeps its item (its card, picture and place stay on screen)
     private readonly Dictionary<string, ProgressItem> _itemCache = new();
     private string _cacheFor = "";
-    /// <summary>Picture cards and tiles draw this many orders, then more as you scroll (the list view draws only what is visible).</summary>
-    public const int CardPage = 48;
-    private int _cardLimit = CardPage;
+    /// <summary>1.0.2 pages of 30 orders (the floating page bar at the bottom); only one page is drawn.</summary>
+    public Core.Pager Pager { get; } = new();
     private int _viewTotal;
-    public bool HasMoreCards => _isGrid && _viewTotal > Items.Count;
-    public string MoreCardsText => $"Show more ({_viewTotal - Items.Count} more)";
-    /// <summary>Scrolled near the end of the cards: draw the next ones.</summary>
-    public void ShowMoreCards() { if (!HasMoreCards) return; _cardLimit += CardPage; Rebuild(); }
+    /// <summary>The page was changed: the view scrolls back to the top.</summary>
+    public event Action? PageShown;
     public ICommand ShowAllCommand { get; }
     public ICommand ShowCompletedCommand { get; }
     public ICommand FilterCommand { get; }
@@ -211,7 +209,7 @@ public sealed class ProgressViewModel : ObservableObject
     public bool CompletedView
     {
         get => _completedView;
-        set { if (Set(ref _completedView, value)) { OnPropertyChanged(nameof(AllView)); _cardLimit = CardPage; Rebuild(); } }
+        set { if (Set(ref _completedView, value)) { OnPropertyChanged(nameof(AllView)); Pager.Reset(); Rebuild(); } }
     }
     public bool AllView { get => !_completedView; set { if (value) CompletedView = false; } }
 
@@ -223,7 +221,7 @@ public sealed class ProgressViewModel : ObservableObject
         {
             if (!Set(ref _filter, value ?? "all")) return;
             foreach (var n in new[] { nameof(FilterAll), nameof(FilterDelayed), nameof(FilterDue), nameof(FilterAwaiting), nameof(FilterMine), nameof(FilterDone) }) OnPropertyChanged(n);
-            _cardLimit = CardPage; Rebuild();
+            Pager.Reset(); Rebuild();
         }
     }
     // settable for two-way radio buttons (filter chips)
@@ -257,7 +255,7 @@ public sealed class ProgressViewModel : ObservableObject
         set
         {
             if (!Set(ref _search, value ?? "")) return;
-            _cardLimit = CardPage; Rebuild();
+            Pager.Reset(); Rebuild();
             _archiveTimer.Stop(); _archiveTimer.Start();
         }
     }
@@ -361,8 +359,8 @@ public sealed class ProgressViewModel : ObservableObject
 
         var list = view.ToList();
         _viewTotal = list.Count;
-        Items.SyncTo(_isGrid ? list.Take(_cardLimit).ToList() : list);
-        OnPropertyChanged(nameof(HasMoreCards)); OnPropertyChanged(nameof(MoreCardsText));
+        Pager.Total = list.Count;
+        Items.SyncTo(Pager.Slice(list));
         if (_isGrid) _ = LoadPreviewsAsync(Items.Where(i => i.Preview == null).ToList());
         foreach (var n in new[] { nameof(OngoingCount), nameof(DelayedCount), nameof(DueSoonCount), nameof(AwaitingCount),
                      nameof(CompletedCount), nameof(MineCount), nameof(DoneCount), nameof(IsEmpty), nameof(EmptyText), nameof(ShowMineFilter) })
@@ -505,7 +503,7 @@ public sealed class OrderDetailViewModel : ObservableObject
     // v0.6.9 the designer
     public bool CanSetDesigner => DesignerMenu.CanSet;
     public string DesignerText => _row.Designer.Length > 0 ? _row.Designer : CanSetDesigner ? "Choose…" : "—";
-    public string DesignerTip => CanSetDesigner ? "Click to choose or add the designer of this order" : "The designer of this order";
+    public string DesignerTip => CanSetDesigner ? "Designer (click to change)" : "Designer";
     /// <summary>The designer was changed (here or in Order Progress): show it and the new history line.</summary>
     public async Task DesignerChangedAsync(string designer)
     {

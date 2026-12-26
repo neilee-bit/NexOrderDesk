@@ -7,7 +7,27 @@ namespace NexOrderDesk.Views;
 /// <summary>v0.4 Payment Management (DataContext: MainViewModel.Payments).</summary>
 public partial class PaymentsView : UserControl
 {
-    public PaymentsView() { InitializeComponent(); }
+    public PaymentsView()
+    {
+        InitializeComponent();
+        // 1.0.2 another page: back to the top
+        DataContextChanged += (_, e) =>
+        {
+            if (e.OldValue is PaymentsViewModel o) o.PageShown -= ScrollTop;
+            if (e.NewValue is PaymentsViewModel n) n.PageShown += ScrollTop;
+        };
+    }
+
+    private void ScrollTop()
+    {
+        var stack = new Stack<DependencyObject>(); stack.Push(this);
+        while (stack.Count > 0)
+        {
+            var d = stack.Pop();
+            if (d is ScrollViewer sv) sv.ScrollToTop();
+            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); i++) stack.Push(System.Windows.Media.VisualTreeHelper.GetChild(d, i));
+        }
+    }
 
     /// <summary>v0.6.11 View ▾: card sizes or a list, plus a compact view (no pictures, tighter spacing).</summary>
     private void OnViewMenu(object sender, RoutedEventArgs e)

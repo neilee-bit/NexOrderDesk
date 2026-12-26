@@ -59,6 +59,13 @@ public static class ShellTheme
         ("ShellRed",       "#F4736B", "#C2342C"),
         ("ShellGreen",     "#34C77B", "#177543"),
         ("ShellAmber",     "#F5BE36", "#8A5E00"),
+        ("ShellHoliday",   "#FFD43B", "#A87A00"),   // 1.0.2 holiday day numbers (yellow; readable on white by day)
+        ("ShellHolidayTint", "#26FFD43B", "#FFF6D6"),
+        ("ShellGlass",     "#C7141920", "#D9FFFFFF"),
+        ("ShellTipBg",     "#E9EDF2", "#1B222C"),   // 1.0.2 tooltips in strong contrast (light on the dark look, dark on the light look)
+        ("ShellTipText",   "#0B0F14", "#FFFFFF"),   // 1.0.2 the floating page bar (frosted, the list shows through a little)
+        ("ShellGlassLine", "#2EFFFFFF", "#1F0F172A"),
+        ("ShellGlassShine","#14FFFFFF", "#99FFFFFF"),
         ("ShellBlue",      "#559BFA", "#1F66BE"),
         ("ShellOrange",    "#F59A4A", "#A64A0B"),
         ("ShellPurple",    "#A99BF0", "#5B47B8"),   // tasks

@@ -666,6 +666,22 @@ public sealed class PromoApi
         Client.RpcAsync<OrderRow>("complete_stage", new Dictionary<string, object?> { ["p_order"] = orderId, ["p_stage"] = stage }, ct);
 
     /// <summary>1.0.1 daily schedule → Complete: the whole order to Completed (Admin, Production Manager, Final approval).</summary>
+    // ---- 1.0.2 personalized daily lines (Admin → Users & Permissions → right-click → Add Daily Lines)
+    public Task<List<DailyLineDto>> AdminDailyLinesAsync(string userId, CancellationToken ct = default) =>
+        Client.RpcAsync<List<DailyLineDto>>("admin_daily_lines", new Dictionary<string, object?> { ["p_user"] = userId }, ct);
+
+    /// <summary>Saves the person's whole list in this order (kept lines keep their place in the rotation).</summary>
+    public Task<int> AdminSetDailyLinesAsync(string userId, IEnumerable<DailyLineDto> lines, CancellationToken ct = default) =>
+        Client.RpcAsync<int>("admin_set_daily_lines", new Dictionary<string, object?>
+        {
+            ["p_user"] = userId,
+            ["p_lines"] = lines.Select(l => new Dictionary<string, object?> { ["id"] = l.Id, ["body"] = l.Body }).ToList(),
+        }, ct);
+
+    /// <summary>Today's line for the signed-in person (null when the Admin assigned none).</summary>
+    public async Task<DailyLineDto?> MyDailyLineAsync(CancellationToken ct = default) =>
+        (await Client.RpcAsync<List<DailyLineDto>>("my_daily_line", new Dictionary<string, object?>(), ct).ConfigureAwait(false)).FirstOrDefault();
+
     public Task<OrderRow> CompleteOrderAsync(string orderId, CancellationToken ct = default) =>
         Client.RpcAsync<OrderRow>("complete_order", new Dictionary<string, object?> { ["p_order"] = orderId }, ct);
 

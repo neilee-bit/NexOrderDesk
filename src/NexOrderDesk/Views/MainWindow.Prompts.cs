@@ -52,24 +52,9 @@ public partial class MainWindow
         _updatePromptOpen = true;
         try
         {
-            var m = UpdateNotice.Latest!.Manifest!;
-            var notes = string.Join("\n", (m.ReleaseNotes ?? "").Split('\n').Select(l => l.Trim().TrimStart('-', '*', '#', ' ').Trim())
-                                                                .Where(l => l.Length > 3).Take(4).Select(l => "•  " + (l.Length > 90 ? l[..88] + "…" : l)));
-            UIElement? extra = null;
-            if (notes.Length > 0)
-            {
-                var box = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 9, 12, 9) };
-                box.SetResourceReference(Border.BackgroundProperty, "ShellCard");
-                var tb = new TextBlock { Text = notes, FontSize = 12, TextWrapping = TextWrapping.Wrap, LineHeight = 19 };
-                tb.SetResourceReference(TextBlock.ForegroundProperty, "ShellText");
-                box.Child = tb;
-                extra = box;
-            }
-            var key = await CenterPrompt.ShowAsync(this, "\uE896", $"PromoSys {m.Version} is ready",
-                "A new version is waiting. Updating takes about a minute; your work is saved first.", extra,
-                new CenterPrompt.Choice("Later", "later"), new CenterPrompt.Choice("Update now", "update", Main: true));
-            if (key == "update") UpdateWindow.Open(UpdateNotice.Latest);
-            else UpdateNotice.Later(DateTime.Now);
+            // 1.0.2 one card: what's new, Update now, the download bar and Install now, all in the same place
+            var key = await UpdatePanel.ShowAsync(this, UpdateNotice.Latest);
+            if (key is "later" or "") UpdateNotice.Later(DateTime.Now);
         }
         finally { _updatePromptOpen = false; }
     }

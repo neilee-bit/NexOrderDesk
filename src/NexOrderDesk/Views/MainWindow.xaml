@@ -37,10 +37,10 @@
           <TextBlock Text="Account" Style="{StaticResource SideHead}" Visibility="{Binding IsSideCollapsed, Converter={StaticResource InvBoolToVis}}"/>
           <RadioButton Style="{StaticResource SideNav}" GroupName="NavAcc" Tag="&#xE77B;" Content="My profile" Click="OnProfile" IsChecked="False" ToolTip="Profile, night mode, connection"/>
           <RadioButton Style="{StaticResource SideNav}" GroupName="NavAcc" Tag="&#xE713;" Content="{Binding AdminButtonText}" Click="OnAdmin" IsChecked="False"
-                       Visibility="{Binding CanManageUsers, Converter={StaticResource BoolToVis}}" ToolTip="Users, permissions, workflows, letterheads, company server"/>
+                       Visibility="{Binding CanManageUsers, Converter={StaticResource BoolToVis}}" ToolTip="Admin"/>
           <!-- v0.7.3 report a problem or request a feature (the Admin reads them all) -->
           <RadioButton Style="{StaticResource SideNav}" GroupName="NavAcc" Tag="&#xEBE8;" Content="Report a problem" Click="OnFeedback" IsChecked="False"
-                       ToolTip="Report a problem or request a feature - the Admin sees it and answers" AutomationProperties.Name="Report a problem"/>
+                       ToolTip="Report a problem" AutomationProperties.Name="Report a problem"/>
           <RadioButton Style="{StaticResource SideNav}" GroupName="NavAcc" Tag="&#xE7E8;" Content="Sign out" Click="OnSignOut" IsChecked="False"/>
         </StackPanel>
 
@@ -159,7 +159,7 @@
                             <Button Style="{StaticResource LinkButton}" Content="Mark all read" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,4,0" Command="{Binding MarkAllReadCommand}"
                                     Foreground="{DynamicResource BrandText}" ToolTip="Mark every message read"/>
                             <Button Style="{StaticResource IconButton}" Content="&#xE74D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource ShellMuted}"
-                                    Command="{Binding ClearNoticesCommand}" ToolTip="Clear the list (the messages are marked read on the server too)" AutomationProperties.Name="Clear"/>
+                                    Command="{Binding ClearNoticesCommand}" ToolTip="Clear list" AutomationProperties.Name="Clear"/>
                             <Button Style="{StaticResource IconButton}" Content="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource ShellMuted}"
                                     Command="{Binding ToggleNoticeSettingsCommand}" ToolTip="Notification settings" AutomationProperties.Name="Notification settings"/>
                           </StackPanel>
@@ -212,7 +212,7 @@
                                   <Style.Triggers><DataTrigger Binding="{Binding SoundOn}" Value="True"><Setter Property="Text" Value="Sound on - click to turn it off"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
                               </ToggleButton.ToolTip>
                             </ToggleButton>
-                            <Button x:Name="PauseButton" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Click="OnPauseMenu" ToolTip="Pause pop-ups for a while (do not disturb) - the bell still collects everything"
+                            <Button x:Name="PauseButton" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Click="OnPauseMenu" ToolTip="Pause pop-ups"
                                     AutomationProperties.Name="Pause pop-ups">
                               <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE708;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,7,0"/>
@@ -307,7 +307,7 @@
                                         </Button>
                                         <Button Style="{StaticResource IconButton}" Width="26" Height="24" Content="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource ShellMuted}"
                                                 CommandParameter="{Binding}" Command="{Binding DataContext.RemindLaterCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                ToolTip="Remind me in 1 hour (click again to cancel)" AutomationProperties.Name="Remind me in 1 hour"/>
+                                                ToolTip="Remind me in 1 hour" AutomationProperties.Name="Remind me in 1 hour"/>
                                         <Button Style="{StaticResource IconButton}" Width="26" Height="24" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="{DynamicResource ShellMuted}"
                                                 CommandParameter="{Binding}" Command="{Binding DataContext.RemoveNoticeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                 ToolTip="Remove from the list" AutomationProperties.Name="Remove notification"/>

@@ -174,7 +174,7 @@ public partial class MainWindow : Window
         catch { /* no internet / GitHub unavailable: keep working silently */ }
     }
 
-    private void OnCheckUpdates(object sender, RoutedEventArgs e) => UpdateWindow.Open();
+    private void OnCheckUpdates(object sender, RoutedEventArgs e) => UpdatePanel.Open();
 
     // ---------------------------------------------------------------- account
     private static void Uncheck(object sender) { if (sender is RadioButton r) r.IsChecked = false; }

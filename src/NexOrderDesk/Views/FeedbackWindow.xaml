@@ -31,7 +31,7 @@
         </StackPanel>
         <TextBox Style="{StaticResource ShellMultiBox}" Text="{Binding Details, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="4000"
                  VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" Height="Auto" MinHeight="120" AutomationProperties.Name="Details"
-                 ToolTip="What did you do, what did you expect, what happened instead"/>
+                 ToolTip="Describe the problem"/>
       </DockPanel>
     </Border>
     <!-- the list -->
@@ -75,7 +75,7 @@
                     <ComboBox DockPanel.Dock="Left" Style="{StaticResource ShellCombo}" Width="110" Margin="0,0,8,0" SelectedItem="{Binding Status, Mode=TwoWay}"
                               ItemsSource="{Binding DataContext.StatusKeys, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Status"/>
                     <TextBox Style="{StaticResource ShellTextBox}" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000" AutomationProperties.Name="Answer"
-                             ToolTip="Your answer - the person who sent it sees it here"/>
+                             ToolTip="Your answer"/>
                   </DockPanel>
                   <Button Style="{StaticResource LinkButton}" Content="Delete" HorizontalAlignment="Right" Margin="0,6,0,0" FontSize="11"
                           Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"

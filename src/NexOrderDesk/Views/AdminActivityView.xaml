@@ -111,7 +111,7 @@
           <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
             <TextBlock Text="{Binding SeeOrdersText}" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
             <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8D7;" Content="New access code (password reset)" Command="{Binding NewCodeCommand}" HorizontalAlignment="Stretch"
-                    ToolTip="Makes a new access code for this person - their old code stops working, the new one is shown once"/>
+                    ToolTip="New access code"/>
           </StackPanel>
           <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
             <ItemsControl ItemsSource="{Binding SeeLines}">

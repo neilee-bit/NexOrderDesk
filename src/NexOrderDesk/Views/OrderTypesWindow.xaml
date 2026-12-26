@@ -125,25 +125,25 @@
           <TextBlock Style="{StaticResource FieldLabel}" Text="SHEET LAYOUT"/>
           <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="LayoutTops" Style="{StaticResource ChoiceToggle}" GroupName="Layout" Checked="OnFieldChanged"
-                         ToolTip="Neck, collar, sleeve, placket, buttons, piping + Adults (S/S), Adults (L/S), Kids sizes">
+                         ToolTip="T-shirt sheet">
               <TextBlock Text="Tops  (T-shirt / jacket)"/>
             </RadioButton>
             <RadioButton x:Name="LayoutBottoms" Style="{StaticResource ChoiceToggle}" GroupName="Layout" Checked="OnFieldChanged"
-                         ToolTip="Bottom type, waist, pockets, leg opening, additional custom + XS to 4XL size breakdown">
+                         ToolTip="Bottoms sheet">
               <TextBlock Text="Bottoms / shorts"/>
             </RadioButton>
           </StackPanel>
           <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
             <RadioButton x:Name="LayoutFlags" Style="{StaticResource ChoiceToggle}" GroupName="Layout" Checked="OnFieldChanged"
-                         ToolTip="Flag artwork, flag sizes (ft / in, single / double sided, qty) and flag materials">
+                         ToolTip="Flags sheet">
               <TextBlock Text="Flags"/>
             </RadioButton>
             <RadioButton x:Name="LayoutJacket" Style="{StaticResource ChoiceToggle}" GroupName="Layout" Checked="OnFieldChanged"
-                         ToolTip="Jacket type, collar, sleeve &amp; cuff, closure, pockets, additional customisation + Adults sizes">
+                         ToolTip="Jackets sheet">
               <TextBlock Text="Jacket"/>
             </RadioButton>
             <RadioButton x:Name="LayoutDtf" Style="{StaticResource ChoiceToggle}" GroupName="Layout" Checked="OnFieldChanged"
-                         ToolTip="Order no, delivery date, order name, customer, coordinator + one big artwork workspace">
+                         ToolTip="DTF sheet">
               <TextBlock Text="DTF workspace"/>
             </RadioButton>
           </StackPanel>
@@ -152,7 +152,7 @@
           <WrapPanel x:Name="IconRow" Orientation="Horizontal"/>
           <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
             <Button Style="{StaticResource DlgButton}" Content="Upload my own icon…" Click="OnUploadIcon" Margin="0,0,6,0"
-                    ToolTip="Use any picture (PNG, JPG, SVG, ICO, WEBP…) as this order type's icon"/>
+                    ToolTip="Order type icon"/>
             <Button x:Name="ClearIconBtn" Style="{StaticResource DlgButton}" Content="Use built-in icon" Click="OnClearIcon"/>
           </StackPanel>
 

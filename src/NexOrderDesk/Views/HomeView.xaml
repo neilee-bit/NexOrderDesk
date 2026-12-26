@@ -62,7 +62,7 @@
     </Style>
   </UserControl.Resources>
 
-  <Grid Margin="30,4,22,20" SizeChanged="OnLayoutSize">
+  <Grid x:Name="HomeRoot" Margin="30,4,22,20" SizeChanged="OnLayoutSize">
     <!-- v0.6.5 small screens: the shortcuts go 2 x 2 and the calendar column gets narrower (OnLayoutSize) -->
     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="GapCol" Width="26"/><ColumnDefinition x:Name="SideCol" Width="360"/></Grid.ColumnDefinitions>
 
@@ -74,14 +74,19 @@
           <Run Text="{Binding WelcomeWord, Mode=OneWay}"/><Run Text="{Binding WelcomeSep, Mode=OneWay}"/><Run Text="{Binding WelcomeName, Mode=OneWay}" Foreground="{DynamicResource BrandText}"/>
         </TextBlock>
         <Border BorderBrush="{DynamicResource ShellLine}" BorderThickness="2,0,0,0" Padding="12,2,0,2" Margin="2,12,0,0" HorizontalAlignment="Left" MaxWidth="760">
-          <TextBlock x:Name="QuoteLine" Text="{Binding QuoteText}" FontSize="14.5" FontStyle="Italic" TextWrapping="Wrap" Foreground="{DynamicResource ShellMuted}"/>
+          <StackPanel>
+            <TextBlock x:Name="QuoteLine" Text="{Binding QuoteText}" FontSize="14.5" FontStyle="Italic" TextWrapping="Wrap" Foreground="{DynamicResource ShellMuted}"/>
+            <!-- 1.0.2 a personal daily line shows who wrote it -->
+            <TextBlock x:Name="LineFromText" Text="{Binding LineFrom}" FontSize="11.5" Foreground="{DynamicResource ShellFaint}" Margin="0,4,0,0"
+                       Visibility="{Binding HasLineFrom, Converter={StaticResource BoolToVis}}"/>
+          </StackPanel>
         </Border>
 
         <!-- shortcuts -->
         <TextBlock Text="Shortcuts" Style="{StaticResource Head2}" Margin="0,34,0,14"/>
         <UniformGrid x:Name="ShortcutsGrid" Columns="4">
           <!-- Orders (blue) -->
-          <Button Style="{StaticResource Shortcut}" Background="{DynamicResource TintBlue}" BorderBrush="{DynamicResource TintBlueLine}" Margin="0,0,14,0" Command="{Binding OrdersOverviewCommand}" ToolTip="Every order of the last weeks by status">
+          <Button Style="{StaticResource Shortcut}" Background="{DynamicResource TintBlue}" BorderBrush="{DynamicResource TintBlueLine}" Margin="0,0,14,0" Command="{Binding OrdersOverviewCommand}" ToolTip="Orders by status">
             <StackPanel>
               <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><Border Style="{StaticResource IconChip}" Background="{DynamicResource IconBlue}"><TextBlock Text="&#xE7BF;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellBlue}"/></Border><TextBlock Text="Orders" Style="{StaticResource ShortHead}"/></StackPanel>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}"><Run Text="{Binding OrdersToday, Mode=OneWay}"/><Run Text=" Orders"/></TextBlock><TextBlock Text="Today" Style="{StaticResource ShortKey}"/></DockPanel>
@@ -121,7 +126,7 @@
             </Button>
           </Grid>
           <!-- Tasks (amber) -->
-          <Button Style="{StaticResource Shortcut}" Background="{DynamicResource TintAmber}" BorderBrush="{DynamicResource TintAmberLine}" Command="{Binding GoCommand}" CommandParameter="tasks" ToolTip="Tasks and messages between the sections">
+          <Button Style="{StaticResource Shortcut}" Background="{DynamicResource TintAmber}" BorderBrush="{DynamicResource TintAmberLine}" Command="{Binding GoCommand}" CommandParameter="tasks" ToolTip="Tasks">
             <StackPanel>
               <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><Border Style="{StaticResource IconChip}" Background="{DynamicResource IconAmber}"><TextBlock Text="&#xE73A;" Style="{StaticResource ShortIcon}" Foreground="{DynamicResource ShellAmber}"/></Border><TextBlock Text="Tasks" Style="{StaticResource ShortHead}"/></StackPanel>
               <DockPanel><TextBlock DockPanel.Dock="Right" Style="{StaticResource ShortVal}"><Run Text="{Binding Tasks.OverdueCount, Mode=OneWay}"/><Run Text=" Tasks"/></TextBlock><TextBlock Text="Overdue" Style="{StaticResource ShortKey}"/></DockPanel>

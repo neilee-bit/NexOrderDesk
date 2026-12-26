@@ -6,6 +6,9 @@ public partial class HomeView : UserControl
 {
     public HomeView() { InitializeComponent(); }
 
+    /// <summary>1.0.2 the calendar opens in the Home area (over the dashboard, under the side menu and top bar).</summary>
+    internal Grid CalendarHost => HomeRoot;
+
     /// <summary>v0.6.5: 4 shortcuts in a row when there is room, else 2 x 2; the calendar side narrower on small screens.</summary>
     private void OnLayoutSize(object sender, System.Windows.SizeChangedEventArgs e)
     {

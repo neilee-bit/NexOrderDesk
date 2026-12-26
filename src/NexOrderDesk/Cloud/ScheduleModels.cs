@@ -86,3 +86,12 @@ public sealed class AuditRow
     [JsonPropertyName("target")] public string Target { get; set; } = "";
     [JsonPropertyName("changes")] public System.Text.Json.JsonElement Changes { get; set; }
 }
+
+/// <summary>1.0.2 one personalized daily line (admin_daily_lines / my_daily_line).</summary>
+public sealed class DailyLineDto
+{
+    [System.Text.Json.Serialization.JsonPropertyName("line_id")] public string? Id { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("line_body")] public string Body { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("line_position")] public int Position { get; set; }
+    [System.Text.Json.Serialization.JsonPropertyName("line_by")] public string By { get; set; } = "";
+}

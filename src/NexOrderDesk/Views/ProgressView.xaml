@@ -69,7 +69,7 @@
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
         <Grid Width="300">
           <TextBox x:Name="Search" Style="{StaticResource ShellTextBox}" Height="32" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                   KeyDown="OnSearchKey" ToolTip="Type an order number and press Enter to open its full progress history"/>
+                   KeyDown="OnSearchKey" ToolTip="Open order history (Enter)"/>
           <TextBlock Text="Order no. / name / customer  -  Enter opens" FontSize="11.5" Foreground="{DynamicResource ShellFaint}" Margin="10,0,0,0"
                      VerticalAlignment="Center" IsHitTestVisible="False">
             <TextBlock.Style>
@@ -83,8 +83,8 @@
         <!-- 1.0 the daily production schedule: every unfinished order on paper (PDF / print), finished orders drop off by themselves -->
         <Button x:Name="ScheduleButton" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE787;" Content="Daily schedule" Margin="8,0,0,0" Height="32" Padding="12,0"
                 Visibility="{Binding DataContext.ShowSchedule, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
-                Click="OnDailySchedule" ToolTip="The daily production schedule - every unfinished order, ready to print or save as PDF" AutomationProperties.Name="Daily schedule"/>
-        <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="" Margin="8,0,0,0" Height="32" Click="OnRefresh" ToolTip="Refresh now (it also refreshes by itself)"/>
+                Click="OnDailySchedule" ToolTip="Daily schedule" AutomationProperties.Name="Daily schedule"/>
+        <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="" Margin="8,0,0,0" Height="32" Click="OnRefresh" ToolTip="Refresh"/>
       </StackPanel>
       <StackPanel VerticalAlignment="Center">
         <TextBlock Text="Order Progress" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
@@ -158,12 +158,12 @@
         <RadioButton Style="{StaticResource FilterChip}" GroupName="ProgressFilter" Content="Due soon" IsChecked="{Binding FilterDue, Mode=TwoWay}"/>
         <RadioButton Style="{StaticResource FilterChip}" GroupName="ProgressFilter" Content="Final OK" IsChecked="{Binding FilterAwaiting, Mode=TwoWay}"/>
         <RadioButton Style="{StaticResource FilterChip}" GroupName="ProgressFilter" IsChecked="{Binding FilterMine, Mode=TwoWay}"
-                     Visibility="{Binding ShowMineFilter, Converter={StaticResource BoolToVis}}" ToolTip="Orders waiting for one of your sections">
+                     Visibility="{Binding ShowMineFilter, Converter={StaticResource BoolToVis}}" ToolTip="Waiting for your section">
           <TextBlock><Run Text="My sections "/><Run Text="{Binding MineCount, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource BrandText}"/></TextBlock>
         </RadioButton>
         <!-- 1.0 what my sections have finished (also completed orders) -->
         <RadioButton Style="{StaticResource FilterChip}" GroupName="ProgressFilter" IsChecked="{Binding FilterDone, Mode=TwoWay}"
-                     Visibility="{Binding ShowMineFilter, Converter={StaticResource BoolToVis}}" ToolTip="Orders your sections have finished (newest first), also the completed ones">
+                     Visibility="{Binding ShowMineFilter, Converter={StaticResource BoolToVis}}" ToolTip="Finished by your sections">
           <TextBlock><Run Text="Done by my sections "/><Run Text="{Binding DoneCount, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource ShellGreen}"/></TextBlock>
         </RadioButton>
       </StackPanel>
@@ -183,10 +183,12 @@
     </Grid>
 
     <!-- orders -->
-    <ListBox Grid.Row="4" ItemsSource="{Binding Items}" Background="Transparent" BorderThickness="0" Margin="24,0,14,12"
+    <ListBox x:Name="OrderList" Grid.Row="4" ItemsSource="{Binding Items}" Background="Transparent" BorderThickness="0" Margin="24,0,14,12"
              Visibility="{Binding IsList, Converter={StaticResource BoolToVis}}"
              ItemContainerStyle="{StaticResource PlainListItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+      <!-- 1.0.2 room under the last row for the floating page bar -->
+      <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel Margin="0,0,0,72"/></ItemsPanelTemplate></ListBox.ItemsPanel>
       <ListBox.ItemTemplate>
         <DataTemplate DataType="{x:Type vm:ProgressItem}">
           <Button Style="{StaticResource RowButton}" Margin="0,0,10,0" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}"
@@ -239,13 +241,13 @@
                 <!-- the user's section: one click -->
                 <Button Grid.Column="5" Style="{StaticResource BrandButton}" Content="{Binding ActionText}" HorizontalAlignment="Right" Padding="10,5"
                         Command="{Binding DataContext.DoneCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}" CommandParameter="{Binding}"
-                        Visibility="{Binding CanAct, Converter={StaticResource BoolToVis}}" ToolTip="Mark your section as done - the order moves to the next section"/>
+                        Visibility="{Binding CanAct, Converter={StaticResource BoolToVis}}" ToolTip="Mark section done"/>
                 <!-- v0.3: Open PDF and View (inside the app) -->
                 <StackPanel Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                   <Button Style="{StaticResource ShellButton}" Padding="7,4" Margin="0,0,4,0" Content="PDF" FontSize="10.5"
                           Command="{Binding DataContext.OpenPdfCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}" CommandParameter="{Binding}" ToolTip="Open PDF"/>
                   <Button Style="{StaticResource ShellButton}" Padding="7,4" Content="View" FontSize="10.5"
-                          Command="{Binding DataContext.ViewCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}" CommandParameter="{Binding}" ToolTip="View the order as the software sheet (the PDF is the backup copy)"/>
+                          Command="{Binding DataContext.ViewCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}" CommandParameter="{Binding}" ToolTip="View sheet"/>
                 </StackPanel>
               </Grid>
             </Grid>
@@ -256,8 +258,8 @@
 
     <!-- ============== v0.6.9 picture cards with a parcel-style tracker ============== -->
     <ScrollViewer x:Name="CardScroll" SizeChanged="OnCardsSize" Grid.Row="3" Grid.RowSpan="2" Margin="18,0,8,12" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled"
-                  Visibility="{Binding IsCards, Converter={StaticResource BoolToVis}}" ScrollChanged="OnCardsScroll">
-      <StackPanel>
+                  Visibility="{Binding IsCards, Converter={StaticResource BoolToVis}}">
+      <StackPanel Margin="0,0,0,72">
       <ItemsControl ItemsSource="{Binding Items}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
@@ -326,7 +328,7 @@
                     <Button DockPanel.Dock="Right" Style="{StaticResource RowIconButton}" Background="Transparent" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"
                             Foreground="{DynamicResource ShellText}" Content="&#xE7B3;" FontSize="12" Margin="6,0,0,0"
                             Command="{Binding DataContext.Progress.ViewCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ProgressView}}}" CommandParameter="{Binding}"
-                            ToolTip="View the order as the software sheet" AutomationProperties.Name="View order"/>
+                            ToolTip="View sheet" AutomationProperties.Name="View order"/>
                     <Button DockPanel.Dock="Right" Style="{StaticResource RowIconButton}" Background="Transparent" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"
                             Foreground="{DynamicResource ShellText}" Content="&#xEA90;" FontSize="12" Margin="6,0,0,0"
                             Command="{Binding DataContext.Progress.OpenPdfCommand, RelativeSource={RelativeSource AncestorType={x:Type local:ProgressView}}}" CommandParameter="{Binding}"
@@ -352,14 +354,12 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <!-- 1.0.1 cards are drawn a page at a time (scroll down or press for more) -->
-      <Button Style="{StaticResource ShellButton}" Content="{Binding MoreCardsText}" Click="OnMoreCards" HorizontalAlignment="Center" Margin="0,10,0,14" Padding="16,6"
-              Visibility="{Binding HasMoreCards, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Show more orders"/>
       </StackPanel>
     </ScrollViewer>
     <!-- ============== v0.6.11 tiles: small picture beside the details ============== -->
     <ScrollViewer x:Name="TileScroll" SizeChanged="OnTilesSize" Grid.Row="3" Grid.RowSpan="2" Margin="18,0,8,12" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled"
-                  Visibility="{Binding IsTiles, Converter={StaticResource BoolToVis}}" ScrollChanged="OnCardsScroll">
-      <StackPanel>
+                  Visibility="{Binding IsTiles, Converter={StaticResource BoolToVis}}">
+      <StackPanel Margin="0,0,0,72">
       <ItemsControl ItemsSource="{Binding Items}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
@@ -405,10 +405,11 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <!-- 1.0.1 cards are drawn a page at a time (scroll down or press for more) -->
-      <Button Style="{StaticResource ShellButton}" Content="{Binding MoreCardsText}" Click="OnMoreCards" HorizontalAlignment="Center" Margin="0,10,0,14" Padding="16,6"
-              Visibility="{Binding HasMoreCards, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Show more orders"/>
       </StackPanel>
     </ScrollViewer>
+
+    <!-- 1.0.2 the floating glass page bar (30 orders a page) -->
+    <local:GlassPager x:Name="Pages" Grid.Row="3" Grid.RowSpan="2" DataContext="{Binding Pager}" Margin="0,0,0,22" Panel.ZIndex="5"/>
 
     <TextBlock Grid.Row="4" Text="{Binding EmptyText}" FontSize="13" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Top"
                Margin="0,40,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>

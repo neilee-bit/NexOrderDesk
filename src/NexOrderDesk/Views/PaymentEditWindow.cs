@@ -76,7 +76,7 @@ public sealed class PaymentEditWindow : Window
         _invoice.Text = row.Reference;
         _note.Text = row.Note;
         (row.IsSample ? _sample : row.IsFull ? _full : _adv).IsChecked = true;
-        if (!PaymentsWindow.CanTypeInvoice) { _invoice.IsReadOnly = true; _invoice.Opacity = 0.7; _invoice.ToolTip = "Only Finance, the Owners and the Admin change invoice numbers."; }
+        if (!PaymentsWindow.CanTypeInvoice) { _invoice.IsReadOnly = true; _invoice.Opacity = 0.7; _invoice.ToolTip = "Invoice number"; }
         WindowFrame.Attach(this);
         Loaded += (_, _) => { _amount.Focus(); _amount.SelectAll(); };
     }

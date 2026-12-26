@@ -6,7 +6,7 @@
     <DockPanel Margin="0,0,0,12">
       <!-- 1.0.1 the year calendar (holidays, notes, every month at once) -->
       <Button x:Name="YearButton" DockPanel.Dock="Right" Style="{StaticResource TopIconButton}" Width="30" Height="28" Content="&#xE787;" Click="OnYear"
-              ToolTip="Year calendar - holidays and notes for every month" AutomationProperties.Name="Year calendar"/>
+              ToolTip="Calendar" AutomationProperties.Name="Year calendar"/>
       <TextBlock DockPanel.Dock="Right" x:Name="Clock" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <TextBlock Text="Calendar" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,10,0"/>
@@ -53,6 +53,8 @@
             <DataTrigger Binding="{Binding HasWork}" Value="False"><Setter TargetName="Cell" Property="BorderBrush" Value="{DynamicResource ShellLine}"/></DataTrigger>
             <DataTrigger Binding="{Binding Closed}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellMuted}"/></DataTrigger>
             <DataTrigger Binding="{Binding IsSunday}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellRed}"/></DataTrigger>
+            <!-- 1.0.2 holidays: a yellow number -->
+            <DataTrigger Binding="{Binding IsHoliday}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellHoliday}"/></DataTrigger>
             <DataTrigger Binding="{Binding IsToday}" Value="True">
               <Setter TargetName="Cell" Property="BorderThickness" Value="1.8"/>
               <Setter TargetName="Num" Property="FontWeight" Value="Bold"/>

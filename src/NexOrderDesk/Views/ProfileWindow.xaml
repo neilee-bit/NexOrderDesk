@@ -243,7 +243,7 @@
             <!-- 1.0.1 how long this PC took to start PromoSys (the full report is a text file) -->
             <DockPanel Margin="0,10,0,0">
               <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Start-up report" FontSize="11.5" Click="OnStartupReport" Margin="8,0,0,0"
-                      ToolTip="When each start-up stage finished and how long the first calls took"/>
+                      ToolTip="Start-up report"/>
               <TextBlock x:Name="StartupText" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" VerticalAlignment="Center"/>
             </DockPanel>
             <Button x:Name="CheckUpdateButton" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE896;" Content="Check for updates" HorizontalAlignment="Left" Margin="0,12,0,0" Padding="14,6"

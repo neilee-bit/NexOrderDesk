@@ -41,6 +41,10 @@
                  IsReadOnly="{Binding IsEditable, Converter={StaticResource InvBool}}" VerticalScrollBarVisibility="Hidden" AutomationProperties.Name="Special note"/>
       </Border>
       <Border Style="{StaticResource SideTab}"><TextBlock Text="SPECIAL NOTE" Style="{StaticResource SideTabText}"/></Border>
+      <!-- 1.0.2 moves typed notes from the workspace into Qty / Material / Special note -->
+      <Button x:Name="FillButton" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,8" Padding="8,3" Cursor="Hand" FontSize="11.5"
+              FontWeight="SemiBold" Background="{DynamicResource AccentTintBrush}" Foreground="#1E1E1E" BorderThickness="0" Click="OnFill"
+              Content="Fill from workspace" ToolTip="Move the workspace notes here" Visibility="{Binding CanFillFromWorkspace, Converter={StaticResource BoolToVis}}"/>
     </Grid>
   </Grid>
 </UserControl>

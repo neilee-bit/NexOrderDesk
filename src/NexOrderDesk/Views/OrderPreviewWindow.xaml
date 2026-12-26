@@ -32,7 +32,7 @@
           <Button x:Name="SheetButton" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE7C3;" Content="Order sheet" Padding="12,6" Margin="0,0,8,0" Click="OnSheet"
                   ToolTip="Open the order sheet"/>
           <Button x:Name="DetailsButton" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE946;" Content="Details" Padding="12,6" Click="OnDetails"
-                  ToolTip="Sections, notes and documents of this order"/>
+                  ToolTip="Order details"/>
         </WrapPanel>
       </StackPanel>
     </StackPanel>

@@ -140,14 +140,25 @@ public static partial class SelfTest
         changedRows[20] = new OrderRow { Id = "p20", OrderNumber = "3020", OrderName = "order 20", Status = "approved", ProductionStatus = "in_production", WorkflowStages = stages, CurrentStage = "printing", ApprovedAt = rows[20].ApprovedAt, UpdatedAt = now.AddMinutes(1) };
         pvm.Update(changedRows);
         Check("1.0.1 Order progress: an order that did not change keeps its card (only the changed one is new)", ReferenceEquals(pvm.Items.First(x => x.Id == "p10"), keep)
-              && !ReferenceEquals(pvm.Items.First(x => x.Id == "p20").Row, rows[20]) && pvm.Items.Count == 300, pvm.Items.Count.ToString());
+              && !ReferenceEquals(pvm.Items.First(x => x.Id == "p20").Row, rows[20]) && pvm.Items.Count == Pager.DefaultSize, pvm.Items.Count.ToString());
+        // 1.0.2 pages of 30 in every view; a refresh keeps the page, a new search goes back to page 1
         pvm.ViewMode = "medium";
-        int cards = pvm.Items.Count; bool more = pvm.HasMoreCards;
-        pvm.ShowMoreCards();
-        int cards2 = pvm.Items.Count;
+        int shownCards = pvm.Items.Count, pages = pvm.Pager.PageCount;
+        int shownEvents = 0; pvm.PageShown += () => shownEvents++;
+        pvm.Pager.Page = 3;
+        string firstOnPage3 = pvm.Items.First().Id;
+        pvm.Update(changedRows);
+        bool kept = pvm.Pager.Page == 3 && pvm.Items.Count == Pager.DefaultSize;
+        pvm.Pager.NextCommand.Execute(null);
+        bool next = pvm.Pager.Page == 4;
+        pvm.SearchText = "3001";
+        bool reset = pvm.Pager.Page == 1 && pvm.Items.Count == 1 && !pvm.Pager.HasPages;
+        pvm.SearchText = "";
         pvm.ViewMode = "list";
-        Check($"1.0.1 Order progress: picture cards are drawn {ProgressViewModel.CardPage} at a time (more as you scroll); the list has them all",
-              cards == ProgressViewModel.CardPage && more && cards2 == ProgressViewModel.CardPage * 2 && pvm.Items.Count == 300, $"{cards} → {cards2}, list {pvm.Items.Count}");
+        Check("1.0.2 Order progress: 30 orders a page in every view, page buttons 1 … 10, a refresh keeps the page, a search goes back to page 1",
+              shownCards == 30 && pages == 10 && firstOnPage3 == "p60" && kept && next && reset && shownEvents == 2 && pvm.Items.Count == 30
+              && pvm.Pager.Buttons.Select(x => x.Label).SequenceEqual(new[] { "1", "2", "3", "4", "5", "…", "10" }),
+              $"{shownCards} cards, {pages} pages, page3 {firstOnPage3}, kept {kept}, next {next}, reset {reset}, events {shownEvents}, buttons {string.Join(" ", pvm.Pager.Buttons.Select(x => x.Label))}");
         AppSession.SignOut();
     }
 
@@ -204,30 +215,44 @@ public static partial class SelfTest
             try
             {
                 var yearButton = FindAll<Button>(main).FirstOrDefault(b => b.Name == "YearButton" && IsShown(b));
-                Check($"1.0.1 Home calendar ({(dark ? "night" : "day")}): the calendar icon opens the year calendar", yearButton != null, "");
+                Check($"1.0.1 Home calendar ({(dark ? "night" : "day")}): the calendar icon is there", yearButton != null, "");
                 var home = FindAll<Views.HomeView>(main).FirstOrDefault(IsShown);
                 if (home != null) UiShot(home, "v101_home_" + (dark ? "night" : "day"));
-                var v = Views.YearCalendarView.Show(main, 2027)!;
+                // 1.0.2 the calendar icon opens the calendar inside the Home area, Month first
+                yearButton?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                 Pump(); Pump();
-                Check($"1.0.1 year calendar ({(dark ? "night" : "day")}): 12 months, 365 days, holidays and moon phases for 2027, a close button",
-                      v.Year == 2027 && v.DayCells == 365 && Views.YearCalendarView.HolidayOn(new DateTime(2027, 4, 14)) == "Sinhala and Tamil New Year's Day"
-                      && FindAll<Button>(v).Any(b => b.Name == "CloseButton") && Texts(v).Any(x => x.Contains("Full Moon")), $"{v.DayCells} days");
-                v.Select(new DateTime(2027, 2, 4)); Pump();
-                v.OpenModal(new DateTime(2027, 2, 4), null); Pump();
-                bool saved = v.SaveModal("Power cut - factory closed", 0, "8 am to 5 pm, all sections");
+                var v = home == null ? null : home.CalendarHost.Children.OfType<Views.CalendarPage>().FirstOrDefault();
+                Check($"1.0.2 calendar ({(dark ? "night" : "day")}): opens in the Home area, Month view first, Monday to Sunday, a close button",
+                      v != null && !v.IsYearMode && v.Month == new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)
+                      && v.DayCells == DateTime.DaysInMonth(DateTime.Today.Year, DateTime.Today.Month)
+                      && Texts(v).SkipWhile(x => x != "MON").Take(7).SequenceEqual(new[] { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" })
+                      && FindAll<Button>(v).Any(b => b.Name == "CloseButton") && Texts(v).Any(x => x.StartsWith("Holidays in")), v == null ? "not opened" : $"{v.DayCells} days");
+                if (v == null) continue;
+                UiShot(v, "v102_calendar_month_" + (dark ? "night" : "day"));
+                v.ShowMonth(new DateTime(2027, 4, 1)); Pump();
+                Check($"1.0.2 calendar ({(dark ? "night" : "day")}): the month's holidays along the bottom, no moon phases",
+                      v.HolidayChips == 3 && Texts(v).Any(x => x == "Sinhala and Tamil New Year's Day") && !Texts(v).Any(x => x.Contains("New Moon") || x.Contains("1st Quarter")), $"{v.HolidayChips} chips");
+                v.SetMode(true); v.Step(0); Pump();
+                Check($"1.0.2 calendar ({(dark ? "night" : "day")}): Year view shows the 12 months of 2027",
+                      v.IsYearMode && v.DayCells == 365 && Views.CalendarPage.HolidayOn(new DateTime(2027, 4, 14)) == "Sinhala and Tamil New Year's Day"
+                      && Views.CalendarPage.HolidayOn(new DateTime(2026, 12, 25)) == "Christmas Day", $"{v.DayCells} days");
+                UiShot(v, "v102_calendar_year_" + (dark ? "night" : "day"));
+                v.SetMode(false); v.Select(new DateTime(2027, 2, 4)); Pump();
+                v.OpenModal(new DateTime(2027, 2, 4), null, "company"); Pump();
+                bool saved = v.SaveModal("Factory closed", null, "8 am to 5 pm, all sections");
                 Pump();
-                Check($"1.0.1 year calendar ({(dark ? "night" : "day")}): a note is added to a day, kept on this PC, and shown under the day",
-                      saved && v.Notes.Any(n => n.Title == "Power cut - factory closed" && n.Date == "2027-02-04") && Views.CalendarNotes.Load().Count >= 1
-                      && Texts(v).Any(x => x == "Power cut - factory closed") && Texts(v).Any(x => x.Contains("National Day")), "");
+                Check($"1.0.2 calendar ({(dark ? "night" : "day")}): a company holiday note is added to a day, kept on this PC, and shown in the day",
+                      saved && v.Notes.Any(n => n.Title == "Factory closed" && n.Date == "2027-02-04" && n.Type == "company") && Views.CalendarNotes.Load().Count >= 1
+                      && Texts(v).Any(x => x == "Factory closed") && Texts(v).Any(x => x.Contains("National Day")) && !v.IsYearMode && v.Month.Month == 2, "");
                 var bad = ContrastIssues(v);
-                Check($"1.0.1 year calendar readable ({(dark ? "night" : "day")})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
-                UiShot(v, "v101_year_calendar_" + (dark ? "night" : "day"));
-                v.OpenModal(new DateTime(2027, 3, 1), null); Pump();
-                UiShot(v, "v101_year_calendar_note_" + (dark ? "night" : "day"));
+                Check($"1.0.2 calendar readable ({(dark ? "night" : "day")})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
+                UiShot(v, "v102_calendar_feb_" + (dark ? "night" : "day"));
+                v.OpenModal(new DateTime(2027, 3, 1), null, "power"); Pump();
+                UiShot(v, "v102_calendar_note_" + (dark ? "night" : "day"));
                 v.CloseModal();
                 v.Close();
-                for (int i = 0; i < 20 && ((Grid)main.Content).Children.OfType<Views.YearCalendarView>().Any(); i++) { Pump(); System.Threading.Thread.Sleep(15); }
-                Check("1.0.1 year calendar: closes back to the app", !((Grid)main.Content).Children.OfType<Views.YearCalendarView>().Any(), "");
+                for (int i = 0; i < 20 && home!.CalendarHost.Children.OfType<Views.CalendarPage>().Any(); i++) { Pump(); System.Threading.Thread.Sleep(15); }
+                Check("1.0.2 calendar: closes back to Home", !home!.CalendarHost.Children.OfType<Views.CalendarPage>().Any(), "");
                 File.Delete(Views.CalendarNotes.TestFile!);
             }
             finally { mvm.Stop(); main.Close(); }

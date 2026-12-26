@@ -103,7 +103,7 @@
         <ComboBox Style="{StaticResource FlatCombo}" BorderBrush="{StaticResource LineBrush}" FontWeight="Bold" h:ComboHelper.ManageKey="plackets"
                   ItemsSource="{Binding Settings.PlacketTypes}" SelectedItem="{Binding PlacketType}" ToolTip="Placket type"/>
         <TextBox Grid.Column="2" Style="{StaticResource RoundBox}" Text="{Binding PlacketText, UpdateSourceTrigger=PropertyChanged}" h:DefaultText.Value="{Binding MatchText}"
-                 ToolTip="Placket colour / details - type to replace &quot;T-shirts match&quot;"/>
+                 ToolTip="Placket colour"/>
       </Grid>
 
       <Label Grid.Row="4" Style="{StaticResource SpecLabel}">
@@ -114,7 +114,7 @@
         <ComboBox Style="{StaticResource FlatCombo}" BorderBrush="{StaticResource LineBrush}" FontWeight="Bold" h:ComboHelper.ManageKey="buttons"
                   ItemsSource="{Binding Settings.ButtonCounts}" SelectedItem="{Binding ButtonCount}" ToolTip="Number of buttons"/>
         <TextBox Grid.Column="2" Style="{StaticResource RoundBox}" Text="{Binding ButtonText, UpdateSourceTrigger=PropertyChanged}" h:DefaultText.Value="{Binding MatchText}"
-                 ToolTip="Button colour / details - type to replace &quot;T-shirts match&quot;"/>
+                 ToolTip="Button colour"/>
       </Grid>
 
       <!-- Piping (optional): [checkbox + label] [text: "No piping" until ticked, then type the piping details / colour] -->
@@ -169,7 +169,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="0.43*"/><ColumnDefinition Width="0.57*"/></Grid.ColumnDefinitions>
         <Label Style="{StaticResource SpecLabel}">
           <DockPanel>
-            <CheckBox Style="{StaticResource EditOnlyCheck}" IsChecked="{Binding HasCollarPatch, Mode=TwoWay}" ToolTip="Tick if this order has a collar patch"/>
+            <CheckBox Style="{StaticResource EditOnlyCheck}" IsChecked="{Binding HasCollarPatch, Mode=TwoWay}" ToolTip="Collar patch"/>
             <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Style="{StaticResource LabelText}" Text="Collar Patch &amp; Color:"/></Viewbox>
           </DockPanel>
         </Label>

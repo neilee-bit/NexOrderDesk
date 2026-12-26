@@ -43,6 +43,12 @@ public partial class MonthCalendar : UserControl
         OptionsMenu.Show(fe, CalendarViewModel.DeptChoices, vm.DeptFilter, k => vm.DeptFilter = k);
     }
 
-    /// <summary>1.0.1 the year calendar, in the main window (with a close button).</summary>
-    private void OnYear(object sender, RoutedEventArgs e) => YearCalendarView.Show(Window.GetWindow(this));
+    /// <summary>1.0.2 the big calendar (Month / Year) inside the Home area; elsewhere over the window. Close or Esc returns.</summary>
+    private void OnYear(object sender, RoutedEventArgs e)
+    {
+        DependencyObject? p = this;
+        while (p != null && p is not HomeView) p = System.Windows.Media.VisualTreeHelper.GetParent(p);
+        var host = (p as HomeView)?.CalendarHost ?? Window.GetWindow(this)?.Content as Grid;
+        if (host != null) CalendarPage.Show(host, DataContext as CalendarViewModel);
+    }
 }

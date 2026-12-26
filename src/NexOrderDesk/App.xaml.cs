@@ -11,6 +11,7 @@ public partial class App : Application
         DispatcherUnhandledException += OnUnhandled;
         TaskScheduler.UnobservedTaskException += (_, e) => { NexOrderDesk.Services.ErrorReporter.Report("Background task", e.Exception.GetBaseException()); e.SetObserved(); };
         NexOrderDesk.Core.PressFeedback.Enable();             // 1.0 every button gives a small press (under 150 ms)
+        NexOrderDesk.Core.TipRules.Install();                 // 1.0.2 tooltips: 500 ms, arrow, 7 px, flip, 240 px, 13 px
     }
 
     private static bool _selfTest;

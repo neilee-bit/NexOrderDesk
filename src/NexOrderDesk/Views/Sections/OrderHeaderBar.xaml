@@ -10,7 +10,7 @@
                             Background="{DynamicResource AccentBrush}" Visibility="{Binding ShowOrderNumberCard, Converter={StaticResource BoolToVis}}">
       <Grid>
         <TextBox Style="{StaticResource ValueBox}" FontSize="17" FontWeight="ExtraBold" h:FitText.Enabled="True" Foreground="{DynamicResource OnAccentBrush}" CaretBrush="{DynamicResource OnAccentBrush}" Text="{Binding OrderNumber, UpdateSourceTrigger=PropertyChanged}"
-                 IsReadOnly="{Binding OrderNumberLocked}" ToolTip="Suggested: the next free number in the format of the last order. Check it, or type another one."/>
+                 IsReadOnly="{Binding OrderNumberLocked}" ToolTip="Suggested number"/>
         <!-- v0.4: the suggested next number (never one already used); confirmed with Approve / Submit -->
         <TextBlock Text="SUGGESTED" FontSize="6.5" FontWeight="Bold" Foreground="{DynamicResource OnAccentBrush}" Opacity="0.7" HorizontalAlignment="Right"
                    VerticalAlignment="Top" Margin="0,-2,2,0" IsHitTestVisible="False" Visibility="{Binding NumberSuggested, Converter={StaticResource BoolToVis}}"/>
@@ -68,7 +68,7 @@
     <HeaderedContentControl Grid.Column="4" Style="{StaticResource FieldCard}" Header="Customer No." Margin="0,0,8,0"
                             Visibility="{Binding ShowCustomerNoCard, Converter={StaticResource BoolToVis}}">
       <TextBox x:Name="CustomerNoBox" Style="{StaticResource ValueBox}" h:FitText.Enabled="True" Text="{Binding CustomerNumber, UpdateSourceTrigger=PropertyChanged}"
-               MaxLength="40" ToolTip="Customer number (shown small to the Order Clerk)"/>
+               MaxLength="40" ToolTip="Customer number"/>
     </HeaderedContentControl>
     <HeaderedContentControl Grid.Column="5" Style="{StaticResource FieldCard}" Header="Coordinator">
       <Grid>

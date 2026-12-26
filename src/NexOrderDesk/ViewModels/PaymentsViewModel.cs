@@ -82,6 +82,7 @@ public sealed class PaymentsViewModel : ObservableObject
     {
         _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _searchTimer.Tick += async (_, _) => { _searchTimer.Stop(); await LoadAsync(); };
+        Pager.PageChanged += () => { ShowPage(); PageShown?.Invoke(); };   // 1.0.2
         RefreshCommand = new RelayCommand(async _ => await LoadAsync());
         OpenCommand = new RelayCommand(p => Open(p));
         VerifyCommand = new RelayCommand(async p => await ReviewAsync(p as PayHistoryItem, true), _ => !_busy);
@@ -110,6 +111,27 @@ public sealed class PaymentsViewModel : ObservableObject
     public ObservableCollection<PayOrderItem> Completed { get; } = new();
     public ObservableCollection<PayHistoryItem> History { get; } = new();
     public ObservableCollection<PayHistoryItem> ToVerify { get; } = new();
+    // 1.0.2 the whole lists; the tabs show one page of 30 (the floating page bar)
+    private List<PayOrderItem> _pendingAll = new(), _completedAll = new();
+    private List<PayHistoryItem> _historyAll = new();
+    public Core.Pager Pager { get; } = new();
+    /// <summary>Another page was chosen: the view scrolls back to the top.</summary>
+    public event Action? PageShown;
+
+    private void ShowPage()
+    {
+        switch (_tab)
+        {
+            case "completed": Pager.Total = _completedAll.Count; Fill(Completed, Pager.Slice(_completedAll)); break;
+            case "history": Pager.Total = _historyAll.Count; Fill(History, Pager.Slice(_historyAll)); break;
+            case "verify": Pager.Total = 0; break;
+            default:
+                Pager.Total = _pendingAll.Count; Fill(Pending, Pager.Slice(_pendingAll));
+                _ = LoadPreviewsAsync(Pending.ToList());
+                break;
+        }
+        OnPropertyChanged(nameof(PendingCount)); OnPropertyChanged(nameof(PendingSum));
+    }
 
     public bool CanVerify => AppSession.User?.CanFinanceCheck == true || AppSession.IsAdmin;
     public string Tab
@@ -120,7 +142,7 @@ public sealed class PaymentsViewModel : ObservableObject
             if (!Set(ref _tab, value)) return;
             foreach (var n in new[] { nameof(IsPendingTab), nameof(IsVerifyTab), nameof(IsCompletedTab), nameof(IsHistoryTab), nameof(ShowLayoutSwitch),
                                       nameof(IsCreditTab), nameof(IsSamplesTab), nameof(IsOrdersTab), nameof(BalanceHeading) }) OnPropertyChanged(n);
-            Pending.Clear();
+            Pending.Clear(); _pendingAll.Clear(); Pager.Reset(); Pager.Total = 0;
             _ = LoadAsync();
         }
     }
@@ -198,7 +220,7 @@ public sealed class PaymentsViewModel : ObservableObject
             if (!SortChoices.Any(c => c.Key == value) || !Set(ref _sort, value)) return;
             OnPropertyChanged(nameof(SortText));
             try { UiPrefs.Instance.PaymentsSort = value; UiPrefs.Instance.Save(); } catch { }
-            Fill(Pending, Sorted(Pending.ToList()));
+            _pendingAll = Sorted(_pendingAll).ToList(); Pager.Reset(); ShowPage();
         }
     }
     public string SortText => "Sort: " + (SortChoices.FirstOrDefault(c => c.Key == _sort)?.Name ?? "");
@@ -212,14 +234,14 @@ public sealed class PaymentsViewModel : ObservableObject
         _ => items.OrderBy(i => i.Row.DeliveryDate ?? DateTime.MaxValue).ThenBy(i => i.Row.OrderNumber, StringComparer.OrdinalIgnoreCase)
     };
 
-    public string Search { get => _search; set { if (Set(ref _search, value ?? "")) { _searchTimer.Stop(); _searchTimer.Start(); } } }
+    public string Search { get => _search; set { if (Set(ref _search, value ?? "")) { Pager.Reset(); _searchTimer.Stop(); _searchTimer.Start(); } } }
     public string StatusText { get => _status; private set => Set(ref _status, value); }
     public bool IsBusy { get => _busy; private set => Set(ref _busy, value); }
 
-    public int PendingCount => Pending.Count;
+    public int PendingCount => _pendingAll.Count;
     public int VerifyCount => ToVerify.Count;
     public bool HasVerify => ToVerify.Count > 0;
-    public string PendingSum => Money.Text(Pending.Sum(p => p.Row.Balance));
+    public string PendingSum => Money.Text(_pendingAll.Sum(p => p.Row.Balance));
 
     public ICommand RefreshCommand { get; }
     public ICommand OpenCommand { get; }
@@ -287,30 +309,32 @@ public sealed class PaymentsViewModel : ObservableObject
             switch (_tab)
             {
                 case "pending":
-                    Fill(Pending, Sorted((await PromoApi.Instance.PaymentOrdersAsync("pending", q)).Select(r => new PayOrderItem(r))));
-                    _ = LoadPreviewsAsync(Pending.ToList());
-                    StatusText = Pending.Count == 0 ? "No outstanding balances." : $"{Pending.Count} orders with a balance - Rs {PendingSum} to collect";
+                    _pendingAll = Sorted((await PromoApi.Instance.PaymentOrdersAsync("pending", q)).Select(r => new PayOrderItem(r))).ToList();
+                    ShowPage();
+                    StatusText = _pendingAll.Count == 0 ? "No outstanding balances." : $"{_pendingAll.Count} orders with a balance - Rs {PendingSum} to collect";
                     break;
                 case "credit":
-                    Fill(Pending, Sorted((await PromoApi.Instance.PaymentOrdersAsync("credit", q)).Select(r => new PayOrderItem(r))));
-                    _ = LoadPreviewsAsync(Pending.ToList());
-                    var overdue = Pending.Where(p => p.Row.IsOverdue).ToList();
-                    StatusText = Pending.Count == 0 ? "No orders on pay-after-the-job terms with a balance. Set them per customer (Customers) or per order (right-click)."
-                        : $"{Pending.Count} orders to collect after the job - Rs {PendingSum}" + (overdue.Count > 0 ? $"  ·  {overdue.Count} overdue: Rs {Money.Text(overdue.Sum(p => p.Row.Balance))}" : "");
+                    _pendingAll = Sorted((await PromoApi.Instance.PaymentOrdersAsync("credit", q)).Select(r => new PayOrderItem(r))).ToList();
+                    ShowPage();
+                    var overdue = _pendingAll.Where(p => p.Row.IsOverdue).ToList();
+                    StatusText = _pendingAll.Count == 0 ? "No orders on pay-after-the-job terms with a balance. Set them per customer (Customers) or per order (right-click)."
+                        : $"{_pendingAll.Count} orders to collect after the job - Rs {PendingSum}" + (overdue.Count > 0 ? $"  ·  {overdue.Count} overdue: Rs {Money.Text(overdue.Sum(p => p.Row.Balance))}" : "");
                     break;
                 case "samples":
-                    Fill(Pending, Sorted((await PromoApi.Instance.PaymentOrdersAsync("samples", q)).Select(r => new PayOrderItem(r))));
-                    _ = LoadPreviewsAsync(Pending.ToList());
-                    StatusText = Pending.Count == 0 ? "No sample orders. A SAMPLE payment (or Rs 1.00) marks an order as a sample; right-click an order to set it."
-                        : $"{Pending.Count} sample orders - nothing to collect";
+                    _pendingAll = Sorted((await PromoApi.Instance.PaymentOrdersAsync("samples", q)).Select(r => new PayOrderItem(r))).ToList();
+                    ShowPage();
+                    StatusText = _pendingAll.Count == 0 ? "No sample orders. A SAMPLE payment (or Rs 1.00) marks an order as a sample; right-click an order to set it."
+                        : $"{_pendingAll.Count} sample orders - nothing to collect";
                     break;
                 case "completed":
-                    Fill(Completed, (await PromoApi.Instance.PaymentOrdersAsync("completed", q)).Select(r => new PayOrderItem(r)));
-                    StatusText = Completed.Count == 0 ? "No fully paid orders yet." : $"{Completed.Count} orders fully paid";
+                    _completedAll = (await PromoApi.Instance.PaymentOrdersAsync("completed", q)).Select(r => new PayOrderItem(r)).ToList();
+                    ShowPage();
+                    StatusText = _completedAll.Count == 0 ? "No fully paid orders yet." : $"{_completedAll.Count} orders fully paid";
                     break;
                 case "history":
-                    Fill(History, (await PromoApi.Instance.PaymentHistoryAsync(q)).Select(r => new PayHistoryItem(r)));
-                    StatusText = History.Count == 0 ? "No payments found." : $"{History.Count} payments";
+                    _historyAll = (await PromoApi.Instance.PaymentHistoryAsync(q)).Select(r => new PayHistoryItem(r)).ToList();
+                    ShowPage();
+                    StatusText = _historyAll.Count == 0 ? "No payments found." : $"{_historyAll.Count} payments";
                     break;
                 case "verify":
                     break;

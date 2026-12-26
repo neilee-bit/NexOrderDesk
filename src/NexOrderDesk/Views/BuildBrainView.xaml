@@ -83,7 +83,7 @@
           <Button Style="{StaticResource ShellButton}" Content="Design done" HorizontalAlignment="Left" Height="26" Padding="10,0" Margin="0,7,0,0"
                   Command="{Binding DataContext.DesignDoneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                   Visibility="{Binding DataContext.CanCompleteDesign, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
-                  ToolTip="Marks Design as done in Order Progress too (one record for both)" AutomationProperties.Name="Design done"/>
+                  ToolTip="Design done" AutomationProperties.Name="Design done"/>
         </StackPanel>
       </Border>
     </DataTemplate>

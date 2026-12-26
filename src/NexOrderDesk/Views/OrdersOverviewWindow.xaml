@@ -22,7 +22,7 @@
     </UniformGrid>
 
     <DockPanel Grid.Row="2" Margin="0,0,0,10">
-      <TextBox DockPanel.Dock="Right" Width="260" Height="30" Style="{StaticResource ShellTextBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search order number, name or customer"/>
+      <TextBox DockPanel.Dock="Right" Width="260" Height="30" Style="{StaticResource ShellTextBox}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search"/>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <RadioButton Style="{StaticResource FilterChip}" GroupName="OvF" Content="All" IsChecked="True" Checked="OnFilter" Tag="all"/>
         <RadioButton Style="{StaticResource FilterChip}" GroupName="OvF" Content="In production" Checked="OnFilter" Tag="production"/>
@@ -65,7 +65,7 @@
             </Border>
             <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
               <Button Style="{StaticResource LinkButton}" Content="Additional qty" FontSize="11.5" Margin="0,0,12,0" Click="OnAdditional" Tag="{Binding}"
-                      ToolTip="Copy this order with the same details and empty size quantities - it becomes a new order with a new number"
+                      ToolTip="Duplicate order"
                       Visibility="{Binding CanCopy, Converter={StaticResource BoolToVis}}"/>
               <Button Style="{StaticResource LinkButton}" Content="View" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellTeal}" Click="OnView" Tag="{Binding}"/>
             </StackPanel>

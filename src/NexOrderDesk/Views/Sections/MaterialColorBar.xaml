@@ -99,7 +99,7 @@
               <Border CornerRadius="9" Background="#F3F4F6" Margin="0,3"/>
               <TextBox Style="{StaticResource ValueBox}" FontSize="11" FontWeight="Bold" CharacterCasing="Upper" TextAlignment="Center"
                        h:FitText.Enabled="True" h:FitText.MinSize="6" Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}"
-                       ToolTip="Optional words for this material, e.g. FRONT &amp; BACK, SLEEVES, COLLAR"/>
+                       ToolTip="Material placement"/>
               <Viewbox StretchDirection="DownOnly" Margin="4,0" IsHitTestVisible="False">
               <TextBlock Text="e.g. front &amp; back" FontSize="9.5" FontStyle="Italic" Foreground="#A0A4AE" IsHitTestVisible="False"
                          HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -136,7 +136,7 @@
               <Border CornerRadius="9" Background="#F3F4F6" Margin="0,1"/>
               <TextBox x:Name="PlainColour" Style="{StaticResource ValueBox}" FontSize="12" FontWeight="Bold" CharacterCasing="Upper" TextAlignment="Center"
                        h:FitText.Enabled="True" h:FitText.MinSize="6" Text="{Binding ColorName, UpdateSourceTrigger=PropertyChanged}"
-                       ToolTip="Colour - type any colour name (default WHITE)"/>
+                       ToolTip="Colour"/>
             </Grid>
             <Grid Grid.Column="6">
               <Grid.Style>

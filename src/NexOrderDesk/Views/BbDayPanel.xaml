@@ -68,7 +68,7 @@
 
       <!-- Admin only: the technical figures -->
       <Button Style="{StaticResource LinkButton}" Content="View details" HorizontalAlignment="Left" Margin="0,14,0,6" Command="{Binding ToggleDetailsCommand}"
-              Visibility="{Binding CanSeeDetails, Converter={StaticResource BoolToVis}}" ToolTip="Capacity and hours of each department (Admin)"/>
+              Visibility="{Binding CanSeeDetails, Converter={StaticResource BoolToVis}}" ToolTip="Department capacity (Admin)"/>
       <ItemsControl ItemsSource="{Binding Departments}" Visibility="{Binding ShowDetails, Converter={StaticResource BoolToVis}}">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:BbDeptRow}">

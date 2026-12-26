@@ -127,7 +127,7 @@
                   <TextBlock Text="DELIVERY" Style="{StaticResource FieldLabel}"/>
                   <Border Style="{StaticResource FieldValue}"><TextBlock Text="{Binding DeliveryShort}" FontSize="11" FontWeight="Bold" Foreground="#1E1E1E"/></Border>
                 </StackPanel>
-                <StackPanel Grid.Column="2" ToolTip="Set automatically when the order was first saved - cannot be changed">
+                <StackPanel Grid.Column="2" ToolTip="Set automatically">
                   <TextBlock Text="PLACED" Style="{StaticResource FieldLabel}"/>
                   <Border Style="{StaticResource FieldValue}" Background="#EEF0F2"><TextBlock Text="{Binding PlacedShort}" FontSize="11" FontWeight="Bold" Foreground="#4B5563"/></Border>
                 </StackPanel>
@@ -160,14 +160,14 @@
                   <DockPanel>
                     <!-- v0.6.10 Finance adds / corrects the number here (it is not on the front side for Finance) -->
                     <Button DockPanel.Dock="Right" Command="{Binding FinanceNumberCommand}" Cursor="Hand" Focusable="False" Padding="0" Background="Transparent" BorderThickness="0"
-                            Visibility="{Binding CanFinanceSetNumber, Converter={StaticResource BoolToVis}}" ToolTip="Add or correct the customer's phone number">
+                            Visibility="{Binding CanFinanceSetNumber, Converter={StaticResource BoolToVis}}" ToolTip="Phone number">
                       <TextBlock Text="&#xE70F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="#2563EB" Margin="4,0,0,0"/>
                     </Button>
                     <TextBlock Text="{Binding CustomerNumber}" FontSize="10" Foreground="#6B7280"/>
                   </DockPanel>
                   <!-- v0.6.9 no phone number: a red box, so it is added before the order goes on -->
                   <Border BorderBrush="#DC2626" BorderThickness="1.5" CornerRadius="4" Padding="6,2" Margin="0,3,0,0" Background="#FEF2F2" HorizontalAlignment="Left"
-                          ToolTip="The customer's phone number was not added to the order - ask the Order Clerk / Marketing to add it (Finance can add it with the edit button)">
+                          ToolTip="Phone number missing">
                     <Border.Style>
                       <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -223,27 +223,27 @@
             <ToggleButton x:Name="ModeToggle" DockPanel.Dock="Right" Style="{StaticResource PaysSwitch}" Margin="0,0,8,0" VerticalAlignment="Center"
                           IsChecked="{Binding PaysManual, Mode=TwoWay}" IsEnabled="{Binding FinanceEditable}"
                           Visibility="{Binding ShowPaysModeSwitch, Converter={StaticResource BoolToVis}}"
-                          ToolTip="Manual pricing - your own size ranges, single sizes and items (off: one price per size group)" AutomationProperties.Name="Manual pricing"/>
+                          ToolTip="Manual pricing" AutomationProperties.Name="Manual pricing"/>
             <TextBlock Text="Order Items (sizes &amp; quantities)" Style="{StaticResource CardTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
           <!-- 1.0 Manual mode: size range | qty | unit price; + Range / + Single (1.0.1 no amount column here - the totals are on the right) -->
           <DockPanel x:Name="ManualPanel" Visibility="{Binding IsPaysManual, Converter={StaticResource BoolToVis}}">
             <StackPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
               <Border Background="#FFF7E6" CornerRadius="6" Padding="7,3" Margin="0,0,0,4" Visibility="{Binding HasUncovered, Converter={StaticResource BoolToVis}}"
-                      ToolTip="These sizes are on the order but no range counts them - add a range or a single size">
+                      ToolTip="Not counted">
                 <TextBlock TextWrapping="Wrap" FontSize="9.5" Foreground="#9A3412"><Run Text="Not priced:" FontWeight="Bold"/><Run Text=" "/><Run Text="{Binding UncoveredText, Mode=OneWay}"/></TextBlock>
               </Border>
               <Border Background="#FEF2F2" CornerRadius="6" Padding="7,3" Margin="0,0,0,4" Visibility="{Binding HasOverlap, Converter={StaticResource BoolToVis}}"
-                      ToolTip="These sizes are in two ranges, so they are counted (and charged) twice">
+                      ToolTip="Counted twice">
                 <TextBlock TextWrapping="Wrap" FontSize="9.5" Foreground="#B42318"><Run Text="In two ranges:" FontWeight="Bold"/><Run Text=" "/><Run Text="{Binding OverlapText, Mode=OneWay}"/></TextBlock>
               </Border>
               <StackPanel Orientation="Horizontal" Visibility="{Binding FinanceEditable, Converter={StaticResource BoolToVis}}">
                 <Button x:Name="AddRangeButton" Visibility="{Binding ShowRangeButtons, Converter={StaticResource BoolToVis}}" Style="{StaticResource AddPill}" Tag="&#xE8AB;" Content="Range" Command="{Binding AddRangeCommand}"
-                        ToolTip="Add a size range with its own unit price (e.g. XS to XL)" AutomationProperties.Name="Add range"/>
+                        ToolTip="Add size range" AutomationProperties.Name="Add range"/>
                 <Button x:Name="AddSingleButton" Visibility="{Binding ShowRangeButtons, Converter={StaticResource BoolToVis}}" Style="{StaticResource AddPill}" Tag="&#xE710;" Content="Single" Command="{Binding AddSingleCommand}"
-                        ToolTip="Add one size with its own unit price (e.g. 2XL)" AutomationProperties.Name="Add single size"/>
+                        ToolTip="Add single size" AutomationProperties.Name="Add single size"/>
                 <Button Style="{StaticResource AddPill}" Tag="&#xE8EC;" Content="Item" Command="{Binding AddItemCommand}"
-                        ToolTip="Add an item with its own name, quantity and unit price" AutomationProperties.Name="Add item"/>
+                        ToolTip="Add item" AutomationProperties.Name="Add item"/>
               </StackPanel>
             </StackPanel>
             <Grid DockPanel.Dock="Top" Margin="4,0,4,3">
@@ -265,10 +265,10 @@
                                   Background="#EEF2FF" Foreground="#2563EB" BorderBrush="#C7D2FE" BorderThickness="1" CommandParameter="{Binding}"
                                   Command="{Binding DataContext.CycleSleeveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                   Visibility="{Binding DataContext.HasSleeveChoice, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
-                                  ToolTip="Which sleeve this range counts: All, S/S or L/S (click to change)" AutomationProperties.Name="Sleeve"/>
+                                  ToolTip="Sleeve (click to change)" AutomationProperties.Name="Sleeve"/>
                           <TextBox x:Name="SizeBox" Style="{StaticResource SizeTypeBox}" Text="{Binding RangeInput, UpdateSourceTrigger=PropertyChanged}" LostKeyboardFocus="OnSizeBoxLeft"
                                    IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}" AutomationProperties.Name="Size or range"
-                                   ToolTip="Type a size or a range: XS-XL · K3XS-KXL · 2XL · XXL"/>
+                                   ToolTip="Size or range"/>
                         </DockPanel>
                         <TextBox Style="{StaticResource MoneyBox}" TextAlignment="Left" FontWeight="SemiBold" MaxLength="60" Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}"
                                  Visibility="{Binding IsItem, Converter={StaticResource BoolToVis}}" Margin="0,0,4,0"
@@ -387,7 +387,7 @@
                                         IsChecked="{Binding DataContext.SplitKidsPrice, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
                                         IsEnabled="{Binding DataContext.FinanceEditable, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         Visibility="{Binding IsKids, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Separate K2XL to K3XL prices"
-                                        ToolTip="Separate unit price for K2XL - K3XL (off: one price K3XS - K3XL)">
+                                        ToolTip="Separate K2XL - K3XL price">
                             <ToggleButton.Template>
                               <ControlTemplate TargetType="ToggleButton">
                                 <Border x:Name="Bd" CornerRadius="4" BorderThickness="1" BorderBrush="#C9CDD3" Background="White">
@@ -429,10 +429,10 @@
                            Visibility="{Binding NoSizesToPrice, Converter={StaticResource BoolToVis}}"/>
                 <DockPanel Margin="0,1,0,0" Visibility="{Binding FinanceEditable, Converter={StaticResource BoolToVis}}">
                   <Button DockPanel.Dock="Right" Content="Save prices" FontSize="9.5" Height="18" Padding="8,0" Command="{Binding SavePricesCommand}"
-                          Visibility="{Binding ShowSavePrices, Converter={StaticResource BoolToVis}}" ToolTip="Save the unit prices of this order (the totals and Payments follow)"/>
+                          Visibility="{Binding ShowSavePrices, Converter={StaticResource BoolToVis}}" ToolTip="Save prices"/>
                   <!-- v0.7 a small "+ Item" link -->
                   <Button x:Name="AddItemButton" HorizontalAlignment="Left" Command="{Binding AddItemCommand}" Cursor="Hand" Focusable="False" AutomationProperties.Name="Add item"
-                          ToolTip="Add an item with its own name, quantity and unit price">
+                          ToolTip="Add item">
                     <Button.Template>
                       <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd" CornerRadius="8" Padding="6,1" Background="Transparent">
@@ -452,7 +452,7 @@
                 </DockPanel>
                 <DockPanel Margin="0,2">
                   <TextBox DockPanel.Dock="Right" Width="90" Style="{StaticResource MoneyBox}" Text="{Binding ExtraText, UpdateSourceTrigger=PropertyChanged}"
-                           IsReadOnly="{Binding FinanceReadOnly}" ToolTip="Additional charges (delivery, design ...)"/>
+                           IsReadOnly="{Binding FinanceReadOnly}" ToolTip="Additional charges"/>
                   <TextBlock Text="Additional charges" FontSize="10.5" VerticalAlignment="Center"/>
                 </DockPanel>
                 <DockPanel Margin="0,3"><TextBlock DockPanel.Dock="Right" Text="{Binding TotalText}" FontSize="12.5" FontWeight="ExtraBold"/><TextBlock Text="Total" FontSize="11" FontWeight="Bold"/></DockPanel>

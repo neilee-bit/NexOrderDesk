@@ -171,7 +171,7 @@
           <DockPanel Margin="0,0,0,6">
             <Button DockPanel.Dock="Right" Style="{StaticResource BrandButton}" Content="Add" Padding="12,0" Margin="6,0,0,0" Command="{Binding AddNoteCommand}"/>
             <TextBox Style="{StaticResource ShellTextBox}" Height="30" MaxLength="500" Text="{Binding NoteText, UpdateSourceTrigger=PropertyChanged}"
-                     ToolTip="e.g. Waiting for the fabric - delivery may be late by 2 days"/>
+                     ToolTip="Waiting reason"/>
           </DockPanel>
           <ItemsControl ItemsSource="{Binding Notes}">
             <ItemsControl.ItemTemplate>
@@ -223,10 +223,10 @@
                  Visibility="{Binding HasMessage, Converter={StaticResource BoolToVis}}"/>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
         <Button Style="{StaticResource DangerButton}" Content="Undo last section" Margin="0,0,8,0" Command="{Binding UndoCommand}"
-                Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" ToolTip="Admin only: undo the most recent section (for mistakes)"/>
+                Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" ToolTip="Undo last section (Admin)"/>
         <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8A5;" Content="Open PDF" Margin="0,0,8,0" Command="{Binding OpenPdfCommand}"/>
         <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE890;" Content="View" Margin="0,0,8,0" Command="{Binding ViewCommand}"
-                ToolTip="Show the order as the software sheet"/>
+                ToolTip="View sheet"/>
         <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="Refresh" Margin="0,0,8,0" Command="{Binding RefreshCommand}"/>
         <Button Style="{StaticResource BrandButton}" Content="Close" MinWidth="80" IsCancel="True" Click="OnClose"/>
       </StackPanel>

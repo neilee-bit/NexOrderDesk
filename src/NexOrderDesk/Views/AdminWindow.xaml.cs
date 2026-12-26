@@ -44,4 +44,31 @@ public partial class AdminWindow : Window
         w.ShowDialog();
     }
 
+
+    // ---- 1.0.2 right-click a user: Edit User · Permissions · Add Daily Lines
+    private void OnUserRightClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        DependencyObject? d = e.OriginalSource as DependencyObject;
+        while (d != null && d is not System.Windows.Controls.ListBoxItem) d = System.Windows.Media.VisualTreeHelper.GetParent(d);
+        if (d is not System.Windows.Controls.ListBoxItem item || item.DataContext is not NexOrderDesk.Cloud.Profile p) return;
+        _vm.SelectedUser = p;
+        UserMenu(item, p).IsOpen = true;
+        e.Handled = true;
+    }
+
+    internal System.Windows.Controls.ContextMenu UserMenu(FrameworkElement at, NexOrderDesk.Cloud.Profile p)
+    {
+        var m = new System.Windows.Controls.ContextMenu { PlacementTarget = at };
+        System.Windows.Controls.MenuItem Item(string text, string glyph, Action click)
+        {
+            var mi = new System.Windows.Controls.MenuItem { Header = text, Icon = new System.Windows.Controls.TextBlock { Text = glyph, FontFamily = NexOrderDesk.Core.Ui.IconFont, FontSize = 12 } };
+            mi.Click += (_, _) => click();
+            return mi;
+        }
+        m.Items.Add(Item("Edit User", "\uE70F", () => { NameBox.Focus(); NameBox.SelectAll(); NameBox.BringIntoView(); }));
+        m.Items.Add(Item("Permissions", "\uE8D7", () => PermsHead.BringIntoView()));
+        if (_vm.IsFullAdmin)
+            m.Items.Add(Item("Add Daily Lines", "\uE8BD", () => DailyLinesWindow.Open(this, p)));
+        return m;
+    }
 }

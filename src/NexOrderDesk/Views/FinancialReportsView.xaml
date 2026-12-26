@@ -121,7 +121,7 @@
         <RadioButton Style="{StaticResource ReportNav}" GroupName="FinReport" Content="Completed orders" IsChecked="{Binding IsCompleted, Mode=TwoWay}"/>
         <Border Height="1" Background="{DynamicResource ShellLine}" Margin="10,8"/>
         <RadioButton Style="{StaticResource ReportNav}" GroupName="FinReport" Content="Matching" IsChecked="{Binding IsMatching, Mode=TwoWay}"
-                     ToolTip="Orders, invoices, payments and receipts that do not agree"/>
+                     ToolTip="Mismatches"/>
       </StackPanel>
     </Border>
 
@@ -196,7 +196,7 @@
                     EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                     ScrollViewer.HorizontalScrollBarVisibility="Auto" MouseDoubleClick="OnRowDoubleClick"
                     ColumnHeaderStyle="{StaticResource ReportHead}" RowStyle="{StaticResource ReportRow}" CellStyle="{StaticResource ReportCell}"
-                    Foreground="{DynamicResource ShellText}" FontSize="12" Margin="1,1,1,0" ToolTip="Double-click a line to open the order's payments"/>
+                    Foreground="{DynamicResource ShellText}" FontSize="12" Margin="1,1,1,0" ToolTip="Open payments (double-click)"/>
           <TextBlock Text="{Binding EmptyText}" FontSize="13" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Center"
                      Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
           <ContentControl Template="{StaticResource SkeletonRows}" Background="{DynamicResource ShellCard}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>

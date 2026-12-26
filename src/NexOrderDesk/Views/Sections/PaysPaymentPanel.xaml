@@ -74,7 +74,7 @@
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="Type" FontSize="10" Foreground="#6B7280" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <RadioButton x:Name="KindAuto" Style="{StaticResource Kind}" Content="Auto" GroupName="PaysKind" IsChecked="True" Checked="OnKindChanged"
-                             ToolTip="ADV or FULL is chosen from the amount and the balance; Rs 1.00 or less = SAMPLE"/>
+                             ToolTip="Payment type: automatic"/>
                 <RadioButton x:Name="KindAdv" Style="{StaticResource Kind}" Content="ADV" GroupName="PaysKind" Checked="OnKindChanged"/>
                 <RadioButton x:Name="KindFull" Style="{StaticResource Kind}" Content="FULL" GroupName="PaysKind" Checked="OnKindChanged"/>
                 <RadioButton x:Name="KindSample" Style="{StaticResource Kind}" Content="SAMPLE" GroupName="PaysKind" Checked="OnKindChanged"/>
@@ -122,7 +122,7 @@
           <Border Grid.Column="2" CornerRadius="8" BorderBrush="#C9CDD3" BorderThickness="1.2" Background="#FBFBFC">
             <Border.Style><Style TargetType="Border"><Setter Property="Effect" Value="{x:Null}"/></Style></Border.Style>
             <Grid>
-              <Button x:Name="AddSlipButton" Click="OnAddSlip" Background="Transparent" BorderThickness="0" Cursor="Hand" Focusable="False" ToolTip="Add the payment slip (picture or PDF)">
+              <Button x:Name="AddSlipButton" Click="OnAddSlip" Background="Transparent" BorderThickness="0" Cursor="Hand" Focusable="False" ToolTip="Add payment slip">
                 <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
                 <StackPanel x:Name="SlipPrompt" HorizontalAlignment="Center" VerticalAlignment="Center">
                   <TextBlock Text="&#xEB9F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="22" Foreground="#6B7280" HorizontalAlignment="Center"/>
@@ -212,7 +212,7 @@
                             </Button.Template>
                           </Button>
                           <StackPanel Grid.Column="7" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <Button Style="{StaticResource RowIcon}" Content="&#xE73E;" Foreground="#15803D" Click="OnVerify" Tag="{Binding}" ToolTip="Verify (the amount and the slip are correct)"
+                            <Button Style="{StaticResource RowIcon}" Content="&#xE73E;" Foreground="#15803D" Click="OnVerify" Tag="{Binding}" ToolTip="Verify"
                                     Visibility="{Binding CanReview, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Verify payment"/>
                             <Button Style="{StaticResource RowIcon}" Content="&#xE711;" Foreground="#B42318" Click="OnReject" Tag="{Binding}" ToolTip="Reject"
                                     Visibility="{Binding CanReview, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Reject payment"/>

@@ -78,7 +78,7 @@
         </Grid>
         <Button Grid.Column="1" x:Name="AddButton" Style="{StaticResource AccentButton}" Content="+ Add" Margin="6,0,0,0" Click="OnAdd" ToolTip="Add as a new item (Enter)"/>
         <Button Grid.Column="2" x:Name="UpdateButton" Style="{StaticResource DlgButton}" Content="Rename" Margin="6,0,0,0" Click="OnUpdate"
-                ToolTip="Save the new name / colour onto the selected item" IsEnabled="False"/>
+                ToolTip="Apply to selected" IsEnabled="False"/>
       </Grid>
 
       <!-- v0.7.1 coordinators: Marketing Team Member (brings in orders and sales; the Order Clerk stays separate) -->

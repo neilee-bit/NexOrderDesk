@@ -15,7 +15,7 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE72C;" Content="Refresh" Padding="12,6" Margin="0,0,8,0" Command="{Binding RefreshCommand}"
-                  ToolTip="Load the unfinished orders again (completed orders drop off)"/>
+                  ToolTip="Refresh"/>
           <Button x:Name="PrintButton" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE749;" Content="Print" Padding="14,6" Margin="0,0,8,0" Click="OnPrint" ToolTip="Print (Ctrl+P)"/>
           <Button x:Name="PdfButton" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xEA90;" Content="Save PDF" Padding="14,6" Click="OnPdf" ToolTip="Save as PDF (Ctrl+S)"/>
         </StackPanel>
@@ -138,7 +138,7 @@
                         <Button Grid.Column="3" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE73E;" Content="Complete" Padding="10,3" FontSize="11.5" Margin="6,0,0,0"
                                 CommandParameter="{Binding}" Command="{Binding DataContext.CompleteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 Visibility="{Binding DataContext.CanComplete, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"
-                                ToolTip="Mark the whole order completed - it moves to Order progress → Completed" AutomationProperties.Name="Complete order"/>
+                                ToolTip="Complete order" AutomationProperties.Name="Complete order"/>
                         <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right">
                           <Button Style="{StaticResource IconButton}" Width="24" Height="24" Content="&#xE70E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
                                   Foreground="{DynamicResource ShellMuted}" CommandParameter="{Binding}" ToolTip="Move up" AutomationProperties.Name="Move up"

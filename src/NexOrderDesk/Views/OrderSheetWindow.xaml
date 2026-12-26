@@ -11,7 +11,7 @@
           <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8AB;" Content="{Binding FlipText}" Padding="12,6" Margin="0,0,6,0" Command="{Binding FlipCommand}"/>
           <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE749;" Content="Print / PDF" Padding="12,6" Margin="0,0,6,0" Command="{Binding PrintCommand}"/>
           <Button x:Name="PdfButton" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8A5;" Content="Backup PDF" Padding="12,6" Margin="0,0,6,0" Click="OnPdf"
-                  ToolTip="The PDF copy that was saved when the order was approved"/>
+                  ToolTip="Saved PDF"/>
           <Button Style="{StaticResource BrandButton}" Content="Close" Padding="16,6" IsCancel="True" Click="OnClose"/>
         </StackPanel>
         <StackPanel VerticalAlignment="Center">

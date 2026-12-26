@@ -379,7 +379,7 @@ public static class Notifier
         System.Windows.Automation.AutomationProperties.SetName(close, "Ask me later");
         close.SetResourceReference(Control.ForegroundProperty, "ShellFaint");
 
-        var ongoingButton = new Button { Content = "Ongoing", MinWidth = 92, Height = 30, Cursor = Cursors.Hand, ToolTip = "Still being worked on - remind me tomorrow" };
+        var ongoingButton = new Button { Content = "Ongoing", MinWidth = 92, Height = 30, Cursor = Cursors.Hand, ToolTip = "Remind me tomorrow" };
         if (Application.Current.TryFindResource("ShellButton") is Style sb) ongoingButton.Style = sb;
         var doneButton = new Button { Content = "Completed", MinWidth = 104, Height = 30, Margin = new Thickness(8, 0, 0, 0), Cursor = Cursors.Hand, ToolTip = "It is finished - mark it done" };
         if (Application.Current.TryFindResource("BrandButton") is Style bs) doneButton.Style = bs;

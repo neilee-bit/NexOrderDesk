@@ -243,7 +243,7 @@ public sealed class ProgressItem : ObservableObject
     /// <summary>The designer chip shows when a designer is set, or when this user may choose one for an order with a design section.</summary>
     public bool ShowDesigner => HasDesigner || (CanSetDesigner && HasDesignStage);
     public string DesignerText => HasDesigner ? Row.Designer : "Choose designer";
-    public string DesignerTip => CanSetDesigner ? "Designer of this order - click to choose or add a designer" : "Designer of this order";
+    public string DesignerTip => CanSetDesigner ? "Designer (click to change)" : "Designer";
     public void DesignerChanged()
     {
         foreach (var n in new[] { nameof(Designer), nameof(HasDesigner), nameof(ShowDesigner), nameof(DesignerText) }) OnPropertyChanged(n);

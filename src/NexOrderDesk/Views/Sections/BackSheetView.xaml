@@ -30,7 +30,7 @@
             </StackPanel.Style>
             <TextBlock Text="PAPER" FontSize="9" FontWeight="Bold" Foreground="#1E1E1E" Opacity="0.7" VerticalAlignment="Center" Margin="0,0,5,0"/>
             <ToggleButton Style="{StaticResource PaperSeg}" Content="A5" IsChecked="{Binding IsBackA5, Mode=TwoWay}" ToolTip="Back side on A5 landscape (default)"/>
-            <ToggleButton Style="{StaticResource PaperSeg}" Content="A4" IsChecked="{Binding IsBackA4, Mode=TwoWay}" ToolTip="Back side on A4 portrait - more room; prints on its own A4 page"/>
+            <ToggleButton Style="{StaticResource PaperSeg}" Content="A4" IsChecked="{Binding IsBackA4, Mode=TwoWay}" ToolTip="Back side: A4 portrait"/>
           </StackPanel>
         </StackPanel>
       </Grid>

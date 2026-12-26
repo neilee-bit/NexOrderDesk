@@ -1,0 +1,72 @@
+<UserControl x:Class="NexOrderDesk.Views.GlassPager" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:h="clr-namespace:NexOrderDesk.Core" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+             Visibility="{Binding HasPages, Converter={StaticResource BoolToVis}}">
+  <!-- 1.0.2 floating glass page bar: a translucent capsule with ‹ 1 2 3 … › ; the current page is highlighted -->
+  <UserControl.Resources>
+    <Style x:Key="PageArrow" TargetType="Button">
+      <Setter Property="Width" Value="32"/><Setter Property="Height" Value="32"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{DynamicResource ShellText}"/><Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/><Setter Property="FontSize" Value="11"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="16" Background="Transparent">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.8"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="PageNumber" TargetType="Button">
+      <Setter Property="MinWidth" Value="32"/><Setter Property="Height" Value="32"/><Setter Property="Padding" Value="8,0"/><Setter Property="Margin" Value="1,0"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="12.5"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="16" Background="Transparent" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellHover}"/><Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+              </Trigger>
+              <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brand}"/><Setter Property="Foreground" Value="{DynamicResource OnBrand}"/>
+                <Setter Property="FontWeight" Value="Bold"/>
+              </DataTrigger>
+              <DataTrigger Binding="{Binding IsGap}" Value="True">
+                <Setter Property="IsHitTestVisible" Value="False"/><Setter Property="Foreground" Value="{DynamicResource ShellFaint}"/>
+              </DataTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+  <Border x:Name="Capsule" CornerRadius="22" Padding="6" BorderThickness="1" Background="{DynamicResource ShellGlass}" BorderBrush="{DynamicResource ShellGlassLine}"
+          AutomationProperties.Name="Pages">
+    <Border.Effect><DropShadowEffect BlurRadius="22" ShadowDepth="6" Direction="270" Opacity="0.28" Color="Black"/></Border.Effect>
+    <Grid>
+      <!-- a soft top highlight (the glass shine) -->
+      <Border CornerRadius="16" Height="14" VerticalAlignment="Top" Margin="8,0" Background="{DynamicResource ShellGlassShine}" IsHitTestVisible="False" Opacity="0.7"/>
+      <StackPanel Orientation="Horizontal">
+        <Button x:Name="PrevButton" Style="{StaticResource PageArrow}" Content="&#xE76B;" Command="{Binding PrevCommand}" ToolTip="Previous page" AutomationProperties.Name="Previous page"/>
+        <ItemsControl x:Name="PageList" ItemsSource="{Binding Buttons}" Margin="2,0">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Style="{StaticResource PageNumber}" Content="{Binding Label}" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}"
+                      Command="{Binding DataContext.GoCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button x:Name="NextButton" Style="{StaticResource PageArrow}" Content="&#xE76C;" Command="{Binding NextCommand}" ToolTip="Next page" AutomationProperties.Name="Next page"/>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

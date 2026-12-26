@@ -26,7 +26,7 @@ public static class AdminMenu
         };
         if (!AppSession.IsAdmin) return;
         var item = new MenuItem { Header = "Delete order…", FontWeight = FontWeights.SemiBold,
-                                  ToolTip = "Admin: delete this order completely (sheet, progress, history, PDFs and attachments)" };
+                                  ToolTip = "Delete order (Admin)" };
         item.SetResourceReference(Control.ForegroundProperty, "ShellRed");
         item.Click += async (_, _) =>
         {

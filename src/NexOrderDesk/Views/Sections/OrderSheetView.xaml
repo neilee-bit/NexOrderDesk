@@ -86,7 +86,12 @@
             <s:FreeCanvasView Doc="{Binding Workspace}" IsEditable="{Binding IsEditable}"
                               EmptyText="Flag artwork&#x0a;paste (Ctrl+V) or drop the design here&#x0a;add as many pictures and notes as you need"/>
           </Border>
-          <s:FlagSizesPanel Grid.Column="2" IsHitTestVisible="{Binding IsEditable}"/>
+          <!-- 1.0.2 a Special note under the flag sizes, like the DTF side column (not shown after submitting when empty) -->
+          <Grid Grid.Column="2">
+            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <s:FlagSizesPanel IsHitTestVisible="{Binding IsEditable}"/>
+            <s:DtfSidePanel x:Name="FlagNote" Grid.Row="1" NoteOnly="True" Height="150" Margin="0,4,0,0" Visibility="{Binding ShowSpecialNote, Converter={StaticResource BoolToVis}}"/>
+          </Grid>
         </Grid>
       </Grid>
 

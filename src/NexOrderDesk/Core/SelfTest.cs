@@ -58,6 +58,7 @@ public static partial class SelfTest
             Step("promosys v0.7.4: quotation thin rows, date boxes, order types, bell, command palette, profile menu, shortcuts"); PromoV074(s);
             Step("promosys 1.0: PAYS ranges, daily schedule, reliability, Admin activity, new Home, accent colours, profile pages, update prompt, New Year"); PromoV100(s);
             Step("promosys 1.0.1: DTF side column, shared formats, year calendar, lists, small fixes"); PromoV101(s);
+            Step("promosys 1.0.2: workspace notes, pages, tooltips, daily lines"); PromoV102(s);
             Step("promosys 1.0.1: performance measurements"); PromoPerf(s);
             Step("coordinator / T-shirt"); Coordinator(s, SheetLayout.Tops);
             Step("coordinator / jacket"); Coordinator(s, SheetLayout.Jacket);

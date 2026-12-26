@@ -21,9 +21,9 @@
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Default options" Padding="14,4" IsChecked="{Binding TabOptions, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Quotations" Padding="14,4" IsChecked="{Binding TabQuotes, Mode=TwoWay}"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Activity" Padding="14,4" IsChecked="{Binding TabActivity, Mode=TwoWay}"
-                       ToolTip="People (last sign-in, last used, what they see), errors, feature switches and the change log"/>
+                       ToolTip="Admin overview"/>
           <RadioButton Style="{StaticResource SegButton}" GroupName="AdminTab" Content="Build Brain" Padding="14,4" IsChecked="{Binding TabBuildBrain, Mode=TwoWay}"
-                       ToolTip="Production configuration: workforce, machines, pressing capacity, standards, working hours, holidays"/>
+                       ToolTip="Production setup"/>
         </StackPanel>
       </Border>
     </StackPanel>
@@ -35,7 +35,8 @@
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Border Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="8">
-          <ListBox ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser, Mode=TwoWay}" Background="Transparent" BorderThickness="0"
+          <ListBox x:Name="UserList" ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser, Mode=TwoWay}" Background="Transparent" BorderThickness="0"
+                   PreviewMouseRightButtonUp="OnUserRightClick"
                    ItemContainerStyle="{StaticResource SelectListItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="{x:Type c:Profile}">
@@ -70,7 +71,7 @@
             <DockPanel>
               <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Add" Margin="8,0,0,0" Command="{Binding AddDepartmentCommand}"/>
               <TextBox Style="{StaticResource ShellTextBox}" Height="30" Text="{Binding NewDepartmentName, UpdateSourceTrigger=PropertyChanged}"
-                       ToolTip="e.g. Embroidery - then give its users the sections they work on"/>
+                       ToolTip="Department name"/>
             </DockPanel>
           </StackPanel>
         </Border>
@@ -89,13 +90,13 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <StackPanel>
                 <TextBlock Text="NAME" Style="{StaticResource ShellLabel}"/>
-                <TextBox Style="{StaticResource ShellTextBox}" Height="32" Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBox x:Name="NameBox" Style="{StaticResource ShellTextBox}" Height="32" Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}"/>
               </StackPanel>
               <StackPanel Grid.Column="2">
                 <TextBlock Text="DEPARTMENT" Style="{StaticResource ShellLabel}"/>
                 <DockPanel>
                   <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Apply department defaults" Margin="8,0,0,0" Command="{Binding PresetCommand}"
-                          ToolTip="Fill the permissions usually needed for this department"/>
+                          ToolTip="Fill department permissions"/>
                   <ComboBox Style="{StaticResource ShellCombo}" Height="32" ItemsSource="{Binding Departments}" SelectedItem="{Binding EditDepartment, Mode=TwoWay}" DisplayMemberPath="Name"
                             VerticalContentAlignment="Center" FontSize="12"/>
                 </DockPanel>
@@ -113,9 +114,9 @@
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Declined orders" IsChecked="{Binding EditDeclined, Mode=TwoWay}"/>
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Order history (search all)" IsChecked="{Binding EditHistory, Mode=TwoWay}"/>
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Section leader (manages own department)" IsChecked="{Binding EditLeader, Mode=TwoWay}"
-                        ToolTip="Can give the people of the same department the sections the leader holds, and switch their accounts on / off"/>
+                        ToolTip="Department leader"/>
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Finance Checking (price / advance check)" IsChecked="{Binding EditFinance, Mode=TwoWay}"
-                        ToolTip="Checks price, advance amount, advance sheet and payment documents of Marketing orders before they reach the Order Clerk (read-only). As soon as one active account has this, every Marketing order goes through Finance first."/>
+                        ToolTip="Finance check"/>
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Admin (everything)" IsChecked="{Binding EditIsAdmin, Mode=TwoWay}"/>
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Active (can sign in)" IsChecked="{Binding EditActive, Mode=TwoWay}"/>
             </WrapPanel>
@@ -130,7 +131,7 @@
                       IsChecked="{Binding EditSwitch, Mode=TwoWay}" IsEnabled="{Binding CanSwitchEnabled}"/>
             </StackPanel>
 
-            <TextBlock Text="PRODUCTION SECTIONS THIS USER CAN COMPLETE" Style="{StaticResource ShellLabel}" Margin="0,16,0,4"/>
+            <TextBlock x:Name="PermsHead" Text="PRODUCTION SECTIONS THIS USER CAN COMPLETE" Style="{StaticResource ShellLabel}" Margin="0,16,0,4"/>
             <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,0,0,6"
                        Text="Order Received is done by the Order Clerk's approval. Any section - also the Final Approval - can be given to anyone (for example the Order Clerk, when the Production Manager asks). Every Done is kept in the order's history with name, date and time."/>
             <ItemsControl ItemsSource="{Binding Sections}">
@@ -145,7 +146,7 @@
             <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
               <Button Style="{StaticResource BrandButton}" Content="{Binding SaveText}" Padding="14,7" Command="{Binding SaveCommand}"/>
               <Button Style="{StaticResource ShellButton}" Content="New access code" Margin="10,0,0,0" Padding="12,7" Command="{Binding ResetCodeCommand}"
-                      ToolTip="Make a new code for this user (the old one stops working)" Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}"/>
+                      ToolTip="New access code" Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}"/>
               <Button Style="{StaticResource DangerButton}" Content="Delete user" Margin="10,0,0,0" Padding="12,7" Command="{Binding DeleteCommand}"
                       Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}"/>
             </StackPanel>
@@ -251,7 +252,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="230"/></Grid.ColumnDefinitions>
             <StackPanel>
               <TextBlock Text="ADDRESS" Style="{StaticResource ShellLabel}"/>
-              <TextBox Style="{StaticResource ShellTextBox}" Height="32" Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}" ToolTip="e.g. http://192.168.1.20:8765 (shown by install-server.ps1)"/>
+              <TextBox Style="{StaticResource ShellTextBox}" Height="32" Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}" ToolTip="Server address"/>
             </StackPanel>
             <StackPanel Grid.Column="2">
               <TextBlock Text="SERVER KEY" Style="{StaticResource ShellLabel}"/>
@@ -279,14 +280,14 @@
           <TextBlock Text="{Binding UsageText}" FontSize="12" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap" Margin="0,6,0,8"/>
           <WrapPanel>
             <Button Style="{StaticResource ShellButton}" Content="Name order folders" Padding="12,7" Margin="0,0,10,6" Command="{Binding NameFoldersCommand}"
-                    ToolTip="Gives every order its own folder on the server: Orders\yyyy-MM\'number - customer - order name - coordinator' (PDFs, attachments, Order details.txt)"/>
+                    ToolTip="Order folders on server"/>
             <Button Style="{StaticResource ShellButton}" Content="Move online files to the server" Padding="12,7" Margin="0,0,10,6" Command="{Binding MoveOnlineFilesCommand}"
-                    ToolTip="Copies PDFs, pictures and attachments that are online (older versions / server was off) to the company server and removes them online"/>
+                    ToolTip="Move files to server"/>
             <TextBlock Text="Archive completed orders older than" Foreground="{DynamicResource ShellText}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,6"/>
             <TextBox Style="{StaticResource ShellTextBox}" Width="44" Height="30" Margin="0,0,6,6" Text="{Binding ArchiveMonths, UpdateSourceTrigger=PropertyChanged}" HorizontalContentAlignment="Center"/>
             <TextBlock Text="months" Foreground="{DynamicResource ShellText}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,6"/>
             <Button Style="{StaticResource ShellButton}" Content="Archive" Padding="12,7" Margin="0,0,0,6" Command="{Binding ArchiveOldCommand}"
-                    ToolTip="Their full sheets are kept on the company server only; online they keep the light details (progress, search)"/>
+                    ToolTip="Kept on the server"/>
           </WrapPanel>
 
           <Border Height="1" Background="{DynamicResource ShellLine}" Margin="0,18,0,14"/>
@@ -297,7 +298,7 @@
           <StackPanel Orientation="Horizontal">
             <Button Style="{StaticResource ShellButton}" Content="Back up now" Padding="12,7" Command="{Binding BackupNowCommand}"/>
             <Button Style="{StaticResource ShellButton}" Content="Import old order PDFs…" Margin="10,0,0,0" Padding="12,7" Command="{Binding ImportOldPdfsCommand}"
-                    ToolTip="Adds old NexOrderDesk PDFs (Order_1234_Name.pdf) to the searchable order history"/>
+                    ToolTip="Import old PDFs"/>
           </StackPanel>
 
           <Border Height="1" Background="{DynamicResource ShellLine}" Margin="0,18,0,14"/>
@@ -336,7 +337,7 @@
         <StackPanel Orientation="Horizontal">
           <Button Style="{StaticResource BrandButton}" Content="Publish this PC's options to everyone" Padding="14,7" Command="{Binding PublishOptionsCommand}"/>
           <Button Style="{StaticResource ShellButton}" Content="Import an options file and publish…" Margin="10,0,0,0" Padding="12,7" Command="{Binding ImportAndPublishCommand}"
-                  ToolTip="A file made with 'Export options' (also from NexOrderDesk 2.x)"/>
+                  ToolTip="Import options file"/>
         </StackPanel>
         <TextBlock Text="{Binding OptionsStatus}" FontSize="12" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap" Margin="0,12,0,0"/>
       </StackPanel>

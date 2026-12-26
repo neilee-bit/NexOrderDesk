@@ -9,9 +9,9 @@
        <StackPanel Orientation="Horizontal">
          <RadioButton Style="{StaticResource SegButton}" GroupName="CustomersTab" Content="Customers" Padding="14,0" Height="30" IsChecked="{Binding IsListTab}"/>
          <RadioButton Style="{StaticResource SegButton}" GroupName="CustomersTab" Content="Customer History" Padding="14,0" Height="30" IsChecked="{Binding IsHistoryTab}"
-                      ToolTip="Customer History - every order with paid and outstanding amounts"/>
+                      ToolTip="Customer history"/>
          <RadioButton Style="{StaticResource SegButton}" GroupName="CustomersTab" Content="Total Outstanding" Padding="14,0" Height="30" IsChecked="{Binding IsOutstandingTab}"
-                      ToolTip="Total Outstanding - what customers still have to pay for their orders"/>
+                      ToolTip="Total outstanding"/>
        </StackPanel>
      </Border>
      <TextBlock Text="Customers" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
@@ -67,7 +67,7 @@
             <DockPanel>
               <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE70F;" Content="Edit" Padding="12,6" Command="{Binding EditCommand}" VerticalAlignment="Top"/>
               <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xEA3C;" Content="Merge…" Padding="12,6" Margin="0,0,8,0" Command="{Binding MergeCommand}" VerticalAlignment="Top"
-                      Visibility="{Binding CanMerge, Converter={StaticResource BoolToVis}}" ToolTip="Merge a duplicate customer into this one (its orders move here)"/>
+                      Visibility="{Binding CanMerge, Converter={StaticResource BoolToVis}}" ToolTip="Merge customer"/>
               <StackPanel>
                 <TextBlock Text="{Binding Selected.Name}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
                 <TextBlock FontSize="12.5" Foreground="{DynamicResource ShellMuted}" Margin="0,4,0,0"><Run Text="&#xE717;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/><Run Text="  "/><Run Text="{Binding Selected.Phone, Mode=OneWay}"/></TextBlock>
@@ -78,7 +78,7 @@
             <Border Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="12,7" Margin="0,12,0,0" Visibility="{Binding CanSeeMoney, Converter={StaticResource BoolToVis}}">
               <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Change…" Padding="10,3" Command="{Binding TermsCommand}" VerticalAlignment="Center"
-                        ToolTip="Advance before production, or pays after the job (dealers) with days to pay and a credit limit"/>
+                        ToolTip="Payment terms"/>
                 <TextBlock Text="&#xE8F1;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource BrandText}" VerticalAlignment="Center" Margin="0,0,9,0"/>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="PAYMENT TERMS" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource ShellFaint}"/>
@@ -134,7 +134,7 @@
             <StackPanel Visibility="{Binding HasInvoices, Converter={StaticResource BoolToVis}}" Margin="0,14,0,0">
               <DockPanel Margin="0,0,0,8">
                 <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE9F9;" Content="Statement" Padding="10,4" Margin="12,0,0,0" VerticalAlignment="Center"
-                        Command="{Binding StatementCommand}" ToolTip="The customer statement as an Excel workbook: every invoice, paid, outstanding, age"/>
+                        Command="{Binding StatementCommand}" ToolTip="Customer statement (Excel)"/>
                 <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
                   <TextBlock Text="Outstanding" FontSize="11" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Right"/>
                   <TextBlock Text="{Binding InvoiceOutstandingText}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Right">

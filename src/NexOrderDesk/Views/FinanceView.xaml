@@ -13,7 +13,7 @@
     </DataTemplate>
     <DataTemplate x:Key="FinanceItem" DataType="{x:Type vm:CloudOrderItem}">
       <Button Style="{StaticResource RowButton}" Margin="0,0,0,6" Command="{Binding DataContext.OpenFinanceOrderCommand, RelativeSource={RelativeSource AncestorType={x:Type local:FinanceView}}}"
-              CommandParameter="{Binding}" ToolTip="Open to check the price, advance and payment documents" h:AdminMenu.DeleteOrder="True">
+              CommandParameter="{Binding}" ToolTip="Open for Finance check" h:AdminMenu.DeleteOrder="True">
         <StackPanel Margin="10,8,10,9">
           <DockPanel>
             <TextBlock DockPanel.Dock="Right" Text="{Binding WhenText}" FontSize="10" Foreground="{DynamicResource ShellFaint}" VerticalAlignment="Center"/>
@@ -111,7 +111,7 @@
         <Border Grid.Row="3" Margin="10,8,10,10" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource ShellLine}" Background="{DynamicResource ShellBg}">
           <StackPanel>
             <ToggleButton x:Name="CheckedToggle" IsChecked="{Binding FinanceCheckedOpen, Mode=TwoWay}" Cursor="Hand" Focusable="True" AutomationProperties.Name="Checked recently"
-                          ToolTip="Orders Finance checked recently - click to open or close">
+                          ToolTip="Recently checked">
               <ToggleButton.Template>
                 <ControlTemplate TargetType="ToggleButton">
                   <Border Background="Transparent" Padding="12,8">
