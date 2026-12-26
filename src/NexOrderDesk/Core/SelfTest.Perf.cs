@@ -65,6 +65,7 @@ public static partial class SelfTest
                     PrintMethods = i % 3 == 0 ? "sublimation" : "embroidery", OrderTypeName = "T-Shirt Order", Layout = "Tops",
                 }).ToList();
                 mvm.Section = AppSection.Progress; Settle();
+                mvm.Progress.ViewMode = "medium"; Settle();              // picture cards (the heaviest view)
                 sw.Restart(); mvm.Progress.Update(rows); Settle();
                 P("list.progress_1500_first", Ms(sw));
                 rows[3].UpdatedAt = now.AddSeconds(5);
@@ -72,6 +73,10 @@ public static partial class SelfTest
                 P("list.progress_1500_one_changed", Ms(sw));
                 sw.Restart(); mvm.Progress.Update(rows.ToList()); Settle();
                 P("list.progress_1500_unchanged", Ms(sw));
+                mvm.Progress.ViewMode = "list"; Settle();
+                rows[5].UpdatedAt = now.AddSeconds(9);
+                sw.Restart(); mvm.Progress.Update(rows.ToList()); Settle();
+                P("list.progress_1500_list_view_one_changed", Ms(sw));
 
                 // a new order sheet
                 sw.Restart();

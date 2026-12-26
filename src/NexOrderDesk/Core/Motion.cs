@@ -104,27 +104,29 @@ public static class Motion
     }
 
     // ------------------------------------------------------------------ a section becomes visible
-    /// <summary>Set by the main window: the shimmer skeleton shown over the sections (Showcase).</summary>
-    public static FrameworkElement? Skeleton { get; set; }
 
+    /// <summary>
+    /// A section becomes visible. 1.0.1 one short, consistent transition for every animation style: a 160 ms fade with an
+    /// 8 px rise (Lite mode: a 120 ms fade only). Nothing waits for it - clicks go through at once - and nothing is left
+    /// half-faded when you switch again quickly (the old "Showcase" skeleton and the card-by-card entrance made texts of
+    /// two sections mix when switching fast, e.g. to Build Brain and back).
+    /// </summary>
     public static void Enter(FrameworkElement section)
     {
-        switch (Current)
-        {
-            case "off": return;
-            case Simple:     // like v0.6.0 (Lite mode: shorter, 150 ms)
-                if (Lite) Rise(section, 0, 6, 150); else Rise(section, 0, 10, 240);
-                return;
-            case Flow:
-                Rise(section, 0, 0, 300, dx: 18);
-                section.Dispatcher.BeginInvoke(new Action(() => Stagger(section, baseDelay: 60, step: 25, dy: 6, max: 14)), System.Windows.Threading.DispatcherPriority.Loaded);
-                return;
-            case Showcase:
-                ShowSkeleton(300);
-                section.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, D(150)) { BeginTime = T(280) });
-                section.Dispatcher.BeginInvoke(new Action(() => Stagger(section, baseDelay: 300, step: 40, dy: 14, max: 24)), System.Windows.Threading.DispatcherPriority.Loaded);
-                return;
-        }
+        Leave(section);
+        if (Current == "off") return;
+        int ms = Lite ? 120 : 160;
+        section.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, D(ms)) { EasingFunction = Out, FillBehavior = FillBehavior.Stop });
+        if (!Lite && Translate(section) is { } t)
+            t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, D(ms)) { EasingFunction = Out, FillBehavior = FillBehavior.Stop });
+    }
+
+    /// <summary>A section is hidden: any running entrance stops and it is left fully drawn for next time.</summary>
+    public static void Leave(FrameworkElement section)
+    {
+        section.BeginAnimation(UIElement.OpacityProperty, null);
+        section.Opacity = 1;
+        if (section.RenderTransform is TranslateTransform { IsFrozen: false } t) { t.BeginAnimation(TranslateTransform.YProperty, null); t.BeginAnimation(TranslateTransform.XProperty, null); t.Y = 0; t.X = 0; }
     }
 
     /// <summary>The cards (ShellCard surfaces) of a view, in reading order, come in one after the other and lift under the mouse.</summary>
@@ -179,24 +181,6 @@ public static class Motion
     }
 
     // ------------------------------------------------------------------ shimmer skeleton (Showcase)
-    private static void ShowSkeleton(int holdMs)
-    {
-        if (Skeleton is not { } sk) return;
-        sk.Visibility = Visibility.Visible;
-        var shimmer = sk.Tag as TranslateTransform;
-        shimmer?.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-1, 1, D(900)) { RepeatBehavior = RepeatBehavior.Forever });
-        var fade = new DoubleAnimationUsingKeyFrames();
-        fade.KeyFrames.Add(new LinearDoubleKeyFrame(0, T(0)));
-        fade.KeyFrames.Add(new EasingDoubleKeyFrame(1, T(100), Out));
-        fade.KeyFrames.Add(new LinearDoubleKeyFrame(1, T(holdMs)));
-        fade.KeyFrames.Add(new EasingDoubleKeyFrame(0, T(holdMs + 150), Out));
-        fade.Completed += (_, _) =>
-        {
-            sk.Visibility = Visibility.Collapsed;
-            shimmer?.BeginAnimation(TranslateTransform.XProperty, null);     // no work while hidden
-        };
-        sk.BeginAnimation(UIElement.OpacityProperty, fade);
-    }
 
     // ------------------------------------------------------------------ bars that grow (Reports; Flow and Showcase)
     public static readonly DependencyProperty GrowProperty = DependencyProperty.RegisterAttached(

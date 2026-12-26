@@ -83,7 +83,7 @@ public static class Ui
         "FadeIn", typeof(bool), typeof(Ui), new PropertyMetadata(false, (d, e) =>
         {
             if (d is not FrameworkElement fe || e.NewValue is not true) return;
-            fe.IsVisibleChanged += (_, a) => { if (a.NewValue is true) Animate(fe); };
+            fe.IsVisibleChanged += (_, a) => { if (a.NewValue is true) Animate(fe); else Motion.Leave(fe); };
             if (fe.IsVisible) Animate(fe);
         }));
     public static bool GetFadeIn(DependencyObject d) => (bool)d.GetValue(FadeInProperty);

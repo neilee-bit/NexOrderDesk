@@ -98,10 +98,20 @@ public sealed class CompanyServer : IDisposable
     private static CloudException Unreachable(string url) =>
         new($"The company server ({url}) is not reachable. Check that the storage PC is on and connected to the office network.", offline: true);
 
+    /// <summary>
+    /// 1.0.1 how long one call may take: a ping 5 s, reading a file 45 s, everything else (uploads, backups) 5 minutes. A server
+    /// that accepts the connection but does not answer used to hold a call for 5 minutes.
+    /// </summary>
+    internal static TimeSpan LimitFor(HttpRequestMessage req) =>
+        req.RequestUri?.OriginalString.StartsWith("api/ping") == true ? TimeSpan.FromSeconds(5)
+        : req.Method == HttpMethod.Get ? TimeSpan.FromSeconds(45) : TimeSpan.FromMinutes(5);
+
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct, bool allow404 = false)
     {
         HttpResponseMessage res;
-        try { res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false); }
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(LimitFor(req));
+        try { res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false); }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { throw Unreachable(Url); }
         if (res.IsSuccessStatusCode || (allow404 && res.StatusCode == HttpStatusCode.NotFound)) return res;
         var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);

@@ -44,6 +44,7 @@ public partial class LoginWindow : Window
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        Core.StartupTrace.Mark("sign-in window shown");
         CodeBox.Focus();
         // v0.3: signed in before with "Keep me signed in" - sign in by itself
         var saved = Services.LoginStore.Load();
@@ -53,7 +54,7 @@ public partial class LoginWindow : Window
         Busy(saved.Value.Name.Length > 0 ? $"Signing in as {saved.Value.Name}…" : "Signing in…");
         try
         {
-            var me = await Services.LoginStore.TryResumeAsync();
+            var me = await Core.StartupTrace.Time("restore sign-in (server)", Services.LoginStore.TryResumeAsync());
             if (me != null)
             {
                 AppSession.SignedIn(me);

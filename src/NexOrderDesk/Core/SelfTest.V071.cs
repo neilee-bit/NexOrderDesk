@@ -107,18 +107,18 @@ public static partial class SelfTest
             bool stillOne = root.Children.Count == before + 1;
             var until = DateTime.Now.AddSeconds(6);
             while ((ThemeRipple.IsBusy || root.Children.Count != before) && DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(15); }
-            Check("v0.7.1 theme wave: one overlay, the new colours at once, rapid clicks queued, ends in the last choice",
+            Check("v0.7.1 day / night: one overlay, the new colours at once, rapid clicks queued, ends in the last choice",
                   layer && appliedAtOnce && stillOne && !ThemeRipple.IsBusy && root.Children.Count == before && !ShellTheme.IsDark,
                   $"layer={layer} applied={appliedAtOnce} one={stillOne} busy={ThemeRipple.IsBusy} children={root.Children.Count} dark={ShellTheme.IsDark}");
-            Check("v0.7.3 theme wave: slow and smooth (0.9-1.3 s)", ThemeRipple.Ms is >= 900 and <= 1300, ThemeRipple.Ms.ToString());
+            Check("1.0.1 day / night: the snapshot fade (200-300 ms)", ThemeRipple.FadeMs is >= 200 and <= 300, ThemeRipple.FadeMs.ToString());
 
-            // reduced motion: a short cross-fade, still correct
+            // animations off: an instant swap
             Motion.Enabled = false;
             var t0 = DateTime.Now;
             ThemeRipple.Switch(true, w);
             until = DateTime.Now.AddSeconds(2);
             while (ThemeRipple.IsBusy && DateTime.Now < until) { Pump(); System.Threading.Thread.Sleep(10); }
-            Check("v0.7.1 theme switch with reduced motion: quick, no wave left behind", ShellTheme.IsDark && !ThemeRipple.IsBusy && root.Children.Count == before
+            Check("v0.7.1 theme switch with animations off: instant, nothing left behind", ShellTheme.IsDark && !ThemeRipple.IsBusy && root.Children.Count == before
                   && (DateTime.Now - t0).TotalMilliseconds < 1500, $"{(DateTime.Now - t0).TotalMilliseconds:0} ms");
         }
         finally { Motion.Enabled = motion; w?.Close(); ShellTheme.Apply(false); }

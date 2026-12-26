@@ -4,7 +4,10 @@
        (Build Brain works it out from the real capacity; no percentages are shown). Click a day for its orders. -->
   <StackPanel>
     <DockPanel Margin="0,0,0,12">
-      <TextBlock DockPanel.Dock="Right" x:Name="Clock" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center"/>
+      <!-- 1.0.1 the year calendar (holidays, notes, every month at once) -->
+      <Button x:Name="YearButton" DockPanel.Dock="Right" Style="{StaticResource TopIconButton}" Width="30" Height="28" Content="&#xE787;" Click="OnYear"
+              ToolTip="Year calendar - holidays and notes for every month" AutomationProperties.Name="Year calendar"/>
+      <TextBlock DockPanel.Dock="Right" x:Name="Clock" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <TextBlock Text="Calendar" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,10,0"/>
         <Button Style="{StaticResource TopIconButton}" Width="26" Height="26" Content="&#xE76B;" Command="{Binding PrevCommand}" ToolTip="Previous month" AutomationProperties.Name="Previous month"/>
@@ -26,13 +29,13 @@
       <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate DataType="{x:Type vm:DayCell}">
-          <Border x:Name="Cell" Margin="2.5" CornerRadius="6" Background="{DynamicResource ShellCard}" BorderThickness="1" BorderBrush="{Binding Edge}" Cursor="Hand"
+          <Border x:Name="Cell" Margin="2.5" CornerRadius="7" Background="{DynamicResource ShellCard}" BorderThickness="1" BorderBrush="{Binding Edge}" Cursor="Hand"
                   ToolTip="{Binding Tip}" MouseLeftButtonDown="OnDayDown" Tag="{Binding}" AutomationProperties.Name="{Binding Tip}"
                   Height="{Binding CellHeight, ElementName=Root}">
             <Grid>
               <Border CornerRadius="5" Background="{Binding Fill}"/>
-              <TextBlock x:Name="Num" Text="{Binding DayText}" FontSize="12" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center" VerticalAlignment="Top"
-                         Margin="0,4,0,0"/>
+              <TextBlock x:Name="Num" Text="{Binding DayText}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center" VerticalAlignment="Top"
+                         Margin="0,5,0,0"/>
               <!-- v0.6.14 the number of orders scheduled that day (never a percentage) -->
               <Border CornerRadius="7" MinWidth="16" Height="14" Padding="4,0" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,3"
                       Background="{Binding Edge}" Visibility="{Binding HasCount, Converter={StaticResource BoolToVis}}">
@@ -46,6 +49,8 @@
             <!-- v0.7.2 a soft hover so the day under the mouse is clear (the colours and today's ring stay as they were) -->
             <Trigger SourceName="Cell" Property="IsMouseOver" Value="True"><Setter TargetName="Cell" Property="Background" Value="{DynamicResource ShellCardHover}"/></Trigger>
             <DataTrigger Binding="{Binding InMonth}" Value="False"><Setter TargetName="Cell" Property="Opacity" Value="0.35"/></DataTrigger>
+            <!-- 1.0.1 every day is a bordered square (a quiet border when there is no work) -->
+            <DataTrigger Binding="{Binding HasWork}" Value="False"><Setter TargetName="Cell" Property="BorderBrush" Value="{DynamicResource ShellLine}"/></DataTrigger>
             <DataTrigger Binding="{Binding Closed}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellMuted}"/></DataTrigger>
             <DataTrigger Binding="{Binding IsSunday}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellRed}"/></DataTrigger>
             <DataTrigger Binding="{Binding IsToday}" Value="True">

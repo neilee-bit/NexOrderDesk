@@ -19,27 +19,27 @@ public static class ShellTheme
     private static readonly (string Key, string Dark, string Light)[] Palette =
     {
         // surfaces: background → sidebar → top bar → content panel → cards → rows → raised / elevated
-        ("ShellBg",        "#101216", "#F3F4F6"),
-        ("ShellSide",      "#0C0F13", "#EAECEF"),
-        ("ShellBar",       "#0F1217", "#F7F8FA"),
-        ("ShellPanel",     "#13171D", "#F7F8FA"),
-        ("ShellCard",      "#1A2028", "#FFFFFF"),
-        ("ShellRow",       "#1E252E", "#FFFFFF"),
-        ("ShellCardHover", "#232B36", "#F0F2F5"),
-        ("ShellRaised",    "#202731", "#F5F6F8"),
+        ("ShellBg",        "#08090C", "#F3F4F6"),
+        ("ShellSide",      "#06080A", "#EAECEF"),
+        ("ShellBar",       "#090B0E", "#F7F8FA"),
+        ("ShellPanel",     "#0C0F13", "#F7F8FA"),
+        ("ShellCard",      "#11151B", "#FFFFFF"),
+        ("ShellRow",       "#13181F", "#FFFFFF"),
+        ("ShellCardHover", "#1A212B", "#F0F2F5"),
+        ("ShellRaised",    "#161B23", "#F5F6F8"),
         // borders
-        ("ShellLine",      "#303946", "#D8DEE6"),
-        ("ShellLineSoft",  "#252D38", "#E6E9EE"),
+        ("ShellLine",      "#232B36", "#D8DEE6"),
+        ("ShellLineSoft",  "#1A2029", "#E6E9EE"),
         // inputs
-        ("ShellInput",     "#171D25", "#FFFFFF"),
-        ("ShellInputLine", "#3A4554", "#C9D1DC"),
+        ("ShellInput",     "#0E1217", "#FFFFFF"),
+        ("ShellInputLine", "#2C3542", "#C9D1DC"),
         // text: primary · secondary · muted · disabled
         ("ShellText",      "#F4F6FA", "#202936"),
-        ("ShellMuted",     "#B0BAC8", "#586576"),
-        ("ShellFaint",     "#8491A2", "#5E6979"),
+        ("ShellMuted",     "#A6B1C0", "#586576"),
+        ("ShellFaint",     "#808B9C", "#5E6979"),
         ("ShellDisabled",  "#5A6574", "#A3ACB8"),
-        ("ShellDisabledBg","#171C23", "#EEF0F3"),
-        ("SegPending",     "#303946", "#D8DEE6"),
+        ("ShellDisabledBg","#12161C", "#EEF0F3"),
+        ("SegPending",     "#232B36", "#D8DEE6"),
         // primary accent: golden yellow
         ("Brand",          "#F5BE36", "#C89420"),
         ("BrandSoft",      "#33F5BE36", "#33C89420"),
@@ -75,22 +75,22 @@ public static class ShellTheme
         // shortcut cards: a calm tinted surface, a quiet accent line, a soft circle behind the icon
         ("TintTeal",       "#18292B", "#EDF7F5"),
         ("TintTealLine",   "#22474A", "#C7E5DF"),
-        ("TintBlue",       "#1A2536", "#EDF3FC"),
-        ("TintBlueLine",   "#2A4366", "#CADBF3"),
+        ("TintBlue",       "#0D1724", "#EDF3FC"),
+        ("TintBlueLine",   "#1D3450", "#CADBF3"),
         ("TintRed",        "#2A1F25", "#FCF0EF"),
         ("TintRedLine",    "#523339", "#F0CFCB"),
-        ("TintPurple",     "#211F33", "#F3F1FB"),
-        ("TintPurpleLine", "#3E3863", "#D9D2F1"),
+        ("TintPurple",     "#14112A", "#F3F1FB"),
+        ("TintPurpleLine", "#2D2752", "#D9D2F1"),
         // 1.0 the Home shortcut cards like the new design: Orders blue · Products green · Reports purple · Tasks amber
-        ("TintGreen",      "#162A24", "#EAF7F0"),
-        ("TintGreenLine",  "#24493C", "#C3E6D2"),
-        ("TintAmber",      "#2A2416", "#FDF4E3"),
-        ("TintAmberLine",  "#4D4026", "#F2DDB0"),
+        ("TintGreen",      "#0C1A15", "#EAF7F0"),
+        ("TintGreenLine",  "#1C3A2F", "#C3E6D2"),
+        ("TintAmber",      "#19150B", "#FDF4E3"),
+        ("TintAmberLine",  "#3B3017", "#F2DDB0"),
         ("IconGreen",      "#2634C77B", "#1F177543"),
         ("IconAmber",      "#26F5BE36", "#1F8A5E00"),
         // 1.0 the Home clock
         ("ClockInk",       "#D6F0FF", "#0E2554"),
-        ("ClockTrack",     "#22FFFFFF", "#1A0E2554"),
+        ("ClockTrack",     "#1CFFFFFF", "#1A0E2554"),
         ("IconTeal",       "#2636C8B2", "#1F13796E"),
         ("IconBlue",       "#26559BFA", "#1F1F66BE"),
         ("IconRed",        "#26F4736B", "#1FC2342C"),
@@ -147,8 +147,15 @@ public static class ShellTheme
         var brand = t["Brand"];
         Put("ShellSelect", Color.FromArgb(dark ? (byte)0x24 : (byte)0x26, brand.R, brand.G, brand.B));
         Put("StageCurrent", brand);
-        Put("StageCurrentInk", t["OnBrand"]);
-        var card = (Color)ColorConverter.ConvertFromString(dark ? "#1A2028" : "#FFFFFF");
+        // 1.0.1 the stage the order is at: an outlined, tinted pill at night (like the new design), a solid one by day
+        Put("StageCurrentBg", dark ? Color.FromArgb(0x26, brand.R, brand.G, brand.B) : brand);
+        Put("StageCurrentLine", dark ? brand : Colors.Transparent);
+        Put("StageCurrentInk", dark ? t["BrandText"] : t["OnBrand"]);
+        var amber = (Color)ColorConverter.ConvertFromString(dark ? "#F5BE36" : "#B7791F");
+        Put("StageFinalBg", dark ? Color.FromArgb(0x24, amber.R, amber.G, amber.B) : amber);
+        Put("StageFinalLine", dark ? amber : Colors.Transparent);
+        Put("StageFinalInk", dark ? amber : Colors.White);
+        var card = (Color)ColorConverter.ConvertFromString(dark ? "#11151B" : "#FFFFFF");
         Put("StageDone", Mix(brand, card, dark ? 0.62 : 0.72));
     }
 

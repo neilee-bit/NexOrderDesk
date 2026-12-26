@@ -42,4 +42,7 @@ public partial class MonthCalendar : UserControl
         if (DataContext is not CalendarViewModel vm || sender is not FrameworkElement fe) return;
         OptionsMenu.Show(fe, CalendarViewModel.DeptChoices, vm.DeptFilter, k => vm.DeptFilter = k);
     }
+
+    /// <summary>1.0.1 the year calendar, in the main window (with a close button).</summary>
+    private void OnYear(object sender, RoutedEventArgs e) => YearCalendarView.Show(Window.GetWindow(this));
 }

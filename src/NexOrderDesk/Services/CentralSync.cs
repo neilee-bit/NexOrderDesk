@@ -79,7 +79,10 @@ public static class CentralSync
         return message;
     }
 
-    /// <summary>v0.7.3 adds the shared order types this PC does not have and updates the ones it has; returns how many were added.</summary>
+    /// <summary>
+    /// v0.7.3 adds the shared order types this PC does not have and updates the ones it has; returns how many were added.
+    /// 1.0.1 the colour and icon follow too, so a format looks the same on every PC as on the PC that made it.
+    /// </summary>
     public static int MergeSharedTypes(IEnumerable<Data.OrderTypeDto> types)
     {
         var settings = SettingsService.Instance;
@@ -92,20 +95,34 @@ public static class CentralSync
             else
             {
                 have.Name = t.Name; if (t.SheetTitle.Length > 0) have.SheetTitle = t.SheetTitle; have.Layout = layout;
+                if (IsHex(t.AccentHex)) have.AccentHex = t.AccentHex;
+                if (t.Icon.Length > 0 && Models.OrderIcons.Keys.Contains(t.Icon)) have.IconKey = t.Icon;
             }
         }
         settings.Save();
         return added;
     }
 
-    /// <summary>v0.7.3 the Order Clerk / Admin shares this PC's order types (names, sheet titles, colours, layouts, icons).</summary>
-    public static async Task ShareOrderTypesAsync()
+    internal static bool IsHex(string? s) => s is { Length: 7 or 9 } && s[0] == '#' && s.Skip(1).All(Uri.IsHexDigit);
+
+    private static string Sig(Models.OrderTypeDef t) => $"{t.Name}|{t.SheetTitle}|{t.AccentHex}|{t.Layout}|{t.IconKey}";
+
+    /// <summary>1.0.1 the order types as they are now (to share only what changes).</summary>
+    public static Dictionary<string, string> Snapshot() => SettingsService.Instance.OrderTypes.ToDictionary(t => t.Id, Sig);
+
+    /// <summary>
+    /// The order types added or changed since <paramref name="before"/> go to every PC (names, sheet titles, colours, layouts,
+    /// icons). Anyone who makes order sheets can share (Marketing, the Order Clerk, the Admin).
+    /// </summary>
+    public static async Task ShareOrderTypesAsync(Dictionary<string, string>? before = null)
     {
-        if (!AppSession.IsOnline || !(AppSession.CanUseClerk || AppSession.IsAdmin)) return;
+        if (!AppSession.IsOnline || !(AppSession.CanUseClerk || AppSession.IsAdmin || AppSession.CanSeeSheets)) return;
         try
         {
-            var dtos = SettingsService.Instance.OrderTypes.Select(t => new Data.OrderTypeDto
-            { Id = t.Id, Name = t.Name, SheetTitle = t.SheetTitle, AccentHex = t.AccentHex, Layout = t.Layout.ToString(), Icon = t.IconKey }).ToList();
+            var dtos = SettingsService.Instance.OrderTypes
+                .Where(t => before == null || !before.TryGetValue(t.Id, out var sig) || sig != Sig(t))
+                .Select(t => new Data.OrderTypeDto { Id = t.Id, Name = t.Name, SheetTitle = t.SheetTitle, AccentHex = t.AccentHex, Layout = t.Layout.ToString(), Icon = t.IconKey }).ToList();
+            if (dtos.Count == 0) return;
             await PromoApi.Instance.ShareOrderTypesAsync(dtos);
         }
         catch (CloudException) { /* shared next time */ }

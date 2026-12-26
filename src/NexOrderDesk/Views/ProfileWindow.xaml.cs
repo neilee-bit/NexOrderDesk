@@ -61,7 +61,6 @@ public partial class ProfileWindow : Window
         Fact("Company server", FileStore.Description, FileStore.UseServer ? (FileStore.ServerOnline == false ? ViewModels.StatusBrushes.Amber : ViewModels.StatusBrushes.Green) : null);
         Fact("Sync", AppSession.IsOnline ? (ViewModels.MainViewModel.ConnectionText.Length > 0 ? ViewModels.MainViewModel.ConnectionText : "Online") : "Offline - working on this PC only",
              AppSession.IsOnline ? ViewModels.StatusBrushes.Green : ViewModels.StatusBrushes.Red);
-        NightBox.IsChecked = Core.ShellTheme.IsDark;
         ShowAnimationLevel();
         ShowLiteAndStartup();
         RememberBox.IsChecked = LoginStore.HasSaved;
@@ -75,7 +74,6 @@ public partial class ProfileWindow : Window
         Closed += (_, _) => Notifier.Changed -= ShowNotifications;
         ShowPicture(me.Avatar);
         BuildAccent();
-        WaveBox.IsChecked = UiPrefs.Instance.ThemeWave;
         ShowAbout();
         UpdateNotice.Changed += ShowAboutLater;
         Closed += (_, _) => UpdateNotice.Changed -= ShowAboutLater;
@@ -204,12 +202,6 @@ public partial class ProfileWindow : Window
                 rb.IsChecked = ((string)rb.Tag).StartsWith(Core.ShellTheme.AccentKey + "|");
     }
 
-    private void OnWave(object sender, RoutedEventArgs e)
-    {
-        UiPrefs.Instance.ThemeWave = WaveBox.IsChecked == true; UiPrefs.Instance.Save();
-        Core.ThemeRipple.SnapshotFade = !UiPrefs.Instance.ThemeWave;
-    }
-
     // ---------------------------------------------------------------- 1.0 about & updates
     private void ShowAboutLater() => Dispatcher.BeginInvoke(ShowAbout);
 
@@ -222,11 +214,21 @@ public partial class ProfileWindow : Window
                              : ready ? $"Version {UpdateNotice.Version} is ready to install." : "Press the button to look for a new version.";
         CheckUpdateButton.Content = ready ? "Update to " + UpdateNotice.Version : "Check for updates";
         CheckUpdateButton.IsEnabled = Core.AppInfo.UpdatesConfigured;
+        StartupText.Text = Core.StartupTrace.Summary;
     }
 
     private void OnCheckUpdates(object sender, RoutedEventArgs e) => UpdateWindow.Open(UpdateNotice.Latest);
 
     private void OnShortcuts(object sender, RoutedEventArgs e) => ShortcutsWindow.Open(Owner ?? this);
+
+    /// <summary>1.0.1 the start-up report (text file) in the file viewer.</summary>
+    private void OnStartupReport(object sender, RoutedEventArgs e)
+    {
+        var f = System.IO.Path.Combine(Core.AppInfo.DataDir, "startup-report.txt");
+        try { System.IO.File.WriteAllText(f, Core.StartupTrace.Report()); } catch { }
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(f) { UseShellExecute = true }); }
+        catch { MessageBox.Show(this, Core.StartupTrace.Report(), "Start-up report"); }
+    }
 
     private void ShowPicture(string? avatar)
     {
@@ -409,12 +411,6 @@ public partial class ProfileWindow : Window
     {
         Core.LiteMode.Set(LiteBox.IsChecked == true);
         ShowAnimationLevel();
-    }
-
-    private void OnNight(object sender, RoutedEventArgs e)
-    {
-        Core.ThemeRipple.Switch(NightBox.IsChecked == true, Application.Current?.MainWindow);   // v0.6.3 the water ripple
-        UiPrefs.Instance.NightMode = Core.ShellTheme.IsDark; UiPrefs.Instance.Save();
     }
 
     private void OnRemember(object sender, RoutedEventArgs e)

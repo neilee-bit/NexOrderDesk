@@ -1,29 +1,19 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 namespace NexOrderDesk.Core;
 
 /// <summary>
-/// v0.7.1 day / night switch as a soft radial wave: one picture of the old look lies on top, the new colours are applied
-/// underneath in one go (every surface, text, icon and border together), and the picture is revealed away in a widening
-/// circle that starts at the day / night button. The wave front is feathered in two layers (a wide soft band and a thin
-/// brighter edge), so there is no hard line and no flash. Only a gradient mask is animated - nothing moves or resizes, and
-/// the cost is one window picture per switch (cheap on older PCs).
-/// Reduced motion (Windows animations off, Lite mode, or animations off in My profile): a short cross-fade instead.
+/// Day / night switch as a double-buffered snapshot fade (1.0.1 the only way, for everyone): one picture of the old look lies
+/// on top, the new colours are applied underneath in one go, and only that one picture fades out (250 ms) - no control
+/// re-colours itself over time, so it is smooth on older PCs too. Animations off: an instant swap.
 /// Clicks during a switch are remembered and played after it, never on top of it.
 /// </summary>
 public static class ThemeRipple
 {
-    public const double Ms = 1150;           // v0.7.3 the wave (kept for "Wave" in My profile → Appearance)
-    public const double FadeMs = 280;        // 1.0 the default: one picture of the old look fades out over the new colours
-    /// <summary>
-    /// 1.0 double-buffered snapshot fade (default): the old look is one picture, the new colours are applied underneath at once,
-    /// and only that one picture fades - no control re-colours itself over time. Off: the wave from the button.
-    /// </summary>
-    public static bool SnapshotFade { get; set; } = true;
+    public const double FadeMs = 250;        // the picture of the old look fades out over the new colours
     private static bool _busy;
     private static bool? _then;
     /// <summary>For the self-test: switches waiting while one is playing.</summary>
@@ -40,8 +30,7 @@ public static class ThemeRipple
             ShellTheme.Apply(dark);
             return;
         }
-        // reduced motion (animations off in PromoSys or in Windows): a short cross-fade. Lite mode keeps the wave at 30 frames a second.
-        bool reduced = SnapshotFade || Motion.Off || !SystemParameters.ClientAreaAnimation;
+        if (Motion.Off) { ShellTheme.Apply(dark); return; }       // animations off: an instant swap
         int? fps = LiteMode.On ? 30 : null;
 
         // 1) the old look, as a picture (device pixels, so text stays sharp)
@@ -69,10 +58,6 @@ public static class ThemeRipple
         Grid.SetColumnSpan(layer, Math.Max(1, root.ColumnDefinitions.Count));
         Panel.SetZIndex(layer, 1000);
 
-        // where it starts: the day / night button (the mouse when it was clicked), kept inside the window
-        var p = from ?? Mouse.GetPosition(root);
-        if (p.X < 0 || p.Y < 0 || p.X > w || p.Y > h) p = new Point(w - 140, 36);
-
         _busy = true;
         bool finished = false;
         void Done()
@@ -86,50 +71,16 @@ public static class ThemeRipple
         }
 
         // a safety net: whatever happens to the animation (window closed, minimised), the switch never stays locked
-        var guard = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Ms + 600) };
+        var guard = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(FadeMs + 600) };
         guard.Tick += (_, _) => { guard.Stop(); Done(); };
         guard.Start();
 
-        if (reduced)
-        {
-            // the simpler transition: the old look fades out over the new one
-            root.Children.Add(layer);
-            ShellTheme.Apply(dark);
-            var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(Motion.Off ? 1 : FadeMs)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-            if (fps != null) Timeline.SetDesiredFrameRate(fade, fps);
-            fade.Completed += (_, _) => Done();
-            old.BeginAnimation(UIElement.OpacityProperty, fade);
-            return;
-        }
-
-        // 2) the mask: see-through inside a circle that grows from the button; the edge is feathered in two layers
-        double reach = Math.Sqrt(Math.Pow(Math.Max(p.X, w - p.X), 2) + Math.Pow(Math.Max(p.Y, h - p.Y), 2));
-        var mask = new RadialGradientBrush { MappingMode = BrushMappingMode.Absolute, Center = p, GradientOrigin = p, RadiusX = reach * 1.25, RadiusY = reach * 1.25 };
-        // offsets are fractions of the radius; the band (inner → outer) travels from 0 to past the farthest corner
-        var inner = new GradientStop(Color.FromArgb(0, 0, 0, 0), 0.0);
-        var edge = new GradientStop(Color.FromArgb(110, 0, 0, 0), 0.0);
-        var outer = new GradientStop(Color.FromArgb(255, 0, 0, 0), 0.0);
-        mask.GradientStops.Add(inner); mask.GradientStops.Add(edge); mask.GradientStops.Add(outer);
-        old.OpacityMask = mask;
+        // the old look fades out over the new one
         root.Children.Add(layer);
-
-        // 3) the new colours underneath, all at once
         ShellTheme.Apply(dark);
-
-        // 4) the wave
-        var ease = new SineEase { EasingMode = EasingMode.EaseInOut };     // v0.7.3 a gentle S-curve: slow start, glide, slow finish
-        var dur = TimeSpan.FromMilliseconds(Ms);
-        const double band = 0.24, end = 1.0;               // v0.7.3 a wider, softer band (24 % of the radius)
-        DoubleAnimation Wave(double a, double b)
-        {
-            var x = new DoubleAnimation(a, b, dur) { EasingFunction = ease };
-            if (fps != null) Timeline.SetDesiredFrameRate(x, fps);
-            return x;
-        }
-        inner.BeginAnimation(GradientStop.OffsetProperty, Wave(0, end));
-        edge.BeginAnimation(GradientStop.OffsetProperty, Wave(band * 0.35, end + band * 0.35));
-        var last = Wave(band, end + band);
-        last.Completed += (_, _) => Done();
-        outer.BeginAnimation(GradientStop.OffsetProperty, last);
+        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(FadeMs)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+        if (fps != null) Timeline.SetDesiredFrameRate(fade, fps);
+        fade.Completed += (_, _) => Done();
+        old.BeginAnimation(UIElement.OpacityProperty, fade);
     }
 }

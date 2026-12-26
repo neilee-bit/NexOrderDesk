@@ -28,15 +28,12 @@ public partial class MainWindow : Window
         DataContext = _vm;
         _vm.SessionEnded += (_, msg) => Dispatcher.BeginInvoke(new Action(() => SignOut(msg, ask: false)));
         // v0.6.1 start-up reveal (by the animation level in My profile)
-        Motion.Skeleton = SkeletonPane;
-        SkeletonPane.Tag = (SkeletonPane.Resources["Shimmer"] as System.Windows.Media.LinearGradientBrush)?.RelativeTransform;
         if (!Motion.Off && !SelfTest.IsRunning)
         {
             // Showcase: logo reveal; Flow: the side bar icons come in; Simple: nothing extra (like v0.6.0)
             if (Motion.Effective == Motion.Showcase) Splash.Visibility = Visibility.Visible;
             ContentRendered += (_, _) => StartReveal();
         }
-        Closed += (_, _) => { if (Motion.Skeleton == SkeletonPane) Motion.Skeleton = null; };
         StateChanged += (_, _) => { _vm.SetPace(IsActive, WindowState == WindowState.Minimized); MemoryTrim.WindowState(WindowState == WindowState.Minimized || !IsVisible); };
         // v0.6.4: the background sync slows down while PromoSys is behind other programs or minimised
         Activated += (_, _) => _vm.SetPace(true, WindowState == WindowState.Minimized);

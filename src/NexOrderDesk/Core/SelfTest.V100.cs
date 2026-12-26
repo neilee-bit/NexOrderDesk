@@ -63,6 +63,12 @@ public static partial class SelfTest
               && OrderViewModel.SizeOrder[8] == "K3XS" && OrderViewModel.SizeOrder[^1] == "5XL" && OrderViewModel.InRange("S", "XL", "XS") && !OrderViewModel.InRange("2XL", "XS", "XL")
               && OrderViewModel.InRange("3B", "3B", "3B") && !OrderViewModel.InRange("3B", "XS", "XL"), "");
         Check("1.0 PAYS: Auto / Manual switch on garment orders, Auto first", o.ShowPaysModeSwitch && o.PaysAuto && !o.IsPaysManual, "");
+        Check("1.0.1 PAYS: typing a size or range finds it (xs-xl, K3XS to KXL, xxl, 3b; 'xs-' still typing)",
+              OrderViewModel.ParseRange("xs-xl") == ("XS", "XL") && OrderViewModel.ParseRange("K3XS to KXL") == ("K3XS", "KXL") && OrderViewModel.ParseRange("xxl") == ("2XL", "2XL")
+              && OrderViewModel.ParseRange(" 2xl ") == ("2XL", "2XL") && OrderViewModel.ParseRange("3b") == ("3b", "3b") && OrderViewModel.ParseRange("xs-") == null
+              && OrderViewModel.ParseRange("x") == null && OrderViewModel.ParseRange("p4xs–pxl") == ("P4XS", "PXL"), "");
+        var dtfOrder = NewOrder(s, SheetLayout.Dtf); var flagOrder = NewOrder(s, SheetLayout.Flags);
+        Check("1.0.1 PAYS: every sheet format has the Auto / Manual switch (DTF and Flags: Manual = typed items)", dtfOrder.ShowPaysModeSwitch && flagOrder.ShowPaysModeSwitch, "");
 
         // switching to Manual starts with one range per size group, with the group's price
         o.PaysManual = true; Pump();
@@ -150,15 +156,13 @@ public static partial class SelfTest
                 var manual = (FrameworkElement)pays.FindName("ManualPanel");
                 var addRange = (FrameworkElement)pays.FindName("AddRangeButton");
                 var addSingle = (FrameworkElement)pays.FindName("AddSingleButton");
-                var pickers = FindAll<ComboBox>(manual).Where(IsShown).ToList();
-                // every picker fully inside the Order Items card (both ends of a range visible)
-                var cut = pickers.Where(c => { var r = c.TransformToAncestor(manual).TransformBounds(new Rect(0, 0, c.ActualWidth, c.ActualHeight)); return r.Right > manual.ActualWidth + 0.5 || r.Width < 30; }).ToList();
-                var widths = string.Join(",", pickers.Select(c => c.TransformToAncestor(manual).TransformBounds(new Rect(0, 0, c.ActualWidth, c.ActualHeight)).Width.ToString("0")));
-                Check($"1.0 PAYS Manual page ({(dark ? "night" : "day")}): both ends of every range fit in the card", cut.Count == 0 && pickers.Count(c => Name(c) == "To size") >= 4,
-                      $"{cut.Count} cut of {pickers.Count}, {pickers.Count(c => Name(c) == "To size")} 'to', widths {widths}, card {manual.ActualWidth:0}");
-                Check($"1.0 PAYS Manual page ({(dark ? "night" : "day")}): range rows with size pickers, Range and Single buttons with icons",
-                      IsShown(manual) && IsShown(addRange) && IsShown(addSingle) && pickers.Count >= 6,
-                      $"{pickers.Count} pickers");
+                var boxes = FindAll<TextBox>(manual).Where(t => t.Name == "SizeBox" && IsShown(t)).ToList();
+                var cut = boxes.Where(c => { var r = c.TransformToAncestor(manual).TransformBounds(new Rect(0, 0, c.ActualWidth, c.ActualHeight)); return r.Right > manual.ActualWidth + 0.5 || r.Width < 40; }).ToList();
+                var toggle = FindAll<ToggleButton>(pays).FirstOrDefault(t => t.Name == "ModeToggle");
+                Check($"1.0.1 PAYS Manual page ({(dark ? "night" : "day")}): one size box per range (XS-XL), fully in the card; a switch without text; no Amount column",
+                      cut.Count == 0 && boxes.Count >= 6 && boxes.Any(b => b.Text == "XS-XL") && toggle is { IsChecked: true } && toggle.Content == null
+                      && !Texts(manual).Contains("Amount") && IsShown(addRange) && IsShown(addSingle),
+                      $"{boxes.Count} boxes, {cut.Count} cut, texts {string.Join(",", boxes.Select(b => b.Text))}");
                 var bad = ContrastIssues(pays);
                 Check($"1.0 PAYS Manual page readable ({(dark ? "night" : "day")})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
                 UiShot(page, "v100_pays_manual_" + (dark ? "night" : "day"));
@@ -188,36 +192,55 @@ public static partial class SelfTest
     private static void V100Schedule()
     {
         if (File.Exists(DailySchedule.TestFile!)) File.Delete(DailySchedule.TestFile!);
+        AppSession.SignedIn(new Profile { Id = "v100-pm", DisplayName = "Production", Department = "production_manager", Active = true });
         var vm = new DailyScheduleViewModel();
         var rows = ScheduleRows(46);
         vm.Use(rows); Pump();
-        int withFinal = vm.Lines.Count;
-        vm.IncludeFinalOk = false; Pump();
-        Check("1.0 daily schedule: unfinished orders in delivery order; orders waiting for the final OK can be left out", withFinal == 46 && vm.Lines.Count == 45
-              && vm.Lines.Select(l => l.Row.Delivery).SequenceEqual(vm.Lines.Select(l => l.Row.Delivery).OrderBy(d => d)), $"{withFinal} / {vm.Lines.Count}");
-        vm.IncludeFinalOk = true; Pump();
-        Check("1.0 daily schedule: the paper's columns (No, Description, Customer, Material, Item, Order type, Qty, OCD, Delivery)",
-              new[] { "no", "description", "customer", "material", "item", "type", "qty", "ocd", "delivery" }.All(k => vm.Options.Columns.Contains(k)), string.Join(",", vm.Options.Columns));
+        Check("1.0 daily schedule: unfinished orders in delivery order (orders waiting for the final OK too)", vm.Lines.Count == 46
+              && vm.Lines.Select(l => l.Row.Delivery).SequenceEqual(vm.Lines.Select(l => l.Row.Delivery).OrderBy(d => d)), vm.Lines.Count.ToString());
+        Check("1.0.1 daily schedule: only the paper's columns (No, Description, Customer, Material, Item, Order type, Qty, OCD, Delivery)",
+              DailySchedule.AllColumns.Select(c => c.Key).SequenceEqual(new[] { "no", "description", "customer", "material", "item", "type", "qty", "ocd", "delivery" }),
+              string.Join(",", DailySchedule.AllColumns.Select(c => c.Key)));
         Check("1.0 daily schedule: methods and job words like the paper (EMB + SUBP, '(cut & print)')", rows[0].Methods == "EMB + SUBP" && rows[0].Description.EndsWith("(cut & print)")
               && rows[1].Methods == "SUBP", rows[0].Methods + " | " + rows[0].Description);
         var portrait = vm.BuildPages();
         vm.Landscape = true;
         var landscape = vm.BuildPages();
-        Check("1.0 daily schedule: A4 pages, portrait and landscape (more pages when lying down)", portrait.Count >= 2 && landscape.Count >= portrait.Count
-              && Math.Abs(portrait[0].Width - 793.7) < 2 && Math.Abs(landscape[0].Width - 1122.5) < 2, $"{portrait.Count} portrait, {landscape.Count} landscape, {portrait[0].Width:0}x{portrait[0].Height:0}");
+        Check("1.0 daily schedule: A4 pages, portrait and landscape", Math.Abs(portrait[0].Width - 793.7) < 2 && Math.Abs(landscape[0].Width - 1122.5) < 2 && landscape.Count >= portrait.Count,
+              $"{portrait.Count} portrait, {landscape.Count} landscape");
         vm.Landscape = false;
-        foreach (var c in vm.Columns.Where(c => c.Column.Key is "material" or "ocd")) c.On = false;
-        var texts = Texts(vm.BuildPages()[0]);
-        Check("1.0 daily schedule: columns can be switched off", !texts.Contains("Material type") && !texts.Contains("OCD") && texts.Contains("Customer"), string.Join(" | ", texts.Take(14)));
-        foreach (var c in vm.Columns.Where(c => c.Column.Key is "material" or "ocd")) c.On = true;
-        vm.Lines[1].Include = false; vm.Lines[2].Note = "urgent - call customer";
-        var again = new DailyScheduleViewModel();
-        again.Use(rows); Pump();
-        Check("1.0 daily schedule: left-out orders and notes are remembered today", again.Lines.Count(l => !l.Include) == 1 && again.Lines.Any(l => l.Note == "urgent - call customer"), "");
-        again.MoveDownCommand.Execute(again.Lines[0]);
-        Check("1.0 daily schedule: moving a row switches to your own order", again.Sort == "manual", again.Sort);
+        double few = DailySchedule.TextSize(8, false), many = DailySchedule.TextSize(46, false), lots = DailySchedule.TextSize(120, false);
+        Check("1.0.1 daily schedule: the text fills A4 - bigger with few orders, smaller with many (9 to 14 pt)", few > many && few <= 14 && many >= 9 && lots >= 9,
+              $"8 orders {few:0.0} pt, 46 orders {many:0.0} pt, 120 orders {lots:0.0} pt");
+        var texts = Texts(portrait[0]);
+        Check("1.0.1 daily schedule: just the schedule on the page (no title, no notes column)", !texts.Contains("Daily Production Schedule") && !texts.Contains("PROMOTEES")
+              && !texts.Contains("Notes") && texts.Contains("Customer") && texts.Contains("Delivery date"), string.Join(" | ", texts.Take(14)));
+        vm.MoveDownCommand.Execute(vm.Lines[0]);
+        Check("1.0 daily schedule: moving a row switches to your own order", vm.Sort == "manual", vm.Sort);
+
+        // Complete (Production Manager): the order leaves the schedule once the server says yes; a refusal keeps it
+        string? sent = null; bool raised = false;
+        vm.SendComplete = id => { sent = id; return Task.CompletedTask; };
+        vm.Completed += () => raised = true;
+        var target = vm.Lines.First(l => l.Row.Id == "v100-7");
+        Check("1.0.1 daily schedule: Complete for the Production Manager", vm.CanComplete && vm.CompleteCommand.CanExecute(target), "");
+        vm.CompleteCommand.Execute(target); Pump(); Pump();
+        Check("1.0.1 daily schedule: Complete sends the order and it leaves the list (Order progress refreshes)", sent == "v100-7" && raised && vm.Lines.All(l => l.Row.Id != "v100-7") && vm.Lines.Count == 45,
+              vm.Status);
+        vm.SendComplete = _ => Task.FromException(new CloudException("Only the Admin, the Production Manager or Final approval can complete an order."));
+        var other = vm.Lines[0];
+        vm.CompleteCommand.Execute(other); Pump(); Pump();
+        Check("1.0.1 daily schedule: a refusal keeps the order on the list and says why", vm.Lines.Contains(other) && vm.Status.Contains("was not completed"), vm.Status);
+        AppSession.SignedIn(new Profile { Id = "v100-dsg", DisplayName = "Design", Department = "design", StagePermissions = { "design" }, Active = true });
+        Check("1.0.1 daily schedule: hidden for sections that do not complete orders (Design), shown for the Production Manager and the Order Clerk",
+              !(AppSession.User!.SeesSchedule) && !vm.CanComplete
+              && new Profile { Department = "production_manager", Active = true }.SeesSchedule
+              && new Profile { StagePermissions = { "final_approval" }, Active = true }.CanCompleteOrders, "");
+        AppSession.SignedIn(new Profile { Id = "v100-pm", DisplayName = "Production", Department = "production_manager", Active = true });
+
+        var again = vm;
         again.MarkPrinted();
-        var later = rows.Where(r => r.Id is not ("v100-0" or "v100-5")).Append(new ScheduleRow { Id = "v100-new", OrderNumber = "1501", OrderName = "new order", Delivery = DateTime.Today.AddDays(3), ProductionStatus = "in_production" }).ToList();
+        var later = again.Lines.Select(l => l.Row).Where(r => r.Id is not ("v100-0" or "v100-5")).Append(new ScheduleRow { Id = "v100-new", OrderNumber = "1501", OrderName = "new order", Delivery = DateTime.Today.AddDays(3), ProductionStatus = "in_production" }).ToList();
         again.Use(later); Pump();
         Check("1.0 daily schedule: finished orders drop off and are listed; new orders are marked", again.HasFinished && again.FinishedText.StartsWith("2 finished")
               && again.Lines.All(l => l.Row.Id != "v100-0") && again.Lines.Single(l => l.Row.Id == "v100-new").IsNew && again.NewCount == 1, $"{again.FinishedText} | new {again.NewCount}");
@@ -230,9 +253,10 @@ public static partial class SelfTest
             try
             {
                 var t = Texts(w);
-                Check($"1.0 daily schedule window ({(dark ? "night" : "day")}): print, PDF, portrait / landscape, columns, preview",
-                      t.Any(x => x.Contains("Print")) && t.Any(x => x.Contains("PDF")) && t.Contains("Portrait") && t.Contains("Landscape") && FindAll<ItemsControl>(w).Any(i => i.Name == "PageList" && i.Items.Count > 0),
-                      string.Join(" | ", t.Take(20)));
+                Check($"1.0.1 daily schedule window ({(dark ? "night" : "day")}): print, PDF, portrait / landscape, Complete buttons, preview - no title box, no ticks",
+                      t.Any(x => x.Contains("Print")) && t.Any(x => x.Contains("PDF")) && t.Contains("Portrait") && t.Contains("Landscape") && t.Count(x => x == "Complete") >= 3
+                      && !t.Contains("TITLE") && !t.Contains("COLUMNS") && FindAll<CheckBox>(w).Count(IsShown) == 0
+                      && FindAll<ItemsControl>(w).Any(i => i.Name == "PageList" && i.Items.Count > 0), string.Join(" | ", t.Take(20)));
                 var bad = ContrastIssues((FrameworkElement)w.Content);
                 Check($"1.0 daily schedule window readable ({(dark ? "night" : "day")})", bad.Count == 0, string.Join(" | ", bad.Take(6)));
                 UiShot((FrameworkElement)w.Content, "v100_schedule_" + (dark ? "night" : "day"));
@@ -377,7 +401,7 @@ public static partial class SelfTest
         ShellTheme.SetAccent(Accent.DefaultKey, ""); ShellTheme.Apply(false); Pump();
         Check("1.0 accent colours: picking one recolours at once, with a day and a night version; Ocean blue by default",
               seafoam != seafoamNight && Accent.ToHsl(seafoam).H is > 0.45 and < 0.56 && Accent.DefaultKey == "ocean" && HexOf(Res("Brand")) == "#2468D8", $"{HexOf(seafoam)} / {HexOf(seafoamNight)} / {HexOf(Res("Brand"))}");
-        Check("1.0 day / night: one picture of the old look fades over the new colours (snapshot fade, under 300 ms)", ThemeRipple.SnapshotFade && ThemeRipple.FadeMs <= 300, "");
+        Check("1.0 day / night: one picture of the old look fades over the new colours (snapshot fade, under 300 ms)", ThemeRipple.FadeMs <= 300, "");
 
         AppSession.SignedIn(new Profile { Id = "v100-adm", DisplayName = "Neilee", Department = "admin", IsAdmin = true, Active = true });
         foreach (var (dark, accent) in new[] { (false, "ocean"), (true, "ocean"), (false, "gold"), (true, "c13") })

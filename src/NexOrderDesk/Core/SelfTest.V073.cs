@@ -88,7 +88,6 @@ public static partial class SelfTest
         var tip = Application.Current.TryFindResource(typeof(ToolTip)) as Style;
         var tipTemplate = tip?.Setters.OfType<Setter>().FirstOrDefault(x => x.Property == Control.TemplateProperty)?.Value as ControlTemplate;
         Check("v0.7.3 tooltips fade up (labels of icon-only buttons)", tipTemplate?.Triggers.OfType<EventTrigger>().Any() == true, "");
-        Check("v0.7.3 slower, softer day / night wave", ThemeRipple.Ms >= 1000, ThemeRipple.Ms.ToString());
     }
 
     private static void V073SunMoon()

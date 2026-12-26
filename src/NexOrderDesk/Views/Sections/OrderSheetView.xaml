@@ -91,9 +91,13 @@
       </Grid>
 
       <!-- ============ DTF: the five order fields above + one big artwork workspace ============ -->
-      <s:FreeCanvasView Grid.Row="4" Margin="10,0" Doc="{Binding Workspace}" IsEditable="{Binding IsEditable}"
-                        Visibility="{Binding IsDtf, Converter={StaticResource BoolToVis}}"
-                        EmptyText="DTF workspace&#x0a;Ctrl+V to paste artwork or text  ·  drag &amp; drop pictures  ·  import several pictures at once&#x0a;move, resize and edit everything freely"/>
+      <!-- 1.0.1 the workspace and, on the side, Material · Qty · Special note (empty ones are not shown after submitting) -->
+      <Grid Grid.Row="4" Margin="10,0" Visibility="{Binding IsDtf, Converter={StaticResource BoolToVis}}">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <s:FreeCanvasView Doc="{Binding Workspace}" IsEditable="{Binding IsEditable}"
+                          EmptyText="DTF workspace&#x0a;Ctrl+V to paste artwork or text  ·  drag &amp; drop pictures  ·  import several pictures at once&#x0a;move, resize and edit everything freely"/>
+        <s:DtfSidePanel x:Name="DtfSide" Grid.Column="1" Width="170" Margin="8,0,0,0" Visibility="{Binding ShowDtfSide, Converter={StaticResource BoolToVis}}"/>
+      </Grid>
     </Grid>
 
     <!-- BACK side: clean form + free workspace -->

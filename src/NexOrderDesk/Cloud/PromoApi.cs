@@ -665,6 +665,10 @@ public sealed class PromoApi
     public Task<OrderRow> CompleteStageAsync(string orderId, string stage, CancellationToken ct = default) =>
         Client.RpcAsync<OrderRow>("complete_stage", new Dictionary<string, object?> { ["p_order"] = orderId, ["p_stage"] = stage }, ct);
 
+    /// <summary>1.0.1 daily schedule → Complete: the whole order to Completed (Admin, Production Manager, Final approval).</summary>
+    public Task<OrderRow> CompleteOrderAsync(string orderId, CancellationToken ct = default) =>
+        Client.RpcAsync<OrderRow>("complete_order", new Dictionary<string, object?> { ["p_order"] = orderId }, ct);
+
     public Task<OrderRow> UndoLastStageAsync(string orderId, CancellationToken ct = default) =>
         Client.RpcAsync<OrderRow>("undo_last_stage", new Dictionary<string, object?> { ["p_order"] = orderId }, ct);
 

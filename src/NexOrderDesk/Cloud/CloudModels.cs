@@ -43,6 +43,10 @@ public sealed class Profile
     [JsonIgnore] public bool SeesHistory => Active && (IsAdmin || CanViewHistory);
     [JsonIgnore] public bool CanManageUsers => Active && (IsAdmin || IsSectionLeader);
     [JsonIgnore] public bool SeesFinance => Active && (IsAdmin || CanFinanceCheck);
+    /// <summary>1.0.1 the Admin, the Production Manager or whoever gives the Final approval: completes an order from the daily schedule.</summary>
+    [JsonIgnore] public bool CanCompleteOrders => Active && (IsAdmin || Department == "production_manager" || StagePermissions.Contains("final_approval"));
+    /// <summary>1.0.1 who sees the daily schedule: those who can complete orders, and the Order Clerk.</summary>
+    [JsonIgnore] public bool SeesSchedule => CanCompleteOrders || (Active && CanUseClerk);
     public bool HasStage(string key) => Active && StagePermissions.Contains(key);
     /// <summary>v0.6.14 an ordinary production employee (a department's own work only - no office, finance or admin role).</summary>
     [JsonIgnore] public bool IsDeptWorker => Active && !IsAdmin && !CanUseClerk && !CanUseMarketing && !CanFinanceCheck && Department != Workflow.OwnerDept

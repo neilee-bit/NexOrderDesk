@@ -7,20 +7,10 @@ using NexOrderDesk.Core;
 using NexOrderDesk.Services;
 namespace NexOrderDesk.ViewModels;
 
-/// <summary>1.0 a column of the daily schedule the person can switch on or off.</summary>
-public sealed class ColumnToggle : ObservableObject
-{
-    private bool _on;
-    private readonly Action _changed;
-    public ColumnToggle(ScheduleColumn c, bool on, Action changed) { Column = c; _on = on; _changed = changed; }
-    public ScheduleColumn Column { get; }
-    public string Header => Column.Header;
-    public bool On { get => _on; set { if (Set(ref _on, value)) _changed(); } }
-}
-
 /// <summary>
-/// 1.0 the daily production schedule window: the unfinished orders from the server, today's changes (left out, notes, order),
-/// how it looks (columns, size, portrait / landscape, marks), and a live preview of the pages that print or save as PDF.
+/// 1.0 the daily production schedule window: the unfinished orders from the server and a live preview of the pages that print
+/// or save as PDF. 1.0.1 just the schedule: the paper's columns, the text sized to fill A4, portrait or landscape, the order of
+/// the rows - and Complete (Admin, Production Manager, Final approval) sends an order to Completed in Order progress.
 /// </summary>
 public sealed class DailyScheduleViewModel : ObservableObject
 {
@@ -35,24 +25,28 @@ public sealed class DailyScheduleViewModel : ObservableObject
     {
         _mem = DailySchedule.Load();
         _mem.Options.Date = DateTime.Today;
-        Columns = DailySchedule.AllColumns.Select(c => new ColumnToggle(c, _mem.Options.Columns.Contains(c.Key), OnColumns)).ToList();
         _rebuild = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
         _rebuild.Tick += (_, _) => { _rebuild.Stop(); BuildPages(); };
         RefreshCommand = new RelayCommand(async _ => await LoadAsync(), _ => !_busy);
         MoveUpCommand = new RelayCommand(p => Move(p as ScheduleLine, -1));
         MoveDownCommand = new RelayCommand(p => Move(p as ScheduleLine, 1));
-        IncludeAllCommand = new RelayCommand(_ => { foreach (var l in Lines) l.Include = true; });
-        LateFirstCommand = new RelayCommand(_ => { Sort = "delivery"; });
+        CompleteCommand = new RelayCommand(async p => await CompleteAsync(p as ScheduleLine), p => CanComplete && p is ScheduleLine { IsCompleting: false });
     }
 
     public ObservableCollection<ScheduleLine> Lines { get; } = new();
-    public IReadOnlyList<ColumnToggle> Columns { get; }
     public ScheduleOptions Options => _mem.Options;
     public ICommand RefreshCommand { get; }
     public ICommand MoveUpCommand { get; }
     public ICommand MoveDownCommand { get; }
-    public ICommand IncludeAllCommand { get; }
-    public ICommand LateFirstCommand { get; }
+    public ICommand CompleteCommand { get; }
+    /// <summary>1.0.1 Admin, Production Manager or Final approval.</summary>
+    public bool CanComplete => AppSession.User?.CanCompleteOrders ?? false;
+    /// <summary>Asks before completing (the window shows a question; the self-test answers itself).</summary>
+    public Func<ScheduleLine, bool> Confirm { get; set; } = _ => true;
+    /// <summary>For the self-test: what Complete sends (by default the server).</summary>
+    internal Func<string, Task> SendComplete { get; set; } = id => PromoApi.Instance.CompleteOrderAsync(id);
+    /// <summary>Raised after an order was completed (Order progress refreshes).</summary>
+    public event Action? Completed;
 
     public bool IsBusy { get => _busy; private set { if (Set(ref _busy, value)) CommandManager.InvalidateRequerySuggested(); } }
     public string Status { get => _status; set => Set(ref _status, value ?? ""); }
@@ -60,16 +54,9 @@ public sealed class DailyScheduleViewModel : ObservableObject
     public string PageCountText => $"{_pages.Count} page{(_pages.Count == 1 ? "" : "s")}";
 
     // ---- how it looks
-    public string Title { get => Options.Title; set { if (Options.Title != value) { Options.Title = value ?? ""; Changed(); OnPropertyChanged(); } } }
     public DateTime ScheduleDate { get => Options.Date; set { if (Options.Date != value) { Options.Date = value; Changed(); OnPropertyChanged(); } } }
     public bool Landscape { get => Options.Landscape; set { if (Options.Landscape != value) { Options.Landscape = value; Changed(); OnPropertyChanged(); OnPropertyChanged(nameof(Portrait)); } } }
     public bool Portrait { get => !Options.Landscape; set { if (value) Landscape = false; } }
-    public double[] Scales { get; } = { 0.85, 1.0, 1.15, 1.3 };
-    public double Scale { get => Options.Scale; set { if (Math.Abs(Options.Scale - value) > 0.001) { Options.Scale = value; Changed(); OnPropertyChanged(); } } }
-    public bool MarkLate { get => Options.MarkLate; set { if (Options.MarkLate != value) { Options.MarkLate = value; Changed(); OnPropertyChanged(); } } }
-    public bool MarkNew { get => Options.MarkNew; set { if (Options.MarkNew != value) { Options.MarkNew = value; Changed(); OnPropertyChanged(); } } }
-    public bool Stripes { get => Options.Stripes; set { if (Options.Stripes != value) { Options.Stripes = value; Changed(); OnPropertyChanged(); } } }
-    public bool IncludeFinalOk { get => Options.IncludeFinalOk; set { if (Options.IncludeFinalOk != value) { Options.IncludeFinalOk = value; OnPropertyChanged(); Fill(); } } }
     public string[] SortChoices { get; } = { "delivery", "number", "customer", "ocd", "manual" };
     public string Sort { get => Options.Sort; set { if (Options.Sort != value) { Options.Sort = value ?? "delivery"; OnPropertyChanged(); Fill(); } } }
 
@@ -84,8 +71,8 @@ public sealed class DailyScheduleViewModel : ObservableObject
     public string FinishedText { get; private set; } = "";
     public bool HasFinished => FinishedText.Length > 0;
     public int NewCount => Lines.Count(l => l.IsNew);
-    public string SummaryText => $"{Lines.Count(l => l.Include)} of {Lines.Count} orders on the schedule  ·  {Lines.Where(l => l.Include).Sum(l => l.Row.Qty):N0} pcs"
-                                 + (Lines.Count(l => l.Include && l.IsLate) is var late and > 0 ? $"  ·  {late} late" : "");
+    public string SummaryText => $"{Lines.Count} orders on the schedule  ·  {Lines.Sum(l => l.Row.Qty):N0} pcs"
+                                 + (Lines.Count(l => l.IsLate) is var late and > 0 ? $"  ·  {late} late" : "");
     public string LastPrintedText => _mem.LastPrintedAt is { } t ? "Last printed " + t.ToString("d MMM, h:mm tt") : "Not printed yet";
 
     public async Task LoadAsync()
@@ -108,8 +95,7 @@ public sealed class DailyScheduleViewModel : ObservableObject
     private void Fill()
     {
         _loading = true;
-        var keep = Lines.ToDictionary(l => l.Row.Id);
-        var rows = _rows.Where(r => Options.IncludeFinalOk || r.ProductionStatus != "awaiting_final").ToList();
+        var rows = _rows.ToList();
         IEnumerable<ScheduleRow> sorted = Options.Sort switch
         {
             "number" => rows.OrderBy(r => int.TryParse(r.OrderNumber, out var n) ? n : int.MaxValue).ThenBy(r => r.OrderNumber),
@@ -122,14 +108,7 @@ public sealed class DailyScheduleViewModel : ObservableObject
         Lines.Clear();
         foreach (var r in sorted)
         {
-            var l = new ScheduleLine(r)
-            {
-                Include = !_mem.Left.Contains(r.Id),
-                Note = _mem.Notes.TryGetValue(r.Id, out var n) ? n : keep.TryGetValue(r.Id, out var old) ? old.Note : "",
-                IsNew = printed.Count > 0 && !printed.Contains(r.Id),
-            };
-            l.Changed += Changed;
-            Lines.Add(l);
+            Lines.Add(new ScheduleLine(r) { IsNew = printed.Count > 0 && !printed.Contains(r.Id) });
         }
         var done = DailySchedule.FinishedSince(_mem, _rows);
         FinishedText = done.Count == 0 ? "" : $"{done.Count} finished since the last schedule: " + string.Join(", ", done.Take(12)) + (done.Count > 12 ? " …" : "");
@@ -150,17 +129,30 @@ public sealed class DailyScheduleViewModel : ObservableObject
         Changed();
     }
 
-    private void OnColumns()
+    /// <summary>
+    /// 1.0.1 Complete: the whole order goes to Completed (Order progress → Completed). It leaves the schedule once the server
+    /// has said yes; if it says no, the order stays and the reason shows.
+    /// </summary>
+    private async Task CompleteAsync(ScheduleLine? l)
     {
-        Options.Columns = Columns.Where(c => c.On).Select(c => c.Column.Key).ToList();
-        Changed();
+        if (l == null || !CanComplete || l.IsCompleting || !Confirm(l)) return;
+        l.IsCompleting = true;
+        Status = $"Completing #{l.Row.OrderNumber}…";
+        try
+        {
+            await SendComplete(l.Row.Id);
+            _rows.RemoveAll(r => r.Id == l.Row.Id);
+            Fill();
+            Status = $"✔  #{l.Row.OrderNumber} {l.Row.OrderName} completed - it is in Order progress → Completed.";
+            Completed?.Invoke();
+        }
+        catch (Exception ex) { Status = $"#{l.Row.OrderNumber} was not completed: {ex.Message}"; }
+        finally { l.IsCompleting = false; CommandManager.InvalidateRequerySuggested(); }
     }
 
     private void Changed()
     {
         if (_loading) return;
-        _mem.Left = Lines.Where(l => !l.Include).Select(l => l.Row.Id).ToList();
-        _mem.Notes = Lines.Where(l => l.Note.Trim().Length > 0).ToDictionary(l => l.Row.Id, l => l.Note.Trim());
         DailySchedule.Save(_mem);
         OnPropertyChanged(nameof(SummaryText));
         _rebuild.Stop(); _rebuild.Start();
@@ -180,7 +172,7 @@ public sealed class DailyScheduleViewModel : ObservableObject
     /// <summary>After printing or saving: today's list becomes "the last schedule" (new and finished orders are shown against it).</summary>
     public void MarkPrinted()
     {
-        var on = Lines.Where(l => l.Include).ToList();
+        var on = Lines.ToList();
         _mem.LastPrinted = on.Select(l => l.Row.Id).ToList();
         _mem.Known = _rows.Select(r => r.Id).ToList();
         _mem.LastPrintedNames = on.ToDictionary(l => l.Row.Id, l => $"{l.Row.OrderNumber} {l.Row.OrderName}".Trim());

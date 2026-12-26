@@ -57,7 +57,7 @@ public sealed class ProgressViewModel : ObservableObject
             if (_isGrid != grid) { _isGrid = grid; OnPropertyChanged(nameof(IsGrid)); OnPropertyChanged(nameof(IsList)); }
             foreach (var n in new[] { nameof(IsCards), nameof(IsTiles), nameof(CardMin), nameof(PictureHeight), nameof(ViewText) }) OnPropertyChanged(n);
             try { Services.UiPrefs.Instance.ProgressView = value; Services.UiPrefs.Instance.ProgressGrid = grid; Services.UiPrefs.Instance.Save(); } catch { }
-            if (grid) _ = LoadPreviewsAsync(Items.ToList());
+            _cardLimit = CardPage; Rebuild();          // 1.0.1 cards draw a page at a time; the list shows everything (it draws only what is visible)
         }
     }
     public string ViewText => "View: " + ViewChoices.First(c => c.Key == _viewMode).Name + (_compact ? " · compact" : "");
@@ -85,7 +85,7 @@ public sealed class ProgressViewModel : ObservableObject
             if (value == null || !SortChoices.Any(c => c.Key == value) || !Set(ref _sort, value)) return;
             OnPropertyChanged(nameof(SortText));
             try { Services.UiPrefs.Instance.ProgressSort = value; Services.UiPrefs.Instance.Save(); } catch { }
-            Rebuild();
+            _cardLimit = CardPage; Rebuild();
         }
     }
     public string SortText => SortChoices.First(c => c.Key == _sort).Name;
@@ -188,7 +188,19 @@ public sealed class ProgressViewModel : ObservableObject
     /// <summary>Asks the main window to reload everything (after a stage was marked done).</summary>
     public Func<Task>? Reload { get; set; }
 
-    public ObservableCollection<ProgressItem> Items { get; } = new();
+    public BulkCollection<ProgressItem> Items { get; } = new();
+
+    // 1.0.1 an order that did not change keeps its item (its card, picture and place stay on screen)
+    private readonly Dictionary<string, ProgressItem> _itemCache = new();
+    private string _cacheFor = "";
+    /// <summary>Picture cards and tiles draw this many orders, then more as you scroll (the list view draws only what is visible).</summary>
+    public const int CardPage = 48;
+    private int _cardLimit = CardPage;
+    private int _viewTotal;
+    public bool HasMoreCards => _isGrid && _viewTotal > Items.Count;
+    public string MoreCardsText => $"Show more ({_viewTotal - Items.Count} more)";
+    /// <summary>Scrolled near the end of the cards: draw the next ones.</summary>
+    public void ShowMoreCards() { if (!HasMoreCards) return; _cardLimit += CardPage; Rebuild(); }
     public ICommand ShowAllCommand { get; }
     public ICommand ShowCompletedCommand { get; }
     public ICommand FilterCommand { get; }
@@ -199,7 +211,7 @@ public sealed class ProgressViewModel : ObservableObject
     public bool CompletedView
     {
         get => _completedView;
-        set { if (Set(ref _completedView, value)) { OnPropertyChanged(nameof(AllView)); Rebuild(); } }
+        set { if (Set(ref _completedView, value)) { OnPropertyChanged(nameof(AllView)); _cardLimit = CardPage; Rebuild(); } }
     }
     public bool AllView { get => !_completedView; set { if (value) CompletedView = false; } }
 
@@ -211,7 +223,7 @@ public sealed class ProgressViewModel : ObservableObject
         {
             if (!Set(ref _filter, value ?? "all")) return;
             foreach (var n in new[] { nameof(FilterAll), nameof(FilterDelayed), nameof(FilterDue), nameof(FilterAwaiting), nameof(FilterMine), nameof(FilterDone) }) OnPropertyChanged(n);
-            Rebuild();
+            _cardLimit = CardPage; Rebuild();
         }
     }
     // settable for two-way radio buttons (filter chips)
@@ -245,7 +257,7 @@ public sealed class ProgressViewModel : ObservableObject
         set
         {
             if (!Set(ref _search, value ?? "")) return;
-            Rebuild();
+            _cardLimit = CardPage; Rebuild();
             _archiveTimer.Stop(); _archiveTimer.Start();
         }
     }
@@ -301,7 +313,18 @@ public sealed class ProgressViewModel : ObservableObject
         var me = AppSession.User;
         var today = DateTime.Today;
         // v0.6.14 a department employee sees the orders of their own sections only
-        var items = _all.Where(r => me == null || me.IsRelevant(r)).Select(r => new ProgressItem(r, me, today)).ToList();
+        var cacheFor = (me?.Id ?? "") + "|" + today.ToString("yyyyMMdd") + "|" + string.Join(",", me?.StagePermissions ?? new());
+        if (cacheFor != _cacheFor) { _itemCache.Clear(); _cacheFor = cacheFor; }
+        var used = new HashSet<string>();
+        ProgressItem ItemFor(Cloud.OrderRow r)
+        {
+            var key = r.Id + "@" + r.UpdatedAt.UtcTicks + "@" + r.CurrentStage + "@" + r.ProductionStatus;
+            used.Add(key);
+            if (!_itemCache.TryGetValue(key, out var it)) _itemCache[key] = it = new ProgressItem(r, me, today);
+            return it;
+        }
+        var items = _all.Where(r => me == null || me.IsRelevant(r)).Select(ItemFor).ToList();
+        foreach (var k in _itemCache.Keys.Where(k => !used.Contains(k)).ToList()) _itemCache.Remove(k);
         var ongoing = items.Where(i => !i.Row.IsCompleted).ToList();
         OngoingCount = ongoing.Count;
         DelayedCount = ongoing.Count(i => i.Health == OrderHealth.Delayed);
@@ -336,9 +359,11 @@ public sealed class ProgressViewModel : ObservableObject
                                 || i.Row.Customer.Contains(q, StringComparison.OrdinalIgnoreCase)
                                 || i.Row.CustomerNumber.Contains(q, StringComparison.OrdinalIgnoreCase));
 
-        Items.Clear();
-        foreach (var i in view) Items.Add(i);
-        if (_isGrid) _ = LoadPreviewsAsync(Items.ToList());
+        var list = view.ToList();
+        _viewTotal = list.Count;
+        Items.SyncTo(_isGrid ? list.Take(_cardLimit).ToList() : list);
+        OnPropertyChanged(nameof(HasMoreCards)); OnPropertyChanged(nameof(MoreCardsText));
+        if (_isGrid) _ = LoadPreviewsAsync(Items.Where(i => i.Preview == null).ToList());
         foreach (var n in new[] { nameof(OngoingCount), nameof(DelayedCount), nameof(DueSoonCount), nameof(AwaitingCount),
                      nameof(CompletedCount), nameof(MineCount), nameof(DoneCount), nameof(IsEmpty), nameof(EmptyText), nameof(ShowMineFilter) })
             OnPropertyChanged(n);

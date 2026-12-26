@@ -8,22 +8,20 @@ using NexOrderDesk.Cloud;
 using NexOrderDesk.Core;
 namespace NexOrderDesk.Services;
 
-/// <summary>1.0 one order on the daily schedule, with what the person changed for today (left out, a note, moved).</summary>
+/// <summary>1.0 one order on the daily schedule. 1.0.1 it can be completed from the schedule (no notes, no ticks).</summary>
 public sealed class ScheduleLine : ObservableObject
 {
-    private bool _include = true;
-    private string _note = "";
+    private bool _completing;
     public ScheduleLine(ScheduleRow row) { Row = row; }
     public ScheduleRow Row { get; }
-    public bool Include { get => _include; set { if (Set(ref _include, value)) Changed?.Invoke(); } }
-    public string Note { get => _note; set { if (Set(ref _note, value ?? "")) Changed?.Invoke(); } }
     /// <summary>Not on the last printed schedule.</summary>
     public bool IsNew { get; set; }
     public bool IsLate => Row.Delivery is { } d && d.Date < DateTime.Today;
     public bool IsToday => Row.Delivery is { } d && d.Date == DateTime.Today;
     public string DeliveryText => DailySchedule.Short(Row.Delivery);
     public string StageText => Row.ProductionStatus == "awaiting_final" ? "Final OK" : Workflow.ShortNameOf(Row.Stage);
-    public event Action? Changed;
+    /// <summary>While "Complete" is being sent.</summary>
+    public bool IsCompleting { get => _completing; set => Set(ref _completing, value); }
 }
 
 /// <summary>A column of the schedule: its key, heading, width share and how it reads a line.</summary>
@@ -49,8 +47,6 @@ public static class DailySchedule
         new ScheduleColumn("qty", "Qty", 0.5, l => l.Row.Qty > 0 ? l.Row.Qty.ToString() : "", TextAlignment.Center),
         new ScheduleColumn("ocd", "OCD", 0.68, l => Short(l.Row.Ocd), TextAlignment.Center),
         new ScheduleColumn("delivery", "Delivery date", 0.85, l => l.DeliveryText, TextAlignment.Center),
-        new ScheduleColumn("stage", "Now at", 1.0, l => l.StageText),
-        new ScheduleColumn("note", "Notes", 1.4, l => l.Note),
     };
 
     public static string Short(DateTime? d) => d is { } x ? x.ToString("d-MMM") : "";
@@ -59,8 +55,6 @@ public static class DailySchedule
     public sealed class Memory
     {
         public string Day { get; set; } = "";
-        public List<string> Left { get; set; } = new();
-        public Dictionary<string, string> Notes { get; set; } = new();
         public List<string> Order { get; set; } = new();
         public List<string> LastPrinted { get; set; } = new();
         /// <summary>Every order known when the schedule was printed (on it or left off): an order not in here is new.</summary>
@@ -80,7 +74,7 @@ public static class DailySchedule
             var f = TestFile ?? File;
             var m = System.IO.File.Exists(f) ? JsonSerializer.Deserialize<Memory>(System.IO.File.ReadAllText(f)) ?? new() : new Memory();
             var today = DateTime.Today.ToString("yyyy-MM-dd");
-            if (m.Day != today) { m.Day = today; m.Left.Clear(); m.Notes.Clear(); m.Order.Clear(); }      // today's changes only
+            if (m.Day != today) { m.Day = today; m.Order.Clear(); }      // today's order of rows only
             return m;
         }
         catch { return new Memory { Day = DateTime.Today.ToString("yyyy-MM-dd") }; }
@@ -100,21 +94,41 @@ public static class DailySchedule
     // ------------------------------------------------------------------ pages
     public static (double W, double H) PageSize(ScheduleOptions o) => o.Landscape ? (A4L, A4S) : (A4S, A4L);
 
-    /// <summary>The pages for these lines (only the ones included), in the chosen columns, size and orientation.</summary>
+    /// <summary>
+    /// The pages for these lines: 1.0.1 just the schedule table (the paper's columns) with a small date line, the text sized so
+    /// the table fills the A4 page - bigger with few orders (up to 14 pt), smaller with many (down to 9 pt, then more pages).
+    /// </summary>
     public static List<FrameworkElement> Build(IReadOnlyList<ScheduleLine> lines, ScheduleOptions o)
     {
-        var shown = lines.Where(l => l.Include).ToList();
-        var cols = AllColumns.Where(c => o.Columns.Contains(c.Key)).ToList();
-        if (cols.Count == 0) cols = AllColumns.Take(3).ToList();
+        var shown = lines.ToList();
+        var cols = AllColumns.ToList();
         var (w, h) = PageSize(o);
-        double fs = 10.5 * o.Scale, rowH = Math.Round(fs * 2.05, 1), headH = Math.Round(fs * 2.4, 1);
-        const double margin = 30, titleH = 62, footH = 26;
-        int perPage = Math.Max(1, (int)Math.Floor((h - margin * 2 - titleH - footH - headH) / rowH));
+        const double margin = 26, titleH = 22, footH = 14, maxFs = 14, minFs = 9;
+        double usable = h - margin * 2 - titleH - footH;
+        // rows of one page at the biggest size that fits; rowH = 2.0 x the text size, the header 2.2 x
+        double FsFor(int rows) => Math.Clamp(usable / (rows * 2.0 + 2.2), minFs, maxFs);
+        double fs = FsFor(Math.Max(1, shown.Count));
+        int perPage = Math.Max(1, (int)Math.Floor((usable - fs * 2.2) / (fs * 2.0)));
         int pages = Math.Max(1, (int)Math.Ceiling(shown.Count / (double)perPage));
+        if (pages > 1) { perPage = (int)Math.Ceiling(shown.Count / (double)pages); fs = FsFor(perPage); }
+        double rowH = Math.Round(fs * 2.0, 1), headH = Math.Round(fs * 2.2, 1);
         var list = new List<FrameworkElement>();
         for (int p = 0; p < pages; p++)
-            list.Add(Page(shown.Skip(p * perPage).Take(perPage).ToList(), p * perPage, p + 1, pages, shown, cols, o, w, h, fs, rowH, headH, margin, titleH, footH));
+            list.Add(Page(shown.Skip(p * perPage).Take(perPage).ToList(), p + 1, pages, shown, cols, o, w, h, fs, rowH, headH, margin, titleH, footH));
         return list;
+    }
+
+    /// <summary>For the self-test: the text size the pages use.</summary>
+    internal static double TextSize(int rows, bool landscape)
+    {
+        var page = Build(Enumerable.Range(0, rows).Select(i => new ScheduleLine(new ScheduleRow { Id = "t" + i, OrderNumber = i.ToString() })).ToList(), new ScheduleOptions { Landscape = landscape })[0];
+        return FindCellSize(page);
+    }
+    private static double FindCellSize(DependencyObject d)
+    {
+        if (d is TextBlock { Tag: "cell" } t) return t.FontSize;
+        foreach (var c in LogicalTreeHelper.GetChildren(d).OfType<DependencyObject>()) { var x = FindCellSize(c); if (x > 0) return x; }
+        return 0;
     }
 
     private static readonly Brush Ink = Frozen(Color.FromRgb(0x14, 0x18, 0x20));
@@ -127,37 +141,25 @@ public static class DailySchedule
     private static readonly Brush NewBg = Frozen(Color.FromRgb(0xFF, 0xF4, 0xD6));
     private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
-    private static FrameworkElement Page(List<ScheduleLine> rows, int first, int page, int pages, List<ScheduleLine> all, List<ScheduleColumn> cols,
+    private static FrameworkElement Page(List<ScheduleLine> rows, int page, int pages, List<ScheduleLine> all, List<ScheduleColumn> cols,
                                          ScheduleOptions o, double w, double h, double fs, double rowH, double headH, double margin, double titleH, double footH)
     {
         var root = new Grid { Width = w, Height = h, Background = Brushes.White, SnapsToDevicePixels = true, UseLayoutRounding = true };
         var body = new DockPanel { Margin = new Thickness(margin) };
         root.Children.Add(body);
 
-        // title: PROMOTEES · title · date, and the totals
-        var head = new DockPanel { Height = titleH, LastChildFill = true };
+        // one small line: the date (and the page when there are more)
+        var head = new DockPanel { Height = titleH };
         DockPanel.SetDock(head, Dock.Top);
-        var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+        int qty = all.Sum(l => l.Row.Qty);
+        var right = Text(o.Date.ToString("dddd, d MMMM yyyy"), 10.5, FontWeights.Bold, Ink, TextAlignment.Right);
         DockPanel.SetDock(right, Dock.Right);
-        right.Children.Add(Text(o.Date.ToString("dddd, d MMMM yyyy"), 12, FontWeights.Bold, Ink, TextAlignment.Right));
-        int late = all.Count(l => l.IsLate), qty = all.Sum(l => l.Row.Qty);
-        right.Children.Add(Text($"{all.Count} orders  ·  {qty:N0} pcs{(late > 0 ? $"  ·  {late} late" : "")}", 9.5, FontWeights.Normal, Muted, TextAlignment.Right));
         head.Children.Add(right);
-        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(Text("PROMOTEES", 9, FontWeights.Bold, Muted));
-        left.Children.Add(Text(o.Title.Trim().Length > 0 ? o.Title.Trim() : "Daily Production Schedule", 18, FontWeights.ExtraBold, Ink));
-        head.Children.Add(left);
+        head.Children.Add(Text($"{all.Count} orders  ·  {qty:N0} pcs", 9, FontWeights.Normal, Muted));
         body.Children.Add(head);
-
-        // footer: page x of y, printed time
         var foot = new DockPanel { Height = footH };
         DockPanel.SetDock(foot, Dock.Bottom);
-        var pg = Text($"Page {page} of {pages}", 8.5, FontWeights.Normal, Muted, TextAlignment.Right);
-        DockPanel.SetDock(pg, Dock.Right);
-        foot.Children.Add(pg);
-        var legend = o.MarkLate ? "Red date: delivery passed   ·   Amber: delivers today" : "";
-        if (o.MarkNew) legend += (legend.Length > 0 ? "   ·   " : "") + "Shaded: new since the last schedule";
-        foot.Children.Add(Text($"Printed {DateTime.Now:d MMM yyyy, h:mm tt}" + (legend.Length > 0 ? "   ·   " + legend : ""), 8.5, FontWeights.Normal, Muted));
+        if (pages > 1) foot.Children.Add(Text($"{page} / {pages}", 8, FontWeights.Normal, Muted, TextAlignment.Right));
         body.Children.Add(foot);
 
         // the table, with the No. column as a narrow first column like the paper sheet
@@ -174,13 +176,13 @@ public static class DailySchedule
         {
             var line = rows[r];
             table.RowDefinitions.Add(new RowDefinition { Height = new GridLength(rowH) });
-            Brush? bg = o.MarkNew && line.IsNew ? NewBg : o.Stripes && r % 2 == 1 ? Stripe : null;
+            Brush? bg = line.IsNew ? NewBg : r % 2 == 1 ? Stripe : null;
             for (int c = 0; c < cols.Count; c++)
             {
                 var col = cols[c];
                 var fg = Ink; var weight = FontWeights.Normal;
-                if (col.Key == "delivery" && o.MarkLate && line.IsLate) { fg = Late; weight = FontWeights.Bold; }
-                else if (col.Key == "delivery" && o.MarkLate && line.IsToday) { fg = Today; weight = FontWeights.Bold; }
+                if (col.Key == "delivery" && line.IsLate) { fg = Late; weight = FontWeights.Bold; }
+                else if (col.Key == "delivery" && line.IsToday) { fg = Today; weight = FontWeights.Bold; }
                 else if (col.Key == "no") weight = FontWeights.SemiBold;
                 var cell = Cell(col.Read(line), fs, weight, fg, col.Align, bg, c == 0, false);
                 Grid.SetRow(cell, r + 1); Grid.SetColumn(cell, c);
@@ -205,7 +207,7 @@ public static class DailySchedule
         var tb = new TextBlock
         {
             Text = text, FontSize = fs, FontWeight = weight, Foreground = fg, TextAlignment = align, TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 5, 0), FontFamily = new FontFamily("Segoe UI"),
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 5, 0), FontFamily = new FontFamily("Segoe UI"), Tag = header ? null : "cell",
         };
         return new Border
         {
@@ -252,16 +254,8 @@ public static class DailySchedule
 /// <summary>1.0 how the schedule looks (kept on this PC).</summary>
 public sealed class ScheduleOptions
 {
-    public string Title { get; set; } = "Daily Production Schedule";
     public DateTime Date { get; set; } = DateTime.Today;
     public bool Landscape { get; set; }
-    public double Scale { get; set; } = 1.0;
-    public List<string> Columns { get; set; } = new() { "no", "description", "customer", "material", "item", "type", "qty", "ocd", "delivery" };
     /// <summary>delivery, number, customer, ocd, manual.</summary>
     public string Sort { get; set; } = "delivery";
-    public bool MarkLate { get; set; } = true;
-    public bool MarkNew { get; set; } = true;
-    public bool Stripes { get; set; } = true;
-    /// <summary>Orders waiting for the final OK are on the schedule too.</summary>
-    public bool IncludeFinalOk { get; set; } = true;
 }

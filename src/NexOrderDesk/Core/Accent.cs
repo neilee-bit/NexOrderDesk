@@ -54,7 +54,7 @@ public static class Accent
     };
 
     // night surfaces / day surfaces the accent text must stay readable on
-    private static readonly Color[] NightSurfaces = { Parse("#1A2028"), Parse("#202731"), Parse("#101216"), Parse("#13171D") };
+    private static readonly Color[] NightSurfaces = { Parse("#11151B"), Parse("#161B23"), Parse("#08090C"), Parse("#0C0F13"), Parse("#1A212B") };
     private static readonly Color[] DaySurfaces = { Parse("#FFFFFF"), Parse("#F3F4F6"), Parse("#F5F6F8"), Parse("#EAECEF") };
 
     /// <summary>Any colour: lighter at night, deeper by day; the text version is moved until it reads 4.5:1 everywhere.</summary>

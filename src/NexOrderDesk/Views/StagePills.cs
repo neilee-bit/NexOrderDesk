@@ -49,9 +49,11 @@ public sealed class StagePills : Grid
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
                     Margin = new Thickness(7, 0, 7, 0),
                 };
-                name.SetResourceReference(TextBlock.ForegroundProperty, "StageCurrentInk");
-                pill = new Border { CornerRadius = new CornerRadius(h / 2), Height = h, Margin = new Thickness(2, 0, 2, 0), Child = name };
-                pill.SetResourceReference(Border.BackgroundProperty, "StageCurrent");
+                bool final = s.Name.Contains("Final", StringComparison.OrdinalIgnoreCase);     // 1.0.1 waiting for the final OK: amber
+                name.SetResourceReference(TextBlock.ForegroundProperty, final ? "StageFinalInk" : "StageCurrentInk");
+                pill = new Border { CornerRadius = new CornerRadius(h / 2), Height = h, Margin = new Thickness(2, 0, 2, 0), Child = name, BorderThickness = new Thickness(1) };
+                pill.SetResourceReference(Border.BackgroundProperty, final ? "StageFinalBg" : "StageCurrentBg");
+                pill.SetResourceReference(Border.BorderBrushProperty, final ? "StageFinalLine" : "StageCurrentLine");
             }
             else
             {

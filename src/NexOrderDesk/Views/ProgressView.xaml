@@ -256,7 +256,8 @@
 
     <!-- ============== v0.6.9 picture cards with a parcel-style tracker ============== -->
     <ScrollViewer x:Name="CardScroll" SizeChanged="OnCardsSize" Grid.Row="3" Grid.RowSpan="2" Margin="18,0,8,12" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled"
-                  Visibility="{Binding IsCards, Converter={StaticResource BoolToVis}}">
+                  Visibility="{Binding IsCards, Converter={StaticResource BoolToVis}}" ScrollChanged="OnCardsScroll">
+      <StackPanel>
       <ItemsControl ItemsSource="{Binding Items}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
@@ -350,10 +351,15 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <!-- 1.0.1 cards are drawn a page at a time (scroll down or press for more) -->
+      <Button Style="{StaticResource ShellButton}" Content="{Binding MoreCardsText}" Click="OnMoreCards" HorizontalAlignment="Center" Margin="0,10,0,14" Padding="16,6"
+              Visibility="{Binding HasMoreCards, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Show more orders"/>
+      </StackPanel>
     </ScrollViewer>
     <!-- ============== v0.6.11 tiles: small picture beside the details ============== -->
     <ScrollViewer x:Name="TileScroll" SizeChanged="OnTilesSize" Grid.Row="3" Grid.RowSpan="2" Margin="18,0,8,12" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled"
-                  Visibility="{Binding IsTiles, Converter={StaticResource BoolToVis}}">
+                  Visibility="{Binding IsTiles, Converter={StaticResource BoolToVis}}" ScrollChanged="OnCardsScroll">
+      <StackPanel>
       <ItemsControl ItemsSource="{Binding Items}">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
@@ -398,6 +404,10 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <!-- 1.0.1 cards are drawn a page at a time (scroll down or press for more) -->
+      <Button Style="{StaticResource ShellButton}" Content="{Binding MoreCardsText}" Click="OnMoreCards" HorizontalAlignment="Center" Margin="0,10,0,14" Padding="16,6"
+              Visibility="{Binding HasMoreCards, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Show more orders"/>
+      </StackPanel>
     </ScrollViewer>
 
     <TextBlock Grid.Row="4" Text="{Binding EmptyText}" FontSize="13" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Top"

@@ -96,7 +96,7 @@ public sealed class SegmentDigits : FrameworkElement
 
     public double DigitHeight { get; set; } = 58;
     private double DW => DigitHeight * 0.52;      // digit width
-    private double T => DigitHeight * 0.115;      // segment thickness
+    private double T => DigitHeight * 0.1;        // segment thickness (1.0.1 a little finer)
     private double Gap => DigitHeight * 0.16;     // space between digits
 
     public SegmentDigits()
@@ -132,7 +132,7 @@ public sealed class SegmentDigits : FrameworkElement
     {
         double x = DigitHeight * 0.06, h = DigitHeight, t = T, slant = 0.08;
         var ink = Ink;
-        var faint = ink.Clone(); faint.Opacity = 0.07; faint.Freeze();
+        var faint = ink.Clone(); faint.Opacity = 0.045; faint.Freeze();
         foreach (char c in Text)
         {
             if (c == ':')

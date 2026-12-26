@@ -26,94 +26,43 @@
         <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#E5484D"/></Trigger>
       </Style.Triggers>
     </Style>
-    <!-- 1.0 PAYS Manual mode: the Auto / Manual switch, size pickers and the Range / Single buttons (light, like the sheet) -->
-    <Style x:Key="ModeSeg" TargetType="RadioButton">
-      <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="9.5"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="#4B5563"/>
+    <!-- PAYS Manual mode: the Auto / Manual switch, the size box and the Range / Single buttons (light, like the sheet) -->
+    <!-- 1.0.1 the Auto / Manual switch (no text): a small track with a knob; on = Manual -->
+    <Style x:Key="PaysSwitch" TargetType="ToggleButton">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Focusable" Value="True"/><Setter Property="Width" Value="36"/><Setter Property="Height" Value="20"/>
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Bd" CornerRadius="9" Padding="9,1" Background="Transparent">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
+          <ControlTemplate TargetType="ToggleButton">
+            <Grid>
+              <Border x:Name="Track" CornerRadius="10" Background="#D5D9DE"/>
+              <Ellipse x:Name="Knob" Width="14" Height="14" Fill="White" HorizontalAlignment="Left" Margin="3,0,0,0">
+                <Ellipse.RenderTransform><TranslateTransform x:Name="Move" X="0"/></Ellipse.RenderTransform>
+                <Ellipse.Effect><DropShadowEffect BlurRadius="3" ShadowDepth="1" Opacity="0.25"/></Ellipse.Effect>
+              </Ellipse>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#E9EBEE"/></Trigger>
-              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1E1E1E"/><Setter Property="Foreground" Value="White"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Track" Property="Background" Value="#B42318"/>
+                <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Move" Storyboard.TargetProperty="X" To="16" Duration="0:0:0.12"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Move" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.12"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.ExitActions>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="Opacity" Value="0.88"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="#1E1E1E"/><Setter TargetName="Track" Property="BorderThickness" Value="1.5"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
-    <Style x:Key="SizePick" TargetType="ComboBox">
-      <Setter Property="Width" Value="38"/><Setter Property="Height" Value="24"/><Setter Property="FontSize" Value="10.5"/><Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="Foreground" Value="#1E1E1E"/><Setter Property="Cursor" Value="Hand"/><Setter Property="IsEditable" Value="False"/>
-      <Setter Property="SelectedValuePath" Value="Label"/>
-      <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><WrapPanel Width="212" Margin="4"/></ItemsPanelTemplate></Setter.Value></Setter>
-      <Setter Property="ItemContainerStyle">
-        <Setter.Value>
-          <Style TargetType="ComboBoxItem">
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-              <Setter.Value>
-                <ControlTemplate TargetType="ComboBoxItem">
-                  <Border x:Name="Bd" Width="48" Height="34" Margin="2" CornerRadius="6" BorderThickness="1" BorderBrush="#E3E5E8" Background="White">
-                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                  </Border>
-                  <ControlTemplate.Triggers>
-                    <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#E5484D"/><Setter TargetName="Bd" Property="Background" Value="#FFF5F5"/></Trigger>
-                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="Background" Value="#B42318"/><Setter TargetName="Bd" Property="BorderBrush" Value="#B42318"/><Setter Property="Foreground" Value="White"/></Trigger>
-                  </ControlTemplate.Triggers>
-                </ControlTemplate>
-              </Setter.Value>
-            </Setter>
-          </Style>
-        </Setter.Value>
-      </Setter>
-      <Setter Property="ItemTemplate">
-        <Setter.Value>
-          <DataTemplate DataType="{x:Type vm:SizeChoice}">
-            <StackPanel>
-              <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="Bold" HorizontalAlignment="Center">
-                <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Opacity" Value="0.45"/>
-                  <Style.Triggers><DataTrigger Binding="{Binding HasQty}" Value="True"><Setter Property="Opacity" Value="1"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
-              </TextBlock>
-              <TextBlock Text="{Binding QtyText}" FontSize="8.5" Foreground="#B42318" HorizontalAlignment="Center"/>
-            </StackPanel>
-          </DataTemplate>
-        </Setter.Value>
-      </Setter>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="ComboBox">
-            <Grid>
-              <ToggleButton x:Name="Tg" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Focusable="False" Cursor="Hand">
-                <ToggleButton.Template>
-                  <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Bd" CornerRadius="6" BorderThickness="1" BorderBrush="#C9CDD3" Background="White">
-                      <Grid>
-                        <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="6.5" Foreground="#9AA0A6" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,3,3"/>
-                      </Grid>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#E5484D"/></Trigger>
-                      <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#B42318"/></Trigger>
-                    </ControlTemplate.Triggers>
-                  </ControlTemplate>
-                </ToggleButton.Template>
-              </ToggleButton>
-              <TextBlock Text="{Binding SelectedValue, RelativeSource={RelativeSource TemplatedParent}}" FontSize="{TemplateBinding FontSize}" FontWeight="Bold" Foreground="#1E1E1E"
-                         HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Margin="0,0,4,0"/>
-              <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Placement="Bottom" PopupAnimation="Fade" StaysOpen="False">
-                <Border Background="White" BorderBrush="#E3E5E8" BorderThickness="1" CornerRadius="10" Margin="0,3,8,8">
-                  <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Direction="270" Opacity="0.18"/></Border.Effect>
-                  <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
-                </Border>
-              </Popup>
-            </Grid>
-            <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.6"/></Trigger></ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
+    <!-- 1.0.1 the size / range box: bold, red border while what is typed is not a size yet -->
+    <Style x:Key="SizeTypeBox" TargetType="TextBox">
+      <Setter Property="Height" Value="24"/><Setter Property="FontSize" Value="11.5"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="#1E1E1E"/>
+      <Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#D5D9DE"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="4,0"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="CharacterCasing" Value="Upper"/><Setter Property="MaxLength" Value="20"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding RangeInputOk}" Value="False"><Setter Property="BorderBrush" Value="#E5484D"/><Setter Property="Background" Value="#FFF5F5"/></DataTrigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#B42318"/></Trigger>
+      </Style.Triggers>
     </Style>
     <Style x:Key="AddPill" TargetType="Button">
       <Setter Property="Cursor" Value="Hand"/><Setter Property="Focusable" Value="False"/><Setter Property="Foreground" Value="#1E1E1E"/>
@@ -270,19 +219,14 @@
             <Border DockPanel.Dock="Right" Background="#FDECEC" CornerRadius="9" Padding="8,1" VerticalAlignment="Center">
               <TextBlock FontSize="10" FontWeight="Bold" Foreground="#B42318"><Run Text="{Binding PaysQuantity, Mode=OneWay}"/><Run Text=" pcs"/></TextBlock>
             </Border>
-            <!-- 1.0 Auto: one line per size group. Manual: size ranges and single sizes with their own price. -->
-            <Border DockPanel.Dock="Right" Background="#F1F2F4" CornerRadius="10" Padding="2" Margin="0,0,8,0" VerticalAlignment="Center"
-                    Visibility="{Binding ShowPaysModeSwitch, Converter={StaticResource BoolToVis}}" IsEnabled="{Binding FinanceEditable}">
-              <StackPanel Orientation="Horizontal">
-                <RadioButton Style="{StaticResource ModeSeg}" GroupName="{Binding PaysModeGroup}" Content="Auto" IsChecked="{Binding PaysAuto, Mode=TwoWay}"
-                             ToolTip="Auto - one price per size group (from the size table)" AutomationProperties.Name="Auto pricing"/>
-                <RadioButton Style="{StaticResource ModeSeg}" GroupName="{Binding PaysModeGroup}" Content="Manual" IsChecked="{Binding PaysManual, Mode=TwoWay}"
-                             ToolTip="Manual - your own size ranges (e.g. XS to XL) and single sizes, each with its unit price" AutomationProperties.Name="Manual pricing"/>
-              </StackPanel>
-            </Border>
+            <!-- 1.0.1 Auto / Manual as one switch (off = Auto: one line per size group; on = Manual: your own ranges, sizes and items) -->
+            <ToggleButton x:Name="ModeToggle" DockPanel.Dock="Right" Style="{StaticResource PaysSwitch}" Margin="0,0,8,0" VerticalAlignment="Center"
+                          IsChecked="{Binding PaysManual, Mode=TwoWay}" IsEnabled="{Binding FinanceEditable}"
+                          Visibility="{Binding ShowPaysModeSwitch, Converter={StaticResource BoolToVis}}"
+                          ToolTip="Manual pricing - your own size ranges, single sizes and items (off: one price per size group)" AutomationProperties.Name="Manual pricing"/>
             <TextBlock Text="Order Items (sizes &amp; quantities)" Style="{StaticResource CardTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
-          <!-- 1.0 Manual mode: size range | qty | unit price | amount; + Range / + Single -->
+          <!-- 1.0 Manual mode: size range | qty | unit price; + Range / + Single (1.0.1 no amount column here - the totals are on the right) -->
           <DockPanel x:Name="ManualPanel" Visibility="{Binding IsPaysManual, Converter={StaticResource BoolToVis}}">
             <StackPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
               <Border Background="#FFF7E6" CornerRadius="6" Padding="7,3" Margin="0,0,0,4" Visibility="{Binding HasUncovered, Converter={StaticResource BoolToVis}}"
@@ -294,20 +238,19 @@
                 <TextBlock TextWrapping="Wrap" FontSize="9.5" Foreground="#B42318"><Run Text="In two ranges:" FontWeight="Bold"/><Run Text=" "/><Run Text="{Binding OverlapText, Mode=OneWay}"/></TextBlock>
               </Border>
               <StackPanel Orientation="Horizontal" Visibility="{Binding FinanceEditable, Converter={StaticResource BoolToVis}}">
-                <Button x:Name="AddRangeButton" Style="{StaticResource AddPill}" Tag="&#xE8AB;" Content="Range" Command="{Binding AddRangeCommand}"
+                <Button x:Name="AddRangeButton" Visibility="{Binding ShowRangeButtons, Converter={StaticResource BoolToVis}}" Style="{StaticResource AddPill}" Tag="&#xE8AB;" Content="Range" Command="{Binding AddRangeCommand}"
                         ToolTip="Add a size range with its own unit price (e.g. XS to XL)" AutomationProperties.Name="Add range"/>
-                <Button x:Name="AddSingleButton" Style="{StaticResource AddPill}" Tag="&#xE710;" Content="Single" Command="{Binding AddSingleCommand}"
+                <Button x:Name="AddSingleButton" Visibility="{Binding ShowRangeButtons, Converter={StaticResource BoolToVis}}" Style="{StaticResource AddPill}" Tag="&#xE710;" Content="Single" Command="{Binding AddSingleCommand}"
                         ToolTip="Add one size with its own unit price (e.g. 2XL)" AutomationProperties.Name="Add single size"/>
                 <Button Style="{StaticResource AddPill}" Tag="&#xE8EC;" Content="Item" Command="{Binding AddItemCommand}"
                         ToolTip="Add an item with its own name, quantity and unit price" AutomationProperties.Name="Add item"/>
               </StackPanel>
             </StackPanel>
             <Grid DockPanel.Dock="Top" Margin="4,0,4,3">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="26"/><ColumnDefinition Width="50"/><ColumnDefinition Width="58"/><ColumnDefinition Width="12"/></Grid.ColumnDefinitions>
-              <TextBlock Text="Size range" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98"/>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="32"/><ColumnDefinition Width="64"/><ColumnDefinition Width="14"/></Grid.ColumnDefinitions>
+              <TextBlock Text="Size or range (type e.g. XS-XL)" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98" TextTrimming="CharacterEllipsis"/>
               <TextBlock Grid.Column="1" Text="Qty" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98" HorizontalAlignment="Center"/>
               <TextBlock Grid.Column="2" Text="Unit price" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98" HorizontalAlignment="Right"/>
-              <TextBlock Grid.Column="3" Text="Amount" FontSize="8.5" FontWeight="Bold" Foreground="#8A8F98" HorizontalAlignment="Right"/>
             </Grid>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <ItemsControl ItemsSource="{Binding PriceLines}">
@@ -315,26 +258,18 @@
                   <DataTemplate DataType="{x:Type vm:PriceLine}">
                     <Border BorderBrush="#ECEEF0" BorderThickness="1" CornerRadius="7" Padding="5,4" Margin="0,0,0,4" Background="#FBFBFC" ToolTip="{Binding RangeText}">
                       <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="26"/><ColumnDefinition Width="50"/><ColumnDefinition Width="58"/><ColumnDefinition Width="12"/></Grid.ColumnDefinitions>
-                        <!-- range: [from] to [to] (sleeve); single: [size]; item: its name -->
-                        <!-- 1.0.0 shrinks a little (never grows) when the card is narrow, so both ends of the range always show -->
-                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,0,3,0" Visibility="{Binding IsRange, Converter={StaticResource BoolToVis}}">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                          <ComboBox Style="{StaticResource SizePick}" SelectedValue="{Binding From, Mode=TwoWay}" AutomationProperties.Name="From size"
-                                    ItemsSource="{Binding DataContext.SizeChoices, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                    IsEnabled="{Binding DataContext.FinanceEditable, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
-                          <TextBlock Text="–" FontSize="10" FontWeight="Bold" Foreground="#8A8F98" VerticalAlignment="Center" Margin="2,0" Visibility="{Binding IsSpan, Converter={StaticResource BoolToVis}}"/>
-                          <ComboBox Style="{StaticResource SizePick}" SelectedValue="{Binding To, Mode=TwoWay}" AutomationProperties.Name="To size"
-                                    ItemsSource="{Binding DataContext.SizeChoices, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                    IsEnabled="{Binding DataContext.FinanceEditable, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                    Visibility="{Binding IsSpan, Converter={StaticResource BoolToVis}}"/>
-                          <Button Content="{Binding SleeveText}" FontSize="8" FontWeight="Bold" Height="18" Padding="3,0" Margin="2,0,0,0" Cursor="Hand" Focusable="False"
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="32"/><ColumnDefinition Width="64"/><ColumnDefinition Width="14"/></Grid.ColumnDefinitions>
+                        <!-- range / single: one box, the size or range is found as you type ("xs-xl", "2xl"); item: its name -->
+                        <DockPanel Margin="0,0,4,0" Visibility="{Binding IsRange, Converter={StaticResource BoolToVis}}">
+                          <Button DockPanel.Dock="Right" Content="{Binding SleeveText}" FontSize="8" FontWeight="Bold" Height="18" Padding="3,0" Margin="3,0,0,0" Cursor="Hand" Focusable="False"
                                   Background="#EEF2FF" Foreground="#2563EB" BorderBrush="#C7D2FE" BorderThickness="1" CommandParameter="{Binding}"
                                   Command="{Binding DataContext.CycleSleeveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                   Visibility="{Binding DataContext.HasSleeveChoice, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
                                   ToolTip="Which sleeve this range counts: All, S/S or L/S (click to change)" AutomationProperties.Name="Sleeve"/>
-                        </StackPanel>
-                        </Viewbox>
+                          <TextBox x:Name="SizeBox" Style="{StaticResource SizeTypeBox}" Text="{Binding RangeInput, UpdateSourceTrigger=PropertyChanged}" LostKeyboardFocus="OnSizeBoxLeft"
+                                   IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}" AutomationProperties.Name="Size or range"
+                                   ToolTip="Type a size or a range: XS-XL · K3XS-KXL · 2XL · XXL"/>
+                        </DockPanel>
                         <TextBox Style="{StaticResource MoneyBox}" TextAlignment="Left" FontWeight="SemiBold" MaxLength="60" Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}"
                                  Visibility="{Binding IsItem, Converter={StaticResource BoolToVis}}" Margin="0,0,4,0"
                                  IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Item name"/>
@@ -347,8 +282,7 @@
                         <TextBox Grid.Column="2" Margin="3,0,0,0" Height="24" Style="{StaticResource MoneyBox}" FontSize="11" Text="{Binding UnitText, UpdateSourceTrigger=PropertyChanged}"
                                  IsReadOnly="{Binding DataContext.FinanceReadOnly, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Unit price (LKR)"
                                  AutomationProperties.Name="Unit price"/>
-                        <Viewbox Grid.Column="3" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock Text="{Binding AmountText}" FontSize="11.5" FontWeight="ExtraBold" Foreground="#1E1E1E" VerticalAlignment="Center"/></Viewbox>
-                        <Button Grid.Column="4" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" Width="12" Height="18" Padding="0" HorizontalAlignment="Right"
+                        <Button Grid.Column="3" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8" Width="12" Height="18" Padding="0" HorizontalAlignment="Right"
                                 Background="Transparent" BorderThickness="0" Foreground="#9AA0A6" Cursor="Hand" CommandParameter="{Binding}" ToolTip="Remove"
                                 AutomationProperties.Name="Remove line"
                                 Command="{Binding DataContext.RemoveRangeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"

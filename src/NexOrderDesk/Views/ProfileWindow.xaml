@@ -90,7 +90,7 @@
         </StackPanel>
         <StackPanel x:Name="PageLook" Visibility="Collapsed">
           <TextBlock Text="Appearance" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
-          <TextBlock Text="Day or night, your accent colour and how fast PromoSys feels." FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,14" TextWrapping="Wrap"/>
+          <TextBlock Text="Your accent colour and how fast PromoSys feels. Day or night: the sun / moon button at the top." FontSize="12" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,14" TextWrapping="Wrap"/>
         <!-- 1.0 accent colour: recent colours and the palette (like Windows), with day / night versions made for each -->
         <Border Style="{StaticResource SettingsCard}">
           <StackPanel>
@@ -120,14 +120,6 @@
             <Grid Margin="0,4,0,0">
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
               <StackPanel Margin="0,0,12,0">
-                <TextBlock Style="{StaticResource SettingTitle}" Text="Dark mode"/>
-                <TextBlock Style="{StaticResource SettingHint}" Text="Night look for the whole app. Off = the soft light look. Order sheets always stay white."/>
-              </StackPanel>
-              <CheckBox x:Name="NightBox" Grid.Column="1" Style="{StaticResource ToggleSwitch}" Click="OnNight" AutomationProperties.Name="Dark mode"/>
-            </Grid>
-            <Grid Margin="0,12,0,0">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-              <StackPanel Margin="0,0,12,0">
                 <TextBlock Style="{StaticResource SettingTitle}" Text="Animations"/>
                 <TextBlock x:Name="AnimStyleText" Style="{StaticResource SettingHint}"/>
               </StackPanel>
@@ -152,19 +144,6 @@
           </StackPanel>
         </Border>
 
-        <Border Style="{StaticResource SettingsCard}">
-          <StackPanel>
-            <TextBlock Style="{StaticResource SettingsHeader}" Text="DAY / NIGHT SWITCH"/>
-            <Grid Margin="0,4,0,0">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-              <StackPanel Margin="0,0,12,0">
-                <TextBlock Style="{StaticResource SettingTitle}" Text="Wave instead of the fade"/>
-                <TextBlock Style="{StaticResource SettingHint}" Text="Off (recommended): the old look fades out over the new one in a quarter of a second - smooth on every PC. On: a wave from the button."/>
-              </StackPanel>
-              <CheckBox x:Name="WaveBox" Grid.Column="1" Style="{StaticResource ToggleSwitch}" Click="OnWave" AutomationProperties.Name="Wave instead of the fade"/>
-            </Grid>
-          </StackPanel>
-        </Border>
         </StackPanel>
         <StackPanel x:Name="PageNotify" Visibility="Collapsed">
           <TextBlock Text="Notifications" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
@@ -260,6 +239,12 @@
                 <TextBlock x:Name="VersionText" Style="{StaticResource SettingTitle}"/>
                 <TextBlock x:Name="UpdateStateText" Style="{StaticResource SettingHint}"/>
               </StackPanel>
+            </DockPanel>
+            <!-- 1.0.1 how long this PC took to start PromoSys (the full report is a text file) -->
+            <DockPanel Margin="0,10,0,0">
+              <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Start-up report" FontSize="11.5" Click="OnStartupReport" Margin="8,0,0,0"
+                      ToolTip="When each start-up stage finished and how long the first calls took"/>
+              <TextBlock x:Name="StartupText" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" VerticalAlignment="Center"/>
             </DockPanel>
             <Button x:Name="CheckUpdateButton" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE896;" Content="Check for updates" HorizontalAlignment="Left" Margin="0,12,0,0" Padding="14,6"
                     Click="OnCheckUpdates"/>

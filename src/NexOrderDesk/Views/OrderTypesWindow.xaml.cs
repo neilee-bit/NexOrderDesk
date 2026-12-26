@@ -12,6 +12,7 @@ public partial class OrderTypesWindow : Window
     private readonly SettingsService _s = SettingsService.Instance;
     private bool _loading = true;
     private readonly List<RadioButton> _iconButtons = new();
+    private Dictionary<string, string> _before = new();
 
     public OrderTypesWindow()
     {
@@ -30,6 +31,7 @@ public partial class OrderTypesWindow : Window
             _iconButtons.Add(rb); IconRow.Children.Add(rb);
         }
         TypeList.ItemsSource = _s.OrderTypes;
+        _before = Services.CentralSync.Snapshot();          // 1.0.1 only what changes here is shared
         _loading = false;
         TypeList.SelectedIndex = _s.OrderTypes.Count > 0 ? 0 : -1;
         if (_s.OrderTypes.Count == 0) Editor.IsEnabled = false;
@@ -148,8 +150,12 @@ public partial class OrderTypesWindow : Window
     private void OnDown(object sender, RoutedEventArgs e) => Move(1);
     private void OnClose(object sender, RoutedEventArgs e) { _s.Save(); Close(); }
 
-    /// <summary>v0.7.3 closing the window shares this PC's order types (Order Clerk / Admin) with every PC.</summary>
-    protected override void OnClosed(EventArgs e) { base.OnClosed(e); _ = Services.CentralSync.ShareOrderTypesAsync(); }
+    /// <summary>
+    /// v0.7.3 closing the window shares the order types with every PC. 1.0.1 only the ones added or changed here (name, sheet
+    /// title, colour, layout, icon) - so an older copy on this PC never overwrites someone else's newer change - by anyone who
+    /// can make order sheets.
+    /// </summary>
+    protected override void OnClosed(EventArgs e) { base.OnClosed(e); _ = Services.CentralSync.ShareOrderTypesAsync(_before); }
 
     /// <summary>v0.7.1 the icon in the text colour of the theme.</summary>
     private static System.Windows.Shapes.Path IconPath(string key)

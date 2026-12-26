@@ -76,8 +76,38 @@ public class PriceLine : ObservableObject
     {
         _from = from; _to = single ? from : to; _sleeve = sleeve; _single = single;
         foreach (var n in new[] { nameof(From), nameof(To), nameof(Sleeve), nameof(SleeveText), nameof(IsSingle), nameof(IsSpan) }) OnPropertyChanged(n);
+        _rangeInput = null;
+        OnPropertyChanged(nameof(RangeInput)); OnPropertyChanged(nameof(RangeInputOk));
         RangeEdited();
     }
+
+    // 1.0.1 one box: type "xs-xl", "K3XS to KXL", "2xl" - the sizes are found as you type (no lists to search)
+    private string? _rangeInput;
+    /// <summary>What the size box shows: what is being typed, else "XS-XL" / "2XL".</summary>
+    public string RangeInput
+    {
+        get => _rangeInput ?? (_single || _from == _to ? _from : _from + "-" + _to);
+        set
+        {
+            _rangeInput = value ?? "";
+            OnPropertyChanged(nameof(RangeInputOk));
+            if (OrderViewModel.ParseRange(_rangeInput) is { } r)
+            {
+                bool single = r.From == r.To;
+                if (r.From != _from || r.To != _to || single != _single)
+                {
+                    _from = r.From; _to = r.To; _single = single;
+                    foreach (var n in new[] { nameof(From), nameof(To), nameof(IsSingle), nameof(IsSpan) }) OnPropertyChanged(n);
+                    RangeEdited();
+                }
+            }
+            OnPropertyChanged(nameof(RangeInputOk));
+        }
+    }
+    /// <summary>False while the box holds something that is not a size or a range yet (shown in red).</summary>
+    public bool RangeInputOk => _rangeInput == null || OrderViewModel.ParseRange(_rangeInput) != null;
+    /// <summary>Leaving the box: it shows the size or range found.</summary>
+    public void CommitRangeInput() { _rangeInput = null; OnPropertyChanged(nameof(RangeInput)); OnPropertyChanged(nameof(RangeInputOk)); }
 
     public event Action? AmountChanged;
     private void Changed() { OnPropertyChanged(nameof(Amount)); OnPropertyChanged(nameof(AmountText)); OnPropertyChanged(nameof(UnitDisplay)); AmountChanged?.Invoke(); }
@@ -186,6 +216,39 @@ public partial class OrderViewModel
 
     // ================================================================ 1.0 PAYS Manual mode: size ranges and single sizes
     /// <summary>Every size in order, smallest to biggest: pre-schools, kids, adults (a range counts the sizes between its two ends).</summary>
+    /// <summary>
+    /// 1.0.1 reads a typed size or range: "xs-xl", "XS to XL", "k3xs–kxl", "2xl", "xxl" (= 2XL), "3B" (a size of the order's own).
+    /// Null while it is not complete ("xs-", "x to").
+    /// </summary>
+    public static (string From, string To)? ParseRange(string? text)
+    {
+        var t = (text ?? "").Trim();
+        if (t.Length == 0) return null;
+        var parts = System.Text.RegularExpressions.Regex.Split(t, @"\s*(?:-|–|—|\bto\b|,|\s)\s*", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                                                        .Where(p => p.Length > 0).ToList();
+        if (parts.Count is 0 or > 2) return null;
+        if (System.Text.RegularExpressions.Regex.IsMatch(t, @"(-|–|—|\bto)\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return null;    // "xs-" still typing
+        var a = NormalizeSize(parts[0]); var b = parts.Count == 2 ? NormalizeSize(parts[1]) : a;
+        if (a == null || b == null) return null;
+        return (a, b);
+    }
+
+    /// <summary>"xs" → "XS", "xxl" → "2XL", "xxxl" → "3XL", "k-xs" → "KXS"; a size not in the list ("3B", "30") is kept as typed.</summary>
+    public static string? NormalizeSize(string s)
+    {
+        var x = s.Trim().ToUpperInvariant().Replace(" ", "").Replace(".", "");
+        if (x.Length == 0) return null;
+        x = System.Text.RegularExpressions.Regex.Replace(x, "^([PK]?)-", "$1");
+        x = System.Text.RegularExpressions.Regex.Replace(x, "^([PK]?)XXXXL$", "${1}4XL");
+        x = System.Text.RegularExpressions.Regex.Replace(x, "^([PK]?)XXXL$", "${1}3XL");
+        x = System.Text.RegularExpressions.Regex.Replace(x, "^([PK]?)XXL$", "${1}2XL");
+        x = System.Text.RegularExpressions.Regex.Replace(x, "^([PK]?)XXXXS$", "${1}4XS");
+        x = System.Text.RegularExpressions.Regex.Replace(x, "^([PK]?)XXXS$", "${1}3XS");
+        x = System.Text.RegularExpressions.Regex.Replace(x, "^([PK]?)XXS$", "${1}2XS");
+        if (SizeOrder.Contains(x)) return x;
+        return System.Text.RegularExpressions.Regex.IsMatch(x, "^[A-Z0-9/]{1,8}$") && x.Any(char.IsDigit) ? s.Trim() : null;
+    }
+
     public static readonly string[] SizeOrder =
     {
         "P4XS", "P3XS", "P2XS", "PXS", "PS", "PM", "PL", "PXL",
@@ -210,7 +273,7 @@ public partial class OrderViewModel
         set
         {
             if (!Set(ref _paysManual, value)) return;
-            if (value && !_priceLines.Values.Any(l => l.IsRange)) StartRangesFromGroups();
+            if (value && IsGarment && !_priceLines.Values.Any(l => l.IsRange)) StartRangesFromGroups();
             OnPropertyChanged(nameof(PaysAuto));
             RefreshPriceLines();
         }
@@ -218,9 +281,11 @@ public partial class OrderViewModel
     public bool PaysAuto { get => !_paysManual; set { if (value) PaysManual = false; } }
     /// <summary>Each open sheet has its own Auto / Manual switch.</summary>
     public string PaysModeGroup { get; } = "pays-" + Guid.NewGuid().ToString("N");
-    /// <summary>The Auto / Manual switch shows on orders with a size table.</summary>
-    public bool ShowPaysModeSwitch => IsGarment;
-    public bool IsPaysManual => _paysManual && IsGarment;
+    /// <summary>1.0.1 every sheet format has the Auto / Manual switch (a toggle). Manual on a format without a size table = typed items only.</summary>
+    public bool ShowPaysModeSwitch => true;
+    public bool IsPaysManual => _paysManual;
+    /// <summary>Range and Single need a size table (garment formats).</summary>
+    public bool ShowRangeButtons => _paysManual && IsGarment;
 
     /// <summary>The sleeve groups a range can pick from: "s" short sleeve (plus kids S/S, pre-schools, bottoms, other sizes), "l" long sleeve.</summary>
     private IEnumerable<(string Key, ObservableCollection<SizeEntry> Rows)> RangeGroups(string sleeve) => SizeListsByKey()
@@ -411,7 +476,7 @@ public partial class OrderViewModel
             else Group(key, label, rows);
         }
         RefreshSizeChoices();
-        if (IsGarment && _paysManual) RefreshRanges(wanted);              // 1.0 Manual mode: the size ranges and single sizes
+        if (_paysManual) { if (IsGarment) RefreshRanges(wanted); }        // 1.0 Manual mode: size ranges and single sizes (1.0.1 other formats: items only)
         else if (IsGarment)
         {
             if (IsBottoms)
@@ -443,7 +508,12 @@ public partial class OrderViewModel
             l.Sizes = FlagSizes.Where(f => (f.Quantity ?? 0) > 0).Select(f => new SizeQty($"{f.WidthText} x {f.HeightText}".Trim(' ', 'x'), f.Quantity!.Value)).ToList();
             if (l.Qty > 0) wanted.Add(l);
         }
-        else wanted.Add(Line("manual", "Order"));                   // DTF and other free layouts: quantity typed on PAYS
+        else
+        {
+            var l = Line("manual", "Order");                          // DTF and other free layouts: quantity typed on PAYS
+            if (IsDtf && l.Qty == 0 && int.TryParse(DtfQty.Trim(), out var dq) && dq > 0) l.Qty = dq;     // 1.0.1 the Qty on the DTF sheet
+            wanted.Add(l);
+        }
         // v0.6.5 items added on PAYS (e.g. no sizes on the sheet), in the order they were added
         foreach (var it in _priceLines.Values.Where(l => l.IsItem).OrderBy(l => int.TryParse(l.Key[4..], out var n) ? n : 99)) wanted.Add(it);
 
@@ -454,7 +524,7 @@ public partial class OrderViewModel
             OnPropertyChanged(nameof(HasPriceLines)); OnPropertyChanged(nameof(NoSizesToPrice));
         }
         if (!(IsGarment && _paysManual)) CheckCoverage(new());
-        OnPropertyChanged(nameof(HasSleeveChoice)); OnPropertyChanged(nameof(IsPaysManual)); OnPropertyChanged(nameof(ShowPaysModeSwitch));
+        OnPropertyChanged(nameof(HasSleeveChoice)); OnPropertyChanged(nameof(IsPaysManual)); OnPropertyChanged(nameof(ShowPaysModeSwitch)); OnPropertyChanged(nameof(ShowRangeButtons));
         RaiseTotals();
     }
 
@@ -596,6 +666,8 @@ public partial class OrderViewModel
             l.UnitText = d.Unit > 0 ? Money.Text(d.Unit) : "";
             if (l.IsManual) l.Qty = d.Qty;
         }
+        // 1.0.1 a format without sizes saved in Manual mode has only typed items (no "Order" / "Flags" line)
+        if (!IsGarment && p.Lines.Count > 0 && p.Lines.All(x => x.Key.StartsWith("item"))) manual = true;
         if (manual != _paysManual) { _paysManual = manual; OnPropertyChanged(nameof(PaysManual)); OnPropertyChanged(nameof(PaysAuto)); }
         DiscountText = p.Discount > 0 ? Money.Text(p.Discount) : "";
         ExtraText = p.Extra > 0 ? Money.Text(p.Extra) : "";

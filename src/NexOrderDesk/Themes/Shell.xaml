@@ -17,19 +17,19 @@
   <Storyboard x:Key="PressOut"><DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.16"><DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation>
     <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.16"><DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard>
 
-  <SolidColorBrush x:Key="ShellBg" Color="#101216"/>
-  <SolidColorBrush x:Key="ShellSide" Color="#0C0F13"/>
-  <SolidColorBrush x:Key="ShellBar" Color="#0F1217"/>
-  <SolidColorBrush x:Key="ShellPanel" Color="#13171D"/>
-  <SolidColorBrush x:Key="ShellCard" Color="#1A2028"/>
-  <SolidColorBrush x:Key="ShellCardHover" Color="#232B36"/>
-  <SolidColorBrush x:Key="ShellRaised" Color="#202731"/>
-  <SolidColorBrush x:Key="ShellLine" Color="#303946"/>
-  <SolidColorBrush x:Key="ShellInput" Color="#171D25"/>
-  <SolidColorBrush x:Key="ShellInputLine" Color="#3A4554"/>
+  <SolidColorBrush x:Key="ShellBg" Color="#08090C"/>
+  <SolidColorBrush x:Key="ShellSide" Color="#06080A"/>
+  <SolidColorBrush x:Key="ShellBar" Color="#090B0E"/>
+  <SolidColorBrush x:Key="ShellPanel" Color="#0C0F13"/>
+  <SolidColorBrush x:Key="ShellCard" Color="#11151B"/>
+  <SolidColorBrush x:Key="ShellCardHover" Color="#1A212B"/>
+  <SolidColorBrush x:Key="ShellRaised" Color="#161B23"/>
+  <SolidColorBrush x:Key="ShellLine" Color="#232B36"/>
+  <SolidColorBrush x:Key="ShellInput" Color="#0E1217"/>
+  <SolidColorBrush x:Key="ShellInputLine" Color="#2C3542"/>
   <SolidColorBrush x:Key="ShellText" Color="#F4F6FA"/>
-  <SolidColorBrush x:Key="ShellMuted" Color="#B0BAC8"/>
-  <SolidColorBrush x:Key="ShellFaint" Color="#8491A2"/>
+  <SolidColorBrush x:Key="ShellMuted" Color="#A6B1C0"/>
+  <SolidColorBrush x:Key="ShellFaint" Color="#808B9C"/>
   <SolidColorBrush x:Key="BrandText" Color="#F5BE36"/>
   <SolidColorBrush x:Key="ShellHover" Color="#12FFFFFF"/>
   <SolidColorBrush x:Key="ShellPressed" Color="#20FFFFFF"/>
@@ -50,26 +50,26 @@
   <SolidColorBrush x:Key="BrandSoft" Color="#33F5BE36"/>
   <SolidColorBrush x:Key="BrandDone" Color="#9C7E12"/>
   <SolidColorBrush x:Key="OnBrand" Color="#17140A"/>
-  <SolidColorBrush x:Key="SegPending" Color="#303946"/>
+  <SolidColorBrush x:Key="SegPending" Color="#232B36"/>
   <!-- v0.7.1 tokens (night start values; ShellTheme sets the day values) -->
-  <SolidColorBrush x:Key="ShellRow" Color="#1E252E"/>
+  <SolidColorBrush x:Key="ShellRow" Color="#13181F"/>
   <SolidColorBrush x:Key="ShellPurple" Color="#A99BF0"/>
   <SolidColorBrush x:Key="TintTeal" Color="#18292B"/>
   <SolidColorBrush x:Key="TintTealLine" Color="#22474A"/>
-  <SolidColorBrush x:Key="TintBlue" Color="#1A2536"/>
-  <SolidColorBrush x:Key="TintBlueLine" Color="#2A4366"/>
-  <SolidColorBrush x:Key="TintGreen" Color="#162A24"/>
-  <SolidColorBrush x:Key="TintGreenLine" Color="#24493C"/>
-  <SolidColorBrush x:Key="TintAmber" Color="#2A2416"/>
-  <SolidColorBrush x:Key="TintAmberLine" Color="#4D4026"/>
+  <SolidColorBrush x:Key="TintBlue" Color="#0D1724"/>
+  <SolidColorBrush x:Key="TintBlueLine" Color="#1D3450"/>
+  <SolidColorBrush x:Key="TintGreen" Color="#0C1A15"/>
+  <SolidColorBrush x:Key="TintGreenLine" Color="#1C3A2F"/>
+  <SolidColorBrush x:Key="TintAmber" Color="#19150B"/>
+  <SolidColorBrush x:Key="TintAmberLine" Color="#3B3017"/>
   <SolidColorBrush x:Key="IconGreen" Color="#2634C77B"/>
   <SolidColorBrush x:Key="IconAmber" Color="#26F5BE36"/>
   <SolidColorBrush x:Key="ClockInk" Color="#D6F0FF"/>
-  <SolidColorBrush x:Key="ClockTrack" Color="#22FFFFFF"/>
+  <SolidColorBrush x:Key="ClockTrack" Color="#1CFFFFFF"/>
   <SolidColorBrush x:Key="TintRed" Color="#2A1F25"/>
   <SolidColorBrush x:Key="TintRedLine" Color="#523339"/>
-  <SolidColorBrush x:Key="TintPurple" Color="#211F33"/>
-  <SolidColorBrush x:Key="TintPurpleLine" Color="#3E3863"/>
+  <SolidColorBrush x:Key="TintPurple" Color="#14112A"/>
+  <SolidColorBrush x:Key="TintPurpleLine" Color="#2D2752"/>
   <SolidColorBrush x:Key="IconTeal" Color="#2636C8B2"/>
   <SolidColorBrush x:Key="IconBlue" Color="#26559BFA"/>
   <SolidColorBrush x:Key="IconRed" Color="#26F4736B"/>
@@ -77,11 +77,16 @@
   <SolidColorBrush x:Key="StageDone" Color="#A88524"/>
   <SolidColorBrush x:Key="StageCurrent" Color="#F5BE36"/>
   <SolidColorBrush x:Key="StageCurrentInk" Color="#1A1505"/>
+  <SolidColorBrush x:Key="StageCurrentBg" Color="#264FB8F5"/>
+  <SolidColorBrush x:Key="StageCurrentLine" Color="#4FB8F5"/>
+  <SolidColorBrush x:Key="StageFinalBg" Color="#24F5BE36"/>
+  <SolidColorBrush x:Key="StageFinalLine" Color="#F5BE36"/>
+  <SolidColorBrush x:Key="StageFinalInk" Color="#F5BE36"/>
   <SolidColorBrush x:Key="StageComplete" Color="#34C77B"/>
   <!-- v0.7.2 tokens (night start values; ShellTheme sets the day values) -->
-  <SolidColorBrush x:Key="ShellLineSoft" Color="#252D38"/>
+  <SolidColorBrush x:Key="ShellLineSoft" Color="#1A2029"/>
   <SolidColorBrush x:Key="ShellDisabled" Color="#5A6574"/>
-  <SolidColorBrush x:Key="ShellDisabledBg" Color="#171C23"/>
+  <SolidColorBrush x:Key="ShellDisabledBg" Color="#12161C"/>
   <SolidColorBrush x:Key="ShellActive" Color="#20FFFFFF"/>
   <SolidColorBrush x:Key="ShellFocus" Color="#559BFA"/>
   <SolidColorBrush x:Key="ShellOrange" Color="#F59A4A"/>
@@ -635,13 +640,16 @@
 
   <!-- v0.6 calendar week-day header -->
   <Style x:Key="WeekHead" TargetType="Border">
-    <Setter Property="Background" Value="#1F2F6FDB"/>
-    <Setter Property="CornerRadius" Value="5"/>
+    <!-- 1.0.1 week days as small bordered chips (Sunday in red), like the new calendar -->
+    <Setter Property="Background" Value="{DynamicResource ShellCard}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ShellLine}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="6"/>
     <Setter Property="Margin" Value="2.5,0"/>
-    <Setter Property="Padding" Value="0,5"/>
+    <Setter Property="Padding" Value="0,4"/>
     <Setter Property="TextElement.FontSize" Value="10.5"/>
     <Setter Property="TextElement.FontWeight" Value="SemiBold"/>
-    <Setter Property="TextElement.Foreground" Value="#5B9BFF"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource ShellMuted}"/>
     <Style.Resources>
       <Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Center"/></Style>
     </Style.Resources>

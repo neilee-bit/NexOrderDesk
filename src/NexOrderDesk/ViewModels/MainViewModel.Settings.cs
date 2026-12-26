@@ -18,7 +18,8 @@ public partial class MainViewModel
             OnPropertyChanged(n);
     }
     /// <summary>1.0 the Daily schedule button in Order progress.</summary>
-    public bool ShowSchedule => Services.Features.On("schedule");
+    /// <summary>1.0.1 only for those who complete orders (Admin, Production Manager, Final approval) and the Order Clerk.</summary>
+    public bool ShowSchedule => Services.Features.On("schedule") && (Cloud.AppSession.User?.SeesSchedule ?? false);
     /// <summary>The company animation style (checked now and then with the other company settings).</summary>
     internal static async Task LoadCompanySettingsAsync()
     {

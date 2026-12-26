@@ -313,6 +313,7 @@ public partial class OrderViewModel
 
     partial void OnEditableChanged()
     {
+        DtfShown();
         OnPropertyChanged(nameof(ShowPrintPdf)); OnPropertyChanged(nameof(FinanceEditable)); OnPropertyChanged(nameof(FinanceReadOnly));
         OnPropertyChanged(nameof(PrintWaitsForFinance)); OnPropertyChanged(nameof(ShowApproveForPrint)); OnPropertyChanged(nameof(ShowClerkChanges));
         OnPropertyChanged(nameof(ShowSavePrices)); OnPropertyChanged(nameof(NoSizesToPrice)); OnPropertyChanged(nameof(IsClerkOwnOnline));
@@ -419,6 +420,7 @@ public partial class OrderViewModel
         {
             OrderNumber = OrderNumber, DeliveryDate = DeliveryDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), OrderName = OrderName,
             Customer = Customer, CustomerNumber = CustomerNumber, Coordinator = Coordinator, Notes = Notes,
+            DtfMaterial = IsDtf ? DtfMaterial.Trim() : null, DtfQty = IsDtf ? DtfQty.Trim() : null, SpecialNote = IsDtf ? SpecialNote.Trim() : null,
             TypeId = Type.Id, TypeName = Type.Name, Layout = Layout.ToString(), CustomAccent = HasCustomAccent ? AccentHex : null,
             SheetTitle = (TitleOverride ?? Type.SheetTitle).Trim(), TypeAccent = Type.AccentHex, TypeIcon = Type.IconKey,
             NeckType = NeckType, CollarColor = CollarColor, SleeveType = SleeveType, SleeveLength = SleeveLength,
@@ -511,6 +513,7 @@ public partial class OrderViewModel
             if (DateTime.TryParseExact(d.DeliveryDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dd)) DeliveryDate = dd;
         }
         Notes = d.Notes;
+        DtfMaterial = d.DtfMaterial ?? ""; DtfQty = d.DtfQty ?? ""; SpecialNote = d.SpecialNote ?? "";
         if (d.CustomAccent != null) SetAccent(d.CustomAccent);
 
         NeckType = Ensure(_s.NeckTypes, d.NeckType)!; CollarColor = d.CollarColor ?? ""; SleeveType = Ensure(_s.SleeveTypes, d.SleeveType)!;

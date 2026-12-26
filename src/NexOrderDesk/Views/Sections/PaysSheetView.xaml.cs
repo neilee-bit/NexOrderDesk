@@ -33,4 +33,10 @@ public partial class PaysSheetView : UserControl
         Order.AddAttachments(files);
         e.Handled = true;
     }
+
+    /// <summary>1.0.1 leaving the size box: it shows the size or range it found ("xs-xl" → "XS-XL").</summary>
+    private void OnSizeBoxLeft(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: PriceLine l }) l.CommitRangeInput();
+    }
 }

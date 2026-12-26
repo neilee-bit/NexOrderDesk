@@ -17,6 +17,7 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        NexOrderDesk.Core.StartupTrace.Mark("app starting");         // 1.0.1 start-up report
         NexOrderDesk.Core.LiteMode.ApplyAtStart();           // v0.6.4 Lite mode (default): before any animation exists
         // PromoSys.exe --selftest <result file>   (used by the GitHub test build; no window opens)
         int i = Array.FindIndex(e.Args, a => a.Equals("--selftest", StringComparison.OrdinalIgnoreCase));
@@ -37,7 +38,6 @@ public partial class App : Application
         NexOrderDesk.Services.SingleInstance.Listen(BringToFront);
         NexOrderDesk.Core.LiteMode.ApplyEffects();                                                // v0.6.4 no shadows in Lite mode
         NexOrderDesk.Core.ShellTheme.LoadAccent(NexOrderDesk.Services.UiPrefs.Instance.AccentKey, NexOrderDesk.Services.UiPrefs.Instance.AccentHex);   // 1.0 accent colour
-        NexOrderDesk.Core.ThemeRipple.SnapshotFade = !NexOrderDesk.Services.UiPrefs.Instance.ThemeWave;
         NexOrderDesk.Core.ShellTheme.Apply(NexOrderDesk.Services.UiPrefs.Instance.NightMode);   // v0.6 day / night
         ShutdownMode = ShutdownMode.OnExplicitShutdown;    // sign-in window first, the app ends when the main window closes
         NexOrderDesk.Services.CentralSync.LoadCache();     // v0.2: the company server folder is known even before signing in
@@ -46,6 +46,7 @@ public partial class App : Application
         NexOrderDesk.ViewModels.MainViewModel.RemoveOldWhatsAppData();
         NexOrderDesk.Services.MemoryTrim.Start();
         _fromStartup = e.Args.Any(a => a.Equals(NexOrderDesk.Services.StartupService.Arg, StringComparison.OrdinalIgnoreCase));
+        NexOrderDesk.Core.StartupTrace.Mark("settings and theme loaded");
         ShowSignIn(null);
     }
 
@@ -55,13 +56,16 @@ public partial class App : Application
         var login = new Views.LoginWindow(message) { SkipAutoSignIn = message != null };
         login.ShowDialog();
         if (!login.Accepted) { Shutdown(); return; }
+        NexOrderDesk.Core.StartupTrace.Mark("signed in");
         var main = new Views.MainWindow();
+        NexOrderDesk.Core.StartupTrace.Mark("main window built");
         MainWindow = main;
         main.SignedOut = msg => Dispatcher.BeginInvoke(new Action(() => ShowSignIn(msg)));
         main.Closed += (_, _) => { if (!main.IsSigningOut) Shutdown(); };
         // v0.7 started with Windows: it opens minimised (on the taskbar), ready when it is needed
         if (_fromStartup) { _fromStartup = false; main.WindowState = WindowState.Minimized; }
         main.Show();
+        NexOrderDesk.Core.StartupTrace.Mark("main window shown");
     }
     private bool _fromStartup;
 

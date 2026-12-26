@@ -20,6 +20,10 @@ public sealed class SheetDto
     [JsonPropertyName("customerNumber")] public string CustomerNumber { get; set; } = "";
     [JsonPropertyName("coordinator")] public string Coordinator { get; set; } = "";
     [JsonPropertyName("notes")] public string Notes { get; set; } = "";
+    /// <summary>1.0.1 DTF workspace side: material (empty = none), quantity and a special note.</summary>
+    [JsonPropertyName("dtfMaterial")] public string? DtfMaterial { get; set; }
+    [JsonPropertyName("dtfQty")] public string? DtfQty { get; set; }
+    [JsonPropertyName("specialNote")] public string? SpecialNote { get; set; }
     [JsonPropertyName("typeId")] public string TypeId { get; set; } = "";
     [JsonPropertyName("typeName")] public string TypeName { get; set; } = "";
     [JsonPropertyName("layout")] public string Layout { get; set; } = "";

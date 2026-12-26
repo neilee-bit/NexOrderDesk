@@ -46,8 +46,6 @@ public sealed class UiPrefs
     public string AccentHex { get; set; } = "";
     /// <summary>1.0 the last accent colours picked (newest first).</summary>
     public List<string> AccentRecent { get; set; } = new();
-    /// <summary>1.0 day / night switch: the snapshot fade (default) or the wave.</summary>
-    public bool ThemeWave { get; set; }
     /// <summary>1.0 the update prompt: "Later" until this time.</summary>
     public DateTime? UpdateLaterUntil { get; set; }
     public string UpdateLaterVersion { get; set; } = "";

@@ -46,8 +46,8 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ShellLine}" Background="{DynamicResource ShellPanel}" Padding="13,5">
-              <ContentPresenter TextElement.FontSize="13" TextElement.FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            <Border x:Name="Bd" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ShellLine}" Background="{DynamicResource ShellPanel}" Padding="13,0">
+              <ContentPresenter TextElement.FontSize="13" TextElement.FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrandTint}"/><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger>
@@ -154,7 +154,7 @@
                     </TextBlock.Style>
                   </TextBlock>
                   <local:StagePills Grid.Column="3" Segments="{Binding Segments}" Completed="{Binding Row.IsCompleted}" PillHeight="22" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                  <Button Grid.Column="4" Style="{StaticResource ViewPill}" Content="View" HorizontalAlignment="Right" AutomationProperties.Name="View order"
+                  <Button Grid.Column="4" Style="{StaticResource ViewPill}" Content="View" HorizontalAlignment="Right" VerticalAlignment="Center" Height="30" AutomationProperties.Name="View order"
                           Command="{Binding DataContext.Progress.ViewCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                 </Grid>
               </Border>

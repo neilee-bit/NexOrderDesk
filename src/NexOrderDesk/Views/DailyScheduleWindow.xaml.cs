@@ -29,9 +29,14 @@ public partial class DailyScheduleWindow : Window
         };
     }
 
-    public static void Open(Window? owner)
+    public static void Open(Window? owner, Action? completed = null)
     {
-        var w = new DailyScheduleWindow(new DailyScheduleViewModel());
+        var vm = new DailyScheduleViewModel();
+        var w = new DailyScheduleWindow(vm);
+        // 1.0.1 Complete asks first (it moves the order to Completed for everyone)
+        vm.Confirm = l => MessageBox.Show(w, $"Complete order #{l.Row.OrderNumber} {l.Row.OrderName}?\n\nEvery section left is marked done and the order moves to Order progress → Completed.",
+                                          "Complete order", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+        if (completed != null) vm.Completed += completed;
         if (owner is { IsVisible: true }) w.Owner = owner;
         w.Show();
     }

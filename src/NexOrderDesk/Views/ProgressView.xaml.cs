@@ -17,6 +17,13 @@ public partial class ProgressView : UserControl
 
     private void OnCardsSize(object sender, SizeChangedEventArgs e) => FitCards();
 
+    /// <summary>1.0.1 near the end of the cards: the next page of orders is drawn.</summary>
+    private void OnCardsScroll(object sender, ScrollChangedEventArgs e)
+    {
+        if (sender is ScrollViewer sv && sv.ExtentHeight > 0 && sv.VerticalOffset + sv.ViewportHeight > sv.ExtentHeight - 500) Pvm?.ShowMoreCards();
+    }
+    private void OnMoreCards(object sender, RoutedEventArgs e) => Pvm?.ShowMoreCards();
+
     // ---- v0.6.11 View ▾ (card sizes, tiles, list, compact) and Sort ▾
     public static readonly DependencyProperty TileWidthProperty = DependencyProperty.Register(nameof(TileWidth), typeof(double), typeof(ProgressView), new PropertyMetadata(340.0));
     public double TileWidth { get => (double)GetValue(TileWidthProperty); set => SetValue(TileWidthProperty, value); }
@@ -80,7 +87,8 @@ public partial class ProgressView : UserControl
     }
 
     /// <summary>1.0 the daily production schedule (print / PDF).</summary>
-    private void OnDailySchedule(object sender, RoutedEventArgs e) => DailyScheduleWindow.Open(Window.GetWindow(this));
+    private void OnDailySchedule(object sender, RoutedEventArgs e) =>
+        DailyScheduleWindow.Open(Window.GetWindow(this), () => { if (DataContext is MainViewModel m) _ = m.RefreshAsync(); });     // 1.0.1 completed → Order progress updates
 
     private async void OnRefresh(object sender, RoutedEventArgs e)
     {

@@ -156,6 +156,7 @@ public partial class MainViewModel : ObservableObject
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         _timer.Tick += async (_, _) => await RefreshAsync(quiet: true);
         if (AppSession.IsOnline) { _timer.Start(); _ = StartOnlineAsync(); }
+        else StartupTrace.Ready();                                          // 1.0.1 offline: ready at once
         SyncText = AppSession.IsOnline ? "Connecting…" : "Offline - order sheets on this PC only";
         UpdateConnection(AppSession.IsOnline);
         StartSessionWatch();                                                // v0.6: 12-hour sign-in (not Admin / Owners)
@@ -845,7 +846,15 @@ public partial class MainViewModel : ObservableObject
     internal OrderTypeDef ResolveType(string id, string rowName, string layout, SheetDto dto)
     {
         var local = Settings.OrderTypes.FirstOrDefault(t => t.Id == id);
-        if (local != null) return local;
+        if (local != null)
+        {
+            // 1.0.1 the order shows as it was made: the sheet's own colour and icon win over an older copy on this PC
+            bool changed = false;
+            if (CentralSync.IsHex(dto.TypeAccent) && !string.Equals(local.AccentHex, dto.TypeAccent, StringComparison.OrdinalIgnoreCase)) { local.AccentHex = dto.TypeAccent!; changed = true; }
+            if (dto.TypeIcon is { Length: > 0 } ic && ic != local.IconKey && Models.OrderIcons.Keys.Contains(ic)) { local.IconKey = ic; changed = true; }
+            if (changed) Settings.Save();
+            return local;
+        }
         var name = dto.TypeName.Trim().Length > 0 ? dto.TypeName.Trim() : rowName.Trim();
         if (id.Trim().Length > 0 && name.Length > 0 && Enum.TryParse<Models.SheetLayout>(layout.Length > 0 ? layout : dto.Layout, true, out var lay))
         {
@@ -946,6 +955,8 @@ public partial class MainViewModel : ObservableObject
     // ---------------------------------------------------------------- sync (every 10 s)
     public async Task RefreshAsync() => await RefreshAsync(quiet: false);
 
+    private bool _serverCheckRunning, _outboxRunning;
+
     private async Task RefreshAsync(bool quiet)
     {
         if (!AppSession.IsOnline || AppSession.User is not { } me) return;
@@ -958,6 +969,13 @@ public partial class MainViewModel : ObservableObject
         {
             var api = PromoApi.Instance;
             if (OfflineQueue.Count > 0) await OfflineQueue.FlushAsync();          // 1.0 what was done while offline
+            // 1.0.1 the orders list is asked for at once and arrives while the smaller checks below run (they used to wait in a row)
+            bool wantsApproved = CanSeeProgress || AppSession.CanUseClerk || CanSeeApproved;
+            bool full = _approvedStamp == null || DateTimeOffset.UtcNow - _lastFull > TimeSpan.FromMinutes(5);
+            var approvedTask = wantsApproved ? StartupTrace.Time("orders in production (server)", api.ApprovedAsync(changedSince: full ? null : _approvedStamp)) : null;
+            approvedTask?.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);       // never an unobserved error
+            var customersTask = StartupTrace.Time("customers (server)", CustomerStore.LoadAsync());
+            customersTask.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
             if (++_tick % 6 == 0)
             {
                 await CheckAccountAsync(me);
@@ -968,13 +986,12 @@ public partial class MainViewModel : ObservableObject
             if (_tick % 60 == 0) { try { await api.TouchPresenceAsync(); } catch (CloudException) { } }      // 1.0 last used (Admin)
             if (_tick % 6 == 1) await LoadCompanySettingsAsync();
             // v0.4: registered customers (every 10 minutes) and Payment Management (open section / Finance's count)
-            await CustomerStore.LoadAsync();
+            await customersTask;
             if (CanSeePayments && (_tick % 3 == 1) && (Payments.IsVisible || Payments.CanVerify)) await Payments.LoadAsync();
-            if (CanSeeProgress || AppSession.CanUseClerk || CanSeeApproved)
+            if (approvedTask != null)
             {
                 // full list at the start and every 5 minutes, otherwise only the orders changed since the last refresh
-                bool full = _approvedStamp == null || DateTimeOffset.UtcNow - _lastFull > TimeSpan.FromMinutes(5);
-                var changed = await api.ApprovedAsync(changedSince: full ? null : _approvedStamp);
+                var changed = await approvedTask;
                 if (full) { _approvedCache.Clear(); _lastFull = DateTimeOffset.UtcNow; }
                 foreach (var r in changed) _approvedCache[r.Id] = r;
                 if (changed.Count > 0) _approvedStamp = changed.Max(r => r.UpdatedAt);
@@ -1021,18 +1038,27 @@ public partial class MainViewModel : ObservableObject
                     fo.FinanceStatus = "";                               // checked / changed elsewhere meanwhile: no buttons
             }
             // the company server: answering? (wakes it with Wake-on-LAN when not)
-            if (FileStore.UseServer && (_tick % 6 == 1 || FileStore.ServerOnline == false && _tick % 3 == 0))
+            // 1.0.1 in the background: a slow or switched-off company server never holds up the orders (it used to, for minutes)
+            if (FileStore.UseServer && (_tick % 6 == 1 || FileStore.ServerOnline == false && _tick % 3 == 0) && !_serverCheckRunning)
             {
+                _serverCheckRunning = true;
                 var before = FileStore.ServerOnline;
-                await FileStore.CheckServerAsync();
-                if (before == true && FileStore.ServerOnline == false)
-                    Toast("Company server", "The company server is not answering - files wait on this PC and are sent when it is back. Trying to switch it on…", StatusBrushes.Amber);
+                _ = StartupTrace.Time("company server check", FileStore.CheckServerAsync()).ContinueWith(_ => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+                {
+                    _serverCheckRunning = false;
+                    if (before == true && FileStore.ServerOnline == false)
+                        Toast("Company server", "The company server is not answering - files wait on this PC and are sent when it is back. Trying to switch it on…", StatusBrushes.Amber);
+                }), TaskScheduler.Default);
             }
             // files that waited on this PC for the company server
-            if (_tick % 3 == 0 && FileStore.OutboxCount > 0 && FileStore.ServerOnline != false)
+            if (_tick % 3 == 0 && FileStore.OutboxCount > 0 && FileStore.ServerOnline != false && !_outboxRunning)
             {
-                int left = await FileStore.FlushOutboxAsync();
-                if (left == 0) Toast("Company server", "All waiting files were sent to the company server.", StatusBrushes.Green);
+                _outboxRunning = true;
+                _ = FileStore.FlushOutboxAsync().ContinueWith(t => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+                {
+                    _outboxRunning = false;
+                    if (t.Status == TaskStatus.RanToCompletion && t.Result == 0) Toast("Company server", "All waiting files were sent to the company server.", StatusBrushes.Green);
+                }), TaskScheduler.Default);
             }
             // v0.6.10 personal notifications for everyone else (Order Clerk: FIN. OK / Finance notes; Printing + Design: new
             // sublimation orders): shown once, then marked read. Old ones (from before this version) are only marked read.
@@ -1138,16 +1164,22 @@ public partial class MainViewModel : ObservableObject
     private async Task StartOnlineAsync()
     {
         LoadNotices();
+        StartupTrace.Mark("notifications loaded");
         // 1.0 the last screens first (from this PC), then the fresh data from the server
         if (AppSession.User is { } u0 && (CanSeeProgress || AppSession.CanUseClerk) && ScreenCache.Load<List<OrderRow>>(u0.Id, "approved", TimeSpan.FromDays(3)) is { Count: > 0 } cached)
         {
             ShowingCached = true;
             Progress.Update(cached.Where(r => !r.FinanceHold).ToList());
+            StartupTrace.Mark("last orders shown (from this PC)");
         }
         _ = Task.Run(async () => { try { await PromoApi.Instance.TouchPresenceAsync(); } catch { } });        // 1.0 last used (Admin)
-        try { await LoadCatalogAsync(); } catch (CloudException) { }
-        try { if (await CentralSync.PullAsync() is { } note) SyncNote(note); } catch (CloudException) { }
-        await RefreshAsync();
+        // 1.0.1 the workflow catalogue and the company settings load together (they do not depend on each other)
+        var catalog = StartupTrace.Time("workflows and sections (server)", LoadCatalogAsync());
+        var central = StartupTrace.Time("company settings (server)", CentralSync.PullAsync());
+        try { await catalog; } catch (CloudException) { }
+        try { if (await central is { } note) SyncNote(note); } catch (CloudException) { }
+        await StartupTrace.Time("first refresh (server)", RefreshAsync());
+        StartupTrace.Ready();
         await ReopenUnsentAsync();
         _ = Task.Run(async () =>
         {
