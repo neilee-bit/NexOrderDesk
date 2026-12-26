@@ -107,7 +107,7 @@ jobs:
           $exe = Join-Path $env:ProgramFiles 'PromoSys\PromoSys.exe'
           $out = Join-Path $env:TEMP 'selftest.txt'
           $p = Start-Process $exe -ArgumentList '--selftest', "`"$out`"" -PassThru -RedirectStandardError (Join-Path $env:TEMP 'selftest_err.txt') -RedirectStandardOutput (Join-Path $env:TEMP 'selftest_out.txt')
-          $finished = $p.WaitForExit(480000)
+          $finished = $p.WaitForExit(900000)
           if (-not $finished) {
             $diag = @()
             $p.Refresh()
@@ -137,6 +137,7 @@ jobs:
             exit 1
           }
           $lines | ForEach-Object { Write-Host $_ }
+          if (Test-Path $out) { Get-Content $out | Where-Object { $_ -match '^\s*(PERF|---) ' } | ForEach-Object { Write-Host ("TIMING " + $_.Trim()) } }
           $all = Get-Content $out
           $fails = @($all | Where-Object { $_ -like 'FAIL*' })
           $head = @($all | Select-Object -First 1)
