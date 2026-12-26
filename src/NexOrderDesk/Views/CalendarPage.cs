@@ -455,12 +455,12 @@ public sealed class CalendarPage : Grid
             var day = new DateTime(first.Year, first.Month, d);
             var h = HolidayOn(day); bool hasNotes = NotesOn(day).Count > 0;
             bool today = day == DateTime.Today, sel = _selected == day;
-            var cell = new Border { Height = 24, Margin = new Thickness(1), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(today || sel ? 1.5 : 0), Cursor = Cursors.Hand, ToolTip = h ?? day.ToString("dddd d MMMM") };
+            var cell = new Border { Height = 24, Margin = new Thickness(0.5), MinWidth = 18, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(today || sel ? 1.5 : 0), Cursor = Cursors.Hand, ToolTip = h ?? day.ToString("dddd d MMMM") };
             cell.SetResourceReference(Border.BorderBrushProperty, sel ? "ShellBlue" : "Brand");
             if (h != null) cell.SetResourceReference(Border.BackgroundProperty, "ShellHolidayTint"); else cell.Background = Brushes.Transparent;
             var g2 = new Grid();
             var t = T(d.ToString(), 11, h != null ? "ShellHoliday" : day.DayOfWeek == DayOfWeek.Sunday ? "ShellRed" : "ShellText", h != null || today ? FontWeights.Bold : FontWeights.Normal);
-            t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center;
+            t.HorizontalAlignment = HorizontalAlignment.Center; t.VerticalAlignment = VerticalAlignment.Center; t.TextTrimming = TextTrimming.None;
             g2.Children.Add(t);
             if (hasNotes)
             {
