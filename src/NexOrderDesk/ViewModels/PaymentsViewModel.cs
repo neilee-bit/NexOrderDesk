@@ -220,6 +220,7 @@ public sealed class PaymentsViewModel : ObservableObject
             if (!SortChoices.Any(c => c.Key == value) || !Set(ref _sort, value)) return;
             OnPropertyChanged(nameof(SortText));
             try { UiPrefs.Instance.PaymentsSort = value; UiPrefs.Instance.Save(); } catch { }
+            if (_pendingAll.Count == 0 && Pending.Count > 0) _pendingAll = Pending.ToList();     // a list filled straight in (self-test)
             _pendingAll = Sorted(_pendingAll).ToList(); Pager.Reset(); ShowPage();
         }
     }

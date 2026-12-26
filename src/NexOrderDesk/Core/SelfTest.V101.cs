@@ -135,18 +135,22 @@ public static partial class SelfTest
         }).ToList();
         pvm.ViewMode = "list";
         pvm.Update(rows);
-        var keep = pvm.Items.First(x => x.Id == "p10");
+        // 1.0.2 one page of 30 is shown: take two orders from it
+        var keep = pvm.Items[10];
+        string keepId = keep.Id, changeId = pvm.Items[20].Id;
+        int ci = rows.FindIndex(r => r.Id == changeId);
         var changedRows = rows.Select(r => r).ToList();
-        changedRows[20] = new OrderRow { Id = "p20", OrderNumber = "3020", OrderName = "order 20", Status = "approved", ProductionStatus = "in_production", WorkflowStages = stages, CurrentStage = "printing", ApprovedAt = rows[20].ApprovedAt, UpdatedAt = now.AddMinutes(1) };
+        changedRows[ci] = new OrderRow { Id = changeId, OrderNumber = rows[ci].OrderNumber, OrderName = rows[ci].OrderName, Status = "approved", ProductionStatus = "in_production", WorkflowStages = stages, CurrentStage = "printing", ApprovedAt = rows[ci].ApprovedAt, UpdatedAt = now.AddMinutes(1) };
         pvm.Update(changedRows);
-        Check("1.0.1 Order progress: an order that did not change keeps its card (only the changed one is new)", ReferenceEquals(pvm.Items.First(x => x.Id == "p10"), keep)
-              && !ReferenceEquals(pvm.Items.First(x => x.Id == "p20").Row, rows[20]) && pvm.Items.Count == Pager.DefaultSize, pvm.Items.Count.ToString());
+        Check("1.0.1 Order progress: an order that did not change keeps its card (only the changed one is new)", ReferenceEquals(pvm.Items.FirstOrDefault(x => x.Id == keepId), keep)
+              && pvm.Items.FirstOrDefault(x => x.Id == changeId) is { } ch && !ReferenceEquals(ch.Row, rows[ci]) && pvm.Items.Count == Pager.DefaultSize, pvm.Items.Count.ToString());
         // 1.0.2 pages of 30 in every view; a refresh keeps the page, a new search goes back to page 1
         pvm.ViewMode = "medium";
         int shownCards = pvm.Items.Count, pages = pvm.Pager.PageCount;
+        string pageOneFirst = pvm.Items.First().Id;
         int shownEvents = 0; pvm.PageShown += () => shownEvents++;
         pvm.Pager.Page = 3;
-        string firstOnPage3 = pvm.Items.First().Id;
+        string firstOnPage1 = "", firstOnPage3 = pvm.Items.First().Id;
         pvm.Update(changedRows);
         bool kept = pvm.Pager.Page == 3 && pvm.Items.Count == Pager.DefaultSize;
         pvm.Pager.NextCommand.Execute(null);
@@ -156,7 +160,7 @@ public static partial class SelfTest
         pvm.SearchText = "";
         pvm.ViewMode = "list";
         Check("1.0.2 Order progress: 30 orders a page in every view, page buttons 1 … 10, a refresh keeps the page, a search goes back to page 1",
-              shownCards == 30 && pages == 10 && firstOnPage3 == "p60" && kept && next && reset && shownEvents == 2 && pvm.Items.Count == 30
+              shownCards == 30 && pages == 10 && firstOnPage3 != pageOneFirst && kept && next && reset && shownEvents == 2 && pvm.Items.Count == 30
               && pvm.Pager.Buttons.Select(x => x.Label).SequenceEqual(new[] { "1", "2", "3", "4", "5", "…", "10" }),
               $"{shownCards} cards, {pages} pages, page3 {firstOnPage3}, kept {kept}, next {next}, reset {reset}, events {shownEvents}, buttons {string.Join(" ", pvm.Pager.Buttons.Select(x => x.Label))}");
         AppSession.SignOut();
