@@ -40,10 +40,10 @@
   <SolidColorBrush x:Key="ShellAmber" Color="#F5BE36"/>
   <SolidColorBrush x:Key="ShellHoliday" Color="#FFD43B"/>
   <SolidColorBrush x:Key="ShellHolidayTint" Color="#26FFD43B"/>
-  <SolidColorBrush x:Key="ShellGlass" Color="#C7141920"/>
+  <SolidColorBrush x:Key="ShellGlass" Color="#EB1A2029"/>
   <SolidColorBrush x:Key="ShellTipBg" Color="#E9EDF2"/>
   <SolidColorBrush x:Key="ShellTipText" Color="#0B0F14"/>
-  <SolidColorBrush x:Key="ShellGlassLine" Color="#2EFFFFFF"/>
+  <SolidColorBrush x:Key="ShellGlassLine" Color="#47FFFFFF"/>
   <SolidColorBrush x:Key="ShellGlassShine" Color="#14FFFFFF"/>
   <SolidColorBrush x:Key="ShellBlue" Color="#559BFA"/>
   <SolidColorBrush x:Key="ShellRedTint" Color="#2EF4736B"/>

@@ -427,10 +427,11 @@ public sealed class CalendarPage : Grid
     // ------------------------------------------------------------------ year: all twelve months
     private FrameworkElement BuildYear()
     {
-        var grid = new UniformGrid { Columns = 4, Rows = 3 };
+        var grid = new UniformGrid { Columns = 4 };
         DayCells = 0;
         for (int m = 1; m <= 12; m++) grid.Children.Add(MiniMonth(new DateTime(_month.Year, m, 1)));
-        return grid;
+        // every month in full: the year scrolls when the window is not tall enough
+        return new ScrollViewer { Content = grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
     }
 
     private FrameworkElement MiniMonth(DateTime first)

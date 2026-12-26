@@ -39,9 +39,10 @@ public sealed class DailyLinesWindow : Window
         SetResourceReference(BackgroundProperty, "ShellPanel");
         System.Windows.Media.TextOptions.SetTextFormattingMode(this, System.Windows.Media.TextFormattingMode.Ideal);
 
-        var root = new DockPanel { Margin = new Thickness(20, 16, 20, 16) };
+        var root = new DockPanel { Margin = new Thickness(0) };
+        root.SetResourceReference(Panel.BackgroundProperty, "ShellPanel");
         // head
-        var head = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var head = new StackPanel { Margin = new Thickness(20, 16, 20, 12) };
         DockPanel.SetDock(head, Dock.Top);
         head.Children.Add(T($"Daily lines for {user.DisplayName}", 16, "ShellText", FontWeights.SemiBold));
         var hint = T($"{FirstName(user.DisplayName)} sees one line a day on Home, in this order; after the last one it starts again. Each line shows who wrote it.", 11.5, "ShellMuted");
@@ -50,7 +51,7 @@ public sealed class DailyLinesWindow : Window
         root.Children.Add(head);
 
         // write a line
-        var editor = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+        var editor = new StackPanel { Margin = new Thickness(20, 0, 20, 10) };
         DockPanel.SetDock(editor, Dock.Top);
         _draft.SetResourceReference(StyleProperty, "ShellMultiBox");
         _draft.AcceptsReturn = true; _draft.TextWrapping = TextWrapping.Wrap; _draft.Height = 76; _draft.MaxLength = 4000;
@@ -70,7 +71,7 @@ public sealed class DailyLinesWindow : Window
         root.Children.Add(editor);
 
         // buttons
-        var foot = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var foot = new DockPanel { Margin = new Thickness(20, 12, 20, 16) };
         DockPanel.SetDock(foot, Dock.Bottom);
         var right = new StackPanel { Orientation = Orientation.Horizontal };
         DockPanel.SetDock(right, Dock.Right);
@@ -84,7 +85,7 @@ public sealed class DailyLinesWindow : Window
         root.Children.Add(foot);
 
         // the list
-        var box = new Border { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Padding = new Thickness(6) };
+        var box = new Border { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Padding = new Thickness(6), Margin = new Thickness(20, 0, 20, 0) };
         box.SetResourceReference(Border.BackgroundProperty, "ShellBg"); box.SetResourceReference(Border.BorderBrushProperty, "ShellLine");
         box.Child = new ScrollViewer { Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         root.Children.Add(box);
