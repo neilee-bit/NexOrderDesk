@@ -34,7 +34,7 @@ public static partial class SelfTest
         var (n1, s1) = LoginRules.Split("kamal-7K2Q");
         var serial = LoginRules.NewSerial();
         Check("1.0.3 login names: first name + serial code (\"Kamal Perera\" → kamal-7K2Q), checked like the server",
-              LoginRules.NamePart("Kamal Perera") == "kamal" && LoginRules.NamePart("  Ñ") == "user" && LoginRules.NamePart("Sithumini Wickramasinghearachchi") == "sithuminiwickram"
+              LoginRules.NamePart("Kamal Perera") == "kamal" && LoginRules.NamePart("  Ñ") == "user" && LoginRules.NamePart("Wickramasinghearachchi Perera") == "wickramasinghear"
               && LoginRules.Compose("kamal", "7k2q") == "kamal-7K2Q" && n1 == "kamal" && s1 == "7K2Q" && LoginRules.Split("admin").Serial == ""
               && serial.Length == 4 && serial.All(c => LoginRules.SerialAlphabet.Contains(c))
               && LoginRules.IsValidLoginName("kamal-7K2Q") && LoginRules.IsValidLoginName("neilee.admin-X9P4")
@@ -130,13 +130,14 @@ public static partial class SelfTest
             pass.Password = "";
             UiShot(root, "v103_login");
             w.OnForgot(null, null); Pump();
-            bool choose = IsShown(Find<StackPanel>(root, "ForgotChoose")!) && !IsShown(Find<StackPanel>(root, "SignInPanel")!);
+            bool choose = IsShown(Find<StackPanel>(root, "ForgotChoose")!) && !IsShown(Find<StackPanel>(root, "SignInPanel")!)
+                          && Texts(root).Any(t => t.Contains("The Admin gives you a new code"));
             UiShot(root, "v103_forgot");
             w.OnRecoverChoice(null, null); Pump();
             var rec = Find<StackPanel>(root, "RecoverPanel")!;
             bool recover = IsShown(rec) && Find<TextBox>(root, "RecName")!.Text == "neilee-X9P4" && Texts(rec).Any(t => t.Contains("Make a strong one"));
             Check("1.0.3 Forgot password?: users ask the Admin for a new code; an Admin sets a new password with the recovery key",
-                  choose && recover && Texts(root).Any(t => t.Contains("The Admin gives you a new code")), $"{choose} {recover}");
+                  choose && recover, $"{choose} {recover}");
             var frame = Find<Border>(root, "Frame")!;
             double bottom = FindAll<FrameworkElement>(rec).Where(IsShown).Select(e => e.TransformToAncestor(frame).Transform(new Point(0, e.ActualHeight)).Y).DefaultIfEmpty(0).Max();
             bool fits = bottom <= 600.5 - 40;            // above the bottom bar
