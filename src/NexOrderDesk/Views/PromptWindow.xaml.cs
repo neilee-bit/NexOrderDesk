@@ -35,20 +35,27 @@ public partial class PromptWindow : Window
     }
 
     /// <summary>Shows a newly created access code with a Copy button.</summary>
-    public static void ShowCode(Window? owner, string userName, string code)
+    /// <summary>A new access code, shown once (1.0.3 with the login name to give with it).</summary>
+    public static void ShowCode(Window? owner, string userName, string code, string loginName = "") =>
+        ShowSecret(owner, "Access code for " + userName,
+                   loginName.Length > 0 ? $"Login name:  {loginName}\nThe user signs in with the login name and this code:" : "The user signs in with this code:",
+                   code, "code");
+
+    /// <summary>1.0.3 a secret shown once (an access code, a recovery key) with Copy; closing asks when it was not saved.</summary>
+    public static void ShowSecret(Window? owner, string title, string message, string secret, string what)
     {
-        var w = new PromptWindow(owner, "Access code for " + userName, "The user signs in with this code:");
+        var w = new PromptWindow(owner, title, message);
         w.CodePanel.Visibility = Visibility.Visible;
         w.CodeNote.Visibility = Visibility.Visible;
         w.CopyButton.Visibility = Visibility.Visible;
         w.CancelButton.Visibility = Visibility.Collapsed;
-        w.CodeText.Text = code;
+        w.CodeText.Text = secret;
         w.OkButton.Content = "I have saved it";
         w.OkButton.IsDefault = false;                 // Enter must not close it by accident
         w.Closing += (_, e) =>
         {
             if (w.DialogResult == true) return;
-            if (MessageBox.Show(w, "Close without saving the code? It cannot be shown again.", "Access code",
+            if (MessageBox.Show(w, $"Close without saving the {what}? It cannot be shown again.", title,
                                 MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) e.Cancel = true;
         };
         w.ShowDialog();

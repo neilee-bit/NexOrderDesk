@@ -107,6 +107,56 @@ public sealed class CloudClient
         return Session;
     }
 
+    /// <summary>
+    /// 1.0.3 sign-in with a login name and a secret (users: their access code, Admins: their password). The login name gives the
+    /// account's sign-in address (login_lookup); a code is tried as typed in capitals first, then exactly as typed.
+    /// While the server is not updated yet (no login_lookup), a code still signs in the old way.
+    /// </summary>
+    public async Task<CloudSession> SignInWithNameAsync(string loginName, string secret, CancellationToken ct = default)
+    {
+        if (!IsConfigured) throw new CloudException("This build has no server address (CloudUrl / CloudKey in Directory.Build.props).");
+        string email;
+        try { email = JsonSerializer.Deserialize<string>(await AnonRpcAsync("login_lookup", new Dictionary<string, object?> { ["p_name"] = loginName.Trim() }, ct).ConfigureAwait(false)) ?? ""; }
+        catch (CloudException ex) when (ex.Status is HttpStatusCode.NotFound && Core.LoginRules.LooksLikeCode(secret))
+        { return await SignInWithCodeAsync(secret, ct).ConfigureAwait(false); }
+        var tries = Core.LoginRules.LooksLikeCode(secret) ? new[] { AccessCode.Normalize(secret), secret.Trim() }.Distinct().ToArray() : new[] { secret };
+        CloudException? last = null;
+        foreach (var password in tries)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"{Url}/auth/v1/token?grant_type=password") { Content = JsonBody(new { email, password }) };
+            req.Headers.Add("apikey", Key);
+            try
+            {
+                var json = await SendRawAsync(req, ct, isAuth: true).ConfigureAwait(false);
+                Session = ParseSession(json);
+                SessionChanged?.Invoke(Session);
+                return Session;
+            }
+            catch (CloudException ex) when (!ex.IsOffline && ex.Status is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized) { last = ex; }
+        }
+        throw new CloudException("The login name or the password / code is not right. Check both, or use \"Forgot password?\".", status: last?.Status);
+    }
+
+    /// <summary>A database function anyone may call (before signing in): login_lookup, request_login_help.</summary>
+    public async Task<string> AnonRpcAsync(string fn, Dictionary<string, object?> args, CancellationToken ct = default)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"{Url}/rest/v1/rpc/{fn}") { Content = JsonBody(args) };
+        req.Headers.Add("apikey", Key);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Key);
+        return await SendRawAsync(req, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>A server function without signing in (the Admin's password recovery).</summary>
+    public async Task<JsonElement> AnonFunctionAsync(string name, object body, CancellationToken ct = default)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"{Url}/functions/v1/{name}") { Content = JsonBody(body) };
+        req.Headers.Add("apikey", Key);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Key);
+        var json = await SendRawAsync(req, ct).ConfigureAwait(false);
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.Clone();
+    }
+
     public void SignOut() { Session = null; SessionChanged?.Invoke(null); }
 
     /// <summary>Raised after sign-in and every session renewal (the app remembers the newest refresh token), and with null at sign-out.</summary>

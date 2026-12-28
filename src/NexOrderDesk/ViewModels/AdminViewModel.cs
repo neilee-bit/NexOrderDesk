@@ -34,6 +34,7 @@ public sealed partial class AdminViewModel : ObservableObject
         NewUserCommand = new RelayCommand(_ => StartNew(), _ => !IsLeaderMode);
         SaveCommand = new RelayCommand(async _ => await SaveAsync(), _ => !_busy && _edit.DisplayName.Trim().Length > 0);
         ResetCodeCommand = new RelayCommand(async _ => await ResetCodeAsync(), _ => !IsLeaderMode && !_busy && !_isNew && _selected != null);
+        MakeLoginCommands();                                                            // 1.0.3
         DeleteCommand = new RelayCommand(async _ => await DeleteAsync(), _ => !IsLeaderMode && !_busy && !_isNew && _selected != null && _selected.Id != AppSession.User?.Id);
         PresetCommand = new RelayCommand(_ => ApplyPreset());
         AddDepartmentCommand = new RelayCommand(async _ => await AddDepartmentAsync(), _ => !_busy && _newDeptName.Trim().Length > 1);
@@ -41,7 +42,8 @@ public sealed partial class AdminViewModel : ObservableObject
     }
 
     /// <summary>Shows a newly created / reset access code (set by the window).</summary>
-    public Action<string, string>? ShowCode { get; set; }
+    /// <summary>Shows a new access code once: (name, code, login name).</summary>
+    public Action<string, string, string>? ShowCode { get; set; }
 
     public ObservableCollection<Profile> Users { get; } = new();
     public ObservableCollection<Department> Departments { get; } = new();
@@ -128,6 +130,7 @@ public sealed partial class AdminViewModel : ObservableObject
                      nameof(EditSheets), nameof(EditProgress), nameof(RoleNone), nameof(RoleClerk), nameof(RoleMarketing), nameof(EditSwitch),
                      nameof(CanSwitchEnabled), nameof(EditCodeHint), nameof(EditApproved), nameof(EditDeclined), nameof(EditHistory), nameof(EditLeader), nameof(EditFinance) })
             OnPropertyChanged(n);
+        LoginShown();
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -197,7 +200,7 @@ public sealed partial class AdminViewModel : ObservableObject
                 Message = $"{p.DisplayName} created.";
                 IsBusy = false;
                 await LoadAsync();
-                ShowCode?.Invoke(p.DisplayName, code);
+                ShowCode?.Invoke(p.DisplayName, code, PromoApi.Instance.LastCreatedLoginName);
             }
             else if (IsLeaderMode)
             {
@@ -223,7 +226,7 @@ public sealed partial class AdminViewModel : ObservableObject
         if (_selected == null) return;
         bool self = _selected.Id == AppSession.User?.Id;
         var question = self
-            ? "This is YOUR OWN account.\n\nYour current access code stops working immediately. The new code is shown ONLY ONCE - " +
+            ? "This is YOUR OWN account.\n\nYour current access code" + (_selected.HasPassword ? " and password stop" : " stops") + " working immediately. The new code is shown ONLY ONCE - " +
               "write it down or press 'Copy code' before closing, or you cannot sign in again.\n\nMake a new code for yourself?"
             : $"Make a new access code for {_selected.DisplayName}?\n\nThe old code stops working immediately.";
         if (MessageBox.Show(Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive), question,
@@ -233,9 +236,10 @@ public sealed partial class AdminViewModel : ObservableObject
         {
             var code = await PromoApi.Instance.ResetCodeAsync(_selected.Id);
             var name = _selected.DisplayName;
+            var login = _selected.LoginText;
             IsBusy = false;
             await LoadAsync();
-            ShowCode?.Invoke(name, code);
+            ShowCode?.Invoke(name, code, login);
         }
         catch (CloudException ex) { Message = ex.Message; }
         finally { IsBusy = false; }

@@ -95,3 +95,14 @@ public sealed class DailyLineDto
     [System.Text.Json.Serialization.JsonPropertyName("line_position")] public int Position { get; set; }
     [System.Text.Json.Serialization.JsonPropertyName("line_by")] public string By { get; set; } = "";
 }
+
+/// <summary>1.0.3 someone asked the Admin for help signing in ("Forgot password?").</summary>
+public sealed class LoginHelpRow
+{
+    [System.Text.Json.Serialization.JsonPropertyName("request_id")] public string RequestId { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("user_id")] public string UserId { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("user_name")] public string UserName { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("user_login")] public string UserLogin { get; set; } = "";
+    [System.Text.Json.Serialization.JsonPropertyName("asked_at")] public DateTimeOffset AskedAt { get; set; }
+    public string AskedText => $"asked {AskedAt.ToLocalTime():d MMM, h:mm tt}";
+}

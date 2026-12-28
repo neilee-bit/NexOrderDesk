@@ -33,8 +33,33 @@
 
       <!-- users + departments -->
       <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <Border Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="8">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <!-- 1.0.3 "Forgot password?" requests: give a new access code (shown once, with the login name) or mark as done -->
+        <Border x:Name="LoginRequestsCard" Background="{DynamicResource ShellAmberTint}" BorderBrush="{DynamicResource ShellAmber}" BorderThickness="1" CornerRadius="9"
+                Padding="10,8" Margin="0,0,0,10" Visibility="{Binding HasLoginRequests, Converter={StaticResource BoolToVis}}">
+          <StackPanel>
+            <TextBlock Text="{Binding LoginRequestsText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap"/>
+            <ItemsControl ItemsSource="{Binding LoginRequests}" Margin="0,6,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type c:LoginHelpRow}">
+                  <DockPanel Margin="0,3">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Done" FontSize="11" Margin="8,0,0,0" ToolTip="Mark as done"
+                            Command="{Binding DataContext.DismissRequestCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="New code" FontSize="11" Padding="8,3" ToolTip="New access code"
+                            Command="{Binding DataContext.ResetForRequestCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                    <StackPanel>
+                      <TextBlock Text="{Binding UserName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding UserLogin, Mode=OneWay}" FontFamily="Consolas"/><Run Text=" · "/><Run Text="{Binding AskedText, Mode=OneWay}"/>
+                      </TextBlock>
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <Border Grid.Row="1" Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="8">
           <ListBox x:Name="UserList" ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser, Mode=TwoWay}" Background="Transparent" BorderThickness="0"
                    PreviewMouseRightButtonUp="OnUserRightClick"
                    ItemContainerStyle="{StaticResource SelectListItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -46,8 +71,8 @@
                     <TextBlock FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis">
                       <Run Text="{Binding DisplayName, Mode=OneWay}"/>
                     </TextBlock>
-                    <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}">
-                      <Run Text="{Binding DepartmentLabel, Mode=OneWay}"/>
+                    <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis">
+                      <Run Text="{Binding DepartmentLabel, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding LoginText, Mode=OneWay}" FontFamily="Consolas" Foreground="{DynamicResource ShellFaint}"/>
                     </TextBlock>
                   </StackPanel>
                   <Border Background="{DynamicResource ShellRedTint}" CornerRadius="3" Padding="4,0" Margin="6,0" VerticalAlignment="Center" HorizontalAlignment="Left">
@@ -64,7 +89,7 @@
             </ListBox.ItemTemplate>
           </ListBox>
         </Border>
-        <Border Grid.Row="1" Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="12,4,12,12" Margin="0,12,0,0"
+        <Border Grid.Row="2" Background="{DynamicResource ShellPanel}" CornerRadius="9" Padding="12,4,12,12" Margin="0,12,0,0"
                 Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}">
           <StackPanel>
             <TextBlock Text="ADD A DEPARTMENT" Style="{StaticResource ShellLabel}"/>
@@ -85,6 +110,48 @@
               <TextBlock DockPanel.Dock="Right" Text="{Binding EditCodeHint}" FontSize="11" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
               <TextBlock Text="{Binding EditTitle}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
             </DockPanel>
+
+            <!-- 1.0.3 LOGIN: the login name (name + serial code) and, for Admin accounts, the password -->
+            <Border x:Name="LoginCard" Visibility="{Binding ShowLoginCard, Converter={StaticResource BoolToVis}}" CornerRadius="9" Padding="12,8,12,12" Margin="0,8,0,8"
+                    Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1">
+              <StackPanel>
+                <TextBlock Text="LOGIN" Style="{StaticResource ShellLabel}"/>
+                <TextBlock Text="{Binding SignInWithText}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource BrandButton}" Content="Save" Padding="12,5" Margin="8,0,0,0" Command="{Binding SaveLoginCommand}" ToolTip="Save login name"/>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="New serial" Padding="10,5" Margin="8,0,0,0" Command="{Binding NewSerialCommand}" ToolTip="New serial code"/>
+                  <TextBox x:Name="LoginNameBox" Style="{StaticResource ShellTextBox}" Height="32" FontFamily="Consolas" FontSize="13.5"
+                           Text="{Binding EditLoginName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Login name"/>
+                </DockPanel>
+                <TextBlock Text="{Binding LoginNameProblem}" FontSize="11" Foreground="{DynamicResource ShellAmber}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <StackPanel x:Name="PasswordCard" Visibility="{Binding ShowPasswordCard, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
+                  <TextBlock Text="PASSWORD" Style="{StaticResource ShellLabel}"/>
+                  <DockPanel>
+                    <Button x:Name="SetPasswordButton" DockPanel.Dock="Right" Style="{StaticResource BrandButton}" Content="Set password" Padding="12,5" Margin="8,0,0,0" Click="OnSetPassword"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Make a strong one" Padding="10,5" Margin="8,0,0,0" Click="OnMakePassword" ToolTip="Generate password"/>
+                    <Button x:Name="AdminEye" DockPanel.Dock="Right" Style="{StaticResource TopIconButton}" Content="&#xE7B3;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                            Width="32" Height="32" Margin="6,0,0,0" Click="OnAdminEye" ToolTip="Show password" AutomationProperties.Name="Show password"/>
+                    <Grid>
+                      <PasswordBox x:Name="AdminPassBox" Height="32" Padding="8,0" VerticalContentAlignment="Center" FontSize="13.5" PasswordChanged="OnAdminPassChanged"
+                                   Background="{DynamicResource ShellInput}" Foreground="{DynamicResource ShellText}" BorderBrush="{DynamicResource ShellInputLine}"
+                                   CaretBrush="{DynamicResource ShellText}" AutomationProperties.Name="New password"/>
+                      <TextBox x:Name="AdminPassText" Style="{StaticResource ShellTextBox}" Height="32" FontFamily="Consolas" FontSize="13.5" Visibility="Collapsed"
+                               TextChanged="OnAdminPassTextChanged" AutomationProperties.Name="New password (shown)"/>
+                    </Grid>
+                  </DockPanel>
+                  <!-- strength: four bars and a word -->
+                  <DockPanel Margin="0,6,0,0">
+                    <TextBlock x:Name="StrengthText" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource ShellMuted}" Margin="8,0,0,0" MinWidth="70"/>
+                    <UniformGrid x:Name="StrengthBars" Columns="4" Height="5" VerticalAlignment="Center">
+                      <Border CornerRadius="2" Margin="0,0,3,0" Background="{DynamicResource ShellLine}"/><Border CornerRadius="2" Margin="0,0,3,0" Background="{DynamicResource ShellLine}"/>
+                      <Border CornerRadius="2" Margin="0,0,3,0" Background="{DynamicResource ShellLine}"/><Border CornerRadius="2" Background="{DynamicResource ShellLine}"/>
+                    </UniformGrid>
+                  </DockPanel>
+                  <TextBlock x:Name="PasswordHint" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                             Text="At least 12 characters with upper and lower case letters, digits and a symbol. &quot;Make a strong one&quot; makes a 20-character password and shows it. After setting it you get a recovery key for &quot;Forgot password?&quot;."/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
 
             <Grid IsEnabled="{Binding IsFullAdmin}">
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>

@@ -1045,7 +1045,7 @@ public static partial class SelfTest
                 var t = Texts((FrameworkElement)lw.Content);
                 Check($"v0.6.2 sign-in screen ({(round == 1 ? "first" : "after sign-out")}): fox running, fits the screen, no 12-hour line",
                       lw.Fox.Source != null && lw.Fox.HasAnimatedProperties && lw.Width <= wa.Width * 0.5 && lw.Height <= wa.Height * 0.8
-                      && Math.Abs(lw.Width / lw.Height - 1.5) < 0.02 && t.Contains("Login") && t.Contains("Access Code") && !t.Any(x => x.Contains("12 hours")),
+                      && Math.Abs(lw.Width / lw.Height - 1.5) < 0.02 && t.Contains("Login") && t.Contains("Password or access code") && t.Any(x => x.StartsWith("Login name")) && !t.Any(x => x.Contains("12 hours")),
                       $"{lw.Width:0}x{lw.Height:0} of {wa.Width:0}x{wa.Height:0}; animated {lw.Fox.HasAnimatedProperties}");
             }
             catch (Exception ex) { Fail("v0.6.2 sign-in screen: " + ex.GetType().Name + ": " + ex.Message); }

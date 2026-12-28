@@ -9,7 +9,13 @@
 //   { action: "create", display_name, department, ... }  Admin only - returns { user_id, code }
 //   { action: "reset_code", user_id }                     Admin only - returns { code }
 //   { action: "delete", user_id }                         Admin only
-// The caller is checked here (verify_jwt is off so the first Admin can be created).
+//   { action: "set_password", user_id, password }         Admin only, for an Admin account - returns { recovery_key }
+//   { action: "recover", login_name, recovery_key, password }  anyone - an Admin who forgot the password; returns { recovery_key }
+// The caller is checked here (verify_jwt is off so the first Admin can be created and a forgotten password recovered).
+//
+// 1.0.3 login names: people sign in with a login name ("kamal-7K2Q", made by the database from the name and a serial code)
+// and their secret: users their access code, Admins a password set here. Setting a password returns a new recovery key,
+// shown once; only its hash is kept (table admin_recovery). Five wrong recovery keys lock recovery for 30 minutes.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const URL = Deno.env.get("SUPABASE_URL")!;
@@ -27,11 +33,46 @@ function reply(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: cors });
 }
 
-function newCode(): string {
-  const bytes = new Uint8Array(12);
+/** A random code in groups of 4 (32 letters/digits, each equally likely: 256 is a multiple of 32). */
+function newCode(length = 12): string {
+  const bytes = new Uint8Array(length);
   crypto.getRandomValues(bytes);
   const chars = Array.from(bytes, (b) => ALPHABET[b % 32]).join("");
-  return `${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}`;
+  return chars.match(/.{1,4}/g)!.join("-");
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Same rule as the app (LoginRules.PasswordProblem): 12+ characters with 3 of upper / lower / digit / symbol, or 16+. */
+function passwordProblem(pw: string): string | null {
+  if (pw.length < 12) return "The password needs at least 12 characters.";
+  if (pw.length > 72) return "The password can have at most 72 characters.";
+  const kinds = [/[A-Z]/, /[a-z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((r) => r.test(pw)).length;
+  if (kinds < 3 && pw.length < 16) return "Use upper and lower case letters, digits and a symbol (or 16 characters or more).";
+  return null;
+}
+
+/** A new recovery key for an Admin (20 characters, about 100 bits); only its hash is stored. */
+async function newRecoveryKey(profileId: string): Promise<string> {
+  const key = newCode(20);
+  const { error } = await db.from("admin_recovery").upsert({
+    profile_id: profileId, key_hash: await sha256Hex(profileId + ":" + normalize(key)), fails: 0, locked_until: null,
+    created_at: new Date().toISOString(),
+  });
+  if (error) throw new Error(error.message);
+  return key;
+}
+
+async function setAdminPassword(userId: string, password: string): Promise<string> {
+  const problem = passwordProblem(password);
+  if (problem) throw new Error(problem);
+  const { error } = await db.auth.admin.updateUserById(userId, { password });
+  if (error) throw new Error(error.message);
+  await db.from("profiles").update({ has_password: true, password_set_at: new Date().toISOString() }).eq("id", userId);
+  return await newRecoveryKey(userId);
 }
 
 /** Same rule as the app (CloudAuth.Normalize): upper case, letters and digits only. */
@@ -75,7 +116,8 @@ async function createUser(p: Perms) {
   if (error || !data.user) throw new Error(error?.message ?? "Could not create the user.");
   const { error: pe } = await db.from("profiles").insert({ id: data.user.id, ...fields, code_hint: code.slice(-4) });
   if (pe) { await db.auth.admin.deleteUser(data.user.id); throw new Error(pe.message); }
-  return { user_id: data.user.id, code };
+  const { data: made } = await db.from("profiles").select("login_name").eq("id", data.user.id).maybeSingle();
+  return { user_id: data.user.id, code, login_name: made?.login_name ?? "" };
 }
 
 async function callerIsAdmin(req: Request): Promise<string | null> {
@@ -105,6 +147,28 @@ Deno.serve(async (req) => {
       return reply(200, r);
     }
 
+    if (action === "recover") {
+      // an Admin who forgot the password: login name + recovery key + a new password (the same answer for every wrong try)
+      const wrong = reply(403, { error: "The login name or the recovery key is not right." });
+      const name = String(body.login_name ?? "").trim().toLowerCase();
+      const key = normalize(String(body.recovery_key ?? ""));
+      if (!name || key.length < 16) return wrong;
+      const { data: found } = await db.rpc("recovery_profile", { p_name: name });
+      const who = Array.isArray(found) ? found[0] : found;
+      if (!who || !who.is_admin || !who.active) return wrong;
+      const { data: rec } = await db.from("admin_recovery").select("key_hash, fails, locked_until").eq("profile_id", who.id).maybeSingle();
+      if (!rec) return wrong;
+      if (rec.locked_until && new Date(rec.locked_until) > new Date()) return reply(429, { error: "Too many wrong recovery keys. Try again in 30 minutes." });
+      if (await sha256Hex(who.id + ":" + key) !== rec.key_hash) {
+        const fails = (rec.fails ?? 0) + 1;
+        await db.from("admin_recovery").update({ fails, locked_until: fails >= 5 ? new Date(Date.now() + 30 * 60000).toISOString() : null }).eq("profile_id", who.id);
+        return wrong;
+      }
+      const problem = passwordProblem(String(body.password ?? ""));
+      if (problem) return reply(400, { error: problem });
+      return reply(200, { recovery_key: await setAdminPassword(who.id, String(body.password)) });
+    }
+
     const adminId = await callerIsAdmin(req);
     if (!adminId) return reply(403, { error: "Only an Admin can manage users." });
 
@@ -119,8 +183,15 @@ Deno.serve(async (req) => {
         email: await emailFor(code), password: normalize(code), email_confirm: true,
       });
       if (error) throw new Error(error.message);
-      await db.from("profiles").update({ code_hint: code.slice(-4) }).eq("id", userId);
+      // 1.0.3 for an Admin a new code replaces the password (signs in with the code until a new password is set)
+      await db.from("profiles").update({ code_hint: code.slice(-4), has_password: false }).eq("id", userId);
       return reply(200, { code });
+    }
+
+    if (action === "set_password") {
+      const { data: target } = await db.from("profiles").select("is_admin, active").eq("id", userId).maybeSingle();
+      if (!target?.is_admin) return reply(400, { error: "Only Admin accounts sign in with a password; others use their code." });
+      return reply(200, { recovery_key: await setAdminPassword(userId, String(body.password ?? "")) });
     }
 
     if (action === "delete") {

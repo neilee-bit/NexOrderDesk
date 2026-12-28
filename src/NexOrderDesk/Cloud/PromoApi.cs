@@ -14,6 +14,16 @@ public sealed class PromoApi
     private static string Q(string s) => Uri.EscapeDataString(s);
 
     // ------------------------------------------------------------------ session
+    /// <summary>1.0.3 sign-in with the login name and the password (Admins) or the access code (everyone else).</summary>
+    public async Task<Profile> SignInAsync(string loginName, string secret, CancellationToken ct = default)
+    {
+        var s = await Client.SignInWithNameAsync(loginName, secret, ct).ConfigureAwait(false);
+        var me = await MyProfileAsync(s.UserId, ct).ConfigureAwait(false);
+        if (me == null) { Client.SignOut(); throw new CloudException("This login has no PromoSys account. Ask the Admin."); }
+        if (!me.Active) { Client.SignOut(); throw new CloudException("This account is switched off. Ask the Admin."); }
+        return me;
+    }
+
     public async Task<Profile> SignInAsync(string code, CancellationToken ct = default)
     {
         var s = await Client.SignInWithCodeAsync(code, ct).ConfigureAwait(false);
@@ -745,10 +755,36 @@ public sealed class PromoApi
         var body = PermissionBody(p); body["action"] = "create";
         var r = await Client.FunctionAsync("admin-users", body, ct).ConfigureAwait(false);
         var (id, code) = (Str(r, "user_id"), Str(r, "code"));
+        LastCreatedLoginName = r.ValueKind == JsonValueKind.Object && r.TryGetProperty("login_name", out var ln) && ln.ValueKind == JsonValueKind.String ? ln.GetString() ?? "" : "";
         // newer permission switches (finance checking ...) are saved on the profile right away
         try { p.Id = id; await UpdateProfileAsync(p, ct).ConfigureAwait(false); } catch (CloudException) { }
         return (id, code);
     }
+
+    // ---- 1.0.3 login names, Admin passwords, "Forgot password?"
+    /// <summary>The login name of a new user (made by the database from the name and a serial code).</summary>
+    public string LastCreatedLoginName { get; private set; } = "";
+
+    public async Task<string> SetLoginNameAsync(string userId, string loginName, CancellationToken ct = default) =>
+        await Client.RpcAsync<string>("admin_set_login_name", new Dictionary<string, object?> { ["p_user"] = userId, ["p_name"] = loginName.Trim() }, ct).ConfigureAwait(false) ?? loginName;
+
+    /// <summary>Sets an Admin's password; returns the new recovery key (shown once).</summary>
+    public async Task<string> SetAdminPasswordAsync(string userId, string password, CancellationToken ct = default) =>
+        Str(await Client.FunctionAsync("admin-users", new { action = "set_password", user_id = userId, password }, ct).ConfigureAwait(false), "recovery_key");
+
+    /// <summary>Forgot password (Admin): login name + recovery key + a new password; returns the next recovery key.</summary>
+    public async Task<string> RecoverAdminAsync(string loginName, string recoveryKey, string newPassword, CancellationToken ct = default) =>
+        Str(await Client.AnonFunctionAsync("admin-users", new { action = "recover", login_name = loginName.Trim(), recovery_key = recoveryKey, password = newPassword }, ct).ConfigureAwait(false), "recovery_key");
+
+    /// <summary>Forgot password (users): a note to the Admin. The answer is the same for every name.</summary>
+    public Task RequestLoginHelpAsync(string loginName, CancellationToken ct = default) =>
+        Client.AnonRpcAsync("request_login_help", new Dictionary<string, object?> { ["p_name"] = loginName.Trim() }, ct);
+
+    public Task<List<LoginHelpRow>> LoginRequestsAsync(CancellationToken ct = default) =>
+        Client.RpcAsync<List<LoginHelpRow>>("admin_login_requests", new Dictionary<string, object?>(), ct);
+
+    public Task CloseLoginRequestAsync(string userId, CancellationToken ct = default) =>
+        Client.RpcAsync("admin_close_login_request", new Dictionary<string, object?> { ["p_user"] = userId }, ct);
 
     public async Task<string> ResetCodeAsync(string userId, CancellationToken ct = default) =>
         Str(await Client.FunctionAsync("admin-users", new { action = "reset_code", user_id = userId }, ct).ConfigureAwait(false), "code");

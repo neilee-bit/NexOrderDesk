@@ -28,6 +28,11 @@ public sealed class Profile
     /// <summary>Profile picture: small JPEG as base64 ("" = initials).</summary>
     [JsonPropertyName("avatar")] public string Avatar { get; set; } = "";
     [JsonPropertyName("code_hint")] public string CodeHint { get; set; } = "";
+    /// <summary>1.0.3 the name to sign in with: first name + serial code, e.g. "kamal-7K2Q" (the Admin can change it).</summary>
+    [JsonPropertyName("login_name")] public string? LoginName { get; set; }
+    /// <summary>1.0.3 an Admin who signs in with a password (instead of the access code).</summary>
+    [JsonPropertyName("has_password")] public bool HasPassword { get; set; }
+    [JsonIgnore] public string LoginText => string.IsNullOrWhiteSpace(LoginName) ? "" : LoginName!;
     [JsonPropertyName("created_at")] public DateTimeOffset? CreatedAt { get; set; }
 
     // ---- what the interface may show (the database enforces the same rules)

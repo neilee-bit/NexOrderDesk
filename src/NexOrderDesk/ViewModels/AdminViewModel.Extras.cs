@@ -212,6 +212,7 @@ public sealed partial class AdminViewModel
 
     private async Task LoadExtrasAsync()
     {
+        await LoadLoginRequestsAsync();                                  // 1.0.3
         try
         {
             var stages = await PromoApi.Instance.StagesAsync();

@@ -9,7 +9,9 @@ using NexOrderDesk.Core;
 namespace NexOrderDesk.Views;
 
 /// <summary>
-/// Sign-in with an access code (created by the Admin). "Work offline" is offered on PCs where an Order Clerk has signed in
+/// 1.0.3 sign-in with the login name ("kamal-7K2Q") and the password (Admins) or the access code (everyone else); the eye shows
+/// what was typed; "Forgot password?" asks the Admin for a new code, or lets an Admin set a new password with the recovery key.
+/// (Before 1.0.3: the access code alone.) "Work offline" is offered on PCs where an Order Clerk has signed in
 /// before, so order sheets can still be made, printed and saved as PDF when the internet is down.
 /// </summary>
 public partial class LoginWindow : Window
@@ -45,12 +47,13 @@ public partial class LoginWindow : Window
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         Core.StartupTrace.Mark("sign-in window shown");
-        CodeBox.Focus();
+        NameBox.Text = LastUser.Read()?.LoginName ?? "";
+        FocusFirstEmpty();
         // v0.3: signed in before with "Keep me signed in" - sign in by itself
         var saved = Services.LoginStore.Load();
         if (saved == null || !CloudConfig.IsConfigured || _skipAuto) return;
         _busy = true;
-        SignInButton.IsEnabled = false; CodeBox.IsEnabled = false;
+        SignInButton.IsEnabled = false; PassBox.IsEnabled = false;
         Busy(saved.Value.Name.Length > 0 ? $"Signing in as {saved.Value.Name}…" : "Signing in…");
         try
         {
@@ -65,9 +68,9 @@ public partial class LoginWindow : Window
             }
             ShowError(Services.LoginStore.HasSaved
                 ? "No connection to the server right now. Try again, or work offline."
-                : "Please sign in again with your access code.");
+                : "Please sign in again with your login name and password or code.");
         }
-        finally { _busy = false; SignInButton.IsEnabled = true; CodeBox.IsEnabled = true; Busy(null); CodeBox.Focus(); }
+        finally { _busy = false; SignInButton.IsEnabled = true; PassBox.IsEnabled = true; Busy(null); FocusFirstEmpty(); }
     }
 
     private bool _skipAuto;
@@ -79,11 +82,141 @@ public partial class LoginWindow : Window
         if (e.Key == Key.Enter) { e.Handled = true; OnSignIn(sender, e); }
     }
 
-    private void OnCodeChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    private void OnNameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { e.Handled = true; FocusSecret(); }
+    }
+
+    private void FocusFirstEmpty() { if (NameBox.Text.Trim().Length == 0) NameBox.Focus(); else FocusSecret(); }
+    private void FocusSecret() { if (_shown) { PassText.Focus(); PassText.CaretIndex = PassText.Text.Length; } else PassBox.Focus(); }
+
+    private void OnFieldChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
         ErrorBox.Visibility = Visibility.Collapsed;
-        Placeholder.Visibility = CodeBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        NamePlaceholder.Visibility = NameBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    // ---------------------------------------------------------------- 1.0.3 the password box and its eye
+    private bool _shown, _syncing;
+    /// <summary>What is typed in the password / code box.</summary>
+    internal string Secret => _shown ? PassText.Text : PassBox.Password;
+    internal bool PasswordShown => _shown;
+
+    private void OnPassChanged(object sender, RoutedEventArgs e)
+    {
+        if (_syncing) return;
+        ErrorBox.Visibility = Visibility.Collapsed;
+        Placeholder.Visibility = PassBox.Password.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnPassTextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (_syncing) return;
+        ErrorBox.Visibility = Visibility.Collapsed;
+        Placeholder.Visibility = PassText.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Shows or hides the password (the eye).</summary>
+    internal void OnEye(object? sender, RoutedEventArgs? e)
+    {
+        _syncing = true;
+        if (_shown) { PassBox.Password = PassText.Text; PassText.Text = ""; }
+        else { PassText.Text = PassBox.Password; PassBox.Password = ""; }
+        _syncing = false;
+        _shown = !_shown;
+        PassText.Visibility = _shown ? Visibility.Visible : Visibility.Collapsed;
+        PassBox.Visibility = _shown ? Visibility.Collapsed : Visibility.Visible;
+        EyeButton.Content = _shown ? "\uED1A" : "\uE7B3";
+        EyeButton.ToolTip = _shown ? "Hide password" : "Show password";
+        System.Windows.Automation.AutomationProperties.SetName(EyeButton, _shown ? "Hide password" : "Show password");
+        FocusSecret();
+    }
+
+    // ---------------------------------------------------------------- 1.0.3 Forgot password?
+    internal void OnForgot(object? sender, RoutedEventArgs? e)
+    {
+        ErrorBox.Visibility = Visibility.Collapsed; Busy(null);
+        SignInPanel.Visibility = Visibility.Collapsed; FoxArea.Visibility = Visibility.Collapsed;
+        ForgotPanel.Visibility = Visibility.Visible;
+        ForgotChoose.Visibility = Visibility.Visible;
+        AskAdminPanel.Visibility = RecoverPanel.Visibility = NewKeyBox.Visibility = ForgotInfo.Visibility = Visibility.Collapsed;
+        ForgotTitle.Text = "Forgot password?";
+        AskAdminChoice.Focus();
+    }
+
+    internal void OnAskAdminChoice(object? sender, RoutedEventArgs? e)
+    {
+        ForgotChoose.Visibility = Visibility.Collapsed; AskAdminPanel.Visibility = Visibility.Visible; AskButton.IsEnabled = true;
+        ForgotTitle.Text = "Ask the Admin";
+        AskName.Text = NameBox.Text.Trim(); AskName.Focus(); AskName.SelectAll();
+    }
+
+    internal void OnRecoverChoice(object? sender, RoutedEventArgs? e)
+    {
+        ForgotChoose.Visibility = Visibility.Collapsed; RecoverPanel.Visibility = Visibility.Visible; Logo.Visibility = Visibility.Collapsed;
+        ForgotTitle.Text = "New Admin password";
+        RecName.Text = NameBox.Text.Trim(); RecoverButton.IsEnabled = true;
+        (RecName.Text.Length == 0 ? RecName : RecKey).Focus();
+    }
+
+    private void OnBackToSignIn(object sender, RoutedEventArgs e)
+    {
+        ForgotPanel.Visibility = Visibility.Collapsed; NewKeyBox.Visibility = Visibility.Collapsed;
+        SignInPanel.Visibility = Visibility.Visible; FoxArea.Visibility = Visibility.Visible; Logo.Visibility = Visibility.Visible;
+        ErrorBox.Visibility = Visibility.Collapsed;
+        RecKey.Text = ""; RecPassword.Text = "";              // nothing secret stays on screen
+        FocusFirstEmpty();
+    }
+
+    private async void OnAskAdmin(object sender, RoutedEventArgs e)
+    {
+        var name = AskName.Text.Trim();
+        if (name.Length == 0) { ShowError("Enter your login name."); AskName.Focus(); return; }
+        AskButton.IsEnabled = false;
+        try
+        {
+            await PromoApi.Instance.RequestLoginHelpAsync(name);
+            ForgotInfo.Text = "Sent. The Admin sees your request and gives you a new access code. If your login name was mistyped, ask the Admin in person.";
+            ForgotInfo.Visibility = Visibility.Visible;
+            AskAdminPanel.Visibility = Visibility.Collapsed;
+        }
+        catch (CloudException ex) { ShowError(ex.Message); AskButton.IsEnabled = true; }
+    }
+
+    private void OnGenerate(object sender, RoutedEventArgs e) { RecPassword.Text = LoginRules.GeneratePassword(); RecPassword.Focus(); RecPassword.SelectAll(); }
+
+    private void OnRecPasswordChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        var (_, text) = LoginRules.Strength(RecPassword.Text);
+        var problem = RecPassword.Text.Length == 0 ? null : LoginRules.PasswordProblem(RecPassword.Text);
+        RecStrength.Text = RecPassword.Text.Length == 0 ? "" : problem ?? $"Strength: {text}";
+        RecStrength.Foreground = new SolidColorBrush(problem == null ? Color.FromRgb(0x9C, 0xFF, 0x8A) : Color.FromRgb(0xFF, 0xB8, 0x6B));
+        ErrorBox.Visibility = Visibility.Collapsed;
+    }
+
+    private async void OnRecover(object sender, RoutedEventArgs e)
+    {
+        if (RecName.Text.Trim().Length == 0) { ShowError("Enter your login name."); RecName.Focus(); return; }
+        if (AccessCode.Normalize(RecKey.Text).Length < 16) { ShowError("Enter the whole recovery key (5 groups of 4)."); RecKey.Focus(); return; }
+        if (LoginRules.PasswordProblem(RecPassword.Text) is { } problem) { ShowError(problem); RecPassword.Focus(); return; }
+        RecoverButton.IsEnabled = false; Busy("Setting the new password…");
+        try
+        {
+            var key = await PromoApi.Instance.RecoverAdminAsync(RecName.Text, RecKey.Text, RecPassword.Text);
+            NameBox.Text = RecName.Text.Trim();
+            RecKey.Text = "";
+            RecoverPanel.Visibility = Visibility.Collapsed;
+            NewKeyText.Text = key;
+            NewKeyBox.Visibility = Visibility.Visible;
+            ForgotTitle.Text = "Password changed";
+            ForgotInfo.Text = "Now go back and sign in with your login name and the new password.";
+            ForgotInfo.Visibility = Visibility.Visible;
+        }
+        catch (CloudException ex) { ShowError(ex.Message); RecoverButton.IsEnabled = true; }
+        finally { Busy(null); }
+    }
+
+    private void OnCopyKey(object sender, RoutedEventArgs e) { try { Clipboard.SetText(NewKeyText.Text); } catch { } }
 
     /// <summary>"Signing in…" under the code box (null = hide).</summary>
     private void Busy(string? text)
@@ -174,13 +307,15 @@ public partial class LoginWindow : Window
     private async void OnSignIn(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
-        var code = CodeBox.Text;
-        if (!AccessCode.LooksValid(code)) { ShowError("Enter your full access code, e.g. K7QM-4XRT-9PWD."); return; }
+        var name = NameBox.Text.Trim();
+        var secret = Secret;
+        if (name.Length == 0) { ShowError("Enter your login name (e.g. kamal-7K2Q). The Admin can tell you yours."); NameBox.Focus(); return; }
+        if (secret.Trim().Length == 0) { ShowError("Enter your password, or your access code."); FocusSecret(); return; }
         _busy = true;
         SignInButton.IsEnabled = false; Busy("Signing in…");
         try
         {
-            var me = await PromoApi.Instance.SignInAsync(code);
+            var me = await PromoApi.Instance.SignInAsync(name, secret);
             AppSession.SignedIn(me);
             // v0.6.1: the Admin and the Owners stay signed in on this PC (until they sign out); everyone else for 12 hours
             Services.LoginStore.Remember(Services.LoginStore.MayStaySignedIn(me));
@@ -189,7 +324,7 @@ public partial class LoginWindow : Window
             Accepted = true;
             Close();
         }
-        catch (CloudException ex) { ShowError(ex.Message); CodeBox.SelectAll(); CodeBox.Focus(); }
+        catch (CloudException ex) { ShowError(ex.Message); if (_shown) PassText.SelectAll(); else PassBox.SelectAll(); FocusSecret(); }
         catch (Exception ex) { ShowError("Sign-in failed: " + ex.Message); }
         finally { _busy = false; SignInButton.IsEnabled = true; Busy(null); }
     }
@@ -207,6 +342,8 @@ public partial class LoginWindow : Window
     private sealed class LastUser
     {
         public string Name { get; set; } = "";
+        /// <summary>1.0.3 the login name is filled in next time (never the password or code).</summary>
+        public string LoginName { get; set; } = "";
         public bool Clerk { get; set; }
         private static string FilePath => Path.Combine(AppInfo.DataDir, "last_user.json");
 
@@ -222,7 +359,7 @@ public partial class LoginWindow : Window
                 Directory.CreateDirectory(AppInfo.DataDir);
                 var old = Read();
                 // once an Order Clerk has worked here, offline stays available on this PC
-                File.WriteAllText(FilePath, JsonSerializer.Serialize(new LastUser { Name = p.DisplayName, Clerk = p.CanUseClerk || old?.Clerk == true }));
+                File.WriteAllText(FilePath, JsonSerializer.Serialize(new LastUser { Name = p.DisplayName, LoginName = p.LoginName ?? old?.LoginName ?? "", Clerk = p.CanUseClerk || old?.Clerk == true }));
             }
             catch { }
         }

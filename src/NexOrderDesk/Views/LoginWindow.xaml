@@ -7,6 +7,64 @@
   <!-- v0.6.1 sign-in: dark screen with green glow, the app icon, the running fox and the access code -->
   <!-- v0.6.2: a normal (not see-through) window, so the running fox costs almost nothing; Windows 11 rounds the corners.
        Drawn at 900 x 600 and scaled to the monitor (the window size is set from the screen in code) -->
+  <!-- 1.0.3 the forgot-password boxes and buttons, in the sign-in window's own green-on-black look -->
+  <Window.Resources>
+    <Style x:Key="LoginBox" TargetType="TextBox">
+      <Setter Property="Height" Value="38"/><Setter Property="FontSize" Value="15"/><Setter Property="Foreground" Value="White"/>
+      <Setter Property="CaretBrush" Value="#39E52C"/><Setter Property="SelectionBrush" Value="#39E52C"/><Setter Property="Padding" Value="10,0"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="Bd" CornerRadius="9" Background="#0B140E" BorderBrush="#6639E52C" BorderThickness="1.2">
+              <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#39E52C"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="LoginMain" TargetType="Button">
+      <Setter Property="Height" Value="40"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#06200A"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="10" Background="#39E52C">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#5CF04F"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="LoginChoice" TargetType="Button">
+      <Setter Property="Height" Value="44"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="14.5"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="White"/><Setter Property="Margin" Value="0,0,0,8"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="11" Background="#0B140E" BorderBrush="#6639E52C" BorderThickness="1.2">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Left" Text="{TemplateBinding Tag}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Foreground="#39E52C"
+                           VerticalAlignment="Center" Margin="16,0,14,0"/>
+                <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" Foreground="#9AA39D" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#39E52C"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
   <Viewbox Stretch="Uniform">
   <Border x:Name="Frame" Width="900" Height="600" CornerRadius="0" Background="#070A08" BorderThickness="1.3">
     <Border.BorderBrush>
@@ -55,12 +113,12 @@
 
       <!-- centre -->
       <StackPanel x:Name="Centre" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,10" Width="420">
-        <Border Width="106" Height="106" CornerRadius="24" HorizontalAlignment="Center">
+        <Border x:Name="Logo" Width="84" Height="84" CornerRadius="20" HorizontalAlignment="Center">
           <Border.Effect><DropShadowEffect Color="#39E52C" BlurRadius="34" ShadowDepth="0" Opacity="0.45"/></Border.Effect>
           <Image Source="/Assets/Login/login_icon.png" RenderOptions.BitmapScalingMode="HighQuality"/>
         </Border>
         <TextBlock HorizontalAlignment="Center" Margin="0,14,0,0" FontFamily="Segoe UI Variable Display, Segoe UI" FontWeight="Bold" FontStyle="Italic">
-          <Run Text="Promo" FontSize="50" Foreground="White"/><Run Text="Sys" FontSize="50" Foreground="#39E52C"/><Run x:Name="VersionRun" Text=" v0.6" FontSize="20" FontWeight="Normal" Foreground="#9AA39D"/>
+          <Run Text="Promo" FontSize="44" Foreground="White"/><Run Text="Sys" FontSize="44" Foreground="#39E52C"/><Run x:Name="VersionRun" Text=" v0.6" FontSize="20" FontWeight="Normal" Foreground="#9AA39D"/>
         </TextBlock>
         <Grid Margin="0,4,0,0">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -75,12 +133,12 @@
 
         <!-- v0.6.3 the fox runs on a line of dots: the dots slide to the left under its feet at the speed of its steps;
              the dot under the fox glows, the ones beside it are fainter and the far ones fade away -->
-        <Grid Width="220" Height="100" Margin="0,22,0,0" HorizontalAlignment="Center">
+        <Grid x:Name="FoxArea" Width="220" Height="84" Margin="0,8,0,0" HorizontalAlignment="Center">
           <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="14"/></Grid.RowDefinitions>
           <Ellipse Grid.RowSpan="2" Width="120" Height="22" VerticalAlignment="Bottom" Margin="0,0,0,-4">
             <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#6639E52C" Offset="0"/><GradientStop Color="#0039E52C" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
           </Ellipse>
-          <Image x:Name="Fox" Width="190" VerticalAlignment="Bottom" Margin="0,0,0,1" RenderOptions.BitmapScalingMode="HighQuality">
+          <Image x:Name="Fox" Width="160" VerticalAlignment="Bottom" Margin="0,0,0,1" RenderOptions.BitmapScalingMode="HighQuality">
             <Image.Effect><DropShadowEffect Color="#39E52C" BlurRadius="18" ShadowDepth="0" Opacity="0.5"/></Image.Effect>
           </Image>
           <Grid Grid.Row="1" x:Name="DotTrack" ClipToBounds="True" VerticalAlignment="Center" Height="14">
@@ -103,41 +161,117 @@
           </Ellipse>
         </Grid>
 
-        <!-- Login -->
-        <Grid Margin="40,30,40,0">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <Rectangle Height="1.2" VerticalAlignment="Center" Margin="40,2,14,0" Fill="#7739E52C"/>
-          <TextBlock Grid.Column="1" Text="Login" FontSize="21" FontWeight="SemiBold" Foreground="White"/>
-          <Rectangle Grid.Column="2" Height="1.2" VerticalAlignment="Center" Margin="14,2,40,0" Fill="#7739E52C"/>
-        </Grid>
-        <Border Margin="40,14,40,0" Height="52" CornerRadius="11" Background="#0B140E" BorderBrush="#39E52C" BorderThickness="1.4">
-          <Border.Effect><DropShadowEffect Color="#39E52C" BlurRadius="16" ShadowDepth="0" Opacity="0.25"/></Border.Effect>
-          <DockPanel>
-            <TextBlock DockPanel.Dock="Left" Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="17" Foreground="#39E52C" VerticalAlignment="Center" Margin="18,0,14,0"/>
-            <Rectangle DockPanel.Dock="Left" Width="1" Height="24" Fill="#5539E52C"/>
-            <Button x:Name="SignInButton" DockPanel.Dock="Right" Width="38" Height="38" Margin="0,0,6,0" Click="OnSignIn" IsDefault="True" Cursor="Hand" ToolTip="Sign in (Enter)">
-              <Button.Template>
-                <ControlTemplate TargetType="Button">
-                  <Border x:Name="Bd" CornerRadius="9" Background="#39E52C">
-                    <TextBlock Text="&#xE72A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Foreground="#06200A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                  </Border>
-                  <ControlTemplate.Triggers>
-                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#5CF04F"/></Trigger>
-                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.45"/></Trigger>
-                  </ControlTemplate.Triggers>
-                </ControlTemplate>
-              </Button.Template>
-            </Button>
-            <Grid Margin="14,0,8,0">
-              <TextBlock x:Name="Placeholder" Text="Access Code" FontSize="16" Foreground="#8A938D" VerticalAlignment="Center" IsHitTestVisible="False"/>
-              <TextBox x:Name="CodeBox" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="#39E52C" SelectionBrush="#39E52C"
-                       FontSize="18" FontFamily="Consolas" FontWeight="Bold" VerticalAlignment="Center" CharacterCasing="Upper" MaxLength="20"
-                       KeyDown="OnCodeKeyDown" TextChanged="OnCodeChanged"/>
-            </Grid>
-          </DockPanel>
-        </Border>
-        <TextBlock x:Name="SignInText" Text="" FontSize="12" Foreground="#9CFF8A" HorizontalAlignment="Center" Margin="0,10,0,0" Visibility="Collapsed"/>
-        <Border x:Name="ErrorBox" Background="#33F85149" BorderBrush="#66F85149" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="40,10,40,0" Visibility="Collapsed">
+        <!-- 1.0.3 Login: login name + password (Admins) or access code (everyone else); the eye shows the password -->
+        <StackPanel x:Name="SignInPanel">
+          <Grid Margin="40,16,40,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Rectangle Height="1.2" VerticalAlignment="Center" Margin="40,2,14,0" Fill="#7739E52C"/>
+            <TextBlock Grid.Column="1" Text="Login" FontSize="20" FontWeight="SemiBold" Foreground="White"/>
+            <Rectangle Grid.Column="2" Height="1.2" VerticalAlignment="Center" Margin="14,2,40,0" Fill="#7739E52C"/>
+          </Grid>
+          <!-- login name -->
+          <Border Margin="40,12,40,0" Height="46" CornerRadius="11" Background="#0B140E" BorderBrush="#8839E52C" BorderThickness="1.2">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Text="&#xE77B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Foreground="#39E52C" VerticalAlignment="Center" Margin="18,0,14,0"/>
+              <Rectangle DockPanel.Dock="Left" Width="1" Height="22" Fill="#5539E52C"/>
+              <Grid Margin="14,0,12,0">
+                <TextBlock x:Name="NamePlaceholder" Text="Login name (e.g. kamal-7K2Q)" FontSize="15" Foreground="#8A938D" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                <TextBox x:Name="NameBox" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="#39E52C" SelectionBrush="#39E52C"
+                         FontSize="16" VerticalAlignment="Center" MaxLength="41" TextChanged="OnFieldChanged" KeyDown="OnNameKeyDown"
+                         AutomationProperties.Name="Login name"/>
+              </Grid>
+            </DockPanel>
+          </Border>
+          <!-- password or access code -->
+          <Border Margin="40,10,40,0" Height="52" CornerRadius="11" Background="#0B140E" BorderBrush="#39E52C" BorderThickness="1.4">
+            <Border.Effect><DropShadowEffect Color="#39E52C" BlurRadius="16" ShadowDepth="0" Opacity="0.25"/></Border.Effect>
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="17" Foreground="#39E52C" VerticalAlignment="Center" Margin="18,0,14,0"/>
+              <Rectangle DockPanel.Dock="Left" Width="1" Height="24" Fill="#5539E52C"/>
+              <Button x:Name="SignInButton" DockPanel.Dock="Right" Width="38" Height="38" Margin="0,0,6,0" Click="OnSignIn" IsDefault="True" Cursor="Hand" ToolTip="Sign in (Enter)">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" CornerRadius="9" Background="#39E52C">
+                      <TextBlock Text="&#xE72A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Foreground="#06200A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#5CF04F"/></Trigger>
+                      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.45"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Button.Template>
+              </Button>
+              <Button x:Name="EyeButton" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Width="34" Height="34" Margin="0,0,4,0" Padding="0"
+                      Content="&#xE7B3;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" Foreground="#A0A6AE" Click="OnEye"
+                      ToolTip="Show password" AutomationProperties.Name="Show password"/>
+              <Grid Margin="14,0,4,0">
+                <TextBlock x:Name="Placeholder" Text="Password or access code" FontSize="15" Foreground="#8A938D" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                <PasswordBox x:Name="PassBox" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="#39E52C" SelectionBrush="#39E52C"
+                             FontSize="17" VerticalAlignment="Center" MaxLength="72" PasswordChanged="OnPassChanged" KeyDown="OnCodeKeyDown"
+                             AutomationProperties.Name="Password or access code"/>
+                <TextBox x:Name="PassText" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="#39E52C" SelectionBrush="#39E52C"
+                         FontSize="17" FontFamily="Consolas" VerticalAlignment="Center" MaxLength="72" Visibility="Collapsed"
+                         TextChanged="OnPassTextChanged" KeyDown="OnCodeKeyDown" AutomationProperties.Name="Password or access code (shown)"/>
+              </Grid>
+            </DockPanel>
+          </Border>
+          <Button x:Name="ForgotButton" Style="{StaticResource LinkButton}" Content="Forgot password?" Foreground="#9CFF8A" FontSize="12"
+                  HorizontalAlignment="Right" Margin="0,8,44,0" Click="OnForgot" ToolTip="Forgot password"/>
+        </StackPanel>
+
+        <!-- 1.0.3 Forgot password: users ask the Admin for a new code; an Admin uses the recovery key -->
+        <StackPanel x:Name="ForgotPanel" Visibility="Collapsed" Margin="40,14,40,0">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Rectangle Height="1.2" VerticalAlignment="Center" Margin="0,2,14,0" Fill="#7739E52C"/>
+            <TextBlock Grid.Column="1" x:Name="ForgotTitle" Text="Forgot password?" FontSize="20" FontWeight="SemiBold" Foreground="White"/>
+            <Rectangle Grid.Column="2" Height="1.2" VerticalAlignment="Center" Margin="14,2,0,0" Fill="#7739E52C"/>
+          </Grid>
+          <!-- choose -->
+          <StackPanel x:Name="ForgotChoose" Margin="0,14,0,0">
+            <Button x:Name="AskAdminChoice" Style="{StaticResource LoginChoice}" Click="OnAskAdminChoice" Tag="&#xE77B;"
+                    Content="I sign in with an access code" ToolTip="Ask the Admin" AutomationProperties.Name="I sign in with an access code"/>
+            <TextBlock Text="The Admin gives you a new code." FontSize="11.5" Foreground="#9AA39D" Margin="52,-4,0,10"/>
+            <Button x:Name="RecoverChoice" Style="{StaticResource LoginChoice}" Click="OnRecoverChoice" Tag="&#xE8D7;"
+                    Content="I am the Admin" ToolTip="Use the recovery key" AutomationProperties.Name="I am the Admin"/>
+            <TextBlock Text="Use the recovery key you wrote down when the password was set." FontSize="11.5" Foreground="#9AA39D" Margin="52,-4,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+          <!-- users: ask the Admin -->
+          <StackPanel x:Name="AskAdminPanel" Visibility="Collapsed" Margin="0,14,0,0">
+            <TextBlock Text="Your login name" FontSize="11.5" Foreground="#9AA39D" Margin="2,0,0,5"/>
+            <TextBox x:Name="AskName" Style="{StaticResource LoginBox}" AutomationProperties.Name="Your login name"/>
+            <Button x:Name="AskButton" Style="{StaticResource LoginMain}" Content="Ask the Admin for a new code" Margin="0,12,0,0" Click="OnAskAdmin"/>
+          </StackPanel>
+          <!-- Admin: recovery key and a new password -->
+          <StackPanel x:Name="RecoverPanel" Visibility="Collapsed" Margin="0,10,0,0">
+            <TextBlock Text="Login name" FontSize="11.5" Foreground="#9AA39D" Margin="2,0,0,4"/>
+            <TextBox x:Name="RecName" Style="{StaticResource LoginBox}" AutomationProperties.Name="Login name"/>
+            <TextBlock Text="Recovery key" FontSize="11.5" Foreground="#9AA39D" Margin="2,8,0,4"/>
+            <TextBox x:Name="RecKey" Style="{StaticResource LoginBox}" FontFamily="Consolas" CharacterCasing="Upper" AutomationProperties.Name="Recovery key"/>
+            <DockPanel Margin="2,8,0,4">
+              <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Make a strong one" Foreground="#9CFF8A" FontSize="11.5" Click="OnGenerate" ToolTip="Generate password"/>
+              <TextBlock Text="New password" FontSize="11.5" Foreground="#9AA39D"/>
+            </DockPanel>
+            <TextBox x:Name="RecPassword" Style="{StaticResource LoginBox}" FontFamily="Consolas" TextChanged="OnRecPasswordChanged" AutomationProperties.Name="New password"/>
+            <TextBlock x:Name="RecStrength" FontSize="11" Foreground="#9AA39D" Margin="2,4,0,0"/>
+            <Button x:Name="RecoverButton" Style="{StaticResource LoginMain}" Content="Set the new password" Margin="0,10,0,0" Click="OnRecover"/>
+          </StackPanel>
+          <!-- the new recovery key, shown once -->
+          <Border x:Name="NewKeyBox" Visibility="Collapsed" Margin="0,14,0,0" CornerRadius="10" Background="#0B140E" BorderBrush="#39E52C" BorderThickness="1.2" Padding="14,10">
+            <StackPanel>
+              <TextBlock Text="Your password is changed. Your NEW recovery key (the old one no longer works):" FontSize="12" Foreground="#DCE4DF" TextWrapping="Wrap"/>
+              <DockPanel Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Copy" Foreground="#9CFF8A" Click="OnCopyKey" ToolTip="Copy"/>
+                <TextBlock x:Name="NewKeyText" FontFamily="Consolas" FontSize="17" FontWeight="Bold" Foreground="#39E52C" VerticalAlignment="Center"/>
+              </DockPanel>
+              <TextBlock Text="Write it down and keep it safe. It is shown only now." FontSize="11.5" Foreground="#FFB86B" Margin="0,6,0,0"/>
+            </StackPanel>
+          </Border>
+          <TextBlock x:Name="ForgotInfo" FontSize="12" Foreground="#9CFF8A" TextWrapping="Wrap" Margin="2,10,0,0" Visibility="Collapsed"/>
+          <Button Style="{StaticResource LinkButton}" Content="‹ Back to sign in" Foreground="#A0A6AE" FontSize="12" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OnBackToSignIn" ToolTip="Back"/>
+        </StackPanel>
+        <TextBlock x:Name="SignInText" Text="" FontSize="12" Foreground="#9CFF8A" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed"/>
+        <Border x:Name="ErrorBox" Background="#33F85149" BorderBrush="#66F85149" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="40,8,40,0" Visibility="Collapsed">
           <TextBlock x:Name="ErrorText" Foreground="#FF9A93" FontSize="11.5" TextWrapping="Wrap"/>
         </Border>
       </StackPanel>

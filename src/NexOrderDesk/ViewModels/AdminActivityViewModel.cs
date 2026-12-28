@@ -111,7 +111,7 @@ public sealed class AdminActivityViewModel : ObservableObject
     public ICommand RefreshCommand { get; }
     public ICommand ClearErrorsCommand { get; }
     public ICommand NewCodeCommand { get; }
-    public Action<string, string>? ShowCode { get; set; }
+    public Action<string, string, string>? ShowCode { get; set; }
     /// <summary>The approved orders known on this PC (for "what they see" in Order progress).</summary>
     public Func<IReadOnlyList<OrderRow>>? KnownOrders { get; set; }
 
@@ -236,7 +236,7 @@ public sealed class AdminActivityViewModel : ObservableObject
                        : $"Make a new access code for {name}?\n\nTheir old code stops working at once. Give them the new one (it is shown only once).";
         if (MessageBox.Show(Application.Current.MainWindow, ask, "New access code", MessageBoxButton.OKCancel, self ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.OK) return;
         IsBusy = true;
-        try { var code = await PromoApi.Instance.ResetCodeAsync(_selected.User.Id); ShowCode?.Invoke(name, code); Status = $"New access code made for {name}."; }
+        try { var code = await PromoApi.Instance.ResetCodeAsync(_selected.User.Id); ShowCode?.Invoke(name, code, ""); Status = $"New access code made for {name}."; }
         catch (Exception ex) { Status = "No new code: " + ex.Message; }
         finally { IsBusy = false; }
     }

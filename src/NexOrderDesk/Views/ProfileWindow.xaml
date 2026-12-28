@@ -209,7 +209,7 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
               <StackPanel Margin="0,0,12,0">
                 <TextBlock Style="{StaticResource SettingTitle}" Text="Keep me signed in on this PC"/>
-                <TextBlock x:Name="RememberHint" Style="{StaticResource SettingHint}" Text="PromoSys opens without the access code until you sign out. The code itself is never saved."/>
+                <TextBlock x:Name="RememberHint" Style="{StaticResource SettingHint}" Text="PromoSys opens without asking until you sign out. Your password or code is never saved."/>
               </StackPanel>
               <CheckBox x:Name="RememberBox" Grid.Column="1" Style="{StaticResource ToggleSwitch}" Click="OnRemember" AutomationProperties.Name="Keep me signed in"/>
             </Grid>

@@ -57,7 +57,9 @@ public partial class ProfileWindow : Window
         foreach (var a in see) Chip(AccessChips, a);
         if (me.StagePermissions.Count > 0) foreach (var st in me.StagePermissions) Chip(StageChips, Workflow.NameOf(st));
         else { StagesLabel.Visibility = Visibility.Collapsed; StageChips.Visibility = Visibility.Collapsed; }
-        if (me.CodeHint.Length > 0) Fact("Access code", "…" + me.CodeHint);
+        if (me.LoginText.Length > 0) Fact("Login name", me.LoginText);                                  // 1.0.3
+        if (me.IsAdmin && me.HasPassword) Fact("Signs in with", "Login name and password");
+        else if (me.CodeHint.Length > 0) Fact("Access code", "…" + me.CodeHint);
         Fact("Company server", FileStore.Description, FileStore.UseServer ? (FileStore.ServerOnline == false ? ViewModels.StatusBrushes.Amber : ViewModels.StatusBrushes.Green) : null);
         Fact("Sync", AppSession.IsOnline ? (ViewModels.MainViewModel.ConnectionText.Length > 0 ? ViewModels.MainViewModel.ConnectionText : "Online") : "Offline - working on this PC only",
              AppSession.IsOnline ? ViewModels.StatusBrushes.Green : ViewModels.StatusBrushes.Red);
@@ -416,7 +418,7 @@ public partial class ProfileWindow : Window
     private void OnRemember(object sender, RoutedEventArgs e)
     {
         LoginStore.Remember(RememberBox.IsChecked == true);
-        StatusText.Text = RememberBox.IsChecked == true ? "✔  You stay signed in on this PC." : "Next time PromoSys asks for your access code.";
+        StatusText.Text = RememberBox.IsChecked == true ? "✔  You stay signed in on this PC." : "Next time PromoSys asks for your login name and password or code.";
     }
 
     private void OnSignOut(object sender, RoutedEventArgs e) { SignOutRequested = true; Close(); }
