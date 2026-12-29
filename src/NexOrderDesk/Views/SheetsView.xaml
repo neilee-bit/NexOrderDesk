@@ -290,9 +290,10 @@
                     <TextBlock Text="{Binding AtFinanceCount}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource ShellAmber}"/>
                   </Border>
                   <TextBlock Text="PENDING (FINANCE)" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ShellAmber}" VerticalAlignment="Center"
-                             ToolTip="Waiting for Finance"/>
+                             ToolTip="Finance has not checked these yet - you can already open, correct and approve them (printing waits for FIN. OK)"/>
                 </DockPanel>
-                <ItemsControl ItemsSource="{Binding IncomingAtFinance}" ItemTemplate="{StaticResource IncomingItem}" Opacity="0.72"/>
+                <!-- 1.0.3 not dimmed: the Order Clerk may work on them before FIN. OK -->
+                <ItemsControl ItemsSource="{Binding IncomingAtFinance}" ItemTemplate="{StaticResource IncomingItem}"/>
               </StackPanel>
               <!-- v0.6.10 approved by the Order Clerk, waiting for FIN. OK -->
               <StackPanel Visibility="{Binding HasWaitingFinance, Converter={StaticResource BoolToVis}}" Margin="0,12,0,0">
