@@ -62,6 +62,7 @@ public partial class LoginWindow : Window
             {
                 AppSession.SignedIn(me);
                 LastUser.Write(me);
+                if (NeedsPassword(me)) { ShowCreatePassword(me); return; }        // 1.0.3 still on the access code: make a password
                 Accepted = true;
                 Close();
                 return;
@@ -321,12 +322,95 @@ public partial class LoginWindow : Window
             Services.LoginStore.Remember(Services.LoginStore.MayStaySignedIn(me));
             Services.LoginStore.StartSession(me);
             LastUser.Write(me);
+            if (NeedsPassword(me)) { ShowCreatePassword(me); return; }            // 1.0.3 the first sign-in with the code
             Accepted = true;
             Close();
         }
         catch (CloudException ex) { ShowError(ex.Message); if (_shown) PassText.SelectAll(); else PassBox.SelectAll(); FocusSecret(); }
         catch (Exception ex) { ShowError("Sign-in failed: " + ex.Message); }
         finally { _busy = false; SignInButton.IsEnabled = true; Busy(null); }
+    }
+
+    // ---------------------------------------------------------------- 1.0.3 everyone makes their own password
+    private Profile? _creating;
+    private bool _createShown;
+
+    /// <summary>Signed in with the access code and no own password yet (and the server knows login names).</summary>
+    internal static bool NeedsPassword(Profile me) => !me.HasPassword && !string.IsNullOrWhiteSpace(me.LoginName);
+
+    internal void ShowCreatePassword(Profile me)
+    {
+        _creating = me;
+        SignInPanel.Visibility = ForgotPanel.Visibility = Visibility.Collapsed; FoxArea.Visibility = Visibility.Collapsed;
+        ErrorBox.Visibility = Visibility.Collapsed; Busy(null);
+        CreatePanel.Visibility = Visibility.Visible; CreateFields.Visibility = Visibility.Visible; CreateKeyBox.Visibility = Visibility.Collapsed;
+        var first = me.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+        CreateIntro.Text = $"Hi {first}! From now on you sign in with your login name {me.LoginText} and a password you make now. Your access code stops working after this.";
+        NewPass.Password = ""; NewPass2.Password = "";
+        Dispatcher.BeginInvoke(() => NewPass.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    /// <summary>For the self-test: the new password typed in both boxes.</summary>
+    internal void TypeNewPassword(string a, string b) { NewPass.Password = a; NewPass2.Password = b; }
+    internal string CreateMessage => CreateStrength.Text;
+    internal bool CreateShowing => CreatePanel.Visibility == Visibility.Visible;
+
+    private void OnNewPassChanged(object sender, RoutedEventArgs e)
+    {
+        ErrorBox.Visibility = Visibility.Collapsed;
+        var pw = NewPass.Password;
+        var problem = pw.Length == 0 ? null : LoginRules.PasswordProblem(pw);
+        var (level, text) = LoginRules.Strength(pw);
+        CreateStrength.Text = pw.Length == 0 ? "Letters and at least one digit, and a capital letter or a symbol (! @ # $ …)."
+            : problem ?? (NewPass2.Password.Length > 0 && NewPass2.Password != pw ? "The two passwords are not the same yet." : $"Strength: {text}");
+        CreateStrength.Foreground = new SolidColorBrush(problem == null && (NewPass2.Password.Length == 0 || NewPass2.Password == pw) && level >= 1
+            ? Color.FromRgb(0x9C, 0xFF, 0x8A) : Color.FromRgb(0xFF, 0xB8, 0x6B));
+        if (_createShown) ShownPass.Text = pw;
+    }
+
+    private void OnCreateEye(object sender, RoutedEventArgs e)
+    {
+        _createShown = !_createShown;
+        ShownPass.Text = NewPass.Password;
+        ShownPass.Visibility = _createShown ? Visibility.Visible : Visibility.Collapsed;
+        CreateEye.Content = _createShown ? "\uED1A" : "\uE7B3";
+        CreateEye.ToolTip = _createShown ? "Hide password" : "Show password";
+    }
+
+    private void OnNewPassKeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) { e.Handled = true; OnCreatePassword(sender, e); } }
+
+    private async void OnCreatePassword(object sender, RoutedEventArgs e)
+    {
+        if (_creating == null || _busy) return;
+        var pw = NewPass.Password;
+        if (LoginRules.PasswordProblem(pw) is { } problem) { ShowError(problem); NewPass.Focus(); return; }
+        if (NewPass2.Password != pw) { ShowError("The two passwords are not the same. Type it again."); NewPass2.Focus(); return; }
+        _busy = true; CreateButton.IsEnabled = false; Busy("Saving your password…");
+        try
+        {
+            var key = await PromoApi.Instance.CreateOwnPasswordAsync(pw, _creating.IsAdmin);
+            NewPass.Password = ""; NewPass2.Password = ""; ShownPass.Text = "";
+            if (!string.IsNullOrEmpty(key))
+            {
+                CreateFields.Visibility = Visibility.Collapsed;
+                CreateKeyText.Text = key;
+                CreateKeyBox.Visibility = Visibility.Visible;
+                return;
+            }
+            OnCreateDone(sender, e);
+        }
+        catch (CloudException ex) { ShowError(ex.Message); }
+        finally { _busy = false; CreateButton.IsEnabled = true; Busy(null); }
+    }
+
+    private void OnCopyCreateKey(object sender, RoutedEventArgs e) { try { Clipboard.SetText(CreateKeyText.Text); } catch { } }
+
+    private void OnCreateDone(object sender, RoutedEventArgs e)
+    {
+        if (_creating != null) { _creating.HasPassword = true; _creating.PasswordSetAt = DateTimeOffset.Now; }
+        CreateKeyText.Text = "";
+        Accepted = true;
+        Close();
     }
 
     private void OnOffline(object sender, RoutedEventArgs e)

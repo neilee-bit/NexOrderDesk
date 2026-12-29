@@ -106,7 +106,7 @@ public partial class CommandPaletteWindow : Window
 
     private void OnListClick(object sender, MouseButtonEventArgs e)
     {
-        if ((e.OriginalSource as DependencyObject) is { } d && ItemsControl.ContainerFromElement(List, d) is ListBoxItem { DataContext: PaletteCommand }) RunSelected();
+        if (NexOrderDesk.Core.CopyGuard.VisualOf(e.OriginalSource) is { } d && ItemsControl.ContainerFromElement(List, d) is ListBoxItem { DataContext: PaletteCommand }) RunSelected();
     }
 
     private void RunSelected()

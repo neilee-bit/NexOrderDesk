@@ -396,8 +396,13 @@ public partial class ProfileWindow : Window
     }
 
     // ---------------------------------------------------------------- v0.6.4 Lite mode, v0.7 start with Windows
+    private bool _sizeLoading;
     private void ShowLiteAndStartup()
     {
+        _sizeLoading = true;
+        SizeBox.ItemsSource = Core.DisplaySize.Sizes.Select(Core.DisplaySize.Label).ToList();
+        SizeBox.SelectedIndex = Array.IndexOf(Core.DisplaySize.Sizes, Core.DisplaySize.Current);
+        _sizeLoading = false;
         LiteBox.IsChecked = Core.LiteMode.On;
         StartupBox.IsChecked = StartupService.Enabled;
     }
@@ -407,6 +412,13 @@ public partial class ProfileWindow : Window
         UiPrefs.Instance.StartupDecided = true; UiPrefs.Instance.Save();
         StartupService.Enabled = StartupBox.IsChecked == true;
         StartupBox.IsChecked = StartupService.Enabled;
+    }
+
+    /// <summary>1.0.3 the new size shows at once in every PromoSys window.</summary>
+    private void OnDisplaySize(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_sizeLoading || SizeBox.SelectedIndex < 0) return;
+        Core.DisplaySize.Set(Core.DisplaySize.Sizes[SizeBox.SelectedIndex]);
     }
 
     private void OnLite(object sender, RoutedEventArgs e)

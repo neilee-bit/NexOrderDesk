@@ -56,7 +56,7 @@ public sealed class DailyLinesWindow : Window
         _draft.SetResourceReference(StyleProperty, "ShellMultiBox");
         _draft.AcceptsReturn = true; _draft.TextWrapping = TextWrapping.Wrap; _draft.Height = 76; _draft.MaxLength = 4000;
         _draft.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-        Ui.SetHint(_draft, "Write a line… (several lines at once: leave an empty line between them)");
+        Ui.SetHint(_draft, "Write a line… (several at once: one per line, or a list like [\"line one\" \"line two\"])");
         System.Windows.Automation.AutomationProperties.SetName(_draft, "Daily line");
         _draft.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) { AddOrUpdate(); e.Handled = true; } };
         editor.Children.Add(_draft);
@@ -184,14 +184,32 @@ public sealed class DailyLinesWindow : Window
             _editing = -1;
         }
         else
-            foreach (var part in System.Text.RegularExpressions.Regex.Split(t, @"\n\s*\n").Select(p => Clip(System.Text.RegularExpressions.Regex.Replace(p.Trim(), @"\s*\n\s*", " "))).Where(p => p.Length > 0))
-                _lines.Add(new DailyLineDto { Body = part });
+            foreach (var part in SplitLines(t)) _lines.Add(new DailyLineDto { Body = part });
         _draft.Text = ""; _dirty = true;
         Render();
         _draft.Focus();
     }
 
     private static string Clip(string s) => s.Length > 500 ? s[..500] : s;
+
+    /// <summary>
+    /// 1.0.3 several lines at once: every line (Enter) is its own daily line, and a pasted list of quoted lines -
+    /// ["Have a nice day" "See you soon", "Good luck"] - is split into one line per quote. Bullets and numbers are removed.
+    /// </summary>
+    internal static List<string> SplitLines(string text)
+    {
+        var t = text.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+        var quoted = System.Text.RegularExpressions.Regex.Matches(t, "[\"\u201C\u201D]([^\"\u201C\u201D]+)[\"\u201C\u201D]")
+            .Select(m => m.Groups[1].Value.Trim()).Where(q => q.Length > 0).ToList();
+        // quotes are used as a list when they hold (nearly) all the text: what is left are only brackets, commas and spaces
+        var rest = System.Text.RegularExpressions.Regex.Replace(t, "[\"\u201C\u201D][^\"\u201C\u201D]*[\"\u201C\u201D]", "");
+        IEnumerable<string> parts = quoted.Count >= 2 && System.Text.RegularExpressions.Regex.IsMatch(rest, @"^[\s\[\](){},;]*$")
+            ? quoted
+            : t.Split('\n');
+        return parts.Select(p => System.Text.RegularExpressions.Regex.Replace(p.Trim(), @"^([-*\u2022]|\d+[.)])\s+", ""))
+                    .Select(p => Clip(System.Text.RegularExpressions.Regex.Replace(p, @"\s+", " ").Trim()))
+                    .Where(p => p.Length > 0).ToList();
+    }
 
     internal void Edit(int index)
     {

@@ -88,6 +88,9 @@ public sealed class PayOrderRow
     [JsonPropertyName("pending")] public decimal Pending { get; set; }
     /// <summary>unpaid, partial, full.</summary>
     [JsonPropertyName("pay_status")] public string PayStatus { get; set; } = "unpaid";
+    /// <summary>1.0.3 the payment section of the order (a search shows every section): pending, credit, samples, completed.</summary>
+    [JsonPropertyName("section")] public string Section { get; set; } = "";
+    [JsonIgnore] public string SectionText => Section switch { "completed" => "FULLY PAID", "credit" => "PAY AFTER JOB", "samples" => "SAMPLE", "pending" => "PENDING", _ => "" };
     [JsonPropertyName("full_paid_at")] public DateTimeOffset? FullPaidAt { get; set; }
     [JsonPropertyName("full_paid_by_name")] public string FullPaidByName { get; set; } = "";
     /// <summary>"approved" (verified), "pending" (waiting for Finance) or "" (none) - for the ADV / FULL indicators.</summary>

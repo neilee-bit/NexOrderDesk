@@ -55,7 +55,7 @@ public sealed class CustomersViewModel : ObservableObject
             if (p is not CustomerOrderItem i || DeleteOrder == null) return;
             await DeleteOrder(i.Row);
             await LoadOrdersAsync();
-        }, _ => AppSession.IsAdmin);
+        }, _ => AppSession.User?.CanDeleteOrders == true);
         _changed = () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(Fill);
         CustomerStore.Changed += _changed;
     }
@@ -66,7 +66,7 @@ public sealed class CustomersViewModel : ObservableObject
     public Action<OrderRow>? OpenOrder { get; set; }
     /// <summary>v0.6.1: the Admin deletes an order from the customer's history (asks first).</summary>
     public Func<OrderRow, Task>? DeleteOrder { get; set; }
-    public bool CanDelete => AppSession.IsAdmin;
+    public bool CanDelete => AppSession.User?.CanDeleteOrders == true;      // 1.0.3 Vice-Admin too
     public ICommand DeleteOrderCommand { get; }
     public ObservableCollection<CustomerRow> List { get; } = new();
     public ObservableCollection<CustomerOrderItem> Orders { get; } = new();

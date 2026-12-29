@@ -4,7 +4,7 @@
     <!-- order type icon: click it (while editing) to upload your own icon for this order type -->
     <Border HorizontalAlignment="Left" Margin="44,0,0,0" Width="34" Height="34" Background="Transparent" Cursor="Hand"
             ToolTip="Upload icon" MouseLeftButtonUp="OnIconClick"
-            IsHitTestVisible="{Binding IsEditable}">
+            IsHitTestVisible="{Binding SheetInteractive}">
       <Viewbox>
         <Grid><Path Data="{Binding Icon}" Fill="{DynamicResource OnBannerBrush}" Visibility="{Binding NoIconImage, Converter={StaticResource BoolToVis}}"/>
               <Image Source="{Binding IconImage}" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding HasIconImage, Converter={StaticResource BoolToVis}}"/></Grid>

@@ -3,9 +3,56 @@
   <!-- v0.6.14 production calendar: each day shows how many orders are scheduled, coloured by how busy production is
        (Build Brain works it out from the real capacity; no percentages are shown). Click a day for its orders. -->
   <StackPanel>
-    <DockPanel Margin="0,0,0,12">
+    <!-- 1.0.3 Home: a small date header; the week strip by default, the whole month when expanded -->
+    <DockPanel x:Name="WeekHeader" Margin="0,0,0,12" Visibility="Collapsed">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Style="{StaticResource LinkButton}" Content="Today" FontSize="11.5" Command="{Binding TodayCommand}" Margin="0,0,6,0" VerticalAlignment="Center"
+                ToolTip="Back to today"/>
+        <Button x:Name="PrevButton" Style="{StaticResource TopIconButton}" Width="26" Height="26" Content="&#xE76B;" Click="OnPrev" ToolTip="Previous week" AutomationProperties.Name="Previous"/>
+        <Button x:Name="NextButton" Style="{StaticResource TopIconButton}" Width="26" Height="26" Content="&#xE76C;" Click="OnNext" ToolTip="Next week" AutomationProperties.Name="Next"/>
+        <Button x:Name="ExpandButton" Style="{StaticResource TopIconButton}" Width="28" Height="28" Margin="4,0,0,0" Content="&#xE70D;" Click="OnExpand"
+                ToolTip="Show the whole month" AutomationProperties.Name="Show the whole month"/>
+        <Button x:Name="YearButton" Style="{StaticResource TopIconButton}" Width="28" Height="28" Content="&#xE787;" Click="OnYear"
+                ToolTip="Calendar" AutomationProperties.Name="Year calendar"/>
+      </StackPanel>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock Text="{Binding SelectedMonthCaps}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellMuted}"/>
+        <TextBlock Text="{Binding SelectedBig}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+    </DockPanel>
+    <!-- 1.0.3 the week of the chosen day: day name, number, a dot when orders / tasks are due -->
+    <ItemsControl x:Name="WeekStrip" ItemsSource="{Binding Week}" Visibility="Collapsed" Margin="0,0,0,4">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7" Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="{x:Type vm:DayCell}">
+          <Border x:Name="Pill" Margin="2.5,0" CornerRadius="14" Padding="0,8,0,7" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" Cursor="Hand"
+                  ToolTip="{Binding Tip}" MouseLeftButtonDown="OnDayDown" Tag="{Binding}" AutomationProperties.Name="{Binding Tip}">
+            <StackPanel HorizontalAlignment="Center">
+              <TextBlock x:Name="Name" Text="{Binding DayName}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="Num" Text="{Binding DayText}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center" Margin="0,3,0,3"/>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="6">
+                <Ellipse Width="5" Height="5" Fill="{Binding Edge}" Margin="1,0" Visibility="{Binding HasCount, Converter={StaticResource BoolToVis}}"/>
+                <Ellipse Width="5" Height="5" Fill="{DynamicResource ShellPurple}" Margin="1,0" Visibility="{Binding HasTasks, Converter={StaticResource BoolToVis}}"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <DataTemplate.Triggers>
+            <Trigger SourceName="Pill" Property="IsMouseOver" Value="True"><Setter TargetName="Pill" Property="Background" Value="{DynamicResource ShellCardHover}"/></Trigger>
+            <DataTrigger Binding="{Binding IsSunday}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellRed}"/></DataTrigger>
+            <DataTrigger Binding="{Binding IsHoliday}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellHoliday}"/></DataTrigger>
+            <DataTrigger Binding="{Binding IsToday}" Value="True"><Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Brand}"/></DataTrigger>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+              <Setter TargetName="Pill" Property="Background" Value="{DynamicResource ShellText}"/>
+              <Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellPanel}"/>
+              <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource ShellPanel}"/>
+            </DataTrigger>
+          </DataTemplate.Triggers>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <DockPanel x:Name="MonthHeader" Margin="0,0,0,12">
       <!-- 1.0.1 the year calendar (holidays, notes, every month at once) -->
-      <Button x:Name="YearButton" DockPanel.Dock="Right" Style="{StaticResource TopIconButton}" Width="30" Height="28" Content="&#xE787;" Click="OnYear"
+      <Button x:Name="YearButtonClassic" DockPanel.Dock="Right" Style="{StaticResource TopIconButton}" Width="30" Height="28" Content="&#xE787;" Click="OnYear"
               ToolTip="Calendar" AutomationProperties.Name="Year calendar"/>
       <TextBlock DockPanel.Dock="Right" x:Name="Clock" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -16,7 +63,7 @@
       </StackPanel>
     </DockPanel>
     <!-- week days -->
-    <UniformGrid Columns="7" Margin="0,0,0,8">
+    <UniformGrid x:Name="WeekHead" Columns="7" Margin="0,0,0,8">
       <Border Style="{StaticResource WeekHead}"><TextBlock Text="MON"/></Border>
       <Border Style="{StaticResource WeekHead}"><TextBlock Text="TUE"/></Border>
       <Border Style="{StaticResource WeekHead}"><TextBlock Text="WED"/></Border>
@@ -55,6 +102,8 @@
             <DataTrigger Binding="{Binding IsSunday}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellRed}"/></DataTrigger>
             <!-- 1.0.2 holidays: a yellow number -->
             <DataTrigger Binding="{Binding IsHoliday}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellHoliday}"/></DataTrigger>
+            <!-- 1.0.3 the chosen day (the same one as in the week strip) -->
+            <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter TargetName="Cell" Property="BorderThickness" Value="2"/><Setter TargetName="Cell" Property="BorderBrush" Value="{DynamicResource ShellText}"/></DataTrigger>
             <DataTrigger Binding="{Binding IsToday}" Value="True">
               <Setter TargetName="Cell" Property="BorderThickness" Value="1.8"/>
               <Setter TargetName="Num" Property="FontWeight" Value="Bold"/>
@@ -71,7 +120,7 @@
                Visibility="{Binding IsLoaded, Converter={StaticResource InvBoolToVis}}"/>
     <!-- legend (plain words) and, for the Admin / managers only, a small department filter icon (v0.6.15: no button in the
          header that could be cut off; a department employee always sees their own section) -->
-    <DockPanel Margin="2,10,0,0">
+    <DockPanel x:Name="LegendRow" Margin="2,10,0,0">
       <Button x:Name="DeptButton" DockPanel.Dock="Right" Style="{StaticResource TopIconButton}" Width="26" Height="24" VerticalAlignment="Top" Margin="6,-4,0,0"
               Click="OnDeptMenu" AutomationProperties.Name="Department filter" Visibility="{Binding CanChooseDept, Converter={StaticResource BoolToVis}}"
               ToolTip="{Binding DeptFilterTip}">

@@ -8,9 +8,9 @@ public partial class AdminWindow : Window
     private readonly AdminViewModel _vm;
 
     /// <param name="leaderMode">Section leader (not Admin): only the people of the own department.</param>
-    public AdminWindow(bool leaderMode = false)
+    public AdminWindow(bool leaderMode = false, bool viceMode = false)
     {
-        _vm = new AdminViewModel(leaderMode);
+        _vm = new AdminViewModel(leaderMode, viceMode);
         InitializeComponent();
         NexOrderDesk.Core.WindowFrame.Attach(this);
         DataContext = _vm;
@@ -50,7 +50,7 @@ public partial class AdminWindow : Window
     private void OnUserRightClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         DependencyObject? d = e.OriginalSource as DependencyObject;
-        while (d != null && d is not System.Windows.Controls.ListBoxItem) d = System.Windows.Media.VisualTreeHelper.GetParent(d);
+        while (d != null && d is not System.Windows.Controls.ListBoxItem) d = NexOrderDesk.Core.CopyGuard.Parent(d);      // 1.0.3 a Run (text) is not a Visual
         if (d is not System.Windows.Controls.ListBoxItem item || item.DataContext is not NexOrderDesk.Cloud.Profile p) return;
         _vm.SelectedUser = p;
         UserMenu(item, p).IsOpen = true;
@@ -73,69 +73,4 @@ public partial class AdminWindow : Window
         return m;
     }
 
-    // ---- 1.0.3 the Admin password (kept in the boxes only; never in the view model)
-    private bool _adminShown, _adminSync;
-    internal string AdminPassword => _adminShown ? AdminPassText.Text : AdminPassBox.Password;
-
-    internal void OnAdminEye(object? sender, RoutedEventArgs? e)
-    {
-        _adminSync = true;
-        if (_adminShown) { AdminPassBox.Password = AdminPassText.Text; AdminPassText.Text = ""; }
-        else { AdminPassText.Text = AdminPassBox.Password; AdminPassBox.Password = ""; }
-        _adminSync = false;
-        _adminShown = !_adminShown;
-        AdminPassText.Visibility = _adminShown ? Visibility.Visible : Visibility.Collapsed;
-        AdminPassBox.Visibility = _adminShown ? Visibility.Collapsed : Visibility.Visible;
-        AdminEye.Content = _adminShown ? "\uED1A" : "\uE7B3";
-        AdminEye.ToolTip = _adminShown ? "Hide password" : "Show password";
-        ShowStrength();
-    }
-
-    /// <summary>A long random password, shown in the box (the eye opens).</summary>
-    internal void OnMakePassword(object? sender, RoutedEventArgs? e)
-    {
-        if (!_adminShown) OnAdminEye(null, null);
-        AdminPassText.Text = Core.LoginRules.GeneratePassword();
-        AdminPassText.Focus(); AdminPassText.SelectAll();
-    }
-
-    private void OnAdminPassChanged(object sender, RoutedEventArgs e) { if (!_adminSync) ShowStrength(); }
-    private void OnAdminPassTextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) { if (!_adminSync) ShowStrength(); }
-
-    private void ShowStrength()
-    {
-        var pw = AdminPassword;
-        var (level, text) = Core.LoginRules.Strength(pw);
-        var key = level >= 3 ? "ShellGreen" : level == 2 ? "ShellBlue" : "ShellAmber";
-        int i = 0;
-        foreach (var b in StrengthBars.Children.OfType<System.Windows.Controls.Border>())
-            b.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, pw.Length > 0 && i++ < Math.Max(1, level) ? key : "ShellLine");
-        StrengthText.Text = text;
-        StrengthText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, pw.Length == 0 ? "ShellMuted" : key);
-        var problem = pw.Length == 0 ? null : Core.LoginRules.PasswordProblem(pw);
-        PasswordHint.Text = problem ?? (pw.Length == 0
-            ? "At least 12 characters with upper and lower case letters, digits and a symbol. \"Make a strong one\" makes a 20-character password and shows it. After setting it you get a recovery key for \"Forgot password?\"."
-            : "Good. Copy it somewhere safe before you press Set password.");
-        PasswordHint.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, problem != null ? "ShellAmber" : "ShellMuted");
-    }
-
-    private async void OnSetPassword(object sender, RoutedEventArgs e)
-    {
-        var pw = AdminPassword;
-        if (Core.LoginRules.PasswordProblem(pw) is { } problem) { PasswordHint.Text = problem; return; }
-        bool self = _vm.SelectedUser?.Id == NexOrderDesk.Cloud.AppSession.User?.Id;
-        if (MessageBox.Show(this, self
-                ? "Set this as YOUR password?\n\nFrom now on you sign in with your login name and this password (your access code no longer works). Make sure you have it written down or copied."
-                : $"Set this password for {_vm.SelectedUser?.DisplayName}?\n\nTheir access code stops working; they sign in with the login name and this password.",
-                "Admin password", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
-        SetPasswordButton.IsEnabled = false;
-        try
-        {
-            var error = await _vm.SetPasswordAsync(pw);
-            if (error != null) { PasswordHint.Text = error; PasswordHint.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "ShellAmber"); return; }
-            _adminSync = true; AdminPassBox.Password = ""; AdminPassText.Text = ""; _adminSync = false;
-            ShowStrength();
-        }
-        finally { SetPasswordButton.IsEnabled = true; }
-    }
 }

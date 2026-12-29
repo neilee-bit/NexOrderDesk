@@ -32,6 +32,19 @@ public class OrderTypeDef : ObservableObject
     }
 
     public string Id { get; }
+
+    /// <summary>1.0.3 a working copy (Order types &amp; theme colours edits copies; Save puts them back).</summary>
+    public OrderTypeDef Copy() => new(Id, _name, _sheetTitle, _accentHex, _layout, _iconKey) { IconFile = _iconFile };
+
+    /// <summary>1.0.3 takes over everything that can be edited from another copy of the same type.</summary>
+    public void CopyFrom(OrderTypeDef o)
+    {
+        Name = o.Name; SheetTitle = o.SheetTitle; Layout = o.Layout; IconKey = o.IconKey; AccentHex = o.AccentHex; IconFile = o.IconFile;
+    }
+
+    /// <summary>1.0.3 true when the two copies differ in anything that can be edited.</summary>
+    public bool DiffersFrom(OrderTypeDef o) =>
+        Name != o.Name || SheetTitle != o.SheetTitle || Layout != o.Layout || IconKey != o.IconKey || AccentHex != o.AccentHex || IconFile != o.IconFile;
     public string Name { get => _name; set => Set(ref _name, value ?? ""); }
     public string SheetTitle { get => _sheetTitle; set => Set(ref _sheetTitle, value ?? ""); }
     public SheetLayout Layout { get => _layout; set { if (Set(ref _layout, value)) OnPropertyChanged(nameof(LayoutText)); } }

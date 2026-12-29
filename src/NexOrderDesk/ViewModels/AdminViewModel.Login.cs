@@ -19,12 +19,14 @@ public sealed partial class AdminViewModel
     public bool LoginChanged => !_isNew && _selected != null && !string.Equals(_loginName, _selected.LoginName ?? "", StringComparison.Ordinal);
     /// <summary>The login card is for saved accounts (a new account gets its login name when it is created).</summary>
     public bool ShowLoginCard => !_isNew && !IsLeaderMode && IsFullAdmin && _selected != null;
-    /// <summary>Admin accounts sign in with a password.</summary>
-    public bool ShowPasswordCard => ShowLoginCard && _selected!.IsAdmin;
+    public bool ShowPasswordCard => ShowLoginCard;
     public string SignInWithText => _selected == null || _isNew ? "" :
-        _selected.IsAdmin && _selected.HasPassword ? "Signs in with the login name and a password." :
-        _selected.IsAdmin ? "Signs in with the login name and the access code. Set a password below." :
-        $"Signs in with the login name and the access code{(_selected.CodeHint.Length > 0 ? " (…" + _selected.CodeHint + ")" : "")}.";
+        _selected.HasPassword ? "Signs in with the login name and their own password." :
+        $"Signs in with the login name and the access code{(_selected.CodeHint.Length > 0 ? " (…" + _selected.CodeHint + ")" : "")}, then makes their own password.";
+    /// <summary>1.0.3 whether the person made a password (passwords themselves are never shown: nobody can read them back).</summary>
+    public string PasswordStatusText => _selected == null || _isNew ? "" :
+        (_selected.HasPassword ? $"Password made{(_selected.PasswordSetAt is { } at ? " on " + at.ToLocalTime().ToString("d MMM yyyy") : "")}. " : "No password yet. ")
+        + "Passwords are private: nobody can see them, not even the Admin. Forgotten? Reset code gives a new access code; they then make a new password.";
 
     public ICommand NewSerialCommand { get; private set; } = null!;
     public ICommand SaveLoginCommand { get; private set; } = null!;
@@ -57,7 +59,7 @@ public sealed partial class AdminViewModel
     {
         MakeLoginCommands();
         _loginName = _isNew ? "" : _selected?.LoginName ?? "";
-        foreach (var n in new[] { nameof(EditLoginName), nameof(LoginNameProblem), nameof(LoginChanged), nameof(ShowLoginCard), nameof(ShowPasswordCard), nameof(SignInWithText) })
+        foreach (var n in new[] { nameof(EditLoginName), nameof(LoginNameProblem), nameof(LoginChanged), nameof(ShowLoginCard), nameof(ShowPasswordCard), nameof(SignInWithText), nameof(PasswordStatusText) })
             OnPropertyChanged(n);
     }
 
@@ -75,27 +77,6 @@ public sealed partial class AdminViewModel
             await LoadAsync();
         }
         catch (CloudException ex) { Message = ex.Message; }
-        finally { IsBusy = false; }
-    }
-
-    /// <summary>Sets the password of the Admin account shown; the recovery key is shown once. Returns an error text, or null.</summary>
-    public async Task<string?> SetPasswordAsync(string password)
-    {
-        if (_selected is not { IsAdmin: true } admin) return "Only Admin accounts sign in with a password.";
-        if (LoginRules.PasswordProblem(password) is { } problem) return problem;
-        IsBusy = true;
-        try
-        {
-            var key = await PromoApi.Instance.SetAdminPasswordAsync(admin.Id, password);
-            bool self = admin.Id == AppSession.User?.Id;
-            Message = self ? "Your password is set. Sign in with your login name and the new password from now on." : $"The password of {admin.DisplayName} is set.";
-            IsBusy = false;
-            ShowSecret?.Invoke("Recovery key for " + admin.DisplayName,
-                $"Login name: {admin.LoginText}\nIf the password is ever forgotten, \"Forgot password?\" on the sign-in screen sets a new one with this key:", key);
-            await LoadAsync();
-            return null;
-        }
-        catch (CloudException ex) { return ex.Message; }
         finally { IsBusy = false; }
     }
 

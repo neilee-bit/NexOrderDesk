@@ -26,13 +26,15 @@ public sealed partial class AdminViewModel : ObservableObject
     private string _message = "", _newDeptName = "";
 
     /// <param name="leaderMode">A section leader (not Admin): manages the people of the own department only.</param>
-    public AdminViewModel(bool leaderMode = false)
+    /// <param name="viceMode">1.0.3 a Vice-Admin: sees everyone and adds new users (no codes, deleting or company settings).</param>
+    public AdminViewModel(bool leaderMode = false, bool viceMode = false)
     {
-        IsLeaderMode = leaderMode;
+        IsLeaderMode = leaderMode || viceMode;
+        IsViceMode = viceMode;
         InitExtras();
         Sections = new ObservableCollection<StagePermission>(Workflow.Stages.Where(s => s.Key != Workflow.OrderReceived).Select(s => new StagePermission(s)));
-        NewUserCommand = new RelayCommand(_ => StartNew(), _ => !IsLeaderMode);
-        SaveCommand = new RelayCommand(async _ => await SaveAsync(), _ => !_busy && _edit.DisplayName.Trim().Length > 0);
+        NewUserCommand = new RelayCommand(_ => StartNew(), _ => !IsLeaderMode || IsViceMode);
+        SaveCommand = new RelayCommand(async _ => await SaveAsync(), _ => !_busy && _edit.DisplayName.Trim().Length > 0 && (!IsViceMode || _isNew));
         ResetCodeCommand = new RelayCommand(async _ => await ResetCodeAsync(), _ => !IsLeaderMode && !_busy && !_isNew && _selected != null);
         MakeLoginCommands();                                                            // 1.0.3
         DeleteCommand = new RelayCommand(async _ => await DeleteAsync(), _ => !IsLeaderMode && !_busy && !_isNew && _selected != null && _selected.Id != AppSession.User?.Id);
@@ -61,7 +63,7 @@ public sealed partial class AdminViewModel : ObservableObject
     public bool IsBusy { get => _busy; private set { if (Set(ref _busy, value)) CommandManager.InvalidateRequerySuggested(); } }
     public string Message { get => _message; private set { if (Set(ref _message, value)) OnPropertyChanged(nameof(HasMessage)); } }
     public bool HasMessage => _message.Length > 0;
-    public bool IsNew { get => _isNew; private set { if (Set(ref _isNew, value)) { OnPropertyChanged(nameof(EditTitle)); OnPropertyChanged(nameof(SaveText)); } } }
+    public bool IsNew { get => _isNew; private set { if (Set(ref _isNew, value)) { OnPropertyChanged(nameof(EditTitle)); OnPropertyChanged(nameof(SaveText)); OnPropertyChanged(nameof(CanEditDetails)); } } }
     public string EditTitle => _isNew ? "New user" : "Edit user";
     public string SaveText => _isNew ? "Create user + access code" : "Save changes";
     public string NewDepartmentName { get => _newDeptName; set { if (Set(ref _newDeptName, value ?? "")) CommandManager.InvalidateRequerySuggested(); } }
@@ -98,6 +100,10 @@ public sealed partial class AdminViewModel : ObservableObject
     public bool IsProductionManager => _edit.Department == Workflow.ProductionManagerDept;
     public bool EditIsAdmin { get => _edit.IsAdmin; set { _edit.IsAdmin = value; OnPropertyChanged(); } }
     public bool EditActive { get => _edit.Active; set { _edit.Active = value; OnPropertyChanged(); } }
+    // 1.0.3 Vice-Admin (adds users, deletes orders), copying from order sheets, approving new orders
+    public bool EditViceAdmin { get => _edit.IsViceAdmin; set { _edit.IsViceAdmin = value; OnPropertyChanged(); } }
+    public bool EditCopy { get => _edit.CanCopySheets; set { _edit.CanCopySheets = value; OnPropertyChanged(); } }
+    public bool EditApprover { get => _edit.CanApproveOrders; set { _edit.CanApproveOrders = value; OnPropertyChanged(); } }
     public bool EditSheets { get => _edit.CanViewSheets; set { _edit.CanViewSheets = value; OnPropertyChanged(); } }
     public bool EditProgress { get => _edit.CanViewProgress; set { _edit.CanViewProgress = value; OnPropertyChanged(); } }
     public bool RoleNone { get => _edit.SheetRole == "none"; set { if (value) SetRole("none"); } }
@@ -128,7 +134,8 @@ public sealed partial class AdminViewModel : ObservableObject
         UpdateAllowedSections();
         foreach (var n in new[] { nameof(EditName), nameof(EditDepartment), nameof(IsProductionManager), nameof(EditIsAdmin), nameof(EditActive),
                      nameof(EditSheets), nameof(EditProgress), nameof(RoleNone), nameof(RoleClerk), nameof(RoleMarketing), nameof(EditSwitch),
-                     nameof(CanSwitchEnabled), nameof(EditCodeHint), nameof(EditApproved), nameof(EditDeclined), nameof(EditHistory), nameof(EditLeader), nameof(EditFinance) })
+                     nameof(CanSwitchEnabled), nameof(EditCodeHint), nameof(EditApproved), nameof(EditDeclined), nameof(EditHistory), nameof(EditLeader), nameof(EditFinance),
+                     nameof(EditViceAdmin), nameof(EditCopy), nameof(EditApprover) })
             OnPropertyChanged(n);
         LoginShown();
         CommandManager.InvalidateRequerySuggested();
@@ -139,7 +146,7 @@ public sealed partial class AdminViewModel : ObservableObject
     private void UpdateAllowedSections()
     {
         var mine = AppSession.User?.StagePermissions ?? new List<string>();
-        foreach (var s in Sections) s.IsAllowed = !IsLeaderMode || mine.Contains(s.Stage.Key);
+        foreach (var s in Sections) s.IsAllowed = !IsLeaderMode || IsViceMode || mine.Contains(s.Stage.Key);
     }
 
     private void StartNew()
@@ -170,7 +177,8 @@ public sealed partial class AdminViewModel : ObservableObject
         {
             var depts = await PromoApi.Instance.DepartmentsAsync();
             var users = await PromoApi.Instance.ProfilesAsync();
-            if (IsLeaderMode)
+            if (IsViceMode) users = users.Where(u => !u.IsAdmin).ToList();               // 1.0.3 Vice-Admin
+            else if (IsLeaderMode)
                 users = users.Where(u => u.Department == AppSession.User?.Department && !u.IsAdmin).ToList();
             Departments.Clear(); foreach (var d in depts) Departments.Add(d);
             var keep = _selected?.Id;
@@ -178,7 +186,7 @@ public sealed partial class AdminViewModel : ObservableObject
             Users.Clear(); foreach (var u in users) Users.Add(u); OnPropertyChanged(nameof(ApproverChoices)); OnPropertyChanged(nameof(ApproverId));
             var sel = Users.FirstOrDefault(u => u.Id == keep) ?? Users.FirstOrDefault();
             _selected = sel; OnPropertyChanged(nameof(SelectedUser));
-            if (sel != null) Edit(sel.Clone(), false); else if (!IsLeaderMode) StartNew();
+            if (sel != null) Edit(sel.Clone(), false); else if (!IsLeaderMode || IsViceMode) StartNew();
             OnPropertyChanged(nameof(EditDepartment));
             if (!IsLeaderMode) await LoadExtrasAsync();
         }

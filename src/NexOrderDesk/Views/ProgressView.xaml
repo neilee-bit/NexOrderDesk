@@ -409,7 +409,7 @@
     </ScrollViewer>
 
     <!-- 1.0.2 the floating glass page bar (30 orders a page) -->
-    <local:GlassPager x:Name="Pages" Grid.Row="3" Grid.RowSpan="2" DataContext="{Binding Pager}" Margin="0,0,0,22" Panel.ZIndex="5"/>
+    <local:GlassPager x:Name="Pages" Grid.Row="3" Grid.RowSpan="2" DataContext="{Binding Pager}" Margin="0,0,22,16" Panel.ZIndex="5"/>
 
     <TextBlock Grid.Row="4" Text="{Binding EmptyText}" FontSize="13" Foreground="{DynamicResource ShellFaint}" HorizontalAlignment="Center" VerticalAlignment="Top"
                Margin="0,40,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>

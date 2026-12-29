@@ -5,8 +5,8 @@ namespace NexOrderDesk.Core;
 /// <summary>
 /// 1.0.3 login names and passwords.
 /// A login name is the first name and a serial code: "Kamal Perera" -> "kamal-7K2Q" (the database makes them; the Admin can
-/// change them). Users sign in with the login name and their access code; Admins with the login name and a password:
-/// at least 12 characters with 3 of upper case / lower case / digit / symbol (or 16+), the same rule as the server.
+/// change them). Everyone signs in the first time with the login name and their access code and then makes their own
+/// password (5 to 8 characters, see PasswordProblem; the same rule as the server); after that the login name and the password.
 /// </summary>
 public static class LoginRules
 {
@@ -37,42 +37,52 @@ public static class LoginRules
         return m.Success ? (m.Groups[1].Value, m.Groups[2].Value.ToUpperInvariant()) : (l, "");
     }
 
-    /// <summary>Null when the password is good enough, else what is missing.</summary>
+    public const int MinPassword = 5, MaxPassword = 8;
+
+    /// <summary>
+    /// Null when the password is good enough, else what is missing. 1.0.3: 5 to 8 characters (easy to type every day), with a
+    /// letter and a digit, and a capital letter or a symbol, at least 4 different characters. The same rule as the server.
+    /// </summary>
     public static string? PasswordProblem(string? pw)
     {
         pw ??= "";
-        if (pw.Length < 12) return "The password needs at least 12 characters.";
-        if (pw.Length > 72) return "The password can have at most 72 characters.";
-        if (Kinds(pw) < 3 && pw.Length < 16) return "Use upper and lower case letters, digits and a symbol (or 16 characters or more).";
+        if (pw.Length < MinPassword) return $"The password needs at least {MinPassword} characters.";
+        if (pw.Length > MaxPassword) return $"The password can have at most {MaxPassword} characters.";
+        if (pw.Any(char.IsWhiteSpace)) return "The password cannot have spaces.";
+        if (!pw.Any(c => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z') || !pw.Any(char.IsDigit)) return "Use letters and at least one digit.";
+        if (!pw.Any(c => c is >= 'A' and <= 'Z') && pw.All(char.IsLetterOrDigit)) return "Add a capital letter or a symbol (! @ # $ …).";
+        if (pw.ToLowerInvariant().Distinct().Count() < 4) return "Use at least 4 different characters.";
         return null;
     }
 
     private static int Kinds(string pw) =>
         (pw.Any(char.IsUpper) ? 1 : 0) + (pw.Any(char.IsLower) ? 1 : 0) + (pw.Any(char.IsDigit) ? 1 : 0) + (pw.Any(c => !char.IsLetterOrDigit(c)) ? 1 : 0);
 
-    /// <summary>0 weak · 1 fair · 2 good · 3 strong · 4 very strong, with a word for the meter.</summary>
+    /// <summary>0 too weak · 1 fair · 2 good · 3 strong (for the meter under the password box).</summary>
     public static (int Level, string Text) Strength(string? pw)
     {
         pw ??= "";
         if (pw.Length == 0) return (0, "");
-        int score = (pw.Length >= 12 ? 1 : 0) + (pw.Length >= 16 ? 1 : 0) + (pw.Length >= 20 ? 1 : 0) + Math.Max(0, Kinds(pw) - 2);
-        if (PasswordProblem(pw) != null) score = Math.Min(score, 1);
-        if (pw.Distinct().Count() < pw.Length / 2) score = Math.Min(score, 1);       // "aaaaaaaa…", "abababab…"
-        score = Math.Clamp(score, 0, 4);
-        return (score, new[] { "Weak", "Fair", "Good", "Strong", "Very strong" }[score]);
+        if (PasswordProblem(pw) != null) return (0, "Too weak");
+        int score = 1 + (Kinds(pw) >= 4 ? 1 : 0) + (pw.Length >= 7 ? 1 : 0);
+        score = Math.Clamp(score, 1, 3);
+        return (score, new[] { "Too weak", "Fair", "Good", "Strong" }[score]);
     }
 
-    private const string Upper = "ABCDEFGHJKLMNPQRSTUVWXYZ", Lower = "abcdefghijkmnopqrstuvwxyz", Digits = "23456789", Symbols = "!@#$%&*?-_=+";
+    private const string Upper = "ABCDEFGHJKLMNPQRSTUVWXYZ", Lower = "abcdefghijkmnopqrstuvwxyz", Digits = "23456789", Symbols = "!@#$%&*?";
 
-    /// <summary>A long random password (about 120 bits for 20 characters) with every kind of character, nothing easy to mix up.</summary>
-    public static string GeneratePassword(int length = 20)
+    /// <summary>A random password that passes the rule (8 characters with every kind, nothing easy to mix up).</summary>
+    public static string GeneratePassword(int length = MaxPassword)
     {
-        length = Math.Clamp(length, 12, 64);
-        var all = Upper + Lower + Digits + Symbols;
-        var chars = new List<char> { Pick(Upper), Pick(Lower), Pick(Digits), Pick(Symbols) };
-        while (chars.Count < length) chars.Add(Pick(all));
-        for (int i = chars.Count - 1; i > 0; i--) { int j = RandomNumberGenerator.GetInt32(i + 1); (chars[i], chars[j]) = (chars[j], chars[i]); }
-        return new string(chars.ToArray());
+        length = Math.Clamp(length, MinPassword, MaxPassword);
+        while (true)
+        {
+            var chars = new List<char> { Pick(Upper), Pick(Lower), Pick(Digits), Pick(Symbols) };
+            while (chars.Count < length) chars.Add(Pick(Upper + Lower + Digits));
+            for (int i = chars.Count - 1; i > 0; i--) { int j = RandomNumberGenerator.GetInt32(i + 1); (chars[i], chars[j]) = (chars[j], chars[i]); }
+            var pw = new string(chars.ToArray());
+            if (PasswordProblem(pw) == null) return pw;
+        }
         static char Pick(string from) => from[RandomNumberGenerator.GetInt32(from.Length)];
     }
 

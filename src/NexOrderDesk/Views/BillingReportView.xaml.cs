@@ -67,7 +67,7 @@ public partial class BillingReportView : UserControl
     /// <summary>v0.6.9 right-click a line: open the customer, receive payment, edit the invoice, the customer statement.</summary>
     private void OnMenu(object sender, ContextMenuEventArgs e)
     {
-        if (_vm == null || e.OriginalSource is not DependencyObject d || ItemsControl.ContainerFromElement(Table, d) is not DataGridRow { Item: BillingLine line })
+        if (_vm == null || NexOrderDesk.Core.CopyGuard.VisualOf(e.OriginalSource) is not { } d || ItemsControl.ContainerFromElement(Table, d) is not DataGridRow { Item: BillingLine line })
         { e.Handled = true; return; }
         Table.SelectedItem = line;
         var m = new ContextMenu();
@@ -94,7 +94,7 @@ public partial class BillingReportView : UserControl
 
     private void OnDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(Table, d) is DataGridRow { Item: BillingLine line })
+        if (NexOrderDesk.Core.CopyGuard.VisualOf(e.OriginalSource) is { } d && ItemsControl.ContainerFromElement(Table, d) is DataGridRow { Item: BillingLine line })
             _vm?.OpenCustomerCommand.Execute(line);
     }
 }

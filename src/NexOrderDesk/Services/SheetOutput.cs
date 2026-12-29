@@ -308,6 +308,7 @@ public static class SheetOutput
     /// <summary>Called by Submit: writes Documents\NexOrderDesk Orders\Order_&lt;no&gt;_&lt;name&gt;.pdf (overwrites the same order). No dialogs.</summary>
     public static string? AutoSavePdf(OrderViewModel o)
     {
+        LastPdfError = null;
         try
         {
             Directory.CreateDirectory(AutoFolder);
@@ -317,14 +318,37 @@ public static class SheetOutput
             foreach (var old in Directory.GetFiles(AutoFolder, prefix + "*.pdf")) { try { File.Delete(old); } catch { } }
             var path = Path.Combine(AutoFolder, $"Order_{SafeName(o)}.pdf");
             Mouse.OverrideCursor = Cursors.Wait;
-            var (front, back) = RenderSides(o, 250);
             var layout = ParseLayout(SettingsService.Instance.PrintLayout);
-            WritePdf(path, Compose(layout, front, back, true));
+            // 1.0.3 a very big sheet (e.g. a DTF workspace with many large pictures) may not fit in memory at full quality:
+            // it is made again at a lower resolution instead of failing
+            List<PageSpec> pages;
+            try { var (front, back) = RenderSides(o, 250); pages = Compose(layout, front, back, true); }
+            catch (Exception first)
+            {
+                AppLog.Write($"#{o.OrderNumber} PDF at 250 dpi failed - trying 150 dpi", first);
+                MemoryTrim.AfterBigWork();
+                var (front, back) = RenderSides(o, 150); pages = Compose(layout, front, back, true);
+            }
+            // 1.0.3 the old PDF may be open in a PDF reader (locked): then a second name is used
+            try { WritePdf(path, pages); }
+            catch (IOException)
+            {
+                path = Path.Combine(AutoFolder, $"Order_{SafeName(o)}_{DateTime.Now:HHmmss}.pdf");
+                WritePdf(path, pages);
+            }
             return path;
         }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            LastPdfError = ex.Message;
+            AppLog.Write($"#{o.OrderNumber} PDF could not be made", ex);
+            return null;
+        }
         finally { Mouse.OverrideCursor = null; }
     }
+
+    /// <summary>1.0.3 why the last automatic PDF could not be made (shown with the error).</summary>
+    public static string? LastPdfError { get; private set; }
 
     /// <summary>Opens a file with its Windows program (PDF reader, picture viewer ...).</summary>
     public static void OpenFile(string path)

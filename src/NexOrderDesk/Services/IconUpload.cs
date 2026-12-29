@@ -7,7 +7,7 @@ namespace NexOrderDesk.Services;
 /// <summary>Lets the user pick any picture as an order-type icon. The file is copied into %LocalAppData%\NexOrderDesk\icons.</summary>
 public static class IconUpload
 {
-    public static bool Choose(OrderTypeDef type, Window? owner)
+    public static bool Choose(OrderTypeDef type, Window? owner, bool keepOld = false)
     {
         var dlg = new OpenFileDialog { Filter = ImageLoader.OpenFilter, Title = $"Icon for \"{type.Name}\"" };
         if ((owner != null ? dlg.ShowDialog(owner) : dlg.ShowDialog()) != true) return false;
@@ -19,7 +19,7 @@ public static class IconUpload
             File.Copy(dlg.FileName, target, true);
             var old = type.IconFile;
             type.IconFile = target;
-            if (old != null && old != target) { try { File.Delete(old); } catch { } }
+            if (!keepOld && old != null && old != target) { try { File.Delete(old); } catch { } }
             return true;
         }
         catch (Exception ex)
@@ -29,10 +29,10 @@ public static class IconUpload
         }
     }
 
-    public static void Clear(OrderTypeDef type)
+    public static void Clear(OrderTypeDef type, bool keepOld = false)
     {
         var old = type.IconFile;
         type.IconFile = null;
-        if (old != null) { try { File.Delete(old); } catch { } }
+        if (!keepOld && old != null) { try { File.Delete(old); } catch { } }
     }
 }

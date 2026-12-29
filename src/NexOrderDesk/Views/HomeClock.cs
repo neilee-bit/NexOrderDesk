@@ -21,6 +21,22 @@ public sealed class HomeClock : Border
     private readonly TextBlock _date = new() { FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0), FontFamily = new FontFamily("Cascadia Mono, Consolas") };
     private readonly DispatcherTimer _timer = new();
 
+    /// <summary>1.0.3 Home: smaller digits, no day bar and no date line (the calendar header shows the date).</summary>
+    public bool Small
+    {
+        get => _small;
+        set
+        {
+            _small = value;
+            _digits.DigitHeight = value ? 34 : 58;
+            _ampm.FontSize = value ? 14 : 20; _ampm.Margin = new Thickness(6, 0, 0, value ? 2 : 4);
+            _bar.Visibility = _date.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            Padding = value ? new Thickness(18, 12, 18, 12) : new Thickness(20, 22, 20, 18);
+            _digits.InvalidateMeasure(); _digits.InvalidateVisual();
+        }
+    }
+    private bool _small;
+
     public HomeClock()
     {
         CornerRadius = new CornerRadius(18); BorderThickness = new Thickness(1); Padding = new Thickness(20, 22, 20, 18);

@@ -195,11 +195,12 @@
     <!-- ===================== right: 1.0 the clock card, then calendar, today's tasks, deliveries ===================== -->
     <Grid Grid.Column="2" Margin="0,4,0,0">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-    <local:HomeClock x:Name="Clock" Margin="0,0,0,14"/>
+    <!-- 1.0.3 a smaller clock (no day bar, no date line: the calendar below shows the date) -->
+    <local:HomeClock x:Name="Clock" Margin="0,0,0,12" Small="True"/>
     <Border Grid.Row="1" Background="{DynamicResource ShellPanel}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="18" Padding="20,18">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
-          <local:MonthCalendar DataContext="{Binding Calendar}" Compact="True"/>
+          <local:MonthCalendar DataContext="{Binding Calendar}" Compact="True" WeekMode="True"/>
           <DockPanel Margin="0,22,0,10">
             <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All" FontSize="11.5" Command="{Binding GoCommand}" CommandParameter="tasks"/>
             <TextBlock Text="Today tasks" FontSize="14" Foreground="{DynamicResource ShellMuted}"/>
@@ -222,8 +223,9 @@
           </ItemsControl>
           <TextBlock Text="Nothing open - well done." FontSize="11.5" Foreground="{DynamicResource ShellFaint}" Visibility="{Binding Tasks.OpenCount, Converter={StaticResource ZeroToVis}}"/>
 
-          <TextBlock Text="Delivering today" FontSize="14" Foreground="{DynamicResource ShellMuted}" Margin="0,22,0,10"/>
-          <ItemsControl ItemsSource="{Binding DeliveringToday}">
+          <!-- 1.0.3 the deliveries of the day chosen in the calendar (today first) -->
+          <TextBlock Text="{Binding Calendar.DayListTitle}" FontSize="14" Foreground="{DynamicResource ShellMuted}" Margin="0,22,0,10"/>
+          <ItemsControl ItemsSource="{Binding Calendar.DayOrders}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:ProgressItem}">
                 <Border BorderThickness="2,0,0,0" Padding="12,2" Margin="0,0,0,12">
@@ -241,7 +243,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Text="No deliveries today." FontSize="11.5" Foreground="{DynamicResource ShellFaint}" Visibility="{Binding DeliveringTodayCount, Converter={StaticResource ZeroToVis}}"/>
+          <TextBlock Text="{Binding Calendar.NoDeliveriesText}" FontSize="11.5" Foreground="{DynamicResource ShellFaint}" Visibility="{Binding Calendar.DayOrderCount, Converter={StaticResource ZeroToVis}}"/>
         </StackPanel>
       </ScrollViewer>
     </Border>

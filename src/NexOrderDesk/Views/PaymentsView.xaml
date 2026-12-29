@@ -142,7 +142,7 @@
       </Grid>
     </Border>
     <!-- 1.0.2 the floating glass page bar (30 a page) -->
-    <local:GlassPager Grid.Row="2" DataContext="{Binding Pager}" Margin="0,0,0,26" Panel.ZIndex="5"/>
+    <local:GlassPager Grid.Row="2" DataContext="{Binding Pager}" Margin="0,0,22,18" Panel.ZIndex="5"/>
     <TextBlock Grid.Row="1" Text="{Binding StatusText}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" Margin="18,8,18,4"/>
 
     <!-- ============== Payment Pending: grid ============== -->
@@ -176,6 +176,10 @@
                 <DockPanel Margin="9,8,9,6" LastChildFill="False">
                   <Border DockPanel.Dock="Left" Background="#B42318" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
                     <TextBlock Text="{Binding NumberText}" FontSize="12" FontWeight="ExtraBold" Foreground="White"/>
+                  </Border>
+                  <Border DockPanel.Dock="Left" Background="{DynamicResource ShellBlueTint}" CornerRadius="6" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                          Visibility="{Binding ShowSection, Converter={StaticResource BoolToVis}}" ToolTip="Payment section">
+                    <TextBlock Text="{Binding Row.SectionText}" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource ShellBlue}"/>
                   </Border>
                   <ContentPresenter DockPanel.Dock="Right" Content="{Binding}" ContentTemplate="{StaticResource PayState}" VerticalAlignment="Center"/>
                 </DockPanel>
@@ -263,7 +267,13 @@
                       <ColumnDefinition Width="100"/><ColumnDefinition Width="100"/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/><ColumnDefinition Width="1.4*"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="{Binding NumberText}" Style="{StaticResource Cell}" FontWeight="Bold" Foreground="{DynamicResource ShellRed}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Title}" Style="{StaticResource Cell}" FontWeight="SemiBold"/>
+                    <DockPanel Grid.Column="1">
+                      <Border DockPanel.Dock="Left" Background="{DynamicResource ShellBlueTint}" CornerRadius="6" Padding="5,1" Margin="0,0,6,0" VerticalAlignment="Center"
+                              Visibility="{Binding ShowSection, Converter={StaticResource BoolToVis}}" ToolTip="Payment section">
+                        <TextBlock Text="{Binding Row.SectionText}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource ShellBlue}"/>
+                      </Border>
+                      <TextBlock Text="{Binding Title}" Style="{StaticResource Cell}" FontWeight="SemiBold"/>
+                    </DockPanel>
                     <TextBlock Grid.Column="2" Text="{Binding CustomerText}" Style="{StaticResource Cell}"/>
                     <TextBlock Grid.Column="3" Text="{Binding CoordinatorText}" Style="{StaticResource Cell}"/>
                     <TextBlock Grid.Column="4" Text="{Binding DeliveryText}" Style="{StaticResource Cell}"/>
@@ -362,7 +372,13 @@
                       <ColumnDefinition Width="80"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.5*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="110"/><ColumnDefinition Width="1.6*"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="{Binding NumberText}" Style="{StaticResource Cell}" FontWeight="Bold" Foreground="{DynamicResource ShellRed}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Title}" Style="{StaticResource Cell}" FontWeight="SemiBold"/>
+                    <DockPanel Grid.Column="1">
+                      <Border DockPanel.Dock="Left" Background="{DynamicResource ShellBlueTint}" CornerRadius="6" Padding="5,1" Margin="0,0,6,0" VerticalAlignment="Center"
+                              Visibility="{Binding ShowSection, Converter={StaticResource BoolToVis}}" ToolTip="Payment section">
+                        <TextBlock Text="{Binding Row.SectionText}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource ShellBlue}"/>
+                      </Border>
+                      <TextBlock Text="{Binding Title}" Style="{StaticResource Cell}" FontWeight="SemiBold"/>
+                    </DockPanel>
                     <TextBlock Grid.Column="2" Text="{Binding CustomerText}" Style="{StaticResource Cell}"/>
                     <TextBlock Grid.Column="3" Text="{Binding CoordinatorText}" Style="{StaticResource Cell}"/>
                     <TextBlock Grid.Column="4" Text="{Binding TotalText}" Style="{StaticResource Cell}" HorizontalAlignment="Right" Margin="0,0,10,0"/>

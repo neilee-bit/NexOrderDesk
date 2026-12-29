@@ -22,15 +22,25 @@ public static class CenterPrompt
 
     /// <summary>Shows the card and waits for a choice; returns its key ("" when the window closed).</summary>
     public static Task<string> ShowAsync(Window owner, string glyph, string title, string message, UIElement? extra, params Choice[] choices)
+        => ShowLockedAsync(owner, glyph, title, message, extra, 0, choices);
+
+    /// <summary>
+    /// 1.0.3 the same card, but it cannot be closed or answered for <paramref name="lockSeconds"/> seconds (the buttons count down,
+    /// Esc does nothing) and nothing behind it can be clicked. Used for "Ask for edit", so the request is really read.
+    /// </summary>
+    public static Task<string> ShowLockedAsync(Window owner, string glyph, string title, string message, UIElement? extra, int lockSeconds, params Choice[] choices)
     {
         var tcs = new TaskCompletionSource<string>();
         var before = _queue;
         _queue = tcs.Task;
-        before.ContinueWith(_ => owner.Dispatcher.BeginInvoke(() => Show(owner, glyph, title, message, extra, choices, tcs)), TaskScheduler.Default);
+        before.ContinueWith(_ => owner.Dispatcher.BeginInvoke(() => Show(owner, glyph, title, message, extra, choices, tcs, lockSeconds)), TaskScheduler.Default);
         return tcs.Task;
     }
 
-    private static void Show(Window owner, string glyph, string title, string message, UIElement? extra, Choice[] choices, TaskCompletionSource<string> tcs)
+    /// <summary>For the self-test: seconds left before the open card can be answered (0 = it can).</summary>
+    internal static int LockLeft { get; private set; }
+
+    private static void Show(Window owner, string glyph, string title, string message, UIElement? extra, Choice[] choices, TaskCompletionSource<string> tcs, int lockSeconds = 0)
     {
         if (owner.Content is not Grid root || !owner.IsLoaded) { tcs.TrySetResult(""); return; }
         double w = Math.Max(1, root.ActualWidth), h = Math.Max(1, root.ActualHeight);
@@ -107,10 +117,28 @@ public static class CenterPrompt
         stack.Children.Add(buttons);
         card.Child = stack;
         layer.Children.Add(card);
+        // 1.0.3 locked: the buttons wait (with a countdown) and Esc / Enter do nothing until the time is up
+        LockLeft = Math.Max(0, lockSeconds);
+        if (LockLeft > 0)
+        {
+            var texts = buttons.Children.OfType<Button>().Select(b => (b, text: b.Content as string ?? "")).ToList();
+            void Paint() { foreach (var (b, text) in texts) { b.IsEnabled = LockLeft == 0; b.Content = LockLeft == 0 ? text : $"{text} ({LockLeft})"; } }
+            Paint();
+            var tick = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            tick.Tick += (_, _) =>
+            {
+                LockLeft = Math.Max(0, LockLeft - 1);
+                Paint();
+                if (LockLeft == 0) { tick.Stop(); if (!done) (main ?? other)?.Focus(); }
+            };
+            tick.Start();
+        }
         layer.PreviewKeyDown += (_, e) =>
         {
+            if (LockLeft > 0) { if (e.Key is Key.Escape or Key.Enter or Key.Space or Key.Tab) e.Handled = true; return; }
             if (e.Key == Key.Escape) { Finish(other != null ? choices.First(c => !c.Main).Key : ""); e.Handled = true; }
         };
+        layer.PreviewMouseDown += (_, e) => { if (LockLeft > 0 && CopyGuard.VisualOf(e.OriginalSource) is { } d && !card.IsAncestorOf(d)) e.Handled = true; };
         owner.Closed += (_, _) => tcs.TrySetResult("");
         root.Children.Add(layer);
         Current = layer;
@@ -122,7 +150,7 @@ public static class CenterPrompt
         layer.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, dur) { EasingFunction = ease });
         card.RenderTransform.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, dur) { EasingFunction = ease });
         card.RenderTransform.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, dur) { EasingFunction = ease });
-        layer.Dispatcher.BeginInvoke(() => (main ?? other)?.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+        layer.Dispatcher.BeginInvoke(() => { if (LockLeft == 0) (main ?? other)?.Focus(); else layer.Focus(); }, System.Windows.Threading.DispatcherPriority.Input);
     }
 
     private static void AutomationPropertiesName(DependencyObject d, string name) => System.Windows.Automation.AutomationProperties.SetName(d, name);

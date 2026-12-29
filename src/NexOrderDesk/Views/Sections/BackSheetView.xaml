@@ -1,4 +1,4 @@
-<UserControl x:Class="NexOrderDesk.Views.Sections.BackSheetView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:NexOrderDesk.Views.Sections" xmlns:h="clr-namespace:NexOrderDesk.Core">
+<UserControl x:Class="NexOrderDesk.Views.Sections.BackSheetView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:NexOrderDesk.Views.Sections" xmlns:h="clr-namespace:NexOrderDesk.Core" h:CopyGuard.IsOn="True">
   <UserControl.Resources>
     <Style x:Key="PaperSeg" TargetType="ToggleButton">
       <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="10"/><Setter Property="FontWeight" Value="Bold"/>

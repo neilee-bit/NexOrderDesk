@@ -13,11 +13,15 @@ public partial class OrderTypesWindow : Window
     private bool _loading = true;
     private readonly List<RadioButton> _iconButtons = new();
     private Dictionary<string, string> _before = new();
+    // 1.0.3 the window edits copies; nothing changes on the sheets until Save
+    private readonly System.Collections.ObjectModel.ObservableCollection<OrderTypeDef> _work;
+    private bool _dirty, _saved, _closingAsked;
 
     public OrderTypesWindow()
     {
         InitializeComponent();
         NexOrderDesk.Core.WindowFrame.Attach(this);
+        _work = new(_work.Select(t => t.Copy()));
         Palette.ItemsSource = ColorMath.Presets;
         foreach (var key in OrderIcons.Keys)
         {
@@ -27,14 +31,14 @@ public partial class OrderTypesWindow : Window
                 ToolTip = OrderIcons.Title(key), Margin = new Thickness(0, 0, 5, 5),
                 Content = new Viewbox { Width = 20, Height = 20, Child = IconPath(key) }
             };
-            rb.Checked += (s, e) => { if (!_loading && Current is { } t) IconUpload.Clear(t); OnFieldChanged(s, e); };   // built-in icon chosen
+            rb.Checked += (s, e) => { if (!_loading && Current is { } t) IconUpload.Clear(t, keepOld: true); OnFieldChanged(s, e); };   // built-in icon chosen
             _iconButtons.Add(rb); IconRow.Children.Add(rb);
         }
-        TypeList.ItemsSource = _s.OrderTypes;
+        TypeList.ItemsSource = _work;
         _before = Services.CentralSync.Snapshot();          // 1.0.1 only what changes here is shared
         _loading = false;
-        TypeList.SelectedIndex = _s.OrderTypes.Count > 0 ? 0 : -1;
-        if (_s.OrderTypes.Count == 0) Editor.IsEnabled = false;
+        TypeList.SelectedIndex = _work.Count > 0 ? 0 : -1;
+        if (_work.Count == 0) Editor.IsEnabled = false;
     }
 
     private OrderTypeDef? Current => TypeList.SelectedItem as OrderTypeDef;
@@ -59,7 +63,7 @@ public partial class OrderTypesWindow : Window
         RefreshPreview();
     }
 
-    /// <summary>Every field applies straight to the selected type (and through it to open orders and the menu).</summary>
+    /// <summary>Every field applies to the working copy of the selected type (Save puts it on the sheets).</summary>
     private void OnFieldChanged(object sender, RoutedEventArgs e)
     {
         if (_loading || Current is not { } t) return;
@@ -73,8 +77,9 @@ public partial class OrderTypesWindow : Window
         var icon = t.HasIconImage ? null : _iconButtons.FirstOrDefault(b => b.IsChecked == true);
         if (icon != null) t.IconKey = (string)icon.Tag;
         var hex = ColorMath.NormalizeHex(HexBox.Text);
-        if (hex != null) { t.AccentHex = hex; ThemeService.Apply(hex); }
+        if (hex != null) t.AccentHex = hex;                // 1.0.3 the open sheets change only after Save
         RefreshPreview();
+        MarkDirty();
     }
 
     private void RefreshPreview()
@@ -96,17 +101,17 @@ public partial class OrderTypesWindow : Window
     private void OnUploadIcon(object sender, RoutedEventArgs e)
     {
         if (Current is not { } t) return;
-        if (!IconUpload.Choose(t, this)) return;
+        if (!IconUpload.Choose(t, this, keepOld: true)) return;
         _loading = true; foreach (var rb in _iconButtons) rb.IsChecked = false; _loading = false;
-        _s.Save(); RefreshPreview();
+        MarkDirty(); RefreshPreview();
     }
 
     private void OnClearIcon(object sender, RoutedEventArgs e)
     {
         if (Current is not { } t) return;
-        IconUpload.Clear(t);
+        IconUpload.Clear(t, keepOld: true);
         _loading = true; foreach (var rb in _iconButtons) rb.IsChecked = (string)rb.Tag == t.IconKey; _loading = false;
-        _s.Save(); RefreshPreview();
+        MarkDirty(); RefreshPreview();
     }
 
     private void OnPaletteClick(object sender, RoutedEventArgs e)
@@ -116,11 +121,11 @@ public partial class OrderTypesWindow : Window
 
     private void OnNew(object sender, RoutedEventArgs e)
     {
-        var used = _s.OrderTypes.Select(t => t.AccentHex).ToHashSet();
+        var used = _work.Select(t => t.AccentHex).ToHashSet();
         var color = ColorMath.Presets.FirstOrDefault(p => !used.Contains(p)) ?? "#00A6A6";
         var t = new OrderTypeDef(Guid.NewGuid().ToString("N"), "New Order Type", "NEW ORDER SPECIFICATION SHEET", color, SheetLayout.Tops, "tshirt");
-        _s.OrderTypes.Add(t);
-        _s.Save();
+        _work.Add(t);
+        MarkDirty();
         TypeList.SelectedItem = t;
         TypeList.ScrollIntoView(t);
         NameBox.Focus(); NameBox.SelectAll();
@@ -129,33 +134,78 @@ public partial class OrderTypesWindow : Window
     private void OnDelete(object sender, RoutedEventArgs e)
     {
         if (Current is not { } t) return;
-        if (_s.OrderTypes.Count <= 1) { MessageBox.Show(this, "At least one order type must stay in the list.", "Order types"); return; }
+        if (_work.Count <= 1) { MessageBox.Show(this, "At least one order type must stay in the list.", "Order types"); return; }
         if (MessageBox.Show(this, $"Delete the order type \"{t.Name}\"?\nOpen orders of this type stay open.", "Delete order type",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
-        int i = _s.OrderTypes.IndexOf(t);
-        _s.OrderTypes.Remove(t);
-        _s.Save();
-        TypeList.SelectedIndex = Math.Min(i, _s.OrderTypes.Count - 1);
+        int i = _work.IndexOf(t);
+        _work.Remove(t);
+        MarkDirty();
+        TypeList.SelectedIndex = Math.Min(i, _work.Count - 1);
     }
 
     private void Move(int delta)
     {
         int i = TypeList.SelectedIndex, j = i + delta;
-        if (i < 0 || j < 0 || j >= _s.OrderTypes.Count) return;
-        _s.OrderTypes.Move(i, j);
-        _s.Save();
+        if (i < 0 || j < 0 || j >= _work.Count) return;
+        _work.Move(i, j);
+        MarkDirty();
         TypeList.SelectedIndex = j;
     }
     private void OnUp(object sender, RoutedEventArgs e) => Move(-1);
     private void OnDown(object sender, RoutedEventArgs e) => Move(1);
-    private void OnClose(object sender, RoutedEventArgs e) { _s.Save(); Close(); }
+    private void OnClose(object sender, RoutedEventArgs e) => Close();
+
+    private void MarkDirty()
+    {
+        _dirty = _work.Count != _s.OrderTypes.Count || _work.Where((t, i) => t.Id != _s.OrderTypes[i].Id || t.DiffersFrom(_s.OrderTypes[i])).Any();
+        SaveButton.IsEnabled = _dirty;
+        UnsavedText.Visibility = _dirty ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>1.0.3 Save: the edited copies become the order types (open sheets and every PC get them).</summary>
+    internal void OnSave(object? sender, RoutedEventArgs? e)
+    {
+        var live = _s.OrderTypes;
+        foreach (var w in _work)
+        {
+            var l = live.FirstOrDefault(x => x.Id == w.Id);
+            if (l == null) live.Add(w.Copy()); else if (l.DiffersFrom(w)) l.CopyFrom(w);
+        }
+        foreach (var gone in live.Where(l => _work.All(w => w.Id != l.Id)).ToList()) live.Remove(gone);
+        for (int i = 0; i < _work.Count; i++)
+        {
+            int at = live.IndexOf(live.First(x => x.Id == _work[i].Id));
+            if (at != i) live.Move(at, i);
+        }
+        _s.Save();
+        _saved = true;
+        MarkDirty();
+        if (Owner?.DataContext is ViewModels.MainViewModel { SelectedTab: { } open }) ThemeService.Apply(open.AccentHex);
+    }
+
+    /// <summary>1.0.3 closing with changes that are not saved asks first.</summary>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (!_dirty || _closingAsked) return;
+        var r = MessageBox.Show(this, "Save the changes to the order types?\n\nYes: save them.  No: close without saving (nothing changes).",
+                                "Order types & theme colours", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+        if (r == MessageBoxResult.Cancel) { e.Cancel = true; return; }
+        if (r == MessageBoxResult.Yes) OnSave(null, null);
+        _closingAsked = true;
+    }
+
+    /// <summary>For the self-test: close without the question.</summary>
+    internal void DiscardAndClose() { _closingAsked = true; Close(); }
+    internal System.Collections.ObjectModel.ObservableCollection<OrderTypeDef> WorkTypes => _work;
+    internal bool IsDirty => _dirty;
 
     /// <summary>
     /// v0.7.3 closing the window shares the order types with every PC. 1.0.1 only the ones added or changed here (name, sheet
     /// title, colour, layout, icon) - so an older copy on this PC never overwrites someone else's newer change - by anyone who
     /// can make order sheets.
     /// </summary>
-    protected override void OnClosed(EventArgs e) { base.OnClosed(e); _ = Services.CentralSync.ShareOrderTypesAsync(_before); }
+    protected override void OnClosed(EventArgs e) { base.OnClosed(e); if (_saved) _ = Services.CentralSync.ShareOrderTypesAsync(_before); }
 
     /// <summary>v0.7.1 the icon in the text colour of the theme.</summary>
     private static System.Windows.Shapes.Path IconPath(string key)

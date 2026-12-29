@@ -130,7 +130,7 @@ public partial class CustomerBox : UserControl
 
     private void OnPick(object sender, MouseButtonEventArgs e)
     {
-        var item = ItemsControl.ContainerFromElement(List, e.OriginalSource as DependencyObject) as ListBoxItem;
+        var item = ItemsControl.ContainerFromElement(List, NexOrderDesk.Core.CopyGuard.VisualOf(e.OriginalSource)) as ListBoxItem;
         if (item?.Content is Suggestion s) { Accept(s.Name); Box.Focus(); }
     }
 

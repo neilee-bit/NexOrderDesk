@@ -7,7 +7,7 @@
     <StackPanel Margin="0,0,0,12">
       <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource BrandButton}" Content="+  New user" Command="{Binding NewUserCommand}" VerticalAlignment="Center"
-                Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}"/>
+                Visibility="{Binding CanAddUsers, Converter={StaticResource BoolToVis}}"/>
         <StackPanel>
           <TextBlock Text="{Binding WindowTitle}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
           <TextBlock Text="{Binding WindowHint}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,0"/>
@@ -72,7 +72,7 @@
                       <Run Text="{Binding DisplayName, Mode=OneWay}"/>
                     </TextBlock>
                     <TextBlock FontSize="10.5" Foreground="{DynamicResource ShellMuted}" TextTrimming="CharacterEllipsis">
-                      <Run Text="{Binding DepartmentLabel, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding LoginText, Mode=OneWay}" FontFamily="Consolas" Foreground="{DynamicResource ShellFaint}"/>
+                      <Run Text="{Binding DepartmentLabel, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding LoginText, Mode=OneWay}" FontFamily="Consolas" Foreground="{DynamicResource ShellFaint}"/><Run Text="{Binding PasswordShort, Mode=OneWay}" Foreground="{DynamicResource ShellFaint}"/>
                     </TextBlock>
                   </StackPanel>
                   <Border Background="{DynamicResource ShellRedTint}" CornerRadius="3" Padding="4,0" Margin="6,0" VerticalAlignment="Center" HorizontalAlignment="Left">
@@ -124,36 +124,15 @@
                            Text="{Binding EditLoginName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Login name"/>
                 </DockPanel>
                 <TextBlock Text="{Binding LoginNameProblem}" FontSize="11" Foreground="{DynamicResource ShellAmber}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                <StackPanel x:Name="PasswordCard" Visibility="{Binding ShowPasswordCard, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
-                  <TextBlock Text="PASSWORD" Style="{StaticResource ShellLabel}"/>
-                  <DockPanel>
-                    <Button x:Name="SetPasswordButton" DockPanel.Dock="Right" Style="{StaticResource BrandButton}" Content="Set password" Padding="12,5" Margin="8,0,0,0" Click="OnSetPassword"/>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Content="Make a strong one" Padding="10,5" Margin="8,0,0,0" Click="OnMakePassword" ToolTip="Generate password"/>
-                    <Button x:Name="AdminEye" DockPanel.Dock="Right" Style="{StaticResource TopIconButton}" Content="&#xE7B3;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                            Width="32" Height="32" Margin="6,0,0,0" Click="OnAdminEye" ToolTip="Show password" AutomationProperties.Name="Show password"/>
-                    <Grid>
-                      <PasswordBox x:Name="AdminPassBox" Height="32" Padding="8,0" VerticalContentAlignment="Center" FontSize="13.5" PasswordChanged="OnAdminPassChanged"
-                                   Background="{DynamicResource ShellInput}" Foreground="{DynamicResource ShellText}" BorderBrush="{DynamicResource ShellInputLine}"
-                                   CaretBrush="{DynamicResource ShellText}" AutomationProperties.Name="New password"/>
-                      <TextBox x:Name="AdminPassText" Style="{StaticResource ShellTextBox}" Height="32" FontFamily="Consolas" FontSize="13.5" Visibility="Collapsed"
-                               TextChanged="OnAdminPassTextChanged" AutomationProperties.Name="New password (shown)"/>
-                    </Grid>
-                  </DockPanel>
-                  <!-- strength: four bars and a word -->
-                  <DockPanel Margin="0,6,0,0">
-                    <TextBlock x:Name="StrengthText" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource ShellMuted}" Margin="8,0,0,0" MinWidth="70"/>
-                    <UniformGrid x:Name="StrengthBars" Columns="4" Height="5" VerticalAlignment="Center">
-                      <Border CornerRadius="2" Margin="0,0,3,0" Background="{DynamicResource ShellLine}"/><Border CornerRadius="2" Margin="0,0,3,0" Background="{DynamicResource ShellLine}"/>
-                      <Border CornerRadius="2" Margin="0,0,3,0" Background="{DynamicResource ShellLine}"/><Border CornerRadius="2" Background="{DynamicResource ShellLine}"/>
-                    </UniformGrid>
-                  </DockPanel>
-                  <TextBlock x:Name="PasswordHint" FontSize="11" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,0"
-                             Text="At least 12 characters with upper and lower case letters, digits and a symbol. &quot;Make a strong one&quot; makes a 20-character password and shows it. After setting it you get a recovery key for &quot;Forgot password?&quot;."/>
-                </StackPanel>
+                <!-- 1.0.3 passwords are made by each person (nobody, not even the Admin, can see them) -->
+                <DockPanel x:Name="PasswordCard" Margin="0,8,0,0">
+                  <TextBlock DockPanel.Dock="Left" Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBlock Text="{Binding PasswordStatusText}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
               </StackPanel>
             </Border>
 
-            <Grid IsEnabled="{Binding IsFullAdmin}">
+            <Grid IsEnabled="{Binding CanEditDetails}">
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <StackPanel>
                 <TextBlock Text="NAME" Style="{StaticResource ShellLabel}"/>
@@ -172,7 +151,7 @@
 
             <CheckBox Style="{StaticResource ShellCheck}" Margin="0,12,22,0" Content="Active (can sign in)" IsChecked="{Binding EditActive, Mode=TwoWay}"
                       Visibility="{Binding IsLeaderMode, Converter={StaticResource BoolToVis}}"/>
-            <StackPanel Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}">
+            <StackPanel Visibility="{Binding ShowPermissions, Converter={StaticResource BoolToVis}}" IsEnabled="{Binding CanEditDetails}">
             <TextBlock Text="WHAT THIS USER CAN SEE AND DO" Style="{StaticResource ShellLabel}" Margin="0,16,0,4"/>
             <WrapPanel>
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Order Progress" IsChecked="{Binding EditProgress, Mode=TwoWay}"/>
@@ -184,7 +163,16 @@
                         ToolTip="Department leader"/>
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Finance Checking (price / advance check)" IsChecked="{Binding EditFinance, Mode=TwoWay}"
                         ToolTip="Finance check"/>
-              <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Admin (everything)" IsChecked="{Binding EditIsAdmin, Mode=TwoWay}"/>
+              <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Admin (everything)" IsChecked="{Binding EditIsAdmin, Mode=TwoWay}"
+                        Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}"/>
+              <!-- 1.0.3 -->
+              <CheckBox x:Name="ViceAdminCheck" Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Vice-Admin (adds users, deletes orders)" IsChecked="{Binding EditViceAdmin, Mode=TwoWay}"
+                        Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}" ToolTip="Vice-Admin"/>
+              <CheckBox x:Name="CopyCheck" Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Copy text and pictures from order sheets" IsChecked="{Binding EditCopy, Mode=TwoWay}"
+                        Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}" ToolTip="Copy from sheets"/>
+              <CheckBox x:Name="ApproverCheck" Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Approves new orders" IsChecked="{Binding EditApprover, Mode=TwoWay}"
+                        Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}"
+                        ToolTip="Order approval mode: while someone has this, every new order waits for their approval before Print / PDF and production. Nobody has it at first."/>
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Active (can sign in)" IsChecked="{Binding EditActive, Mode=TwoWay}"/>
             </WrapPanel>
 
@@ -386,11 +374,7 @@
           <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,0"
                      Text="Pictures and payment slips are kept in full quality on the company server. A small copy of each is also kept online for 90 days, so PromoSys outside the company (online only) still shows order pictures and slips. Older online copies are removed automatically once a day; the server copies are never removed."/>
 
-          <Border Height="1" Background="{DynamicResource ShellLine}" Margin="0,18,0,14"/>
-          <TextBlock Text="Animations" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
-          <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,8"
-                     Text="One animation style for every PromoSys. Anyone can still switch animations off on their own PC (My profile → Animations)."/>
-          <ComboBox Style="{StaticResource ShellCombo}" ItemsSource="{Binding AnimationStyles}" SelectedIndex="{Binding AnimationStyleIndex, Mode=TwoWay}" Width="380" HorizontalAlignment="Left"/>
+          <!-- 1.0.3 no animation setting: one stable, light style for everyone -->
         </StackPanel>
       </ScrollViewer>
     </Border>

@@ -9,13 +9,17 @@
 //   { action: "create", display_name, department, ... }  Admin only - returns { user_id, code }
 //   { action: "reset_code", user_id }                     Admin only - returns { code }
 //   { action: "delete", user_id }                         Admin only
-//   { action: "set_password", user_id, password }         Admin only, for an Admin account - returns { recovery_key }
+//   { action: "new_recovery_key" }                         an Admin for themselves (after making their password) - { recovery_key }
 //   { action: "recover", login_name, recovery_key, password }  anyone - an Admin who forgot the password; returns { recovery_key }
+// "create" also works for a Vice-Admin (not for Admin / Vice-Admin accounts).
 // The caller is checked here (verify_jwt is off so the first Admin can be created and a forgotten password recovered).
 //
 // 1.0.3 login names: people sign in with a login name ("kamal-7K2Q", made by the database from the name and a serial code)
-// and their secret: users their access code, Admins a password set here. Setting a password returns a new recovery key,
-// shown once; only its hash is kept (table admin_recovery). Five wrong recovery keys lock recovery for 30 minutes.
+// and their secret. Everyone first signs in with the access code and then makes their own password (5 to 8 characters,
+// app: LoginRules); from then on the login name and the password. Supabase Auth keeps the password as "PS1:<password>:promosys"
+// (its minimum length is 6) and nobody can read it back. A new access code (reset) replaces the password until the person
+// makes a new one. An Admin also gets a recovery key (shown once; only its hash is kept in admin_recovery) for
+// "Forgot password?"; five wrong recovery keys lock recovery for 30 minutes.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const URL = Deno.env.get("SUPABASE_URL")!;
@@ -46,13 +50,20 @@ async function sha256Hex(text: string): Promise<string> {
   return Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Same rule as the app (LoginRules.PasswordProblem): 12+ characters with 3 of upper / lower / digit / symbol, or 16+. */
+/** Same rule as the app (LoginRules.PasswordProblem): 5 to 8 characters, a letter and a digit, and a capital letter or a symbol. */
 function passwordProblem(pw: string): string | null {
-  if (pw.length < 12) return "The password needs at least 12 characters.";
-  if (pw.length > 72) return "The password can have at most 72 characters.";
-  const kinds = [/[A-Z]/, /[a-z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((r) => r.test(pw)).length;
-  if (kinds < 3 && pw.length < 16) return "Use upper and lower case letters, digits and a symbol (or 16 characters or more).";
+  if (pw.length < 5) return "The password needs at least 5 characters.";
+  if (pw.length > 8) return "The password can have at most 8 characters.";
+  if (/\s/.test(pw)) return "The password cannot have spaces.";
+  if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return "Use letters and at least one digit.";
+  if (!/[A-Z]/.test(pw) && !/[^A-Za-z0-9]/.test(pw)) return "Add a capital letter or a symbol (! @ # $ …).";
+  if (new Set(pw.toLowerCase()).size < 4) return "Use at least 4 different characters.";
   return null;
+}
+
+/** What Supabase Auth keeps for a password (the app does the same: CloudClient.AuthPassword). */
+function authPassword(pw: string): string {
+  return `PS1:${pw}:promosys`;
 }
 
 /** A new recovery key for an Admin (20 characters, about 100 bits); only its hash is stored. */
@@ -69,7 +80,7 @@ async function newRecoveryKey(profileId: string): Promise<string> {
 async function setAdminPassword(userId: string, password: string): Promise<string> {
   const problem = passwordProblem(password);
   if (problem) throw new Error(problem);
-  const { error } = await db.auth.admin.updateUserById(userId, { password });
+  const { error } = await db.auth.admin.updateUserById(userId, { password: authPassword(password) });
   if (error) throw new Error(error.message);
   await db.from("profiles").update({ has_password: true, password_set_at: new Date().toISOString() }).eq("id", userId);
   return await newRecoveryKey(userId);
@@ -120,13 +131,15 @@ async function createUser(p: Perms) {
   return { user_id: data.user.id, code, login_name: made?.login_name ?? "" };
 }
 
-async function callerIsAdmin(req: Request): Promise<string | null> {
+/** The signed-in caller: an Admin, a Vice-Admin (1.0.3: adds users) or nobody who may manage users. */
+async function caller(req: Request): Promise<{ id: string; admin: boolean; vice: boolean } | null> {
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!jwt) return null;
   const { data, error } = await db.auth.getUser(jwt);
   if (error || !data.user) return null;
-  const { data: prof } = await db.from("profiles").select("is_admin, active").eq("id", data.user.id).maybeSingle();
-  return prof?.is_admin && prof?.active ? data.user.id : null;
+  const { data: prof } = await db.from("profiles").select("is_admin, is_vice_admin, active").eq("id", data.user.id).maybeSingle();
+  if (!prof?.active || !(prof.is_admin || prof.is_vice_admin)) return null;
+  return { id: data.user.id, admin: !!prof.is_admin, vice: !!prof.is_vice_admin };
 }
 
 Deno.serve(async (req) => {
@@ -169,10 +182,19 @@ Deno.serve(async (req) => {
       return reply(200, { recovery_key: await setAdminPassword(who.id, String(body.password)) });
     }
 
-    const adminId = await callerIsAdmin(req);
-    if (!adminId) return reply(403, { error: "Only an Admin can manage users." });
+    const who = await caller(req);
+    if (!who) return reply(403, { error: "Only an Admin can manage users." });
 
-    if (action === "create") return reply(200, await createUser(body as Perms));
+    if (action === "create") {
+      if (!who.admin && (body.is_admin || body.is_vice_admin)) return reply(403, { error: "Only the Admin can add Admin accounts." });
+      return reply(200, await createUser(body as Perms));
+    }
+    if (!who.admin) return reply(403, { error: "Only the Admin can do this." });
+    const adminId = who.id;
+
+    if (action === "new_recovery_key") {
+      return reply(200, { recovery_key: await newRecoveryKey(adminId) });
+    }
 
     const userId = String(body.user_id ?? "");
     if (!/^[0-9a-f-]{36}$/i.test(userId)) return reply(400, { error: "user_id missing" });
@@ -183,15 +205,9 @@ Deno.serve(async (req) => {
         email: await emailFor(code), password: normalize(code), email_confirm: true,
       });
       if (error) throw new Error(error.message);
-      // 1.0.3 for an Admin a new code replaces the password (signs in with the code until a new password is set)
+      // 1.0.3 a new code replaces the person's password: they sign in with the code and make a new password
       await db.from("profiles").update({ code_hint: code.slice(-4), has_password: false }).eq("id", userId);
       return reply(200, { code });
-    }
-
-    if (action === "set_password") {
-      const { data: target } = await db.from("profiles").select("is_admin, active").eq("id", userId).maybeSingle();
-      if (!target?.is_admin) return reply(400, { error: "Only Admin accounts sign in with a password; others use their code." });
-      return reply(200, { recovery_key: await setAdminPassword(userId, String(body.password ?? "")) });
     }
 
     if (action === "delete") {

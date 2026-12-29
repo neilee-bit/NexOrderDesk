@@ -191,6 +191,7 @@ public partial class MainWindow : Window
     {
         Uncheck(sender);
         if (AppSession.IsAdmin) new AdminWindow { Owner = this }.ShowDialog();
+        else if (AppSession.User?.IsViceAdmin == true) new AdminWindow(viceMode: true) { Owner = this }.ShowDialog();      // 1.0.3
         else if (AppSession.User?.CanManageUsers == true) new AdminWindow(leaderMode: true) { Owner = this }.ShowDialog();
         else return;
         _ = _vm.RefreshAsync();

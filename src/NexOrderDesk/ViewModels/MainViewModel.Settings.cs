@@ -14,7 +14,7 @@ public partial class MainViewModel
     private void OnFeatures()
     {
         foreach (var n in new[] { nameof(CanSeeQuotes), nameof(CanSeeTasks), nameof(CanSeeReports), nameof(CanSeeProducts), nameof(CanSeeCustomers),
-                                  nameof(CanSeeBuildBrain), nameof(CanSeeCalendar), nameof(CanUseCustomers), nameof(ShowSchedule) })
+                                  nameof(CanSeeBuildBrain), nameof(CanSeeCalendar), nameof(CanUseCustomers), nameof(ShowSchedule), nameof(CanSeeApprovals) })
             OnPropertyChanged(n);
     }
     /// <summary>1.0 the Daily schedule button in Order progress.</summary>
@@ -23,8 +23,8 @@ public partial class MainViewModel
     /// <summary>The company animation style (checked now and then with the other company settings).</summary>
     internal static async Task LoadCompanySettingsAsync()
     {
-        try { if ((await PromoApi.Instance.SettingAsync<AnimationSetting>("animations"))?.Style is { } st) Core.Motion.Style = st; }
-        catch { /* offline: keep the last one */ }
+        // 1.0.3 the Admin no longer picks an animation style: every PC uses the one stable, light style
+        Core.Motion.Style = Core.Motion.Simple;
         await Services.Features.LoadAsync();                  // 1.0 feature switches
     }
 

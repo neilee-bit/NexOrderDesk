@@ -12,8 +12,8 @@ namespace NexOrderDesk.Core;
 public static partial class SelfTest
 {
     /// <summary>
-    /// 1.0.3 sign-in with a login name: users with their access code, Admins with a password; the eye shows the password;
-    /// "Forgot password?" (ask the Admin / recovery key); the Admin's Login card (login name with serial code, a strong password).
+    /// 1.0.3 sign-in with a login name and the access code, then everyone makes an own password (5-8 characters); the eye
+    /// shows the password; "Forgot password?" (ask the Admin / recovery key); the Admin's Login card (login name, no passwords shown).
     /// </summary>
     private static void PromoV103()
     {
@@ -41,15 +41,15 @@ public static partial class SelfTest
               && !LoginRules.IsValidLoginName("ka") && !LoginRules.IsValidLoginName("kamal perera") && !LoginRules.IsValidLoginName("-kamal"), $"{n1}/{s1}/{serial}");
 
         var made = Enumerable.Range(0, 60).Select(_ => LoginRules.GeneratePassword()).ToList();
-        bool allGood = made.All(p => p.Length == 20 && LoginRules.PasswordProblem(p) == null && p.Any(char.IsUpper) && p.Any(char.IsLower) && p.Any(char.IsDigit)
-                                     && p.Any(c => !char.IsLetterOrDigit(c)) && !p.Any(c => "0O1lI".Contains(c)) && LoginRules.Strength(p).Level >= 3);
-        Check("1.0.3 strong passwords: 20 characters with every kind (no 0/O, 1/l/I), all different, rated strong",
-              allGood && made.Distinct().Count() == made.Count, made[0].Length + " " + LoginRules.Strength(made[0]).Text);
-        Check("1.0.3 password rules: 12+ characters with 3 kinds (or 16+); weak ones are named",
-              LoginRules.PasswordProblem("Short1!") != null && LoginRules.PasswordProblem("alllowercaseletters") == null
-              && LoginRules.PasswordProblem("lowercaseonly12") != null && LoginRules.PasswordProblem("Promotees2027!") == null
-              && LoginRules.Strength("aaaaaaaaaaaaaaaaaaaa").Level <= 1 && LoginRules.Strength("Promotees2027!").Level >= 2
-              && LoginRules.LooksLikeCode("k7qm-4xrt-9pwd") && !LoginRules.LooksLikeCode("Promotees2027!") && !LoginRules.LooksLikeCode("abc"), "");
+        bool allGood = made.All(p => p.Length == 8 && LoginRules.PasswordProblem(p) == null && p.Any(char.IsDigit) && !p.Any(c => "0O1lI".Contains(c)));
+        Check("1.0.3 suggested passwords: 8 characters that pass the rule (nothing easy to mix up)",
+              allGood && made.Distinct().Count() >= 55, made[0] + " " + LoginRules.Strength(made[0]).Text);
+        Check("1.0.3 password rule: 5 to 8 characters, letters + a digit, a capital or a symbol, no spaces",
+              LoginRules.PasswordProblem("Ab1") != null && LoginRules.PasswordProblem("Abcdefgh9") != null && LoginRules.PasswordProblem("abcde1") != null
+              && LoginRules.PasswordProblem("Abcde") != null && LoginRules.PasswordProblem("Ab 1cd") != null && LoginRules.PasswordProblem("Aaaa11") != null
+              && LoginRules.PasswordProblem("Kamal7") == null && LoginRules.PasswordProblem("kam@l7") == null && LoginRules.PasswordProblem("Pr0m!27x") == null
+              && LoginRules.Strength("Kamal7").Level >= 1 && LoginRules.Strength("Pr0m!27x").Level == 3 && LoginRules.Strength("abc").Level == 0
+              && LoginRules.LooksLikeCode("k7qm-4xrt-9pwd") && !LoginRules.LooksLikeCode("Kam@l7") && !LoginRules.LooksLikeCode("abc"), "");
     }
 
     // ------------------------------------------------------------------ the sign-in requests (a stand-in server)
@@ -96,10 +96,10 @@ public static partial class SelfTest
         var code = TrySignIn("kamal-7K2Q", "k7qm-4xrt-9pwd", "K7QM4XRT9PWD");
         Check("1.0.3 sign-in (user): the login name gives the account, the code is typed in any case with or without dashes",
               code.Ok && code.Calls.Count == 2 && code.Calls[0].Contains("/rpc/login_lookup") && code.Calls[0].Contains("kamal-7K2Q"), string.Join(" | ", code.Calls));
-        var admin = TrySignIn("neilee-X9P4", "Tr0ub4dor&3-xyz!", "Tr0ub4dor&3-xyz!");
-        Check("1.0.3 sign-in (Admin): the password exactly as typed, tried once", admin.Ok && admin.Calls.Count == 2, string.Join(" | ", admin.Calls));
-        var mixed = TrySignIn("neilee-X9P4", "abcdEFGH2345xyz", "abcdEFGH2345xyz");
-        Check("1.0.3 sign-in: a password that looks like a code still works (capitals first, then as typed)", mixed.Ok && mixed.Calls.Count == 3, string.Join(" | ", mixed.Calls));
+        var own = TrySignIn("neilee-X9P4", "Pr0m!27x", CloudClient.AuthPassword("Pr0m!27x"));
+        Check("1.0.3 sign-in (own password, 5-8 characters): sent the way the account keeps it, tried once", own.Ok && own.Calls.Count == 2, string.Join(" | ", own.Calls));
+        var shortPw = TrySignIn("kamal-7K2Q", "Kamal7", CloudClient.AuthPassword("Kamal7"));
+        Check("1.0.3 sign-in: a short own password works too (the access code is no longer tried for it)", shortPw.Ok && shortPw.Calls.Count == 2, string.Join(" | ", shortPw.Calls));
         var wrong = TrySignIn("kamal-7K2Q", "AAAA-BBBB-CCCC", "K7QM4XRT9PWD");
         Check("1.0.3 sign-in: a wrong name or secret gives one plain message (no hint which one was wrong)",
               !wrong.Ok && wrong.Error.Contains("login name or the password") && wrong.Error.Contains("Forgot password"), wrong.Error);
@@ -116,13 +116,13 @@ public static partial class SelfTest
             w.Show(); Pump(); Pump();
             var root = (FrameworkElement)w.Content;
             var name = Find<TextBox>(root, "NameBox"); var pass = Find<PasswordBox>(root, "PassBox"); var shown = Find<TextBox>(root, "PassText");
-            name!.Text = "neilee-X9P4"; pass!.Password = "Tr0ub4dor&3-xyz!"; Pump();
-            bool hidden = !IsShown(shown!) && IsShown(pass) && w.Secret == "Tr0ub4dor&3-xyz!";
+            name!.Text = "neilee-X9P4"; pass!.Password = "Pr0m!27x"; Pump();
+            bool hidden = !IsShown(shown!) && IsShown(pass) && w.Secret == "Pr0m!27x";
             w.OnEye(null, null); Pump();
-            bool showing = w.PasswordShown && IsShown(shown) && shown.Text == "Tr0ub4dor&3-xyz!" && w.Secret == "Tr0ub4dor&3-xyz!" && !IsShown(pass);
+            bool showing = w.PasswordShown && IsShown(shown) && shown.Text == "Pr0m!27x" && w.Secret == "Pr0m!27x" && !IsShown(pass);
             UiShot(root, "v103_login_shown");
             w.OnEye(null, null); Pump();
-            bool back = !w.PasswordShown && pass.Password == "Tr0ub4dor&3-xyz!" && shown.Text == "";
+            bool back = !w.PasswordShown && pass.Password == "Pr0m!27x" && shown.Text == "";
             Check("1.0.3 sign-in window: login name and password boxes; the eye shows the password and hides it again",
                   hidden && showing && back && IsShown(Find<Button>(root, "ForgotButton")!), $"{hidden} {showing} {back}");
             var bad = ContrastIssues(root);
@@ -135,7 +135,7 @@ public static partial class SelfTest
             UiShot(root, "v103_forgot");
             w.OnRecoverChoice(null, null); Pump();
             var rec = Find<StackPanel>(root, "RecoverPanel")!;
-            bool recover = IsShown(rec) && Find<TextBox>(root, "RecName")!.Text == "neilee-X9P4" && Texts(rec).Any(t => t.Contains("Make a strong one"));
+            bool recover = IsShown(rec) && Find<TextBox>(root, "RecName")!.Text == "neilee-X9P4" && Texts(rec).Any(t => t.Contains("Suggest one"));
             Check("1.0.3 Forgot password?: users ask the Admin for a new code; an Admin sets a new password with the recovery key",
                   choose && recover, $"{choose} {recover}");
             var frame = Find<Border>(root, "Frame")!;
@@ -145,6 +145,23 @@ public static partial class SelfTest
             UiShot(root, "v103_recover");
             w.OnForgot(null, null); w.OnAskAdminChoice(null, null); Pump();
             UiShot(root, "v103_ask_admin");
+
+            // after the update: signed in with the login name and the access code -> make an own password (5-8 characters)
+            var kamal = new Profile { Id = "v103-k", DisplayName = "Kamal Perera", Department = "design", Active = true, LoginName = "kamal-7K2Q" };
+            bool needs = Views.LoginWindow.NeedsPassword(kamal) && !Views.LoginWindow.NeedsPassword(new Profile { LoginName = "x-AB12", HasPassword = true })
+                         && !Views.LoginWindow.NeedsPassword(new Profile { LoginName = "" });
+            w.ShowCreatePassword(kamal); Pump();
+            w.TypeNewPassword("abc", ""); Pump();
+            bool weak = w.CreateMessage.Contains("at least 5");
+            w.TypeNewPassword("Kamal7", "Kamal8"); Pump();
+            bool differ = w.CreateMessage.Contains("not the same");
+            w.TypeNewPassword("Kamal7", "Kamal7"); Pump();
+            bool good = w.CreateMessage.StartsWith("Strength");
+            Check("1.0.3 first sign-in after the update: login name + code, then everyone (the Admin too) makes a 5-8 character password; weak or different ones are named",
+                  needs && w.CreateShowing && weak && differ && good && Texts(root).Any(t => t.Contains("kamal-7K2Q")), $"{needs} {weak} {differ} {good} '{w.CreateMessage}'");
+            var cbad = ContrastIssues(root);
+            Check("1.0.3 make-a-password screen readable", cbad.Count == 0, string.Join(" | ", cbad.Take(5)));
+            UiShot(root, "v103_create_password");
         }
         finally { w.Close(); }
     }
@@ -169,7 +186,7 @@ public static partial class SelfTest
                 vm.SelectedUser = kamal; Pump();
                 var root = (FrameworkElement)w.Content;
                 var card = Find<Border>(root, "LoginCard");
-                bool userCard = card != null && IsShown(card) && vm.EditLoginName == "kamal-7K2Q" && !IsShown(Find<StackPanel>(root, "PasswordCard")!)
+                bool userCard = card != null && IsShown(card) && vm.EditLoginName == "kamal-7K2Q"
                                 && vm.SignInWithText.Contains("access code (…9PWD)");
                 vm.NewSerialCommand.Execute(null);
                 var (np, ns) = LoginRules.Split(vm.EditLoginName);
@@ -183,13 +200,11 @@ public static partial class SelfTest
                 UiShot(root, "v103_admin_user_" + tag);
 
                 vm.SelectedUser = admin; Pump();
-                var pwCard = Find<StackPanel>(root, "PasswordCard")!;
-                w.OnMakePassword(null, null); Pump();
-                var pw = w.AdminPassword;
-                bool strong = IsShown(pwCard) && pw.Length == 20 && LoginRules.PasswordProblem(pw) == null && IsShown(Find<TextBox>(root, "AdminPassText")!)
-                              && Texts(pwCard).Any(t => t is "Strong" or "Very strong") && vm.SignInWithText.Contains("password");
-                Check($"1.0.3 Admin password ({tag}): \"Make a strong one\" shows a 20-character password, rated strong, with the eye to hide it",
-                      strong, $"{pw.Length} {LoginRules.Strength(pw).Text}");
+                // 1.0.3 passwords are never shown (not even to the Admin): only whether one was made, and Reset code
+                bool privateNote = vm.PasswordStatusText.Contains("nobody can see them") && vm.PasswordStatusText.StartsWith("Password made")
+                                   && !FindAll<PasswordBox>(root).Any(IsShown) && !Texts(root).Any(t => t.Contains("PS1:"));
+                Check($"1.0.3 Admin → Users ({tag}): no password can be read; the user's status and Reset code instead",
+                      privateNote && kamal.PasswordShort.Contains("code") && admin.PasswordShort.Contains("password"), vm.PasswordStatusText);
                 var bad = ContrastIssues(root);
                 Check($"1.0.3 Admin Login card readable ({tag})", bad.Count == 0, string.Join(" | ", bad.Take(5)));
                 UiShot(root, "v103_admin_password_" + tag);

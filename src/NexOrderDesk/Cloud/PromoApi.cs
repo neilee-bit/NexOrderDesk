@@ -730,6 +730,9 @@ public sealed class PromoApi
         ["can_finance_check"] = p.CanFinanceCheck,
         ["stage_permissions"] = Workflow.CleanPermissions(p.Department, p.StagePermissions),
         ["active"] = p.Active,
+        ["is_vice_admin"] = p.IsViceAdmin && !p.IsAdmin,       // 1.0.3
+        ["can_copy_sheets"] = p.CanCopySheets,
+        ["can_approve_orders"] = p.CanApproveOrders,
     };
 
     // ---------------------------------------------------------------- 1.0 daily schedule, presence, errors, admin tools
@@ -768,9 +771,30 @@ public sealed class PromoApi
     public async Task<string> SetLoginNameAsync(string userId, string loginName, CancellationToken ct = default) =>
         await Client.RpcAsync<string>("admin_set_login_name", new Dictionary<string, object?> { ["p_user"] = userId, ["p_name"] = loginName.Trim() }, ct).ConfigureAwait(false) ?? loginName;
 
-    /// <summary>Sets an Admin's password; returns the new recovery key (shown once).</summary>
-    public async Task<string> SetAdminPasswordAsync(string userId, string password, CancellationToken ct = default) =>
-        Str(await Client.FunctionAsync("admin-users", new { action = "set_password", user_id = userId, password }, ct).ConfigureAwait(false), "recovery_key");
+    /// <summary>1.0.3 the signed-in person makes their own password. An Admin gets a recovery key back (shown once), others "".
+    /// Returns null when the server is not updated for passwords yet (the person keeps the access code).</summary>
+    public async Task<string?> CreateOwnPasswordAsync(string password, bool isAdmin, CancellationToken ct = default)
+    {
+        try { await Client.RpcAsync("password_created", new Dictionary<string, object?>(), ct).ConfigureAwait(false); }
+        catch (CloudException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound) { return null; }
+        await Client.SetOwnPasswordAsync(password, ct).ConfigureAwait(false);
+        if (!isAdmin) return "";
+        try { return Str(await Client.FunctionAsync("admin-users", new { action = "new_recovery_key" }, ct).ConfigureAwait(false), "recovery_key"); }
+        catch (CloudException) { return ""; }
+    }
+
+    // ---- 1.0.3 order approval, "Ask for edit"
+    public Task<List<OrderRow>> ApprovalsWaitingAsync(CancellationToken ct = default) =>
+        Client.RpcAsync<List<OrderRow>>("approvals_waiting", new Dictionary<string, object?>(), ct);
+    public Task<OrderRow> DecideApprovalAsync(string orderId, bool ok, string note, CancellationToken ct = default) =>
+        Client.RpcAsync<OrderRow>("decide_approval", new Dictionary<string, object?> { ["p_id"] = orderId, ["p_ok"] = ok, ["p_note"] = note }, ct);
+    public Task SetOrderOpenAsync(string orderId, bool open, CancellationToken ct = default) =>
+        Client.RpcAsync("set_order_open", new Dictionary<string, object?> { ["p_id"] = orderId, ["p_open"] = open }, ct);
+    /// <summary>"free" (nobody has it open: edit now) or "asked" (the Order Clerk gets the question).</summary>
+    public async Task<string> RequestOrderEditAsync(string orderId, CancellationToken ct = default) =>
+        await Client.RpcAsync<string>("request_order_edit", new Dictionary<string, object?> { ["p_id"] = orderId }, ct).ConfigureAwait(false) ?? "free";
+    public Task AnswerEditRequestAsync(long eventId, bool ok, CancellationToken ct = default) =>
+        Client.RpcAsync("answer_edit_request", new Dictionary<string, object?> { ["p_event"] = eventId, ["p_ok"] = ok }, ct);
 
     /// <summary>Forgot password (Admin): login name + recovery key + a new password; returns the next recovery key.</summary>
     public async Task<string> RecoverAdminAsync(string loginName, string recoveryKey, string newPassword, CancellationToken ct = default) =>

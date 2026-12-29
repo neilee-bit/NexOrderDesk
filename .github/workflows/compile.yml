@@ -1,0 +1,23 @@
+# PromoSys - quick compile check for work in progress (branches wip/*): builds the app only, no installers, no tests.
+name: Compile check
+
+on:
+  push:
+    branches: ['wip/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build
+        shell: pwsh
+        run: dotnet build src/NexOrderDesk/NexOrderDesk.csproj -c Release -nologo -v q -clp:ErrorsOnly

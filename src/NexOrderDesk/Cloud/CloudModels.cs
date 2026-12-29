@@ -33,6 +33,18 @@ public sealed class Profile
     /// <summary>1.0.3 an Admin who signs in with a password (instead of the access code).</summary>
     [JsonPropertyName("has_password")] public bool HasPassword { get; set; }
     [JsonIgnore] public string LoginText => string.IsNullOrWhiteSpace(LoginName) ? "" : LoginName!;
+    /// <summary>1.0.3 when the person made their own password (null: still the access code).</summary>
+    [JsonPropertyName("password_set_at")] public DateTimeOffset? PasswordSetAt { get; set; }
+    /// <summary>1.0.3 may select and copy text and pictures on order sheets.</summary>
+    [JsonPropertyName("can_copy_sheets")] public bool CanCopySheets { get; set; }
+    /// <summary>1.0.3 Vice-Admin: adds users and deletes orders (no other Admin settings).</summary>
+    [JsonPropertyName("is_vice_admin")] public bool IsViceAdmin { get; set; }
+    /// <summary>1.0.3 approves new orders when order approval is on.</summary>
+    [JsonPropertyName("can_approve_orders")] public bool CanApproveOrders { get; set; }
+    [JsonIgnore] public bool CanDeleteOrders => IsAdmin || IsViceAdmin;
+    [JsonIgnore] public string PasswordShort => string.IsNullOrWhiteSpace(LoginName) ? "" : HasPassword ? "  · password" : "  · code";
+    [JsonIgnore] public bool CanAddUsers => IsAdmin || IsViceAdmin;
+    [JsonIgnore] public string PasswordText => HasPassword ? "Own password" + (PasswordSetAt is { } at ? $" (made {at.ToLocalTime():d MMM yyyy})" : "") : "Access code (makes a password at the next sign-in)";
     [JsonPropertyName("created_at")] public DateTimeOffset? CreatedAt { get; set; }
 
     // ---- what the interface may show (the database enforces the same rules)
@@ -46,7 +58,7 @@ public sealed class Profile
     [JsonIgnore] public bool SeesApproved => Active && (IsAdmin || CanViewApproved);
     [JsonIgnore] public bool SeesDeclined => Active && (IsAdmin || CanViewDeclined);
     [JsonIgnore] public bool SeesHistory => Active && (IsAdmin || CanViewHistory);
-    [JsonIgnore] public bool CanManageUsers => Active && (IsAdmin || IsSectionLeader);
+    [JsonIgnore] public bool CanManageUsers => Active && (IsAdmin || IsSectionLeader || IsViceAdmin);
     [JsonIgnore] public bool SeesFinance => Active && (IsAdmin || CanFinanceCheck);
     /// <summary>1.0.1 the Admin, the Production Manager or whoever gives the Final approval: completes an order from the daily schedule.</summary>
     [JsonIgnore] public bool CanCompleteOrders => Active && (IsAdmin || Department == "production_manager" || StagePermissions.Contains("final_approval"));
@@ -88,7 +100,7 @@ public sealed class OrderRow
         "status,origin,submit_count,created_by,created_by_name,submitted_at,approved_at,approved_by_name,declined_at,decline_reason," +
         "current_stage,production_status,completed_at,pdf_path,activity_at,created_at,updated_at,workflow_key,workflow_stages," +
         "finance_status,finance_by_name,finance_at,finance_note,preview,print_methods,designer,finance_hold," +
-        "print_approved_at,print_approved_by_name,clerk_changes";
+        "print_approved_at,print_approved_by_name,clerk_changes,approval_state,approval_by_name,approval_note,opened_by,opened_by_name,opened_at";
 
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("order_number")] public string OrderNumber { get; set; } = "";
@@ -134,6 +146,16 @@ public sealed class OrderRow
     [JsonPropertyName("finance_note")] public string FinanceNote { get; set; } = "";
     /// <summary>v0.6.10 "Finance first": approved by the Order Clerk, waiting for FIN. OK - not printed, not in production yet.</summary>
     [JsonPropertyName("finance_hold")] public bool FinanceHold { get; set; }
+    /// <summary>1.0.3 order approval: "" (not used), "pending" (waits for the approver), "approved", "declined".</summary>
+    [JsonPropertyName("approval_state")] public string ApprovalState { get; set; } = "";
+    [JsonPropertyName("approval_by_name")] public string ApprovalByName { get; set; } = "";
+    [JsonPropertyName("approval_note")] public string ApprovalNote { get; set; } = "";
+    [JsonIgnore] public bool WaitsForApproval => ApprovalState == "pending";
+    /// <summary>1.0.3 the Order Clerk who has this submitted order open (and since when; older than 3 minutes = closed).</summary>
+    [JsonPropertyName("opened_by")] public string? OpenedBy { get; set; }
+    [JsonPropertyName("opened_by_name")] public string OpenedByName { get; set; } = "";
+    [JsonPropertyName("opened_at")] public DateTimeOffset? OpenedAt { get; set; }
+    [JsonIgnore] public bool IsOpenElsewhere => OpenedBy != null && OpenedAt is { } at && at > DateTimeOffset.UtcNow.AddMinutes(-3);
     /// <summary>v0.7.3 approved for printing by the approver (approval before printing).</summary>
     [JsonPropertyName("print_approved_at")] public DateTimeOffset? PrintApprovedAt { get; set; }
     [JsonPropertyName("print_approved_by_name")] public string PrintApprovedByName { get; set; } = "";

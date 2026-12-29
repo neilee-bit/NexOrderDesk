@@ -270,6 +270,7 @@ public sealed class ProgressViewModel : ObservableObject
     public bool IsEmpty => Items.Count == 0;
     public string EmptyText => _all.Count == 0
         ? "No orders in production yet. Approved orders appear here automatically."
+        : _search.Trim().Length > 0 ? "No order matches the search (ongoing or completed)."
         : _completedView ? "No completed orders match." : "No ongoing orders match this filter.";
 
     private string _signature = "";
@@ -321,7 +322,9 @@ public sealed class ProgressViewModel : ObservableObject
             if (!_itemCache.TryGetValue(key, out var it)) _itemCache[key] = it = new ProgressItem(r, me, today);
             return it;
         }
-        var items = _all.Where(r => me == null || me.IsRelevant(r)).Select(ItemFor).ToList();
+        // 1.0.3 an order waiting for approval is not in production yet: only the Admin, the Order Clerk and approvers see it
+        bool seesWaiting = me == null || me.IsAdmin || me.CanUseClerk || me.CanApproveOrders;
+        var items = _all.Where(r => (me == null || me.IsRelevant(r)) && (seesWaiting || !r.WaitsForApproval)).Select(ItemFor).ToList();
         foreach (var k in _itemCache.Keys.Where(k => !used.Contains(k)).ToList()) _itemCache.Remove(k);
         var ongoing = items.Where(i => !i.Row.IsCompleted).ToList();
         OngoingCount = ongoing.Count;
@@ -352,10 +355,15 @@ public sealed class ProgressViewModel : ObservableObject
         }
         var q = _search.Trim();
         if (q.Length > 0)
-            view = view.Where(i => i.Row.OrderNumber.Contains(q, StringComparison.OrdinalIgnoreCase)
-                                || i.Row.OrderName.Contains(q, StringComparison.OrdinalIgnoreCase)
-                                || i.Row.Customer.Contains(q, StringComparison.OrdinalIgnoreCase)
-                                || i.Row.CustomerNumber.Contains(q, StringComparison.OrdinalIgnoreCase));
+        {
+            // 1.0.3 a search finds the order wherever it is (ongoing or completed, any filter): ongoing ones first
+            bool Match(ProgressItem i) => i.Row.OrderNumber.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                       || i.Row.OrderName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                       || i.Row.Customer.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                       || i.Row.CustomerNumber.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                       || i.Row.Coordinator.Contains(q, StringComparison.OrdinalIgnoreCase);
+            view = Sorted(ongoing.Where(Match), false).Concat(Sorted(items.Where(i => i.Row.IsCompleted && Match(i)), true));
+        }
 
         var list = view.ToList();
         _viewTotal = list.Count;

@@ -39,6 +39,9 @@ public sealed class DayCell
     public bool IsToday => Date == DateTime.Today;
     public bool IsSunday => Date.DayOfWeek == DayOfWeek.Sunday;
     public string DayText => Date.Day.ToString();
+    /// <summary>1.0.3 the chosen day (week strip and month grid show the same one).</summary>
+    public bool IsSelected { get; init; }
+    public string DayName => Date.ToString("ddd", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant();
     public int Tasks { get; init; }
     public bool HasTasks => Tasks > 0;
     /// <summary>Utilization of the busiest department (%).</summary>
@@ -92,6 +95,9 @@ public sealed class CalendarViewModel : ObservableObject
         TodayCommand = new RelayCommand(_ => { Month = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1); Select(DateTime.Today); });
         OpenDayCommand = new RelayCommand(p => { if (p is DayCell d) { Select(d.Date); DayOpened?.Invoke(d.Date); } });
         SelectDayCommand = new RelayCommand(p => { if (p is DayCell d) Select(d.Date); });
+        // 1.0.3 the Home week strip
+        PrevWeekCommand = new RelayCommand(_ => Select(SelectedDate.AddDays(-7)));
+        NextWeekCommand = new RelayCommand(_ => Select(SelectedDate.AddDays(7)));
         Rebuild();
         // v0.7.2 the day colours differ from the night ones: rebuilt when day / night changes
         Core.ShellTheme.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(Rebuild));
@@ -135,6 +141,41 @@ public sealed class CalendarViewModel : ObservableObject
     public ICommand TodayCommand { get; }
     public ICommand OpenDayCommand { get; }
     public ICommand SelectDayCommand { get; }
+    public ICommand PrevWeekCommand { get; }
+    public ICommand NextWeekCommand { get; }
+
+    // ---- 1.0.3 the compact week strip (Home): the chosen day and its week, Monday to Sunday
+    private DateTime _sel = DateTime.Today;
+    public DateTime SelectedDate => _sel;
+    public ObservableCollection<DayCell> Week { get; } = new();
+    /// <summary>"DECEMBER 2026".</summary>
+    public string SelectedMonthCaps => _sel.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant();
+    /// <summary>"Wednesday, Dec 30".</summary>
+    public string SelectedBig => _sel.ToString("dddd, MMM d", System.Globalization.CultureInfo.InvariantCulture);
+    public bool SelectedIsToday => _sel == DateTime.Today;
+    /// <summary>The list under the calendar follows the chosen day.</summary>
+    public string DayListTitle => _sel == DateTime.Today ? "Delivering today" : "Delivering " + _sel.ToString("ddd, MMM d", System.Globalization.CultureInfo.InvariantCulture);
+    public string NoDeliveriesText => _sel == DateTime.Today ? "No deliveries today." : "No deliveries on this day.";
+    public int DayOrderCount => DayOrders.Count;
+
+    private void RebuildWeek()
+    {
+        var plan = Plan();
+        var start = _sel.AddDays(-(((int)_sel.DayOfWeek + 6) % 7));
+        var tasks = TaskRows().Where(t => !t.Done && t.DueDate != null).ToList();
+        Week.Clear();
+        for (int i = 0; i < 7; i++) { var d = start.AddDays(i); Week.Add(MakeCell(plan, d, true, tasks.Count(t => t.DueDate == d))); }
+        foreach (var n in new[] { nameof(SelectedDate), nameof(SelectedMonthCaps), nameof(SelectedBig), nameof(SelectedIsToday), nameof(DayListTitle), nameof(NoDeliveriesText) })
+            OnPropertyChanged(n);
+    }
+
+    /// <summary>The orders of the chosen day again (the order list changed).</summary>
+    public void RefreshDay()
+    {
+        DayOrders.Clear();
+        foreach (var i in OrdersOn(_sel)) DayOrders.Add(i);
+        OnPropertyChanged(nameof(HasDayOrders)); OnPropertyChanged(nameof(DayOrderCount));
+    }
 
     private bool _deptChosen;
     /// <summary>v0.6.15 only the Admin / office roles switch departments; a department employee always sees their own section.</summary>
@@ -172,12 +213,13 @@ public sealed class CalendarViewModel : ObservableObject
         Legend.Clear();
         foreach (var l in new[] { "none", "low", "moderate", "high", "full", "over" }) Legend.Add(new(l, BbColors.Name(l)));
         OnPropertyChanged(nameof(MonthText)); OnPropertyChanged(nameof(ClockText)); OnPropertyChanged(nameof(IsLoaded)); OnPropertyChanged(nameof(StatusText));
+        RebuildWeek();
     }
 
     private DayCell MakeCell(BbPlan? plan, DateTime d, bool inMonth, int tasks)
     {
         var sl = Views.CalendarPage.HolidayOn(d) ?? "";
-        if (plan == null) return new DayCell { Date = d, InMonth = inMonth, Tasks = tasks, SlHoliday = sl, Tip = d.ToString("dddd d MMMM") + (sl.Length > 0 ? "\n" + sl : "") };
+        if (plan == null) return new DayCell { IsSelected = d == _sel, Date = d, InMonth = inMonth, Tasks = tasks, SlHoliday = sl, Tip = d.ToString("dddd d MMMM") + (sl.Length > 0 ? "\n" + sl : "") };
         var cal = plan.Calendar;
         bool closed = !cal.IsWorkingDay(d);
         var (util, dept, load) = plan.Heat(d, _dept.Length > 0 ? _dept : null);
@@ -191,6 +233,7 @@ public sealed class CalendarViewModel : ObservableObject
         if (sl.Length > 0 && !tip.Contains(sl)) tip = tip.Insert(tip.IndexOf('\n') < 0 ? tip.Length : tip.IndexOf('\n'), "\n" + sl);
         return new DayCell
         {
+            IsSelected = d == _sel,
             Date = d, InMonth = inMonth, Tasks = tasks, Count = count, Utilization = util, Dept = dept, LoadHours = load / 60, Level = level, Closed = closed,
             Holiday = cal.HolidayName(d), SlHoliday = sl, Tip = tip,
         };
@@ -207,10 +250,13 @@ public sealed class CalendarViewModel : ObservableObject
 
     public void Select(DateTime day)
     {
+        // 1.0.3 one chosen day for the week strip and the month grid (the month follows it)
+        _sel = day.Date;
+        if (_month != new DateTime(_sel.Year, _sel.Month, 1)) Month = _sel; else Rebuild();
         Selected = Days.FirstOrDefault(d => d.Date == day.Date) ?? new DayCell { Date = day.Date };
         DayOrders.Clear();
         foreach (var i in OrdersOn(day)) DayOrders.Add(i);
-        OnPropertyChanged(nameof(HasDayOrders));
+        OnPropertyChanged(nameof(HasDayOrders)); OnPropertyChanged(nameof(DayOrderCount));
         Day = Plan() is { } p ? new BbDayViewModel(p, day.Date, _dept, OpenOrder) : null;
     }
 }

@@ -182,7 +182,7 @@ public partial class MainViewModel
             // v0.6.13 an order added / changed / cancelled or a stage done → Build Brain plans again (only when something changed)
             var sig = string.Join("|", Progress.AllRows.Select(r => $"{r.Id}:{r.UpdatedAt.Ticks}:{r.CurrentStage}:{r.ProductionStatus}:{r.DeliveryDateText}"));
             if (sig != _bbSignature) { _bbSignature = sig; BuildBrainService.Instance.RequestRefresh(); }
-            Calendar.Rebuild();
+            Calendar.Rebuild(); Calendar.RefreshDay();                           // 1.0.3 the list under the calendar follows the chosen day
             OnPropertyChanged(nameof(ActiveOrders)); OnPropertyChanged(nameof(DeliveringToday)); OnPropertyChanged(nameof(DeliveringTodayCount));
             CheckForgottenOrders();                                             // v0.7.1 old orders not marked done
         };
@@ -216,7 +216,7 @@ public partial class MainViewModel
     /// <summary>Called by the Section setter: what each new section loads when it opens.</summary>
     private void OnSectionShown(AppSection s)
     {
-        foreach (var n in new[] { nameof(IsCustomersSection), nameof(IsReportsSection), nameof(IsTasksSection), nameof(IsCalendarSection), nameof(IsBuildBrainSection), nameof(IsProductsSection), nameof(SectionTitle) })
+        foreach (var n in new[] { nameof(IsCustomersSection), nameof(IsReportsSection), nameof(IsTasksSection), nameof(IsCalendarSection), nameof(IsBuildBrainSection), nameof(IsProductsSection), nameof(IsApprovalsSection), nameof(SectionTitle) })
             OnPropertyChanged(n);
         // v0.6.4: switching back to a section shows what it already has; its data is loaded again only when it is a little old
         // (the sections that change often are kept up to date by the background sync anyway)
@@ -228,6 +228,7 @@ public partial class MainViewModel
             case AppSection.BuildBrain: BuildBrain.Refresh(); _ = BuildBrainService.Instance.EnsureAsync(60); break;
             case AppSection.Customers: if (Stale("customers", 120)) _ = CustomersPage.LoadAsync(); break;
             case AppSection.Products: if (Stale("products", 120)) _ = Products.LoadAsync(); break;
+            case AppSection.Approvals: _ = LoadApprovalsAsync(); break;
         }
     }
 
@@ -269,6 +270,7 @@ public partial class MainViewModel
         AppSection.Calendar when !CanSeeCalendar => AppSection.Home,
         AppSection.BuildBrain when !CanSeeBuildBrain => AppSection.Home,
         AppSection.Products when !CanSeeProducts => AppSection.Home,
+        AppSection.Approvals when !CanSeeApprovals => AppSection.Home,
         _ => value,
     };
 
@@ -276,7 +278,8 @@ public partial class MainViewModel
     {
         AppSection.Home => "Home", AppSection.Sheets => "Orders", AppSection.Progress => "Active orders", AppSection.Quotes => "Quotations",
         AppSection.Payments => "Payments", AppSection.Finance => "Finance check", AppSection.Customers => "Customers", AppSection.Reports => "Reports",
-        AppSection.Tasks => "Tasks", AppSection.Calendar => "Calendar", AppSection.BuildBrain => BuildBrainNavText, AppSection.Products => "Products", _ => "",
+        AppSection.Tasks => "Tasks", AppSection.Calendar => "Calendar", AppSection.BuildBrain => BuildBrainNavText, AppSection.Products => "Products",
+        AppSection.Approvals => "Approvals", _ => "",
     };
 
     // ------------------------------------------------------------------ connection ring around the profile picture

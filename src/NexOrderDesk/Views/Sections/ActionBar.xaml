@@ -40,12 +40,6 @@
       <Button x:Name="PdfButton" FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="56" Margin="0,0,6,0" h:Ui.Icon="&#xE8A5;" Content="PDF" Command="{Binding PdfCommand}"
               Visibility="{Binding ShowPrintPdf, Converter={StaticResource BoolToVis}}"
               ToolTip="Save as PDF"/>
-      <!-- v0.6.1: Duplicate - same details, empty sizes (another colour / logo of the same order)
-           v0.6.9 an icon with a short word, so it says what it does: "Copy as new" -->
-      <Button FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="0" Margin="0,0,6,0" h:Ui.Icon="&#xE8C8;" Content="Copy as new"
-              Command="{Binding DuplicateCommand}" Visibility="{Binding ShowDuplicate, Converter={StaticResource BoolToVis}}"
-              AutomationProperties.Name="Duplicate order"
-              ToolTip="Duplicate order"/>
       <!-- v0.4 Marketing: keep the order online without sending it (Draft Orders) -->
       <Button FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="76" Margin="0,0,6,0" h:Ui.Icon="&#xE74E;" Content="Save draft"
               Command="{Binding SaveDraftCommand}" Visibility="{Binding ShowSaveDraft, Converter={StaticResource BoolToVis}}"
@@ -55,7 +49,16 @@
                 Command="{Binding SubmitCommand}" ToolTip="Submit"/>
         <Button FontSize="10" Style="{StaticResource ActionButton}" Padding="7,0" MinWidth="54" h:Ui.Icon="&#xE70F;" Content="Edit"
                 Command="{Binding EditCommand}" ToolTip="Unlock the sheet for editing"/>
+        <!-- 1.0.3 the Order Clerk has the order open: ask them to close it -->
+        <Button x:Name="AskEditButton" FontSize="10" Style="{StaticResource PrimaryButton}" Padding="7,0" MinWidth="86" Margin="6,0,0,0" h:Ui.Icon="&#xE8BD;"
+                Content="{Binding AskEditText}" Command="{Binding AskEditCommand}" ToolTip="{Binding AskEditTip}"
+                Visibility="{Binding ShowAskEdit, Converter={StaticResource BoolToVis}}"/>
       </StackPanel>
+      <!-- 1.0.3 approval mode: the order waits for the approver -->
+      <Border CornerRadius="10" Padding="9,3" Margin="0,0,6,0" VerticalAlignment="Center" Background="{DynamicResource ShellAmberTint}"
+              Visibility="{Binding WaitsForApproval, Converter={StaticResource BoolToVis}}" ToolTip="{Binding ApprovalWaitText}">
+        <TextBlock Text="Waiting for approval" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellAmber}"/>
+      </Border>
       <!-- v0.2 Order Clerk: after Submit / Approve, share the order confirmation with the customer
            v0.6.9 a share icon only (the words are in the tooltip) -->
       <Button FontSize="12" Style="{StaticResource PrimaryButton}" Padding="0" Width="30" MinWidth="0" Margin="0,0,6,0" Content="&#xE72D;"
@@ -89,5 +92,11 @@
                 Command="{Binding FinanceRejectCommand}" ToolTip="Send back"/>
       </StackPanel>
     </StackPanel>
+    <!-- v0.6.1 Duplicate - same details, empty sizes (another colour / logo of the same order).
+         1.0.3 a plain icon in the bottom-right corner (the words are in the tooltip) -->
+    <Button x:Name="CopyAsNewButton" HorizontalAlignment="Right" FontSize="12" Style="{StaticResource ActionButton}" Padding="0" Width="26" MinWidth="0" Margin="0,0,10,0"
+            Content="&#xE8C8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+            Command="{Binding DuplicateCommand}" Visibility="{Binding ShowDuplicate, Converter={StaticResource BoolToVis}}"
+            AutomationProperties.Name="Copy as new order" ToolTip="Copy as new order (same details, empty sizes)"/>
   </Grid>
 </UserControl>

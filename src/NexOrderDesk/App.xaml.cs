@@ -46,6 +46,7 @@ public partial class App : Application
         NexOrderDesk.Services.StartupService.Apply();      // v0.7 start with Windows
         NexOrderDesk.ViewModels.MainViewModel.RemoveOldWhatsAppData();
         NexOrderDesk.Services.MemoryTrim.Start();
+        NexOrderDesk.Core.DisplaySize.Hook();               // 1.0.3 each person's display size (My profile)
         _fromStartup = e.Args.Any(a => a.Equals(NexOrderDesk.Services.StartupService.Arg, StringComparison.OrdinalIgnoreCase));
         NexOrderDesk.Core.StartupTrace.Mark("settings and theme loaded");
         ShowSignIn(null);

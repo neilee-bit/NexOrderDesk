@@ -104,7 +104,7 @@ public partial class QuotationsView : UserControl
     }
     private static bool IsInside(DependencyObject d, System.Windows.Controls.Primitives.Popup p)
     {
-        for (var x = d; x != null; x = LogicalTreeHelper.GetParent(x) ?? VisualTreeHelper.GetParent(x)) if (x == p || x == p.Child) return true;
+        for (var x = d; x != null; x = LogicalTreeHelper.GetParent(x) ?? (x is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(x) : null)) if (x == p || x == p.Child) return true;
         return false;
     }
 

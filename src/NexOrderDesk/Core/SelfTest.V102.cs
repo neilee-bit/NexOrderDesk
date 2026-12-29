@@ -123,11 +123,14 @@ public static partial class SelfTest
                 {
                     Pump(); Pump();
                     var bar = FindAll<Views.GlassPager>(view).FirstOrDefault(IsShown);
-                    var labels = bar == null ? new List<string>() : FindAll<Button>(bar).Where(IsShown).Select(x => x.Content as string ?? "").Where(x => x.Length is > 0 and <= 3 && char.IsDigit(x[0])).ToList();
-                    Check($"1.0.2 Order progress pages ({tag}, {mode}): a floating glass bar with ‹ 1 2 3 › at the bottom, 30 orders shown",
-                          bar != null && labels.SequenceEqual(new[] { "1", "2", "3" }) && host.Progress.Items.Count == 30 && bar.ActualHeight <= 50
-                          && FindAll<Button>(bar).Any(x => x.Name == "PrevButton") && FindAll<Button>(bar).Any(x => x.Name == "NextButton"),
-                          $"bar={bar != null} labels={string.Join(",", labels)} items={host.Progress.Items.Count}");
+                    var labels = bar == null ? new List<string>() : FindAll<Button>(bar).Where(IsShown).Select(x => x.Content as string ?? "").Where(x => x.Length > 0 && char.IsDigit(x[0])).ToList();
+                    var prev = bar == null ? null : FindAll<Button>(bar).FirstOrDefault(x => x.Name == "PrevButton");
+                    var next = bar == null ? null : FindAll<Button>(bar).FirstOrDefault(x => x.Name == "NextButton");
+                    // 1.0.3 only Previous / Next at the bottom right (no numbers); Previous is off on the first page
+                    Check($"1.0.3 Order progress pages ({tag}, {mode}): only Previous / Next at the bottom right, 30 orders shown",
+                          bar != null && labels.Count == 0 && host.Progress.Items.Count == 30 && bar.ActualHeight <= 40 && prev != null && next != null
+                          && !prev.IsEnabled && next.IsEnabled && bar.TranslatePoint(new Point(), view).X > view.ActualWidth / 2,
+                          $"bar={bar != null} labels={string.Join(",", labels)} items={host.Progress.Items.Count} prev={prev?.IsEnabled} next={next?.IsEnabled}");
                     if (bar != null)
                     {
                         var bad = ContrastIssues(bar);

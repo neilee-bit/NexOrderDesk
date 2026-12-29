@@ -226,7 +226,7 @@ public partial class OrderViewModel
     /// order number is left to the Order Clerk.</summary>
     public bool ShowHeaderBar => true;
     public bool ShowMarketingBar => IsMarketingSheet;
-    public bool ShowReviewTools => IsClerkReview && _cloudStatus == "submitted" && !AwaitingFinance;
+    public bool ShowReviewTools => IsClerkReview && _cloudStatus == "submitted";     // 1.0.3 also before FIN. OK
     public bool ShowSubmitEdit => !ShowReviewTools && !IsFinanceReview && !AwaitingFinance && CanEditSheet;
 
     // ---- v0.6.14 an Order Clerk sheet that is saved here but NOT in production (the send failed)
@@ -248,7 +248,65 @@ public partial class OrderViewModel
     public bool CanEditSheet => EditRules.CanEdit(Cloud != null, _cloudId, _cloudCreatedBy, _mode, AppSession.User);
     /// <summary>v0.5: a Marketing order the Order Clerk can already see, but Finance has not checked yet (no Approve).</summary>
     public bool AwaitingFinance => IsClerkReview && _cloudStatus == "submitted" && _financeStatus == "pending";
-    public bool ShowPrintPdf => !IsEditable && !UsesMarketingHeader && !PrintWaitsForFinance;
+    public bool ShowPrintPdf => !IsEditable && !UsesMarketingHeader && !PrintWaitsForFinance && !WaitsForApproval;
+
+    // ---- 1.0.3 order approval (an approver checks new orders before printing / production) ----
+    private string _approvalState = "";
+    public string ApprovalState
+    {
+        get => _approvalState;
+        set { if (Set(ref _approvalState, value ?? "")) { OnPropertyChanged(nameof(WaitsForApproval)); OnPropertyChanged(nameof(ShowPrintPdf)); OnPropertyChanged(nameof(ApprovalWaitText)); } }
+    }
+    public bool WaitsForApproval => _approvalState == "pending";
+
+    /// <summary>1.0.3 "Copy from sheets" (Admin > Users): text and pictures of a sheet that is only looked at can be copied.</summary>
+    public bool CopyAllowed => AppSession.User is { } u && (u.IsAdmin || u.CanCopySheets);
+    /// <summary>The sheet answers the mouse: when it is edited, or (to select and copy only) for a user who may copy.</summary>
+    public bool SheetInteractive => IsEditable || CopyAllowed;
+    public string ApprovalWaitText => WaitsForApproval ? "Waiting for approval - Print / PDF appears when it is approved" : "";
+
+    // ---- 1.0.3 "Ask for edit": the Order Clerk has this Marketing order open ----
+    private string _openedByOther = "";
+    public string OpenedByOther
+    {
+        get => _openedByOther;
+        set { if (Set(ref _openedByOther, value ?? "")) { OnPropertyChanged(nameof(ShowAskEdit)); OnPropertyChanged(nameof(AskEditTip)); System.Windows.Input.CommandManager.InvalidateRequerySuggested(); } }
+    }
+    public bool ShowAskEdit => IsMarketingSheet && !IsEditable && _cloudStatus == "submitted" && _openedByOther.Length > 0 && CanEditSheet;
+    public string AskEditTip => _openedByOther.Length > 0 ? $"{_openedByOther} has this order open. Ask them to close it so you can edit." : "";
+    private bool _editAsked;
+    public bool EditAsked { get => _editAsked; set { if (Set(ref _editAsked, value)) OnPropertyChanged(nameof(AskEditText)); } }
+    public string AskEditText => _editAsked ? "Asked..." : "Ask for edit";
+
+    /// <summary>1.0.3 Marketing asks the Order Clerk (who has the order open) to close it. "free": nobody has it now - edit at once.</summary>
+    private async Task AskEditAsync()
+    {
+        if (_cloudId == null) return;
+        try
+        {
+            IsCloudBusy = true;
+            var r = await PromoApi.Instance.RequestOrderEditAsync(_cloudId);
+            if (r == "free") { OpenedByOther = ""; IsEditable = true; ShowStatus("You can edit the order now.", 5); return; }
+            EditAsked = true;
+            ShowStatus($"Asked {(_openedByOther.Length > 0 ? _openedByOther : "the Order Clerk")} to close the order. You can edit as soon as they press OK.", 10);
+        }
+        catch (CloudException ex) { ShowStatus("⚠  " + ex.Message, 10); }
+        finally { IsCloudBusy = false; }
+    }
+
+    /// <summary>1.0.3 the Order Clerk closed it for us: editing starts on this tab.</summary>
+    public void EditAllowed()
+    {
+        OpenedByOther = ""; EditAsked = false;
+        if (CanEditSheet && !IsEditable) IsEditable = true;
+        ShowStatus("✔  The Order Clerk closed the order - you can edit it now. Press Submit when you are done.", 10);
+    }
+
+    public void EditRefused(string by)
+    {
+        EditAsked = false;
+        ShowStatus($"{(by.Length > 0 ? by : "The Order Clerk")} is still working on the order. Ask again in a little while.", 10);
+    }
     public bool ShowFinance => IsMarketingSheet || IsFinanceReview || (IsClerkReview && _hasFinance) || IsClerkOwnOnline;
     /// <summary>Who can type unit prices: Marketing while editing their order; v0.6.5 Finance (checking any order) and the Order Clerk on their own orders.</summary>
     public bool FinanceEditable => (IsMarketingSheet && IsEditable) || (IsFinanceReview && AppSession.CanFinance) || IsClerkOwnOnline;
@@ -300,7 +358,7 @@ public partial class OrderViewModel
     private void RaiseCloudUi()
     {
         foreach (var n in new[] { nameof(ShowPaysPaymentsButton), nameof(CanUsePayments), nameof(IsMarketingSheet), nameof(IsClerkReview), nameof(ShowHeaderBar), nameof(ShowMarketingBar),
-                     nameof(ShowReviewTools), nameof(ShowSubmitEdit), nameof(CanEditSheet), nameof(ShowPrintPdf), nameof(ShowFinance), nameof(FinanceEditable), nameof(ShowClerkChanges),
+                     nameof(ShowReviewTools), nameof(ShowSubmitEdit), nameof(ShowAskEdit), nameof(CanEditSheet), nameof(ShowPrintPdf), nameof(ShowFinance), nameof(FinanceEditable), nameof(ShowClerkChanges),
                      nameof(FinanceReadOnly), nameof(MarketingStatusText), nameof(MarketingStatusBrush), nameof(IsDeclined), nameof(DeclinedText), nameof(TabTitle),
                      nameof(ModeBadge), nameof(HasModeBadge), nameof(SubmittedByText), nameof(ShowShareConfirmation), nameof(OrderNumberLocked), nameof(CanFinanceSetNumber),
                      nameof(IsFinanceReview), nameof(UsesMarketingHeader), nameof(NumberColumnWidth), nameof(CustomerNoColumnWidth),
@@ -314,6 +372,7 @@ public partial class OrderViewModel
     partial void OnEditableChanged()
     {
         DtfShown(); AutoFillSide();
+        OnPropertyChanged(nameof(ShowAskEdit)); OnPropertyChanged(nameof(SheetInteractive));
         OnPropertyChanged(nameof(ShowPrintPdf)); OnPropertyChanged(nameof(FinanceEditable)); OnPropertyChanged(nameof(FinanceReadOnly));
         OnPropertyChanged(nameof(PrintWaitsForFinance)); OnPropertyChanged(nameof(ShowApproveForPrint)); OnPropertyChanged(nameof(ShowClerkChanges));
         OnPropertyChanged(nameof(ShowSavePrices)); OnPropertyChanged(nameof(NoSizesToPrice)); OnPropertyChanged(nameof(IsClerkOwnOnline));

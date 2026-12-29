@@ -12,7 +12,7 @@ using NexOrderDesk.Services;
 using NexOrderDesk.Views;
 namespace NexOrderDesk.ViewModels;
 
-public enum AppSection { Progress, Sheets, Finance, Payments, Home, Quotes, Customers, Reports, Tasks, Calendar, Products, BuildBrain }
+public enum AppSection { Progress, Sheets, Finance, Payments, Home, Quotes, Customers, Reports, Tasks, Calendar, Products, BuildBrain, Approvals }
 
 /// <summary>A short message at the bottom right (approval / rejection / sync problems).</summary>
 /// <summary>An in-app message (bottom right). v0.6.11: an order message shows a round picture, number, name and customer, and View on hover.</summary>
@@ -372,7 +372,7 @@ public partial class MainViewModel : ObservableObject
     // ---------------------------------------------------------------- v0.3 Admin: delete a complete order (right-click)
     private async Task DeleteOrderAsync(OrderRow row)
     {
-        if (!AppSession.IsAdmin) return;
+        if (AppSession.User?.CanDeleteOrders != true) return;                 // 1.0.3 Admin or Vice-Admin
         var name = $"{(row.OrderNumber.Length > 0 ? "#" + row.OrderNumber + "  " : "")}{(row.OrderName.Length > 0 ? row.OrderName : row.OrderTypeName)}";
         if (MessageBox.Show(Application.Current.MainWindow,
                 $"Delete this order completely?\n\n{name}\nCustomer: {row.Customer}\n\nIts sheet, price / advance sheet, production progress, history, PDFs and attachments are removed for everyone. This cannot be undone.",
@@ -663,6 +663,7 @@ public partial class MainViewModel : ObservableObject
         if (o == FinanceOrder) { FinanceOrder = null; return; }
         int i = Tabs.IndexOf(o); if (i < 0) return;
         Tabs.Remove(o); o.Detach();
+        if (o.CloudId != null) MarkOpen(o.CloudId, false);                 // 1.0.3 Marketing can edit it again without asking
         MemoryTrim.AfterBigWork();          // v0.7 the closed order's pictures are freed right away
         var same = Tabs.Where(t => t.IsMarketingSheet == _marketingLayout).ToList();
         SelectedTab = same.Count == 0 ? null : same[Math.Min(Math.Max(0, i - 1), same.Count - 1)];
@@ -683,11 +684,9 @@ public partial class MainViewModel : ObservableObject
             var o = await LoadOrderAsync(item.Id, mode);
             if (o == null || SelectExisting(item.Id)) { o?.Detach(); return; }      // opened meanwhile (another way): keep that one
             Tabs.Add(o); SelectedTab = o;
-            if (o.AwaitingFinance)
-            {
-                o.SetEditable(false);
-                o.ShowStatus("Pending (Finance): Finance has not checked the prices and payments yet - Approve comes after FIN. OK", 12);
-            }
+            // 1.0.3 the Order Clerk may correct and approve it before FIN. OK too (production and printing then wait for Finance)
+            if (o.AwaitingFinance) o.ShowStatus("Finance has not checked this order yet. You can edit and approve it; printing waits for FIN. OK.", 10);
+            if (mode == SheetMode.ClerkReview && o.CloudStatus == "submitted" && o.CloudId != null) MarkOpen(o.CloudId, true);   // 1.0.3 "Ask for edit"
             _ = MarkReadAsync(item.Id);
         }
         catch (CloudException ex) { MessageBox.Show(Application.Current.MainWindow, ex.Message, AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -747,6 +746,9 @@ public partial class MainViewModel : ObservableObject
             _ => false
         };
         o.CloudCreatedBy = row.CreatedBy;                       // v0.6.13 only the Admin, Order Clerk and the Marketing person who sent it edit
+        o.ApprovalState = row.ApprovalState;                    // 1.0.3 approval mode
+        if (mode == SheetMode.Marketing && row.Status == "submitted" && row.IsOpenElsewhere && row.OpenedBy != AppSession.User?.Id)
+            o.OpenedByOther = row.OpenedByName.Length > 0 ? row.OpenedByName : "The Order Clerk";
         o.SetEditable(editable && o.CanEditSheet);
         if (row.Status == "declined" && mode == SheetMode.Marketing) o.ShowStatus("Declined: " + row.DeclineReason, 15);
         return o;
@@ -983,6 +985,8 @@ public partial class MainViewModel : ObservableObject
                 catch (CloudException) { /* central settings not available: keep this PC's settings */ }
             }
             if (_tick % 30 == 0) await LoadCatalogAsync();
+            if (_tick % 6 == 3 && _openForReview.Count > 0) KeepOpenMarks();                              // 1.0.3 "Ask for edit"
+            if (CanSeeApprovals && (_tick % 3 == 2 || _section == AppSection.Approvals)) await LoadApprovalsAsync();   // 1.0.3
             if (_tick % 60 == 0) { try { await api.TouchPresenceAsync(); } catch (CloudException) { } }      // 1.0 last used (Admin)
             if (_tick % 6 == 1) await LoadCompanySettingsAsync();
             // v0.4: registered customers (every 10 minutes) and Payment Management (open section / Finance's count)
@@ -1062,12 +1066,15 @@ public partial class MainViewModel : ObservableObject
             }
             // v0.6.10 personal notifications for everyone else (Order Clerk: FIN. OK / Finance notes; Printing + Design: new
             // sublimation orders): shown once, then marked read. Old ones (from before this version) are only marked read.
-            if (!AppSession.CanUseMarketing && _tick % 2 == 0) await PersonalNotificationsAsync(me);
+            // 1.0.3 with an order open for review, every sync (so "Ask for edit" reaches the Order Clerk within seconds)
+            if (!AppSession.CanUseMarketing && (_tick % 2 == 0 || _openForReview.Count > 0)) await PersonalNotificationsAsync(me);
             if (AppSession.CanUseMarketing)
             {
                 var unread = await api.UnreadAsync(me.Id);
                 var unreadOrders = unread.Select(e => e.OrderId).ToHashSet();
-                Replace(Mine, (await api.MineAsync(me.Id)).Select(r => new CloudOrderItem(r) { HasUnread = unreadOrders.Contains(r.Id) }));
+                var mineRows = await api.MineAsync(me.Id);
+                Replace(Mine, mineRows.Select(r => new CloudOrderItem(r) { HasUnread = unreadOrders.Contains(r.Id) }));
+                UpdateOpenedBy(mineRows);                                          // 1.0.3 "Ask for edit"
                 // v0.4: Draft Orders / Submitted Orders with their Finance, Order Clerk and payment state
                 if (_tick % 3 == 1 && Mine.Any(m => m.Row.Status != "draft"))
                 {
@@ -1082,6 +1089,7 @@ public partial class MainViewModel : ObservableObject
                 // v0.6.15 a message pops up once (remembered on this PC across restarts) and only while it is recent
                 foreach (var e in unread.Where(e => _toasted.Add(e.Id) && NoticeStore.FirstTime(e.Id) && e.CreatedAt > DateTimeOffset.UtcNow.AddDays(-2)))
                 {
+                    if (e.Kind is "edit_allowed" or "edit_refused") EditAnswered(e);  // 1.0.3 the answer to "Ask for edit"
                     var row = Mine.FirstOrDefault(m => m.Id == e.OrderId);
                     if (row == null && e.Kind is not ("approved" or "declined" or "completed" or "payment_ok" or "payment_rejected" or "full_paid"))
                     {
@@ -1107,10 +1115,12 @@ public partial class MainViewModel : ObservableObject
                         "payment_ok" => "Payment verified by Finance",
                         "payment_rejected" => "Payment rejected by Finance - please check",
                         "full_paid" => "FULL PAYMENT COMPLETED",
+                        "edit_allowed" => "You can edit the order now",
+                        "edit_refused" => "The Order Clerk is still working on it",
                         _ => e.KindText
                     };
                     var name = row != null ? $"{row.TypeName} order" + (row.OrderNumberText.Length > 0 ? " " + row.OrderNumberText : "") : "Your order";
-                    var accent = e.Kind is "declined" or "payment_rejected" ? StatusBrushes.Red : StatusBrushes.Green;
+                    var accent = e.Kind is "declined" or "payment_rejected" or "edit_refused" ? StatusBrushes.Red : StatusBrushes.Green;
                     var notice = NoticeFor(title, row?.Row, accent, name);
                     OrderToast(notice, AppSection.Sheets, $"{name}: {e.Message}");
                     DesktopNotify?.Invoke(notice, AppSection.Sheets);
@@ -1293,10 +1303,18 @@ public partial class MainViewModel : ObservableObject
         {
             var unread = await PromoApi.Instance.UnreadAsync(me.Id);
             if (unread.Count == 0) return;
+            // 1.0.3 "Ask for edit": answered here (a locked card); not marked read with the rest, the answer does that
+            var asks = unread.Where(e => e.Kind == "edit_request" && e.CreatedAt > DateTimeOffset.UtcNow.AddMinutes(-10)).ToList();
+            unread = unread.Where(e => e.Kind != "edit_request" || e.CreatedAt <= DateTimeOffset.UtcNow.AddMinutes(-10)).ToList();
+            foreach (var a in asks) _ = HandleEditRequestAsync(a);
             foreach (var e in unread.Where(e => _toasted.Add(e.Id) && NoticeStore.FirstTime(e.Id) && e.CreatedAt > DateTimeOffset.UtcNow.AddDays(-2)))
             {
+                if (e.Kind is "approval_ok" or "declined")                        // 1.0.3 approval mode: the open tab follows
+                    foreach (var t in Tabs.Where(t => t.CloudId == e.OrderId)) { if (e.Kind == "approval_ok") t.ApprovalState = "approved"; }
                 var (title, accent, section) = e.Kind switch
                 {
+                    "needs_approval" => ("New order to approve", StatusBrushes.Blue, AppSection.Approvals),
+                    "approval_ok" => ("Order approved - you can print it", StatusBrushes.Green, AppSection.Sheets),
                     "new_sublimation" => ("New sublimation order", StatusBrushes.Purple, AppSection.Progress),
                     "finance_released" => ("FIN. OK - ready to print", StatusBrushes.Green, AppSection.Sheets),
                     "finance_note" => ("Finance - please correct the order", StatusBrushes.Red, AppSection.Sheets),
@@ -1308,7 +1326,7 @@ public partial class MainViewModel : ObservableObject
                 OrderToast(notice, section, e.Message);
                 DesktopNotify?.Invoke(notice, section);
             }
-            await PromoApi.Instance.MarkReadAsync(unread.Select(e => e.Id));
+            if (unread.Count > 0) await PromoApi.Instance.MarkReadAsync(unread.Select(e => e.Id));
         }
         catch (CloudException) { /* next time */ }
     }

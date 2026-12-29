@@ -53,6 +53,7 @@ public sealed class CloudActions : ICloudActions
             var row = await Api.SaveMarketingAsync(o.CloudId, o.Header(), sheet.ToJson(), o.Price.Trim(), adv.ToJson(), submit: true);
             o.CloudId = row.Id; o.CloudStatus = row.Status; o.DeclineReason = row.DeclineReason; o.CloudUpdatedAt = row.UpdatedAt;
             o.OrderCreatedAt = row.CreatedAt;
+            o.CloudCreatedBy ??= row.CreatedBy ?? AppSession.User?.Id;      // 1.0.3 the Edit button stays (a new order had no owner set)
             await SavePricingAsync(o);
             await SendQueuedAsync(o);
             if (o.Customer.Trim().Length > 0) _ = CustomerStore.RegisterQuietlyAsync(o.Customer, o.CustomerNumber);
@@ -106,6 +107,7 @@ public sealed class CloudActions : ICloudActions
             if (o.OrderTotal > 0) o.Price = Money.Rs(o.OrderTotal);
             var row = await Api.SaveMarketingAsync(o.CloudId, o.Header(), sheet.ToJson(), o.Price.Trim(), adv.ToJson(), submit: false);
             o.CloudId = row.Id; o.CloudStatus = row.Status; o.CloudUpdatedAt = row.UpdatedAt; o.OrderCreatedAt = row.CreatedAt;
+            o.CloudCreatedBy ??= row.CreatedBy ?? AppSession.User?.Id;      // 1.0.3 the Edit button stays
             await SavePricingAsync(o);
             await SendQueuedAsync(o);
             if (!quiet) o.ShowStatus(row.Status == "draft" ? "✔  Draft saved - it is in Draft Orders (not sent yet)" : "✔  Saved", 6);
@@ -263,11 +265,14 @@ public sealed class CloudActions : ICloudActions
             }
             o.CloudStatus = row.Status; o.CloudUpdatedAt = row.UpdatedAt; o.OrderDate = row.ApprovedAt ?? DateTimeOffset.Now;
             o.FinanceStatus = row.FinanceStatus; o.FinanceHold = row.FinanceHold;
+            o.ApprovalState = row.ApprovalState;                         // 1.0.3 approval mode: Print / PDF waits for the approver
             o.SetEditable(false);
             Remember(o);
             if (o.Customer.Trim().Length > 0) _ = CustomerStore.RegisterQuietlyAsync(o.Customer, o.CustomerNumber);
             _ = OrderArchive.SaveAsync(header, row.Id, json, pdfPath, fileName, o.OrderDate.Value);
-            o.ShowStatus(row.FinanceHold
+            o.ShowStatus(row.ApprovalState == "pending"
+                ? $"✔  Order #{row.OrderNumber} sent for approval. Print / PDF and production start when it is approved; you get a notification."
+                : row.FinanceHold
                 ? $"✔  Order #{row.OrderNumber} approved - it waits for Finance (price / advance). Printing and production start after FIN. OK; you get a notification."
                 : $"✔  Order #{row.OrderNumber} approved - in production, Marketing notified. Share the confirmation with the customer below.", 12);
             await RefreshQuietly(_refresh);
@@ -513,7 +518,7 @@ public sealed class CloudActions : ICloudActions
     private static async Task<(string Path, string FileName)> UploadPdfAsync(OrderViewModel o, string? existing = null)
     {
         var local = existing != null && File.Exists(existing) ? existing : SheetOutput.AutoSavePdf(o);
-        if (local == null) throw new CloudException("The PDF could not be made.");
+        if (local == null) throw new CloudException("The PDF could not be made" + (SheetOutput.LastPdfError is { Length: > 0 } why ? ": " + why : "."));
         var bytes = await File.ReadAllBytesAsync(local);
         var fileName = Path.GetFileName(local);
         if (FileStore.UseServer && o.CloudId != null) await FileStore.SendOrderInfoAsync(o.CloudId, ServerInfo(o.Header(), "approved"));

@@ -119,7 +119,11 @@ public sealed class CloudClient
         try { email = JsonSerializer.Deserialize<string>(await AnonRpcAsync("login_lookup", new Dictionary<string, object?> { ["p_name"] = loginName.Trim() }, ct).ConfigureAwait(false)) ?? ""; }
         catch (CloudException ex) when (ex.Status is HttpStatusCode.NotFound && Core.LoginRules.LooksLikeCode(secret))
         { return await SignInWithCodeAsync(secret, ct).ConfigureAwait(false); }
-        var tries = Core.LoginRules.LooksLikeCode(secret) ? new[] { AccessCode.Normalize(secret), secret.Trim() }.Distinct().ToArray() : new[] { secret };
+        // 1.0.3 an access code has 12 letters / digits; a password the person made has 5 to 8 characters
+        var tries = new List<string>();
+        if (Core.LoginRules.LooksLikeCode(secret) && AccessCode.Normalize(secret).Length >= 12) tries.Add(AccessCode.Normalize(secret));
+        if (secret.Length is >= Core.LoginRules.MinPassword and <= Core.LoginRules.MaxPassword) tries.Add(AuthPassword(secret));
+        if (tries.Count == 0) tries.Add(secret);
         CloudException? last = null;
         foreach (var password in tries)
         {
@@ -135,6 +139,20 @@ public sealed class CloudClient
             catch (CloudException ex) when (!ex.IsOffline && ex.Status is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized) { last = ex; }
         }
         throw new CloudException("The login name or the password / code is not right. Check both, or use \"Forgot password?\".", status: last?.Status);
+    }
+
+    /// <summary>1.0.3 what Supabase Auth keeps for a password people make themselves (5-8 characters; Auth needs 6 or more).
+    /// The server function admin-users does the same (authPassword).</summary>
+    public static string AuthPassword(string password) => $"PS1:{password}:promosys";
+
+    /// <summary>1.0.3 the signed-in person sets their own password (after signing in with the access code).</summary>
+    public async Task SetOwnPasswordAsync(string password, CancellationToken ct = default)
+    {
+        if (Session == null) throw new CloudException("Not signed in.");
+        using var req = new HttpRequestMessage(HttpMethod.Put, $"{Url}/auth/v1/user") { Content = JsonBody(new { password = AuthPassword(password) }) };
+        req.Headers.Add("apikey", Key);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Session.AccessToken);
+        await SendRawAsync(req, ct, isAuth: true).ConfigureAwait(false);
     }
 
     /// <summary>A database function anyone may call (before signing in): login_lookup, request_login_help.</summary>

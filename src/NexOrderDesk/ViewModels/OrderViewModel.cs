@@ -142,13 +142,15 @@ public partial class OrderViewModel : ObservableObject
 
         FlipCommand = new RelayCommand(_ => { if (IsAdvanceSide) IsAdvanceSide = false; else IsBackSide = !IsBackSide; });
         // Print / PDF only for submitted orders (the buttons are hidden while the order is being created or edited)
-        PrintCommand = new RelayCommand(_ => { if (CanOutput()) Views.PrintPreviewWindow.Open(this, false); }, _ => !IsEditable && !PrintWaitsForFinance);
-        PdfCommand = new RelayCommand(_ => { if (CanOutput()) Views.PrintPreviewWindow.Open(this, true); }, _ => !IsEditable && !PrintWaitsForFinance);
+        PrintCommand = new RelayCommand(_ => { if (CanOutput()) Views.PrintPreviewWindow.Open(this, false); }, _ => !IsEditable && !PrintWaitsForFinance && !WaitsForApproval);
+        PdfCommand = new RelayCommand(_ => { if (CanOutput()) Views.PrintPreviewWindow.Open(this, true); }, _ => !IsEditable && !PrintWaitsForFinance && !WaitsForApproval);
         OpenDocumentsCommand = new RelayCommand(_ => SheetOutput.OpenFolder(LastPdfPath));
 
         SubmitCommand = new RelayCommand(_ => Submit(), _ => IsEditable && !IsCloudBusy);
         // PromoSys: an approved Marketing order is locked for Marketing (the Order Clerk can still correct it)
-        EditCommand = new RelayCommand(_ => IsEditable = true, _ => !IsEditable && !IsCloudBusy && !(IsMarketingSheet && CloudStatus == "approved") && CanEditSheet);
+        EditCommand = new RelayCommand(_ => IsEditable = true, _ => !IsEditable && !IsCloudBusy && !(IsMarketingSheet && CloudStatus == "approved") && CanEditSheet
+                                                                    && !(IsMarketingSheet && OpenedByOther.Length > 0));   // 1.0.3 the Order Clerk has it open: Ask for edit
+        AskEditCommand = new RelayCommand(_ => _ = AskEditAsync(), _ => ShowAskEdit && !EditAsked && !IsCloudBusy);
     }
 
     private bool CanOutput()
@@ -856,11 +858,19 @@ public partial class OrderViewModel : ObservableObject
     }
     public ICommand SubmitCommand { get; }
     public ICommand EditCommand { get; }
+    public ICommand AskEditCommand { get; }
 
     /// <summary>
     /// Submit: lock the sheet, then save its PDF automatically to Documents\NexOrderDesk Orders (no dialogs, no printing).
     /// The same order number always overwrites its own file, so re-submitting never makes duplicates.
     /// </summary>
+    /// <summary>1.0.3 the first week: a short check of the order first (OK sends it, Edit goes back to the sheet).</summary>
+    private async Task SubmitMarketingCheckedAsync()
+    {
+        if (!await MarketingGuide.ConfirmAsync(this)) { ShowStatus("Not sent - check the order and press Submit again", 6); return; }
+        if (Cloud != null) await Cloud.SubmitMarketingAsync(this);
+    }
+
     private void Submit()
     {
         // PromoSys: Marketing orders go to the Order Clerk online (no local PDF, no order number on the Marketing sheet)
@@ -868,7 +878,7 @@ public partial class OrderViewModel : ObservableObject
         {
             Customer = Customer.Trim();
             if (_s.RememberCustomer(Customer)) _s.Save();
-            if (Cloud != null) _ = Cloud.SubmitMarketingAsync(this);
+            if (Cloud != null) _ = SubmitMarketingCheckedAsync();
             else ShowStatus("Sign in to send Marketing orders to the Order Clerk", 8);
             return;
         }

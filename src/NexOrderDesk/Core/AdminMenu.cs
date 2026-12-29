@@ -22,11 +22,11 @@ public static class AdminMenu
         if (d is not FrameworkElement fe || e.NewValue is not true) return;
         fe.ContextMenuOpening += (_, args) =>
         {
-            if (!AppSession.IsAdmin || RowOf(fe.DataContext) == null) { args.Handled = true; return; }
+            if (!CanDelete || RowOf(fe.DataContext) == null) { args.Handled = true; return; }
         };
-        if (!AppSession.IsAdmin) return;
+        if (!CanDelete) return;
         var item = new MenuItem { Header = "Delete order…", FontWeight = FontWeights.SemiBold,
-                                  ToolTip = "Delete order (Admin)" };
+                                  ToolTip = "Delete order (Admin / Vice-Admin)" };
         item.SetResourceReference(Control.ForegroundProperty, "ShellRed");
         item.Click += async (_, _) =>
         {
@@ -34,6 +34,9 @@ public static class AdminMenu
         };
         fe.ContextMenu = new ContextMenu { Items = { item } };
     }
+
+    /// <summary>1.0.3 the Admin and a Vice-Admin delete orders.</summary>
+    private static bool CanDelete => AppSession.User?.CanDeleteOrders == true;
 
     private static OrderRow? RowOf(object? dc) => dc switch
     {

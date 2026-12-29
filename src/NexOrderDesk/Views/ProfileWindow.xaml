@@ -133,6 +133,16 @@
               </StackPanel>
               <CheckBox x:Name="LiteBox" Grid.Column="1" Style="{StaticResource ToggleSwitch}" Click="OnLite" AutomationProperties.Name="Lite mode"/>
             </Grid>
+            <!-- 1.0.3 display size, per person -->
+            <Grid Margin="0,12,0,0">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <StackPanel Margin="0,0,12,0">
+                <TextBlock Style="{StaticResource SettingTitle}" Text="Display size"/>
+                <TextBlock Style="{StaticResource SettingHint}" Text="Smaller for a small laptop screen, larger for a big one. Only for you - others on this PC keep their own. Printing and PDFs do not change."/>
+              </StackPanel>
+              <ComboBox x:Name="SizeBox" Grid.Column="1" Style="{StaticResource ShellCombo}" Width="150" Height="30" VerticalAlignment="Center"
+                        SelectionChanged="OnDisplaySize" AutomationProperties.Name="Display size"/>
+            </Grid>
             <Grid Margin="0,12,0,0">
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
               <StackPanel Margin="0,0,12,0">

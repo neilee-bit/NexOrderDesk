@@ -103,6 +103,17 @@
                 </Border>
               </StackPanel>
             </RadioButton>
+            <!-- 1.0.3 Approvals: only for a user the Admin set to approve new orders -->
+            <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE930;" IsChecked="{Binding IsApprovalsSection, Mode=TwoWay}"
+                         Visibility="{Binding CanSeeApprovals, Converter={StaticResource BoolToVis}}" ToolTip="Orders waiting for your approval">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Approvals"/>
+                <Border Background="#3B82F6" CornerRadius="8" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Visibility="{Binding HasApprovals, Converter={StaticResource BoolToVis}}">
+                  <TextBlock Text="{Binding ApprovalCount}" FontSize="10" FontWeight="Bold" Foreground="White"/>
+                </Border>
+              </StackPanel>
+            </RadioButton>
             <!-- v0.6.9 the calendar is on Home only (no side bar entry) -->
             <RadioButton Style="{StaticResource SideNav}" GroupName="Nav" Tag="&#xE9D9;" Content="{Binding BuildBrainNavText}" IsChecked="{Binding IsBuildBrainSection, Mode=TwoWay}"
                          Visibility="{Binding CanSeeBuildBrain, Converter={StaticResource BoolToVis}}" ToolTip="{Binding BuildBrainNavTip}"/>
@@ -482,6 +493,9 @@
             </h:LazyHost>
             <h:LazyHost Visibility="{Binding IsReportsSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
               <h:LazyHost.View><DataTemplate><v:ReportsView DataContext="{Binding Reports}"/></DataTemplate></h:LazyHost.View>
+            </h:LazyHost>
+            <h:LazyHost Visibility="{Binding IsApprovalsSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
+              <h:LazyHost.View><DataTemplate><v:ApprovalsView/></DataTemplate></h:LazyHost.View>
             </h:LazyHost>
             <h:LazyHost Visibility="{Binding IsTasksSection, Converter={StaticResource BoolToVis}}" h:Ui.FadeIn="True">
               <h:LazyHost.View><DataTemplate><v:TasksView DataContext="{Binding Tasks}"/></DataTemplate></h:LazyHost.View>

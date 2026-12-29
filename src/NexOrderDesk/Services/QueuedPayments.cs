@@ -67,6 +67,15 @@ public static class QueuedPaymentSender
                 o.UnqueuePayment(q);
                 sent++;
             }
+            catch (CloudException ex) when (ex.Message.StartsWith("Order not found", StringComparison.OrdinalIgnoreCase))
+            {
+                // 1.0.3 the order is not online any more (a draft that was deleted): the payments stay on the sheet and go with
+                // the order when it is submitted again (as a new order) - no more retries against the missing order
+                o.CloudId = null;
+                problem = "This order is no longer online (it was deleted). Press Submit to send it again - the payments go with it.";
+                AppLog.Write($"Payments of order {o.OrderName} kept: the online order was deleted");
+                break;
+            }
             catch (Exception ex) { problem = ex.Message; AppLog.Write($"A payment of order #{o.OrderNumber} could not be sent", ex); break; }
         }
         if (sent > 0)

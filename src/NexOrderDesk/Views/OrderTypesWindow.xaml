@@ -183,8 +183,14 @@
     </Grid>
 
     <DockPanel Grid.Row="2" Margin="14,12,14,14">
-      <Button DockPanel.Dock="Right" Style="{StaticResource DlgButton}" Content="Done" Width="90" HorizontalAlignment="Right" IsCancel="True" Click="OnClose"/>
-      <TextBlock Text="A type's layout only affects NEW orders; already-open sheets keep theirs." VerticalAlignment="Center" Foreground="{DynamicResource ShellMuted}" FontSize="11"/>
+      <!-- 1.0.3 nothing changes until Save -->
+      <Button x:Name="SaveButton" DockPanel.Dock="Right" Style="{StaticResource DlgButton}" Content="Save" Width="90" Margin="8,0,0,0" IsEnabled="False" Click="OnSave"
+              FontWeight="SemiBold" ToolTip="Save (Ctrl+S)"/>
+      <Button DockPanel.Dock="Right" Style="{StaticResource DlgButton}" Content="Close" Width="90" HorizontalAlignment="Right" IsCancel="True" Click="OnClose"/>
+      <TextBlock x:Name="UnsavedText" DockPanel.Dock="Right" Text="Not saved yet" FontWeight="SemiBold" Foreground="{DynamicResource ShellAmber}" FontSize="11.5"
+                 VerticalAlignment="Center" Margin="0,0,12,0" Visibility="Collapsed"/>
+      <TextBlock Text="Nothing changes until you press Save. A type's layout only affects NEW orders." VerticalAlignment="Center" Foreground="{DynamicResource ShellMuted}" FontSize="11"
+                 TextWrapping="Wrap"/>
     </DockPanel>
   </Grid>
 </Window>

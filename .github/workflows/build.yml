@@ -14,7 +14,7 @@ name: Test build
 
 on:
   push:
-    branches: ['**']
+    branches: ['**', '!wip/**']
     tags-ignore: ['**']
   workflow_dispatch:
 

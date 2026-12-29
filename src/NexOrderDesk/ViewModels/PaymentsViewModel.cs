@@ -12,6 +12,8 @@ public sealed class PayOrderItem : ObservableObject
 {
     private ImageSource? _preview;
     public PayOrderItem(PayOrderRow row) { Row = row; }
+    /// <summary>1.0.3 a search result from any payment section: the section is shown on it.</summary>
+    public bool ShowSection { get; init; }
     public PayOrderRow Row { get; }
     public string Id => Row.Id;
     public string NumberText => Row.OrderNumber.Length > 0 ? "#" + Row.OrderNumber : "No number yet";
@@ -307,6 +309,16 @@ public sealed class PaymentsViewModel : ObservableObject
         try
         {
             var q = _search.Trim();
+            // 1.0.3 a search looks in every payment section (Pending, Pay after job, Samples, Fully paid) and says where each order is
+            if (q.Length > 0 && _tab is "pending" or "credit" or "samples" or "completed")
+            {
+                var found = (await PromoApi.Instance.PaymentOrdersAsync("all", q)).Select(r => new PayOrderItem(r) { ShowSection = true }).ToList();
+                if (_tab == "completed") _completedAll = found; else _pendingAll = found;
+                ShowPage();
+                StatusText = found.Count == 0 ? $"No order matches \"{q}\" in any payment section."
+                    : $"{found.Count} order{(found.Count == 1 ? "" : "s")} found in all payment sections";
+                return;
+            }
             switch (_tab)
             {
                 case "pending":

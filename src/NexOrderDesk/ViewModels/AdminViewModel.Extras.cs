@@ -61,8 +61,16 @@ public sealed partial class AdminViewModel
 
     // 1.0.1 customers are managed in the Customers section only (the Admin tab was removed)
     public bool IsFullAdmin => !IsLeaderMode;
-    public string WindowTitle => IsLeaderMode ? "My team - sections and access" : "Admin";
-    public string WindowHint => IsLeaderMode
+    /// <summary>1.0.3 a Vice-Admin adds new users (and deletes orders in Order progress); the rest stays with the Admin.</summary>
+    public bool IsViceMode { get; }
+    public bool CanAddUsers => IsFullAdmin || IsViceMode;
+    /// <summary>Name, department and permissions can be changed (a Vice-Admin: only while making a new user).</summary>
+    public bool CanEditDetails => IsFullAdmin || (IsViceMode && IsNew);
+    public bool ShowPermissions => IsFullAdmin || IsViceMode;
+    public string WindowTitle => IsViceMode ? "Vice-Admin - users" : IsLeaderMode ? "My team - sections and access" : "Admin";
+    public string WindowHint => IsViceMode
+        ? "Vice-Admin: add new users (they get an access code to sign in). Changing or removing accounts stays with the Admin."
+        : IsLeaderMode
         ? "Section leader: give the people of your department the sections you hold, or switch an account off."
         : "Access codes, departments, permissions, production workflows, company server storage and default options.";
 

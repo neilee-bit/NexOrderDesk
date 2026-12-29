@@ -25,7 +25,10 @@ public static class AppLog
             }
         }
         catch { /* logging must never break anything */ }
-        if (ex != null && ex is not System.Net.Http.HttpRequestException && ex is not TaskCanceledException) ErrorReporter.Report(what, ex);   // 1.0 to the Admin
+        // 1.0 to the Admin. 1.0.3 not "not reachable" (offline / company server switched off): that is handled (files wait and are
+        // sent later) and only filled the error list
+        if (ex != null && ex is not System.Net.Http.HttpRequestException && ex is not TaskCanceledException && ex is not NexOrderDesk.Cloud.CloudException { IsOffline: true })
+            ErrorReporter.Report(what, ex);
     }
 }
 
