@@ -252,7 +252,7 @@ public static partial class SelfTest
                 Check($"1.0.3 Home calendar readable ({tag})", bad.Count == 0, string.Join(" | ", bad.Take(5)));
             }
             finally { w.Close(); }
-            var clock = new Views.HomeClock { Small = true };
+            var clock = new Views.HomeClock { Small = true, VerticalAlignment = VerticalAlignment.Top };
             var cw = TestWindow(new Border { Child = clock, Width = 360 }, 400, 200);
             try
             {
