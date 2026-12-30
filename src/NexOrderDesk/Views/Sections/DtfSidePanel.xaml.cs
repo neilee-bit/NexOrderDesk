@@ -104,7 +104,7 @@ public partial class DtfSidePanel : UserControl
     internal void OnBlue(object? sender, RoutedEventArgs? e) => Apply(TextElement.ForegroundProperty, new SolidColorBrush(RichNote.Blue));
     internal void OnBlack(object? sender, RoutedEventArgs? e) => Apply(TextElement.ForegroundProperty, new SolidColorBrush(RichNote.Black));
 
-    /// <summary>For the self-test: select a part of the note.</summary>
+    /// <summary>For the self-test: select a part of the note (offsets count the letters only, not the line breaks).</summary>
     internal void SelectNote(int start, int length)
     {
         TextPointer? At(int n)

@@ -15,7 +15,7 @@
       <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter Property="Background" Value="White"/>
     </Style>
     <Style x:Key="NoteTool" TargetType="Button">
-      <Setter Property="Width" Value="22"/><Setter Property="Height" Value="22"/><Setter Property="Margin" Value="0,0,0,3"/><Setter Property="Focusable" Value="False"/>
+      <Setter Property="Width" Value="20"/><Setter Property="Height" Value="20"/><Setter Property="Margin" Value="0,0,2,2"/><Setter Property="Focusable" Value="False"/>
       <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="#1E1E1E"/>
       <Setter Property="Template">
         <Setter.Value>
@@ -56,8 +56,8 @@
       <Border Style="{StaticResource SideBox}">
         <!-- 1.0.4 formatted note: select text, then bold / highlight / red · blue · black (the buttons show only while editing) -->
         <DockPanel Margin="4,16,2,4">
-          <StackPanel x:Name="NoteTools" DockPanel.Dock="Right" Width="22" Margin="2,0,0,0" VerticalAlignment="Top"
-                      Visibility="{Binding IsEditable, Converter={StaticResource BoolToVis}}">
+          <WrapPanel x:Name="NoteTools" DockPanel.Dock="Right" Orientation="Vertical" Margin="2,0,0,0" VerticalAlignment="Stretch"
+                     Visibility="{Binding IsEditable, Converter={StaticResource BoolToVis}}">
             <Button x:Name="BoldTool" Style="{StaticResource NoteTool}" Content="B" FontWeight="Black" Click="OnBold" ToolTip="Bold (Ctrl+B)" AutomationProperties.Name="Bold"/>
             <Button x:Name="MarkTool" Style="{StaticResource NoteTool}" Click="OnMark" ToolTip="Highlight" AutomationProperties.Name="Highlight">
               <Border Width="12" Height="9" CornerRadius="2" Background="#FFE86B" BorderBrush="#B59A10" BorderThickness="1"/>
@@ -65,7 +65,7 @@
             <Button x:Name="RedTool" Style="{StaticResource NoteTool}" Click="OnRed" ToolTip="Red" AutomationProperties.Name="Red"><Ellipse Width="11" Height="11" Fill="#8B0000"/></Button>
             <Button x:Name="BlueTool" Style="{StaticResource NoteTool}" Click="OnBlue" ToolTip="Blue" AutomationProperties.Name="Blue"><Ellipse Width="11" Height="11" Fill="#1D4ED8"/></Button>
             <Button x:Name="BlackTool" Style="{StaticResource NoteTool}" Click="OnBlack" ToolTip="Black" AutomationProperties.Name="Black"><Ellipse Width="11" Height="11" Fill="#1E1E1E"/></Button>
-          </StackPanel>
+          </WrapPanel>
           <RichTextBox x:Name="NoteBox" BorderThickness="0" Background="Transparent" Padding="4,2" FontSize="13" FontWeight="SemiBold" Foreground="#8B0000"
                        AcceptsReturn="True" VerticalScrollBarVisibility="Hidden" IsReadOnly="{Binding IsEditable, Converter={StaticResource InvBool}}"
                        IsDocumentEnabled="False" AutomationProperties.Name="Special note"/>

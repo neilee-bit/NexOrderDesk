@@ -132,11 +132,11 @@ public static partial class SelfTest
         try
         {
             Pump(); Pump();
-            var tools = (StackPanel)panel.FindName("NoteTools");
+            var tools = (Panel)panel.FindName("NoteTools");
             bool toolsWhileEditing = IsShown(tools);
             panel.SelectNote(0, 10); panel.OnBold(null, null); Pump();
             panel.SelectNote(11, 4); panel.OnBlue(null, null); Pump();
-            panel.SelectNote(16, 4); panel.OnMark(null, null); Pump();
+            panel.SelectNote(15, 4); panel.OnMark(null, null); Pump();      // offsets count the text only (no line breaks)
             var pieces = RichNote.Parse(o.SpecialNoteFmt);
             bool styled = o.SpecialNote == "Front logo gold\nBack plain"
                           && pieces.Any(p => p.Bold && p.Text.Contains("Front logo")) && pieces.Any(p => p.Colour == "u" && p.Text.Contains("gold"))
