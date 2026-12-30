@@ -79,7 +79,7 @@ public sealed class HomeClock : Border
         _glyph.SetResourceReference(TextBlock.ForegroundProperty, "BrandText");
         _ring.SetResourceReference(DayRing.TrackProperty, "ClockTrack");
         _ring.SetResourceReference(DayRing.FillProperty, "Brand");
-        Typography.SetNumeralAlignment(_time, FontNumeralAlignment.Tabular);
+        System.Windows.Documents.Typography.SetNumeralAlignment(_time, FontNumeralAlignment.Tabular);
     }
 
     public HomeClock()
