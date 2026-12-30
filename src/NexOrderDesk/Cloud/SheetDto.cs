@@ -24,6 +24,8 @@ public sealed class SheetDto
     [JsonPropertyName("dtfMaterial")] public string? DtfMaterial { get; set; }
     [JsonPropertyName("dtfQty")] public string? DtfQty { get; set; }
     [JsonPropertyName("specialNote")] public string? SpecialNote { get; set; }
+    /// <summary>1.0.4 the Special note's formatting (bold / highlight / colours), see Core.RichNote; the plain text stays in specialNote.</summary>
+    [JsonPropertyName("specialNoteFmt")] public string? SpecialNoteFmt { get; set; }
     [JsonPropertyName("typeId")] public string TypeId { get; set; } = "";
     [JsonPropertyName("typeName")] public string TypeName { get; set; } = "";
     [JsonPropertyName("layout")] public string Layout { get; set; } = "";

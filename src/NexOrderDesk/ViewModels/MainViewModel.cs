@@ -699,7 +699,7 @@ public partial class MainViewModel : ObservableObject
     {
         var api = PromoApi.Instance;
         var rowTask = api.OrderAsync(id);
-        var finTask = AppSession.CanUseClerk || AppSession.CanUseMarketing || CanSeeFinance ? SafeFinanceAsync(id) : Task.FromResult<OrderFinance?>(null);
+        var finTask = AppSession.CanUseClerk || AppSession.CanUseMarketing || CanSeeFinance || CanSeeApprovals ? SafeFinanceAsync(id) : Task.FromResult<OrderFinance?>(null);
         var row = await rowTask ?? throw new CloudException("The order was not found (it may have been deleted).");
         var sheetJson = row.SheetArchived ? await OrderArchive.LoadSheetAsync(row.Id) ?? throw new CloudException(
             "This old order's sheet is kept on the company server, which cannot be reached right now.") : row.Sheet;
@@ -965,7 +965,7 @@ public partial class MainViewModel : ObservableObject
         if (_syncing) { _again = true; return; }          // an action happened during a refresh: refresh once more afterwards
         _syncing = true; _again = false;
         if (_approvalLoaded == DateTime.MinValue || DateTime.Now - _approvalLoaded > TimeSpan.FromSeconds(60))
-        { _approvalLoaded = DateTime.Now; EnsureApprovalHooks(); _ = PrintApproval.LoadAsync(); }            // v0.7.3 approval before printing (every PC within a minute)
+        { _approvalLoaded = DateTime.Now; EnsureApprovalHooks(); _ = PrintApproval.LoadAsync(); _ = OrderApproval.LoadAsync(); }            // v0.7.3 approval before printing (every PC within a minute)
         _lastSync = DateTime.UtcNow;
         try
         {

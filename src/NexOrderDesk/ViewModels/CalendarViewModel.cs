@@ -150,9 +150,26 @@ public sealed class CalendarViewModel : ObservableObject
     public ObservableCollection<DayCell> Week { get; } = new();
     /// <summary>"DECEMBER 2026".</summary>
     public string SelectedMonthCaps => _sel.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant();
-    /// <summary>"Wednesday, Dec 30".</summary>
-    public string SelectedBig => _sel.ToString("dddd, MMM d", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>"Wednesday, 30 December".</summary>
+    public string SelectedBig => _sel.ToString("dddd, d MMMM", System.Globalization.CultureInfo.InvariantCulture);
     public bool SelectedIsToday => _sel == DateTime.Today;
+    /// <summary>1.0.4 "Today", "Tomorrow", "In 3 days", "2 days ago".</summary>
+    public string SelectedFromToday => FromToday(_sel, DateTime.Today);
+    public static string FromToday(DateTime d, DateTime today)
+    {
+        int n = (d.Date - today.Date).Days;
+        return n switch { 0 => "Today", 1 => "Tomorrow", -1 => "Yesterday", > 1 => $"In {n} days", _ => $"{-n} days ago" };
+    }
+
+    private DateTime _today = DateTime.Today;
+    /// <summary>1.0.4 after midnight the chosen day moves on with today (it stayed on yesterday) and today's ring moves too.</summary>
+    public void CheckNewDay()
+    {
+        var now = DateTime.Today;
+        if (now == _today) return;
+        var was = _today; _today = now;
+        if (_sel == was) Select(now); else Rebuild();
+    }
     /// <summary>The list under the calendar follows the chosen day.</summary>
     public string DayListTitle => _sel == DateTime.Today ? "Delivering today" : "Delivering " + _sel.ToString("ddd, MMM d", System.Globalization.CultureInfo.InvariantCulture);
     public string NoDeliveriesText => _sel == DateTime.Today ? "No deliveries today." : "No deliveries on this day.";
@@ -165,13 +182,14 @@ public sealed class CalendarViewModel : ObservableObject
         var tasks = TaskRows().Where(t => !t.Done && t.DueDate != null).ToList();
         Week.Clear();
         for (int i = 0; i < 7; i++) { var d = start.AddDays(i); Week.Add(MakeCell(plan, d, true, tasks.Count(t => t.DueDate == d))); }
-        foreach (var n in new[] { nameof(SelectedDate), nameof(SelectedMonthCaps), nameof(SelectedBig), nameof(SelectedIsToday), nameof(DayListTitle), nameof(NoDeliveriesText) })
+        foreach (var n in new[] { nameof(SelectedDate), nameof(SelectedMonthCaps), nameof(SelectedBig), nameof(SelectedIsToday), nameof(SelectedFromToday), nameof(DayListTitle), nameof(NoDeliveriesText) })
             OnPropertyChanged(n);
     }
 
     /// <summary>The orders of the chosen day again (the order list changed).</summary>
     public void RefreshDay()
     {
+        if (DateTime.Today != _today) { CheckNewDay(); return; }
         DayOrders.Clear();
         foreach (var i in OrdersOn(_sel)) DayOrders.Add(i);
         OnPropertyChanged(nameof(HasDayOrders)); OnPropertyChanged(nameof(DayOrderCount));

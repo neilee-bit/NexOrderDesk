@@ -195,15 +195,16 @@
     <!-- ===================== right: 1.0 the clock card, then calendar, today's tasks, deliveries ===================== -->
     <Grid Grid.Column="2" Margin="0,4,0,0">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-    <!-- 1.0.3 a smaller clock (no day bar, no date line: the calendar below shows the date) -->
+    <!-- 1.0.4 the clock card, redesigned: clean digits, a greeting, the week, the day ring -->
     <local:HomeClock x:Name="Clock" Margin="0,0,0,12" Small="True"/>
     <Border Grid.Row="1" Background="{DynamicResource ShellPanel}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="18" Padding="20,18">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
           <local:MonthCalendar DataContext="{Binding Calendar}" Compact="True" WeekMode="True"/>
-          <DockPanel Margin="0,22,0,10">
-            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All" FontSize="11.5" Command="{Binding GoCommand}" CommandParameter="tasks"/>
-            <TextBlock Text="Today tasks" FontSize="14" Foreground="{DynamicResource ShellMuted}"/>
+          <Border Height="1" Background="{DynamicResource ShellLineSoft}" Margin="0,18,0,0"/>
+          <DockPanel Margin="0,14,0,10">
+            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="All tasks" FontSize="11.5" Command="{Binding GoCommand}" CommandParameter="tasks"/>
+            <TextBlock Text="TODAY'S TASKS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"/>
           </DockPanel>
           <ItemsControl ItemsSource="{Binding Tasks.TodayTasks}">
             <ItemsControl.ItemTemplate>
@@ -223,22 +224,34 @@
           </ItemsControl>
           <TextBlock Text="Nothing open - well done." FontSize="11.5" Foreground="{DynamicResource ShellFaint}" Visibility="{Binding Tasks.OpenCount, Converter={StaticResource ZeroToVis}}"/>
 
-          <!-- 1.0.3 the deliveries of the day chosen in the calendar (today first) -->
-          <TextBlock Text="{Binding Calendar.DayListTitle}" FontSize="14" Foreground="{DynamicResource ShellMuted}" Margin="0,22,0,10"/>
+          <!-- 1.0.3 the deliveries of the day chosen in the calendar (today first). 1.0.4 as calm cards with a status dot -->
+          <Border Height="1" Background="{DynamicResource ShellLineSoft}" Margin="0,10,0,0"/>
+          <DockPanel Margin="0,14,0,10">
+            <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,1" Background="{DynamicResource ShellRaised}" VerticalAlignment="Center"
+                    Visibility="{Binding Calendar.HasDayOrders, Converter={StaticResource BoolToVis}}">
+              <TextBlock Text="{Binding Calendar.DayOrderCount}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
+            </Border>
+            <TextBlock Text="{Binding Calendar.DayListTitle}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"
+                       Typography.Capitals="AllSmallCaps"/>
+          </DockPanel>
           <ItemsControl ItemsSource="{Binding Calendar.DayOrders}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:ProgressItem}">
-                <Border BorderThickness="2,0,0,0" Padding="12,2" Margin="0,0,0,12">
-                  <Border.Style>
-                    <Style TargetType="Border">
-                      <Setter Property="BorderBrush" Value="{DynamicResource ShellRed}"/>
-                      <Style.Triggers><DataTrigger Binding="{Binding Row.IsCompleted}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource ShellTeal}"/></DataTrigger></Style.Triggers>
-                    </Style>
-                  </Border.Style>
-                  <StackPanel>
-                    <TextBlock FontSize="12.5" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"><Run Text="{Binding OrderNumber, Mode=OneWay, StringFormat=#{0}}" FontWeight="Bold"/><Run Text="  "/><Run Text="{Binding OrderName, Mode=OneWay}"/></TextBlock>
-                    <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}"><Run Text="Now at "/><Run Text="{Binding CurrentStageFull, Mode=OneWay}"/></TextBlock>
-                  </StackPanel>
+                <Border CornerRadius="12" Padding="12,9" Margin="0,0,0,8" Background="{DynamicResource ShellRaised}" BorderBrush="{DynamicResource ShellLineSoft}" BorderThickness="1">
+                  <DockPanel>
+                    <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,5,10,0" VerticalAlignment="Top">
+                      <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                          <Setter Property="Fill" Value="{DynamicResource ShellRed}"/>
+                          <Style.Triggers><DataTrigger Binding="{Binding Row.IsCompleted}" Value="True"><Setter Property="Fill" Value="{DynamicResource ShellTeal}"/></DataTrigger></Style.Triggers>
+                        </Style>
+                      </Ellipse.Style>
+                    </Ellipse>
+                    <StackPanel>
+                      <TextBlock FontSize="12.5" Foreground="{DynamicResource ShellText}" TextTrimming="CharacterEllipsis"><Run Text="{Binding OrderNumber, Mode=OneWay, StringFormat=#{0}}" FontWeight="Bold"/><Run Text="  "/><Run Text="{Binding OrderName, Mode=OneWay}"/></TextBlock>
+                      <TextBlock FontSize="11" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"><Run Text="Now at "/><Run Text="{Binding CurrentStageFull, Mode=OneWay}"/></TextBlock>
+                    </StackPanel>
+                  </DockPanel>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

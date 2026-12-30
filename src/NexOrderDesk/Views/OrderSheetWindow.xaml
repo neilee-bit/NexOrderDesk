@@ -7,7 +7,22 @@
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
     <Border Background="{DynamicResource ShellBar}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="0,0,0,1" Padding="16,10">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <!-- 1.0.4 Approvals: the order and its PAYS here, with Approve / Decline (no jumping to other sections) -->
+        <StackPanel x:Name="ApprovalBar" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+          <Border Style="{StaticResource SegGroup}" Margin="0,0,12,0">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="SheetTab" Style="{StaticResource SegButton}" Content="Order sheet" IsChecked="True" Checked="OnSheetTab" GroupName="ApprovalView"/>
+              <RadioButton x:Name="BackTab" Style="{StaticResource SegButton}" Content="Back" Checked="OnBackTab" GroupName="ApprovalView"/>
+              <RadioButton x:Name="PaysTab" Style="{StaticResource SegButton}" Content="PAYS &amp; payments" Checked="OnPaysTab" GroupName="ApprovalView"/>
+            </StackPanel>
+          </Border>
+          <Button x:Name="DeclineButton" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE711;" Content="Decline" Padding="14,6" Margin="0,0,8,0" Foreground="#E5484D"
+                  Click="OnDecline" ToolTip="Send it back with a note"/>
+          <Button x:Name="ApproveButton" Style="{StaticResource BrandButton}" h:Ui.Icon="&#xE73E;" Content="Approve" Padding="16,6" Margin="0,0,8,0" Click="OnApprove"
+                  ToolTip="Approve: Print / PDF and production can start"/>
+          <Button Style="{StaticResource ShellButton}" Content="Close" Padding="14,6" IsCancel="True" Click="OnClose"/>
+        </StackPanel>
+        <StackPanel x:Name="ViewBar" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8AB;" Content="{Binding FlipText}" Padding="12,6" Margin="0,0,6,0" Command="{Binding FlipCommand}"/>
           <Button Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE749;" Content="Print / PDF" Padding="12,6" Margin="0,0,6,0" Command="{Binding PrintCommand}"/>
           <Button x:Name="PdfButton" Style="{StaticResource ShellButton}" h:Ui.Icon="&#xE8A5;" Content="Backup PDF" Padding="12,6" Margin="0,0,6,0" Click="OnPdf"
@@ -17,6 +32,7 @@
         <StackPanel VerticalAlignment="Center">
           <TextBlock x:Name="TitleText" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
           <TextBlock x:Name="SubText" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" Margin="0,2,0,0"/>
+          <TextBlock x:Name="ApprovalStatus" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellAmber}" Margin="0,3,0,0" Visibility="Collapsed" TextWrapping="Wrap"/>
         </StackPanel>
       </DockPanel>
     </Border>

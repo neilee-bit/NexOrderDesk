@@ -236,7 +236,8 @@
                   HorizontalAlignment="Right" Margin="0,8,44,0" Click="OnForgot" ToolTip="Forgot password"/>
         </StackPanel>
 
-        <!-- 1.0.3 Forgot password: users ask the Admin for a new code; an Admin uses the recovery key -->
+        <!-- 1.0.4 Forgot password: one simple step - ask the Admin for a new code (the Admin's own password is reset through
+             support, in the Claude chat) -->
         <StackPanel x:Name="ForgotPanel" Visibility="Collapsed" Margin="40,14,40,0">
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -244,50 +245,18 @@
             <TextBlock Grid.Column="1" x:Name="ForgotTitle" Text="Forgot password?" FontSize="20" FontWeight="SemiBold" Foreground="White"/>
             <Rectangle Grid.Column="2" Height="1.2" VerticalAlignment="Center" Margin="14,2,0,0" Fill="#7739E52C"/>
           </Grid>
-          <!-- choose -->
-          <StackPanel x:Name="ForgotChoose" Margin="0,14,0,0">
-            <Button x:Name="AskAdminChoice" Style="{StaticResource LoginChoice}" Click="OnAskAdminChoice" Tag="&#xE77B;"
-                    Content="I sign in with an access code" ToolTip="Ask the Admin" AutomationProperties.Name="I sign in with an access code"/>
-            <TextBlock Text="The Admin gives you a new code." FontSize="11.5" Foreground="#9AA39D" Margin="52,-4,0,10"/>
-            <Button x:Name="RecoverChoice" Style="{StaticResource LoginChoice}" Click="OnRecoverChoice" Tag="&#xE8D7;"
-                    Content="I am the Admin" ToolTip="Use the recovery key" AutomationProperties.Name="I am the Admin"/>
-            <TextBlock Text="Use the recovery key you wrote down when the password was set." FontSize="11.5" Foreground="#9AA39D" Margin="52,-4,0,0" TextWrapping="Wrap"/>
-          </StackPanel>
-          <!-- users: ask the Admin -->
-          <StackPanel x:Name="AskAdminPanel" Visibility="Collapsed" Margin="0,14,0,0">
+          <StackPanel x:Name="AskAdminPanel" Margin="0,12,0,0">
+            <TextBlock Text="No problem. Type your login name and send it - the Admin gives you a new code. Sign in with that code and make a new password."
+                       FontSize="12" Foreground="#DCE4DF" TextWrapping="Wrap" Margin="2,0,0,10"/>
             <TextBlock Text="Your login name" FontSize="11.5" Foreground="#9AA39D" Margin="2,0,0,5"/>
-            <TextBox x:Name="AskName" Style="{StaticResource LoginBox}" AutomationProperties.Name="Your login name"/>
-            <Button x:Name="AskButton" Style="{StaticResource LoginMain}" Content="Ask the Admin for a new code" Margin="0,12,0,0" Click="OnAskAdmin"/>
+            <TextBox x:Name="AskName" Style="{StaticResource LoginBox}" AutomationProperties.Name="Your login name" KeyDown="OnAskNameKeyDown"/>
+            <Button x:Name="AskButton" Style="{StaticResource LoginMain}" Content="Send to the Admin" Margin="0,12,0,0" Click="OnAskAdmin"/>
+            <TextBlock Text="The Admin's own password is reset by support (in the Claude chat)." FontSize="11" Foreground="#7E8781" TextWrapping="Wrap" Margin="2,10,0,0"/>
           </StackPanel>
-          <!-- Admin: recovery key and a new password -->
-          <StackPanel x:Name="RecoverPanel" Visibility="Collapsed" Margin="0,10,0,0">
-            <TextBlock Text="Login name" FontSize="11.5" Foreground="#9AA39D" Margin="2,0,0,4"/>
-            <TextBox x:Name="RecName" Style="{StaticResource LoginBox}" AutomationProperties.Name="Login name"/>
-            <TextBlock Text="Recovery key" FontSize="11.5" Foreground="#9AA39D" Margin="2,8,0,4"/>
-            <TextBox x:Name="RecKey" Style="{StaticResource LoginBox}" FontFamily="Consolas" CharacterCasing="Upper" AutomationProperties.Name="Recovery key"/>
-            <DockPanel Margin="2,8,0,4">
-              <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Suggest one" Foreground="#9CFF8A" FontSize="11.5" Click="OnGenerate" ToolTip="Suggest a password"/>
-              <TextBlock Text="New password" FontSize="11.5" Foreground="#9AA39D"/>
-            </DockPanel>
-            <TextBox x:Name="RecPassword" Style="{StaticResource LoginBox}" FontFamily="Consolas" MaxLength="8" TextChanged="OnRecPasswordChanged" AutomationProperties.Name="New password"/>
-            <TextBlock x:Name="RecStrength" FontSize="11" Foreground="#9AA39D" Margin="2,4,0,0"/>
-            <Button x:Name="RecoverButton" Style="{StaticResource LoginMain}" Content="Set the new password" Margin="0,10,0,0" Click="OnRecover"/>
-          </StackPanel>
-          <!-- the new recovery key, shown once -->
-          <Border x:Name="NewKeyBox" Visibility="Collapsed" Margin="0,14,0,0" CornerRadius="10" Background="#0B140E" BorderBrush="#39E52C" BorderThickness="1.2" Padding="14,10">
-            <StackPanel>
-              <TextBlock Text="Your password is changed. Your NEW recovery key (the old one no longer works):" FontSize="12" Foreground="#DCE4DF" TextWrapping="Wrap"/>
-              <DockPanel Margin="0,8,0,0">
-                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Copy" Foreground="#9CFF8A" Click="OnCopyKey" ToolTip="Copy"/>
-                <TextBlock x:Name="NewKeyText" FontFamily="Consolas" FontSize="17" FontWeight="Bold" Foreground="#39E52C" VerticalAlignment="Center"/>
-              </DockPanel>
-              <TextBlock Text="Write it down and keep it safe. It is shown only now." FontSize="11.5" Foreground="#FFB86B" Margin="0,6,0,0"/>
-            </StackPanel>
-          </Border>
           <TextBlock x:Name="ForgotInfo" FontSize="12" Foreground="#9CFF8A" TextWrapping="Wrap" Margin="2,10,0,0" Visibility="Collapsed"/>
           <Button Style="{StaticResource LinkButton}" Content="‹ Back to sign in" Foreground="#A0A6AE" FontSize="12" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OnBackToSignIn" ToolTip="Back"/>
         </StackPanel>
-        <!-- 1.0.3 after signing in with the access code: everyone makes their own password (5 to 8 characters) -->
+        <!-- 1.0.3 after signing in with the access code: everyone makes their own password. 1.0.4 any password (4 or more characters) -->
         <StackPanel x:Name="CreatePanel" Visibility="Collapsed" Margin="40,12,40,0">
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -300,29 +269,17 @@
             <DockPanel Margin="2,0,0,4">
               <Button x:Name="CreateEye" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="&#xE7B3;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                       FontSize="13" Foreground="#A0A6AE" Click="OnCreateEye" ToolTip="Show password" AutomationProperties.Name="Show password"/>
-              <TextBlock Text="New password (5 to 8 characters)" FontSize="11.5" Foreground="#9AA39D"/>
+              <TextBlock Text="New password (any letters, numbers or symbols)" FontSize="11.5" Foreground="#9AA39D"/>
             </DockPanel>
-            <PasswordBox x:Name="NewPass" Style="{StaticResource LoginPass}" MaxLength="8" PasswordChanged="OnNewPassChanged" AutomationProperties.Name="New password"/>
+            <PasswordBox x:Name="NewPass" Style="{StaticResource LoginPass}" MaxLength="50" PasswordChanged="OnNewPassChanged" AutomationProperties.Name="New password"/>
             <TextBlock Text="Type it again" FontSize="11.5" Foreground="#9AA39D" Margin="2,8,0,4"/>
-            <PasswordBox x:Name="NewPass2" Style="{StaticResource LoginPass}" MaxLength="8" PasswordChanged="OnNewPassChanged" AutomationProperties.Name="Type the new password again"
+            <PasswordBox x:Name="NewPass2" Style="{StaticResource LoginPass}" MaxLength="50" PasswordChanged="OnNewPassChanged" AutomationProperties.Name="Type the new password again"
                          KeyDown="OnNewPassKeyDown"/>
             <TextBlock x:Name="ShownPass" FontFamily="Consolas" FontSize="14" Foreground="#39E52C" Margin="2,6,0,0" Visibility="Collapsed"/>
             <TextBlock x:Name="CreateStrength" FontSize="11.5" Foreground="#9AA39D" Margin="2,6,0,0" TextWrapping="Wrap"
-                       Text="Letters and at least one digit, and a capital letter or a symbol (! @ # $ …)."/>
+                       Text="Any password you like, at least 4 characters."/>
             <Button x:Name="CreateButton" Style="{StaticResource LoginMain}" Content="Save my password" Margin="0,12,0,0" Click="OnCreatePassword"/>
           </StackPanel>
-          <!-- an Admin also gets a recovery key (for "Forgot password?"), shown once -->
-          <Border x:Name="CreateKeyBox" Visibility="Collapsed" Margin="0,12,0,0" CornerRadius="10" Background="#0B140E" BorderBrush="#39E52C" BorderThickness="1.2" Padding="14,10">
-            <StackPanel>
-              <TextBlock Text="Your password is saved. As the Admin you also get a RECOVERY KEY for &quot;Forgot password?&quot;:" FontSize="12" Foreground="#DCE4DF" TextWrapping="Wrap"/>
-              <DockPanel Margin="0,8,0,0">
-                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Copy" Foreground="#9CFF8A" Click="OnCopyCreateKey" ToolTip="Copy"/>
-                <TextBlock x:Name="CreateKeyText" FontFamily="Consolas" FontSize="16" FontWeight="Bold" Foreground="#39E52C" VerticalAlignment="Center" TextWrapping="Wrap"/>
-              </DockPanel>
-              <TextBlock Text="Write it down and keep it safe. It is shown only now." FontSize="11.5" Foreground="#FFB86B" Margin="0,6,0,0"/>
-              <Button Style="{StaticResource LoginMain}" Content="I wrote it down - continue" Margin="0,10,0,0" Click="OnCreateDone"/>
-            </StackPanel>
-          </Border>
         </StackPanel>
         <TextBlock x:Name="SignInText" Text="" FontSize="12" Foreground="#9CFF8A" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed"/>
         <Border x:Name="ErrorBox" Background="#33F85149" BorderBrush="#66F85149" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="40,8,40,0" Visibility="Collapsed">

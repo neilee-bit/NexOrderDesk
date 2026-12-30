@@ -119,7 +119,8 @@ public sealed class CloudClient
         try { email = JsonSerializer.Deserialize<string>(await AnonRpcAsync("login_lookup", new Dictionary<string, object?> { ["p_name"] = loginName.Trim() }, ct).ConfigureAwait(false)) ?? ""; }
         catch (CloudException ex) when (ex.Status is HttpStatusCode.NotFound && Core.LoginRules.LooksLikeCode(secret))
         { return await SignInWithCodeAsync(secret, ct).ConfigureAwait(false); }
-        // 1.0.3 an access code has 12 letters / digits; a password the person made has 5 to 8 characters
+        // 1.0.3 an access code has 12 letters / digits. 1.0.4 a password the person made can be anything (4 to 50 characters):
+        // the code is tried first when it looks like one, then the password
         var tries = new List<string>();
         if (Core.LoginRules.LooksLikeCode(secret) && AccessCode.Normalize(secret).Length >= 12) tries.Add(AccessCode.Normalize(secret));
         if (secret.Length is >= Core.LoginRules.MinPassword and <= Core.LoginRules.MaxPassword) tries.Add(AuthPassword(secret));
@@ -141,7 +142,7 @@ public sealed class CloudClient
         throw new CloudException("The login name or the password / code is not right. Check both, or use \"Forgot password?\".", status: last?.Status);
     }
 
-    /// <summary>1.0.3 what Supabase Auth keeps for a password people make themselves (5-8 characters; Auth needs 6 or more).
+    /// <summary>1.0.3 what Supabase Auth keeps for a password people make themselves (any password; Auth needs 6 or more characters).
     /// The server function admin-users does the same (authPassword).</summary>
     public static string AuthPassword(string password) => $"PS1:{password}:promosys";
 

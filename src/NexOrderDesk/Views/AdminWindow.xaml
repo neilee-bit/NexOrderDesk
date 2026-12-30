@@ -170,9 +170,6 @@
                         Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}" ToolTip="Vice-Admin"/>
               <CheckBox x:Name="CopyCheck" Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Copy text and pictures from order sheets" IsChecked="{Binding EditCopy, Mode=TwoWay}"
                         Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}" ToolTip="Copy from sheets"/>
-              <CheckBox x:Name="ApproverCheck" Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Approves new orders" IsChecked="{Binding EditApprover, Mode=TwoWay}"
-                        Visibility="{Binding IsFullAdmin, Converter={StaticResource BoolToVis}}"
-                        ToolTip="Order approval mode: while someone has this, every new order waits for their approval before Print / PDF and production. Nobody has it at first."/>
               <CheckBox Style="{StaticResource ShellCheck}" Margin="0,3,22,3" Content="Active (can sign in)" IsChecked="{Binding EditActive, Mode=TwoWay}"/>
             </WrapPanel>
 
@@ -361,15 +358,26 @@
           <TextBlock Text="Order flow" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ShellText}"/>
           <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,8"
                      Text="Applies to every PC within a minute."/>
-          <CheckBox Style="{StaticResource ShellCheck}" IsChecked="{Binding FinanceFirst, Mode=TwoWay}"
-                    Content="Approval before printing: every order the Order Clerk approves (hers and Marketing's) waits for the approver. Print, PDF and production open after approval; the Order Clerk gets a notification."/>
-          <DockPanel Margin="26,8,0,0" LastChildFill="False">
-            <TextBlock Text="Approver" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-            <ComboBox Style="{StaticResource ShellCombo}" Width="280" ItemsSource="{Binding ApproverChoices}" DisplayMemberPath="Name" SelectedValuePath="Id"
-                      SelectedValue="{Binding ApproverId, Mode=TwoWay}" AutomationProperties.Name="Approver"/>
-          </DockPanel>
-          <TextBlock FontSize="11" Foreground="{DynamicResource ShellFaint}" TextWrapping="Wrap" Margin="26,4,0,0"
-                     Text="Only this person (and the Admin) approves. Off: Print and PDF open right after submitting, and the waiting orders are released. New sublimation orders always notify the Printing and Design sections."/>
+          <!-- 1.0.4 order approval: one switch (OFF by default) and the approver; replaces "Approval before printing" -->
+          <Border CornerRadius="12" Padding="16,12" Background="{DynamicResource ShellCard}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1">
+            <StackPanel>
+              <DockPanel>
+                <CheckBox x:Name="OrderApprovalSwitch" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding OrderApprovalOn, Mode=TwoWay}"
+                          VerticalAlignment="Center" AutomationProperties.Name="Order approval" ToolTip="Turn order approval on or off"/>
+                <StackPanel Margin="0,0,16,0">
+                  <TextBlock Text="Order approval" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}"/>
+                  <TextBlock Text="{Binding OrderApprovalState}" FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                </StackPanel>
+              </DockPanel>
+              <DockPanel Margin="0,12,0,0" LastChildFill="False">
+                <TextBlock Text="Approver" FontSize="12" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="OrderApproverBox" Style="{StaticResource ShellCombo}" Width="280" ItemsSource="{Binding OrderApproverChoices}" DisplayMemberPath="Name"
+                          SelectedValuePath="Id" SelectedValue="{Binding OrderApproverId, Mode=TwoWay}" AutomationProperties.Name="Approver"/>
+              </DockPanel>
+              <TextBlock FontSize="11" Foreground="{DynamicResource ShellFaint}" TextWrapping="Wrap" Margin="0,8,0,0"
+                         Text="When it is on: every new order from the Order Clerk and Marketing waits in the approver's Approvals section (the Admin can approve too). Approve sends it to Print / PDF and production; Decline sends it back with a note. Turning it off releases the waiting orders."/>
+            </StackPanel>
+          </Border>
           <TextBlock Text="Cloud copies" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource ShellText}" Margin="0,14,0,0"/>
           <TextBlock FontSize="11.5" Foreground="{DynamicResource ShellMuted}" TextWrapping="Wrap" Margin="0,4,0,0"
                      Text="Pictures and payment slips are kept in full quality on the company server. A small copy of each is also kept online for 90 days, so PromoSys outside the company (online only) still shows order pictures and slips. Older online copies are removed automatically once a day; the server copies are never removed."/>

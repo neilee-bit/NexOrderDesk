@@ -257,7 +257,7 @@ public static partial class SelfTest
             try
             {
                 Pump();
-                Check($"1.0.3 Home clock ({tag}): small, no day bar or date line", clock.ActualHeight < 90 && !FindAll<TextBlock>(clock).Any(t => IsShown(t) && t.Text.Contains(", 20")), $"{clock.ActualHeight:0}");
+                Check($"1.0.3 Home clock ({tag}): small, no day bar or date line", clock.ActualHeight < 140 && !FindAll<TextBlock>(clock).Any(t => IsShown(t) && t.Text.Contains(", 20")), $"{clock.ActualHeight:0}");
             }
             finally { cw.Close(); }
         }

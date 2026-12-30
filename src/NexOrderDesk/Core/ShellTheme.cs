@@ -122,8 +122,81 @@ public static class ShellTheme
             res[key] = b;
         }
         ApplyAccent(res, dark);
+        if (Glass) ApplyGlass(res, dark);
         WindowFrame.RefreshAll();
         Changed?.Invoke();
+    }
+
+    // ---------------------------------------------------------------- 1.0.4 Liquid glass (My profile → Appearance, off by default)
+    /// <summary>
+    /// The "liquid glass" look of current Windows / Android / iOS designs: the app's surfaces become frosted, see-through panes
+    /// over a soft, slowly-blended colour field made from the accent colour; every pane gets a bright glass rim along its top
+    /// edge. Text stays on calm, readable surfaces (lists, menus and inputs stay nearly solid); the order sheets stay on white
+    /// paper. It costs nothing while running (no live blur, no animation).
+    /// </summary>
+    public static bool Glass { get; private set; }
+
+    public static void SetGlass(bool on)
+    {
+        if (Glass == on) return;
+        Glass = on;
+        Apply(IsDark);
+    }
+
+    /// <summary>At start: the choice saved on this PC (before the first Apply).</summary>
+    public static void LoadGlass(bool on) => Glass = on;
+
+    private static void ApplyGlass(ResourceDictionary res, bool dark)
+    {
+        Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+        void Put(string k, string hex) { var b = new SolidColorBrush(C(hex)); b.Freeze(); res[k] = b; }
+        var brand = res["Brand"] is SolidColorBrush sb ? sb.Color : C("#F5BE36");
+
+        // the colour field behind everything: a deep (night) / pale (day) base with three soft light pools
+        var field = new DrawingGroup();
+        var all = new RectangleGeometry(new Rect(0, 0, 1, 1));
+        field.Children.Add(new GeometryDrawing(new SolidColorBrush(C(dark ? "#070A12" : "#EEF2F8")), null, all));
+        void Pool(Color c, byte alpha, double x, double y, double r)
+        {
+            var g = new RadialGradientBrush { Center = new Point(x, y), GradientOrigin = new Point(x, y), RadiusX = r, RadiusY = r * 1.25 };
+            g.GradientStops.Add(new GradientStop(Color.FromArgb(alpha, c.R, c.G, c.B), 0));
+            g.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(alpha / 3), c.R, c.G, c.B), 0.55));
+            g.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1));
+            field.Children.Add(new GeometryDrawing(g, null, all));
+        }
+        Pool(brand, (byte)(dark ? 0x40 : 0x38), 0.12, 0.08, 0.55);
+        Pool(C(dark ? "#3A7BFF" : "#7FB2FF"), (byte)(dark ? 0x36 : 0x40), 0.92, 0.30, 0.50);
+        Pool(C(dark ? "#2BD4B4" : "#8EE6D2"), (byte)(dark ? 0x2A : 0x3A), 0.45, 1.02, 0.60);
+        var bg = new DrawingBrush(field) { Stretch = Stretch.Fill };
+        bg.Freeze();
+        res["ShellBg"] = bg;
+
+        // frosted panes: see-through where they are big (side bar, top bar, panels), nearly solid where text is dense
+        if (dark)
+        {
+            Put("ShellSide", "#99080C14"); Put("ShellBar", "#8A0A0F18"); Put("ShellPanel", "#990E141E");
+            Put("ShellCard", "#D9121926"); Put("ShellRow", "#E6141B28"); Put("ShellCardHover", "#E61C2534");
+            Put("ShellRaised", "#B81A2230"); Put("ShellInput", "#E60B0F17"); Put("ShellGlass", "#C7141B26");
+        }
+        else
+        {
+            Put("ShellSide", "#A6F4F7FC"); Put("ShellBar", "#99FFFFFF"); Put("ShellPanel", "#94FFFFFF");
+            Put("ShellCard", "#E6FFFFFF"); Put("ShellRow", "#F0FFFFFF"); Put("ShellCardHover", "#F5FFFFFF");
+            Put("ShellRaised", "#C2FFFFFF"); Put("ShellInput", "#F2FFFFFF"); Put("ShellGlass", "#D9FFFFFF");
+        }
+
+        // the glass rim: bright along the top edge, fading down (light catching the edge of the pane)
+        LinearGradientBrush Rim(string top, string bottom)
+        {
+            var g = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+            g.GradientStops.Add(new GradientStop(C(top), 0));
+            g.GradientStops.Add(new GradientStop(C(bottom), 0.35));
+            g.GradientStops.Add(new GradientStop(C(bottom), 1));
+            g.Freeze();
+            return g;
+        }
+        res["ShellLine"] = dark ? Rim("#73FFFFFF", "#1FFFFFFF") : Rim("#FFFFFFFF", "#33475569");
+        res["ShellLineSoft"] = dark ? Rim("#40FFFFFF", "#12FFFFFF") : Rim("#E6FFFFFF", "#1F475569");
     }
 
     /// <summary>1.0 the accent colour from My profile → Appearance, with its day / night versions.</summary>

@@ -42,13 +42,13 @@ public static partial class SelfTest
 
         var made = Enumerable.Range(0, 60).Select(_ => LoginRules.GeneratePassword()).ToList();
         bool allGood = made.All(p => p.Length == 8 && LoginRules.PasswordProblem(p) == null && p.Any(char.IsDigit) && !p.Any(c => "0O1lI".Contains(c)));
-        Check("1.0.3 suggested passwords: 8 characters that pass the rule (nothing easy to mix up)",
-              allGood && made.Distinct().Count() >= 55, made[0] + " " + LoginRules.Strength(made[0]).Text);
-        Check("1.0.3 password rule: 5 to 8 characters, letters + a digit, a capital or a symbol, no spaces",
-              LoginRules.PasswordProblem("Ab1") != null && LoginRules.PasswordProblem("Abcdefgh9") != null && LoginRules.PasswordProblem("abcde1") != null
-              && LoginRules.PasswordProblem("Abcde") != null && LoginRules.PasswordProblem("Ab 1cd") != null && LoginRules.PasswordProblem("Aaaa11") != null
-              && LoginRules.PasswordProblem("Kamal7") == null && LoginRules.PasswordProblem("kam@l7") == null && LoginRules.PasswordProblem("Pr0m!27x") == null
-              && LoginRules.Strength("Kamal7").Level >= 1 && LoginRules.Strength("Pr0m!27x").Level == 3 && LoginRules.Strength("abc").Level == 0
+        Check("1.0.3 suggested passwords: 8 characters (nothing easy to mix up)", allGood && made.Distinct().Count() >= 55, made[0] + " " + LoginRules.Strength(made[0]).Text);
+        // 1.0.4 any password people like: only the length counts (4 to 50); the strength is a hint, never a block
+        Check("1.0.4 password rule: any letters, digits, symbols or spaces, 4 to 50 characters",
+              LoginRules.PasswordProblem("abc") != null && LoginRules.PasswordProblem(new string('x', 51)) != null && LoginRules.PasswordProblem("    ") != null
+              && LoginRules.PasswordProblem("abcd") == null && LoginRules.PasswordProblem("1234") == null && LoginRules.PasswordProblem("my cat 2") == null
+              && LoginRules.PasswordProblem("සිංහල12") == null && LoginRules.PasswordProblem("Kamal7") == null && LoginRules.PasswordProblem("Pr0m!27x-very-long") == null
+              && LoginRules.Strength("abcd").Level == 1 && LoginRules.Strength("Pr0m!27x-long").Level == 3 && LoginRules.Strength("abc").Level == 0
               && LoginRules.LooksLikeCode("k7qm-4xrt-9pwd") && !LoginRules.LooksLikeCode("Kam@l7") && !LoginRules.LooksLikeCode("abc"), "");
     }
 
@@ -97,7 +97,9 @@ public static partial class SelfTest
         Check("1.0.3 sign-in (user): the login name gives the account, the code is typed in any case with or without dashes",
               code.Ok && code.Calls.Count == 2 && code.Calls[0].Contains("/rpc/login_lookup") && code.Calls[0].Contains("kamal-7K2Q"), string.Join(" | ", code.Calls));
         var own = TrySignIn("neilee-X9P4", "Pr0m!27x", CloudClient.AuthPassword("Pr0m!27x"));
-        Check("1.0.3 sign-in (own password, 5-8 characters): sent the way the account keeps it, tried once", own.Ok && own.Calls.Count == 2, string.Join(" | ", own.Calls));
+        Check("1.0.3 sign-in (own password): sent the way the account keeps it, tried once", own.Ok && own.Calls.Count == 2, string.Join(" | ", own.Calls));
+        var anyPw = TrySignIn("kamal-7K2Q", "my cat 2", CloudClient.AuthPassword("my cat 2"));
+        Check("1.0.4 sign-in: any password works (spaces, any length)", anyPw.Ok && anyPw.Calls.Count == 2, string.Join(" | ", anyPw.Calls));
         var shortPw = TrySignIn("kamal-7K2Q", "Kamal7", CloudClient.AuthPassword("Kamal7"));
         Check("1.0.3 sign-in: a short own password works too (the access code is no longer tried for it)", shortPw.Ok && shortPw.Calls.Count == 2, string.Join(" | ", shortPw.Calls));
         var wrong = TrySignIn("kamal-7K2Q", "AAAA-BBBB-CCCC", "K7QM4XRT9PWD");
@@ -130,21 +132,13 @@ public static partial class SelfTest
             pass.Password = "";
             UiShot(root, "v103_login");
             w.OnForgot(null, null); Pump();
-            bool choose = IsShown(Find<StackPanel>(root, "ForgotChoose")!) && !IsShown(Find<StackPanel>(root, "SignInPanel")!)
-                          && Texts(root).Any(t => t.Contains("The Admin gives you a new code"));
-            UiShot(root, "v103_forgot");
-            w.OnRecoverChoice(null, null); Pump();
-            var rec = Find<StackPanel>(root, "RecoverPanel")!;
-            bool recover = IsShown(rec) && Find<TextBox>(root, "RecName")!.Text == "neilee-X9P4" && Texts(rec).Any(t => t.Contains("Suggest one"));
-            Check("1.0.3 Forgot password?: users ask the Admin for a new code; an Admin sets a new password with the recovery key",
-                  choose && recover, $"{choose} {recover}");
-            var frame = Find<Border>(root, "Frame")!;
-            double bottom = FindAll<FrameworkElement>(rec).Where(IsShown).Select(e => e.TransformToAncestor(frame).Transform(new Point(0, e.ActualHeight)).Y).DefaultIfEmpty(0).Max();
-            bool fits = bottom <= 600.5 - 40;            // above the bottom bar
-            Check("1.0.3 Forgot password: the recovery form fits in the sign-in window", fits, $"bottom {bottom:0} of 600");
-            UiShot(root, "v103_recover");
-            w.OnForgot(null, null); w.OnAskAdminChoice(null, null); Pump();
-            UiShot(root, "v103_ask_admin");
+            // 1.0.4 one simple step for everyone: the login name, "Send to the Admin" (no recovery key, no choice of who you are)
+            bool simple = w.ForgotIsSimple && !IsShown(Find<StackPanel>(root, "SignInPanel")!) && Find<TextBox>(root, "AskName")!.Text == "neilee-X9P4"
+                          && Texts(root).Any(t => t.Contains("Send to the Admin")) && !Texts(root).Any(t => t.Contains("recovery key"));
+            Check("1.0.4 Forgot password?: one simple screen - send the login name to the Admin for a new code", simple, string.Join(" | ", Texts(Find<StackPanel>(root, "ForgotPanel")!).Take(6)));
+            var fbad = ContrastIssues(root);
+            Check("1.0.4 Forgot password screen readable", fbad.Count == 0, string.Join(" | ", fbad.Take(5)));
+            UiShot(root, "v104_forgot");
 
             // after the update: signed in with the login name and the access code -> make an own password (5-8 characters)
             var kamal = new Profile { Id = "v103-k", DisplayName = "Kamal Perera", Department = "design", Active = true, LoginName = "kamal-7K2Q" };
@@ -152,12 +146,12 @@ public static partial class SelfTest
                          && !Views.LoginWindow.NeedsPassword(new Profile { LoginName = "" });
             w.ShowCreatePassword(kamal); Pump();
             w.TypeNewPassword("abc", ""); Pump();
-            bool weak = w.CreateMessage.Contains("at least 5");
+            bool weak = w.CreateMessage.Contains("at least 4");
             w.TypeNewPassword("Kamal7", "Kamal8"); Pump();
             bool differ = w.CreateMessage.Contains("not the same");
-            w.TypeNewPassword("Kamal7", "Kamal7"); Pump();
+            w.TypeNewPassword("my cat 2", "my cat 2"); Pump();
             bool good = w.CreateMessage.StartsWith("Strength");
-            Check("1.0.3 first sign-in after the update: login name + code, then everyone (the Admin too) makes a 5-8 character password; weak or different ones are named",
+            Check("1.0.3 first sign-in: login name + code, then everyone makes their own password (1.0.4: any password of 4+ characters); too short or different ones are named",
                   needs && w.CreateShowing && weak && differ && good && Texts(root).Any(t => t.Contains("kamal-7K2Q")), $"{needs} {weak} {differ} {good} '{w.CreateMessage}'");
             var cbad = ContrastIssues(root);
             Check("1.0.3 make-a-password screen readable", cbad.Count == 0, string.Join(" | ", cbad.Take(5)));

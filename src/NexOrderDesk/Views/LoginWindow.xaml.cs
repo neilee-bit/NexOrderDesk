@@ -10,7 +10,7 @@ namespace NexOrderDesk.Views;
 
 /// <summary>
 /// 1.0.3 sign-in with the login name ("kamal-7K2Q") and the password (Admins) or the access code (everyone else); the eye shows
-/// what was typed; "Forgot password?" asks the Admin for a new code, or lets an Admin set a new password with the recovery key.
+/// what was typed; "Forgot password?" asks the Admin for a new code (1.0.4: the only way; the Admin's own password is reset by support).
 /// (Before 1.0.3: the access code alone.) "Work offline" is offered on PCs where an Order Clerk has signed in
 /// before, so order sheets can still be made, printed and saved as PDF when the internet is down.
 /// </summary>
@@ -133,41 +133,30 @@ public partial class LoginWindow : Window
         FocusSecret();
     }
 
-    // ---------------------------------------------------------------- 1.0.3 Forgot password?
+    // ---------------------------------------------------------------- 1.0.4 Forgot password? (one simple step)
     internal void OnForgot(object? sender, RoutedEventArgs? e)
     {
         ErrorBox.Visibility = Visibility.Collapsed; Busy(null);
         SignInPanel.Visibility = Visibility.Collapsed; FoxArea.Visibility = Visibility.Collapsed;
         ForgotPanel.Visibility = Visibility.Visible;
-        ForgotChoose.Visibility = Visibility.Visible;
-        AskAdminPanel.Visibility = RecoverPanel.Visibility = NewKeyBox.Visibility = ForgotInfo.Visibility = Visibility.Collapsed;
+        AskAdminPanel.Visibility = Visibility.Visible; ForgotInfo.Visibility = Visibility.Collapsed; AskButton.IsEnabled = true;
         ForgotTitle.Text = "Forgot password?";
-        AskAdminChoice.Focus();
+        AskName.Text = NameBox.Text.Trim();
+        Dispatcher.BeginInvoke(() => { AskName.Focus(); AskName.SelectAll(); }, System.Windows.Threading.DispatcherPriority.Input);
     }
 
-    internal void OnAskAdminChoice(object? sender, RoutedEventArgs? e)
-    {
-        ForgotChoose.Visibility = Visibility.Collapsed; AskAdminPanel.Visibility = Visibility.Visible; AskButton.IsEnabled = true;
-        ForgotTitle.Text = "Ask the Admin";
-        AskName.Text = NameBox.Text.Trim(); AskName.Focus(); AskName.SelectAll();
-    }
-
-    internal void OnRecoverChoice(object? sender, RoutedEventArgs? e)
-    {
-        ForgotChoose.Visibility = Visibility.Collapsed; RecoverPanel.Visibility = Visibility.Visible; Logo.Visibility = Visibility.Collapsed;
-        ForgotTitle.Text = "New Admin password";
-        RecName.Text = NameBox.Text.Trim(); RecoverButton.IsEnabled = true;
-        (RecName.Text.Length == 0 ? RecName : RecKey).Focus();
-    }
+    /// <summary>For the self-test: what the Forgot password screen offers.</summary>
+    internal bool ForgotIsSimple => ForgotPanel.Visibility == Visibility.Visible && AskAdminPanel.Visibility == Visibility.Visible;
 
     private void OnBackToSignIn(object sender, RoutedEventArgs e)
     {
-        ForgotPanel.Visibility = Visibility.Collapsed; NewKeyBox.Visibility = Visibility.Collapsed;
+        ForgotPanel.Visibility = Visibility.Collapsed;
         SignInPanel.Visibility = Visibility.Visible; FoxArea.Visibility = Visibility.Visible; Logo.Visibility = Visibility.Visible;
         ErrorBox.Visibility = Visibility.Collapsed;
-        RecKey.Text = ""; RecPassword.Text = "";              // nothing secret stays on screen
         FocusFirstEmpty();
     }
+
+    private void OnAskNameKeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) { e.Handled = true; OnAskAdmin(sender, e); } }
 
     private async void OnAskAdmin(object sender, RoutedEventArgs e)
     {
@@ -177,47 +166,13 @@ public partial class LoginWindow : Window
         try
         {
             await PromoApi.Instance.RequestLoginHelpAsync(name);
-            ForgotInfo.Text = "Sent. The Admin sees your request and gives you a new access code. If your login name was mistyped, ask the Admin in person.";
+            ForgotTitle.Text = "Sent";
+            ForgotInfo.Text = "The Admin sees your request and gives you a new code. Sign in with your login name and that code, then make a new password.";
             ForgotInfo.Visibility = Visibility.Visible;
             AskAdminPanel.Visibility = Visibility.Collapsed;
         }
         catch (CloudException ex) { ShowError(ex.Message); AskButton.IsEnabled = true; }
     }
-
-    private void OnGenerate(object sender, RoutedEventArgs e) { RecPassword.Text = LoginRules.GeneratePassword(); RecPassword.Focus(); RecPassword.SelectAll(); }
-
-    private void OnRecPasswordChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
-    {
-        var (_, text) = LoginRules.Strength(RecPassword.Text);
-        var problem = RecPassword.Text.Length == 0 ? null : LoginRules.PasswordProblem(RecPassword.Text);
-        RecStrength.Text = RecPassword.Text.Length == 0 ? "" : problem ?? $"Strength: {text}";
-        RecStrength.Foreground = new SolidColorBrush(problem == null ? Color.FromRgb(0x9C, 0xFF, 0x8A) : Color.FromRgb(0xFF, 0xB8, 0x6B));
-        ErrorBox.Visibility = Visibility.Collapsed;
-    }
-
-    private async void OnRecover(object sender, RoutedEventArgs e)
-    {
-        if (RecName.Text.Trim().Length == 0) { ShowError("Enter your login name."); RecName.Focus(); return; }
-        if (AccessCode.Normalize(RecKey.Text).Length < 16) { ShowError("Enter the whole recovery key (5 groups of 4)."); RecKey.Focus(); return; }
-        if (LoginRules.PasswordProblem(RecPassword.Text) is { } problem) { ShowError(problem); RecPassword.Focus(); return; }
-        RecoverButton.IsEnabled = false; Busy("Setting the new password…");
-        try
-        {
-            var key = await PromoApi.Instance.RecoverAdminAsync(RecName.Text, RecKey.Text, RecPassword.Text);
-            NameBox.Text = RecName.Text.Trim();
-            RecKey.Text = "";
-            RecoverPanel.Visibility = Visibility.Collapsed;
-            NewKeyText.Text = key;
-            NewKeyBox.Visibility = Visibility.Visible;
-            ForgotTitle.Text = "Password changed";
-            ForgotInfo.Text = "Now go back and sign in with your login name and the new password.";
-            ForgotInfo.Visibility = Visibility.Visible;
-        }
-        catch (CloudException ex) { ShowError(ex.Message); RecoverButton.IsEnabled = true; }
-        finally { Busy(null); }
-    }
-
-    private void OnCopyKey(object sender, RoutedEventArgs e) { try { Clipboard.SetText(NewKeyText.Text); } catch { } }
 
     /// <summary>"Signing in…" under the code box (null = hide).</summary>
     private void Busy(string? text)
@@ -343,7 +298,7 @@ public partial class LoginWindow : Window
         _creating = me;
         SignInPanel.Visibility = ForgotPanel.Visibility = Visibility.Collapsed; FoxArea.Visibility = Visibility.Collapsed;
         ErrorBox.Visibility = Visibility.Collapsed; Busy(null);
-        CreatePanel.Visibility = Visibility.Visible; CreateFields.Visibility = Visibility.Visible; CreateKeyBox.Visibility = Visibility.Collapsed;
+        CreatePanel.Visibility = Visibility.Visible; CreateFields.Visibility = Visibility.Visible;
         var first = me.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
         CreateIntro.Text = $"Hi {first}! From now on you sign in with your login name {me.LoginText} and a password you make now. Your access code stops working after this.";
         NewPass.Password = ""; NewPass2.Password = "";
@@ -361,7 +316,7 @@ public partial class LoginWindow : Window
         var pw = NewPass.Password;
         var problem = pw.Length == 0 ? null : LoginRules.PasswordProblem(pw);
         var (level, text) = LoginRules.Strength(pw);
-        CreateStrength.Text = pw.Length == 0 ? "Letters and at least one digit, and a capital letter or a symbol (! @ # $ …)."
+        CreateStrength.Text = pw.Length == 0 ? "Any password you like, at least 4 characters."
             : problem ?? (NewPass2.Password.Length > 0 && NewPass2.Password != pw ? "The two passwords are not the same yet." : $"Strength: {text}");
         CreateStrength.Foreground = new SolidColorBrush(problem == null && (NewPass2.Password.Length == 0 || NewPass2.Password == pw) && level >= 1
             ? Color.FromRgb(0x9C, 0xFF, 0x8A) : Color.FromRgb(0xFF, 0xB8, 0x6B));
@@ -388,27 +343,17 @@ public partial class LoginWindow : Window
         _busy = true; CreateButton.IsEnabled = false; Busy("Saving your password…");
         try
         {
-            var key = await PromoApi.Instance.CreateOwnPasswordAsync(pw, _creating.IsAdmin);
+            await PromoApi.Instance.CreateOwnPasswordAsync(pw);
             NewPass.Password = ""; NewPass2.Password = ""; ShownPass.Text = "";
-            if (!string.IsNullOrEmpty(key))
-            {
-                CreateFields.Visibility = Visibility.Collapsed;
-                CreateKeyText.Text = key;
-                CreateKeyBox.Visibility = Visibility.Visible;
-                return;
-            }
             OnCreateDone(sender, e);
         }
         catch (CloudException ex) { ShowError(ex.Message); }
         finally { _busy = false; CreateButton.IsEnabled = true; Busy(null); }
     }
 
-    private void OnCopyCreateKey(object sender, RoutedEventArgs e) { try { Clipboard.SetText(CreateKeyText.Text); } catch { } }
-
     private void OnCreateDone(object sender, RoutedEventArgs e)
     {
         if (_creating != null) { _creating.HasPassword = true; _creating.PasswordSetAt = DateTimeOffset.Now; }
-        CreateKeyText.Text = "";
         Accepted = true;
         Close();
     }

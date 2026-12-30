@@ -33,6 +33,8 @@ public sealed class UiPrefs
     public Dictionary<string, DateTime> GuideStart { get; set; } = new();
     /// <summary>1.0.3 each person's display size (My profile), 1 = normal.</summary>
     public Dictionary<string, double> DisplaySize { get; set; } = new();
+    /// <summary>1.0.4 the "Liquid glass" look (My profile → Appearance), off by default.</summary>
+    public bool LiquidGlass { get; set; }
     /// <summary>v0.6.5 the main window's last place and size (left, top, width, height) - used only when it still fits the screen.</summary>
     public double[]? MainBounds { get; set; }
     public bool MainMaximized { get; set; }

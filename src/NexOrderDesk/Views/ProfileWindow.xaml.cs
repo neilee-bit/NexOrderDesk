@@ -404,6 +404,7 @@ public partial class ProfileWindow : Window
         SizeBox.SelectedIndex = Array.IndexOf(Core.DisplaySize.Sizes, Core.DisplaySize.Current);
         _sizeLoading = false;
         LiteBox.IsChecked = Core.LiteMode.On;
+        GlassBox.IsChecked = Core.ShellTheme.Glass;
         StartupBox.IsChecked = StartupService.Enabled;
     }
 
@@ -412,6 +413,14 @@ public partial class ProfileWindow : Window
         UiPrefs.Instance.StartupDecided = true; UiPrefs.Instance.Save();
         StartupService.Enabled = StartupBox.IsChecked == true;
         StartupBox.IsChecked = StartupService.Enabled;
+    }
+
+    /// <summary>1.0.4 Liquid glass on / off (kept on this PC), shown at once everywhere.</summary>
+    private void OnGlass(object sender, RoutedEventArgs e)
+    {
+        bool on = GlassBox.IsChecked == true;
+        UiPrefs.Instance.LiquidGlass = on; UiPrefs.Instance.Save();
+        Core.ShellTheme.SetGlass(on);
     }
 
     /// <summary>1.0.3 the new size shows at once in every PromoSys window.</summary>

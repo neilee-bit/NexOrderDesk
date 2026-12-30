@@ -57,6 +57,13 @@ public partial class MainViewModel
                 RaiseApprovalUi();
             }));
             OrderViewModel.ApprovedForPrint += () => _ = RefreshAsync();
+            // 1.0.4 the order approval switch: the Approvals section comes and goes with it
+            OrderApproval.Changed += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                OnPropertyChanged(nameof(CanSeeApprovals));
+                if (!CanSeeApprovals && _section == AppSection.Approvals) Section = AppSection.Home;
+                _ = LoadApprovalsAsync();
+            }));
         }
     }
 

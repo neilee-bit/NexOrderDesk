@@ -39,6 +39,7 @@ public partial class App : Application
         NexOrderDesk.Services.SingleInstance.Listen(BringToFront);
         NexOrderDesk.Core.LiteMode.ApplyEffects();                                                // v0.6.4 no shadows in Lite mode
         NexOrderDesk.Core.ShellTheme.LoadAccent(NexOrderDesk.Services.UiPrefs.Instance.AccentKey, NexOrderDesk.Services.UiPrefs.Instance.AccentHex);   // 1.0 accent colour
+        NexOrderDesk.Core.ShellTheme.LoadGlass(NexOrderDesk.Services.UiPrefs.Instance.LiquidGlass);   // 1.0.4 Liquid glass (off by default)
         NexOrderDesk.Core.ShellTheme.Apply(NexOrderDesk.Services.UiPrefs.Instance.NightMode);   // v0.6 day / night
         ShutdownMode = ShutdownMode.OnExplicitShutdown;    // sign-in window first, the app ends when the main window closes
         NexOrderDesk.Services.CentralSync.LoadCache();     // v0.2: the company server folder is known even before signing in

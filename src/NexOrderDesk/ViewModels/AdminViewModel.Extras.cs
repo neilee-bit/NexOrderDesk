@@ -121,7 +121,44 @@ public sealed partial class AdminViewModel
     }
 
     // ---- v0.7.3 approval before printing: the one approver (Finance / an Owner; the Admin always can)
-    public sealed record ApproverChoice(string Id, string Name);
+    public sealed record ApproverChoice(string Id, string Name)
+    {
+        public override string ToString() => Name;          // 1.0.4 the list showed "ApproverChoice { Id = ... }"
+    }
+
+    // ---- 1.0.4 order approval: one switch (off by default) and the approver
+    private bool _orderApprovalOn, _oaLoaded;
+    private string _orderApproverId = "";
+    /// <summary>On: every new order waits for the approver (Approvals section) before Print / PDF and production.</summary>
+    public bool OrderApprovalOn
+    {
+        get => _orderApprovalOn;
+        set { if (Set(ref _orderApprovalOn, value) && _oaLoaded) _ = SaveOrderApprovalAsync(); }
+    }
+    /// <summary>Everyone active can be the approver ("" = the Admin).</summary>
+    public IReadOnlyList<ApproverChoice> OrderApproverChoices => new[] { new ApproverChoice("", "The Admin") }
+        .Concat(Users.Where(u => u.Active && !u.IsAdmin).OrderBy(u => u.DisplayName).Select(u => new ApproverChoice(u.Id, u.DisplayName)))
+        .ToList();
+    public string OrderApproverId
+    {
+        get => _orderApproverId;
+        set { if (Set(ref _orderApproverId, value ?? "") && _oaLoaded) _ = SaveOrderApprovalAsync(); }
+    }
+    public string OrderApprovalState => _orderApprovalOn
+        ? $"ON - new orders wait for {(Cloud.OrderApproval.ApproverName is { Length: > 0 } n ? n : "the Admin")} in the Approvals section."
+        : "OFF - orders go straight to Print / PDF and production.";
+    private async Task SaveOrderApprovalAsync()
+    {
+        try
+        {
+            int released = await PromoApi.Instance.SetOrderApprovalAsync(_orderApprovalOn, _orderApproverId);
+            await Cloud.OrderApproval.LoadAsync();
+            Message = _orderApprovalOn ? $"Order approval is ON: new orders wait for {(Cloud.OrderApproval.ApproverName is { Length: > 0 } n ? n : "the Admin")}."
+                                       : "Order approval is OFF." + (released > 0 ? $" {released} waiting order(s) were released." : "");
+        }
+        catch (Exception ex) { Message = "Could not save: " + ex.Message; }
+        OnPropertyChanged(nameof(OrderApprovalState));
+    }
     private string _approverId = "";
     private bool _approverLoaded;
     /// <summary>Active Finance and Owner accounts (and "Any Finance / Owner").</summary>
@@ -183,6 +220,15 @@ public sealed partial class AdminViewModel
             Cloud.PrintApproval.Use(ff);
         }
         catch { /* offline */ }
+        try
+        {
+            var oa = await PromoApi.Instance.SettingAsync<Cloud.OrderApprovalSetting>("order_approval");
+            _orderApprovalOn = oa?.Enabled ?? false; _orderApproverId = oa?.Approver ?? "";
+            Cloud.OrderApproval.Use(oa);
+        }
+        catch { /* offline */ }
+        _oaLoaded = true;
+        foreach (var n in new[] { nameof(OrderApprovalOn), nameof(OrderApproverChoices), nameof(OrderApproverId), nameof(OrderApprovalState) }) OnPropertyChanged(n);
         _ffLoaded = true; OnPropertyChanged(nameof(FinanceFirst));
         _approverLoaded = true; OnPropertyChanged(nameof(ApproverChoices)); OnPropertyChanged(nameof(ApproverId));
         _animLoaded = true;

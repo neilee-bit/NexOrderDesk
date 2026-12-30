@@ -11,6 +11,9 @@ public partial class OrderViewModel
     public string DtfMaterial { get => _dtfMaterial; set { if (Set(ref _dtfMaterial, value ?? "")) DtfShown(); } }
     public string DtfQty { get => _dtfQty; set { if (Set(ref _dtfQty, value ?? "")) DtfShown(); } }
     public string SpecialNote { get => _specialNote; set { if (Set(ref _specialNote, value ?? "")) DtfShown(); } }
+    private string _specialNoteFmt = "";
+    /// <summary>1.0.4 the formatting of the Special note (bold, highlight, red / blue / black); "" = plain red text.</summary>
+    public string SpecialNoteFmt { get => _specialNoteFmt; set => Set(ref _specialNoteFmt, value ?? ""); }
 
     /// <summary>While editing every field shows; afterwards only the filled ones.</summary>
     public bool ShowDtfMaterial => IsEditable || _dtfMaterial.Trim().Length > 0;

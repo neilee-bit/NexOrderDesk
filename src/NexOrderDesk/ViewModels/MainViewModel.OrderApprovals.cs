@@ -29,8 +29,8 @@ public partial class MainViewModel
     public ObservableCollection<ApprovalItem> ApprovalsWaiting { get; } = new();
     public int ApprovalCount => ApprovalsWaiting.Count;
     public bool HasApprovals => ApprovalsWaiting.Count > 0;
-    /// <summary>The Approvals section is only there for a user the Admin ticked "Approves new orders" for.</summary>
-    public bool CanSeeApprovals => AppSession.User is { Active: true, CanApproveOrders: true };
+    /// <summary>1.0.4 the Approvals section is there only while order approval is ON, for the approver (and the Admin).</summary>
+    public bool CanSeeApprovals => OrderApproval.CanApprove(AppSession.User);
     public bool IsApprovalsSection { get => _section == AppSection.Approvals; set { if (value) Section = AppSection.Approvals; else OnPropertyChanged(); } }
     private string _approvalsStatus = "";
     public string ApprovalsStatus { get => _approvalsStatus; private set => Set(ref _approvalsStatus, value); }
@@ -38,7 +38,30 @@ public partial class MainViewModel
     private ICommand? _approveCmd, _declineApprovalCmd, _viewApprovalCmd;
     public ICommand ApproveWaitingCommand => _approveCmd ??= new RelayCommand(p => { if (p is ApprovalItem a) _ = DecideAsync(a, true, ""); });
     public ICommand DeclineWaitingCommand => _declineApprovalCmd ??= new RelayCommand(p => { if (p is ApprovalItem a) _ = DeclineWaitingAsync(a); });
-    public ICommand ViewWaitingCommand => _viewApprovalCmd ??= new RelayCommand(p => { if (p is ApprovalItem a) OpenDetail(a.Row); });
+    /// <summary>1.0.4 View: the order sheet, its back and PAYS in one window with Approve / Decline (no jumping to other sections).</summary>
+    public ICommand ViewWaitingCommand => _viewApprovalCmd ??= new RelayCommand(p => { if (p is ApprovalItem a) _ = ViewForApprovalAsync(a); });
+
+    private async Task ViewForApprovalAsync(ApprovalItem a)
+    {
+        if (a.IsBusy) return;
+        a.IsBusy = true;
+        System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.AppStarting;
+        try
+        {
+            var o = await LoadOrderAsync(a.Id, SheetMode.ClerkReview);
+            if (o == null) return;
+            o.SetEditable(false);
+            Views.OrderSheetWindow.ShowForApproval(o, a.Row, async (ok, note) =>
+            {
+                await DecideAsync(a, ok, note);
+                if (!ApprovalsWaiting.Contains(a)) return true;
+                System.Windows.MessageBox.Show(ApprovalsStatus, ok ? "Approve order" : "Decline order");
+                return false;
+            });
+        }
+        catch (CloudException ex) { ApprovalsStatus = ex.Message; }
+        finally { a.IsBusy = false; System.Windows.Input.Mouse.OverrideCursor = null; }
+    }
 
     /// <summary>Loads the orders waiting for this approver (every 30 s, and when the section opens).</summary>
     public async Task LoadApprovalsAsync()
@@ -73,10 +96,9 @@ public partial class MainViewModel
 
     private async Task DecideAsync(ApprovalItem a, bool ok, string note)
     {
-        if (a.IsBusy) return;
-        a.IsBusy = true;
         try
         {
+            a.IsBusy = true;
             await PromoApi.Instance.DecideApprovalAsync(a.Id, ok, note);
             ApprovalsWaiting.Remove(a);
             RaiseApprovals();

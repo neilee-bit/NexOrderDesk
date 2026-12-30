@@ -323,7 +323,7 @@ public sealed class ProgressViewModel : ObservableObject
             return it;
         }
         // 1.0.3 an order waiting for approval is not in production yet: only the Admin, the Order Clerk and approvers see it
-        bool seesWaiting = me == null || me.IsAdmin || me.CanUseClerk || me.CanApproveOrders;
+        bool seesWaiting = me == null || me.IsAdmin || me.CanUseClerk || OrderApproval.CanApprove(me);
         var items = _all.Where(r => (me == null || me.IsRelevant(r)) && (seesWaiting || !r.WaitsForApproval)).Select(ItemFor).ToList();
         foreach (var k in _itemCache.Keys.Where(k => !used.Contains(k)).ToList()) _itemCache.Remove(k);
         var ongoing = items.Where(i => !i.Row.IsCompleted).ToList();

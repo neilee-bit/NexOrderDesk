@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
+using NexOrderDesk.Cloud;
 using NexOrderDesk.Core;
 namespace NexOrderDesk.Views;
 
@@ -21,21 +22,65 @@ public sealed class HomeClock : Border
     private readonly TextBlock _date = new() { FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0), FontFamily = new FontFamily("Cascadia Mono, Consolas") };
     private readonly DispatcherTimer _timer = new();
 
-    /// <summary>1.0.3 Home: smaller digits, no day bar and no date line (the calendar header shows the date).</summary>
+    /// <summary>
+    /// 1.0.3 Home: the small clock. 1.0.4 redesigned: clean modern digits (no seven-segment "ghost" shapes), a greeting with the
+    /// name, the week number, and a thin ring showing how much of the day has gone with the sun or the moon inside.
+    /// </summary>
     public bool Small
     {
         get => _small;
         set
         {
             _small = value;
-            _digits.DigitHeight = value ? 34 : 58;
-            _ampm.FontSize = value ? 14 : 20; _ampm.Margin = new Thickness(6, 0, 0, value ? 2 : 4);
-            _bar.Visibility = _date.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
-            Padding = value ? new Thickness(18, 12, 18, 12) : new Thickness(20, 22, 20, 18);
-            _digits.InvalidateMeasure(); _digits.InvalidateVisual();
+            _classic.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            _modern.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            Padding = value ? new Thickness(20, 14, 16, 14) : new Thickness(20, 22, 20, 18);
+            Show(DateTime.Now);
         }
     }
     private bool _small;
+
+    // ---- 1.0.4 the modern small clock
+    private readonly Grid _modern = new() { Visibility = Visibility.Collapsed };
+    private readonly StackPanel _classic = new();
+    private readonly TextBlock _time = new() { FontSize = 40, FontWeight = FontWeights.Light, FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"), VerticalAlignment = VerticalAlignment.Bottom };
+    private readonly TextBlock _ampm2 = new() { FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6, 0, 0, 8) };
+    private readonly TextBlock _greet = new() { FontSize = 12.5, Margin = new Thickness(1, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _week = new() { FontSize = 10.5, FontWeight = FontWeights.SemiBold };
+    private readonly DayRing _ring = new() { Width = 54, Height = 54, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _glyph = new() { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 17, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+
+    /// <summary>"Good morning" (5-12) · "Good afternoon" (12-17) · "Good evening" (17-21) · "Good night".</summary>
+    public static string Greeting(DateTime t) => t.Hour switch { >= 5 and < 12 => "Good morning", >= 12 and < 17 => "Good afternoon", >= 17 and < 21 => "Good evening", _ => "Good night" };
+
+    /// <summary>The ISO week number (the one production plans use).</summary>
+    public static int Week(DateTime t) => ISOWeek.GetWeekOfYear(t);
+
+    private void BuildModern()
+    {
+        _modern.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _modern.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var line = new StackPanel { Orientation = Orientation.Horizontal };
+        line.Children.Add(_time); line.Children.Add(_ampm2);
+        left.Children.Add(line);
+        left.Children.Add(_greet);
+        var chip = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 7, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Child = _week };
+        chip.SetResourceReference(BackgroundProperty, "ShellRaised");
+        left.Children.Add(chip);
+        var ring = new Grid { Margin = new Thickness(12, 0, 0, 0) };
+        ring.Children.Add(_ring); ring.Children.Add(_glyph);
+        Grid.SetColumn(ring, 1);
+        _modern.Children.Add(left); _modern.Children.Add(ring);
+        _time.SetResourceReference(TextBlock.ForegroundProperty, "ShellText");
+        _ampm2.SetResourceReference(TextBlock.ForegroundProperty, "ShellMuted");
+        _greet.SetResourceReference(TextBlock.ForegroundProperty, "ShellMuted");
+        _week.SetResourceReference(TextBlock.ForegroundProperty, "ShellMuted");
+        _glyph.SetResourceReference(TextBlock.ForegroundProperty, "BrandText");
+        _ring.SetResourceReference(DayRing.TrackProperty, "ClockTrack");
+        _ring.SetResourceReference(DayRing.FillProperty, "Brand");
+        Typography.SetNumeralAlignment(_time, FontNumeralAlignment.Tabular);
+    }
 
     public HomeClock()
     {
@@ -52,9 +97,11 @@ public sealed class HomeClock : Border
         _bar.Children.Add(track); _bar.Children.Add(_fill);
         var top = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         top.Children.Add(_digits); top.Children.Add(_ampm);
-        var stack = new StackPanel();
-        stack.Children.Add(top); stack.Children.Add(_bar); stack.Children.Add(_date);
-        Child = stack;
+        _classic.Children.Add(top); _classic.Children.Add(_bar); _classic.Children.Add(_date);
+        BuildModern();
+        var both = new Grid();
+        both.Children.Add(_classic); both.Children.Add(_modern);
+        Child = both;
         System.Windows.Automation.AutomationProperties.SetName(this, "Clock");
         _timer.Tick += (_, _) => Tick();
         Loaded += (_, _) => Tick();
@@ -72,7 +119,8 @@ public sealed class HomeClock : Border
     public static double DayGone(DateTime t) => t.TimeOfDay.TotalMinutes / (24 * 60);
 
     /// <summary>For the self-test: what is on screen now.</summary>
-    internal string ShownTime => _digits.Text + " " + _ampm.Text;
+    internal string ShownTime => _small ? _time.Text + " " + _ampm2.Text : _digits.Text + " " + _ampm.Text;
+    internal string ShownGreeting => _greet.Text;
     internal string ShownDate => _date.Text;
 
     private void Tick()
@@ -90,9 +138,53 @@ public sealed class HomeClock : Border
         _digits.Text = time;
         _ampm.Text = ampm;
         _date.Text = DateLine(now);
+        _time.Text = time; _ampm2.Text = ampm;
+        var first = (AppSession.User?.DisplayName ?? "").Split(new[] { ' ', '(' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+        _greet.Text = Greeting(now) + (first.Length > 0 ? ", " + first : "");
+        _week.Text = $"WEEK {Week(now)} · {now.ToString("ddd d MMM", CultureInfo.InvariantCulture).ToUpperInvariant()}";
+        _ring.Value = DayGone(now);
+        bool day = now.Hour is >= 6 and < 18;
+        _glyph.Text = day ? "\uE706" : "\uE708";
+        _ring.ToolTip = $"{Math.Round(DayGone(now) * 100)} % of the day has gone";
         double w = _bar.ActualWidth > 0 ? _bar.ActualWidth : 280;
         _fill.Width = Math.Max(6, w * DayGone(now));
         _bar.ToolTip = $"{Math.Round(DayGone(now) * 100)} % of the day has gone";
+    }
+}
+
+/// <summary>1.0.4 a thin ring: how much of the day has gone (starts at the top, goes clockwise).</summary>
+public sealed class DayRing : FrameworkElement
+{
+    public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(double), typeof(DayRing),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty TrackProperty = DependencyProperty.Register(nameof(Track), typeof(Brush), typeof(DayRing),
+        new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty FillProperty = DependencyProperty.Register(nameof(Fill), typeof(Brush), typeof(DayRing),
+        new FrameworkPropertyMetadata(Brushes.Orange, FrameworkPropertyMetadataOptions.AffectsRender));
+    public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
+    public Brush Track { get => (Brush)GetValue(TrackProperty); set => SetValue(TrackProperty, value); }
+    public Brush Fill { get => (Brush)GetValue(FillProperty); set => SetValue(FillProperty, value); }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        double size = Math.Min(ActualWidth, ActualHeight), th = 4, r = (size - th) / 2;
+        if (r <= 0) return;
+        var c = new Point(ActualWidth / 2, ActualHeight / 2);
+        dc.DrawEllipse(null, new Pen(Track, th), c, r, r);
+        double v = Math.Clamp(Value, 0, 1);
+        if (v <= 0) return;
+        if (v >= 0.999) { dc.DrawEllipse(null, new Pen(Fill, th), c, r, r); return; }
+        double a = v * 2 * Math.PI;
+        var start = new Point(c.X, c.Y - r);
+        var end = new Point(c.X + r * Math.Sin(a), c.Y - r * Math.Cos(a));
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            ctx.BeginFigure(start, false, false);
+            ctx.ArcTo(end, new Size(r, r), 0, v > 0.5, SweepDirection.Clockwise, true, true);
+        }
+        g.Freeze();
+        dc.DrawGeometry(null, new Pen(Fill, th) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, g);
     }
 }
 

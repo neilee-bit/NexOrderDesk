@@ -2,37 +2,81 @@
              xmlns:vm="clr-namespace:NexOrderDesk.ViewModels" x:Name="Root">
   <!-- v0.6.14 production calendar: each day shows how many orders are scheduled, coloured by how busy production is
        (Build Brain works it out from the real capacity; no percentages are shown). Click a day for its orders. -->
+  <UserControl.Resources>
+    <!-- 1.0.4 calm round buttons for the Home calendar -->
+    <Style x:Key="CalIconButton" TargetType="Button">
+      <Setter Property="Width" Value="30"/><Setter Property="Height" Value="30"/><Setter Property="Margin" Value="2,0,0,0"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/><Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="15" Background="{DynamicResource ShellRaised}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ShellCardHover}"/><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.8"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brand}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="CalPillButton" TargetType="Button" BasedOn="{StaticResource CalIconButton}">
+      <Setter Property="Width" Value="NaN"/><Setter Property="Padding" Value="12,0"/><Setter Property="FontFamily" Value="Segoe UI"/><Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{DynamicResource BrandText}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" CornerRadius="15" Background="{DynamicResource BrandTint}" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.85"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
   <StackPanel>
-    <!-- 1.0.3 Home: a small date header; the week strip by default, the whole month when expanded -->
-    <DockPanel x:Name="WeekHeader" Margin="0,0,0,12" Visibility="Collapsed">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-        <Button Style="{StaticResource LinkButton}" Content="Today" FontSize="11.5" Command="{Binding TodayCommand}" Margin="0,0,6,0" VerticalAlignment="Center"
-                ToolTip="Back to today"/>
-        <Button x:Name="PrevButton" Style="{StaticResource TopIconButton}" Width="26" Height="26" Content="&#xE76B;" Click="OnPrev" ToolTip="Previous week" AutomationProperties.Name="Previous"/>
-        <Button x:Name="NextButton" Style="{StaticResource TopIconButton}" Width="26" Height="26" Content="&#xE76C;" Click="OnNext" ToolTip="Next week" AutomationProperties.Name="Next"/>
-        <Button x:Name="ExpandButton" Style="{StaticResource TopIconButton}" Width="28" Height="28" Margin="4,0,0,0" Content="&#xE70D;" Click="OnExpand"
-                ToolTip="Show the whole month" AutomationProperties.Name="Show the whole month"/>
-        <Button x:Name="YearButton" Style="{StaticResource TopIconButton}" Width="28" Height="28" Content="&#xE787;" Click="OnYear"
-                ToolTip="Calendar" AutomationProperties.Name="Year calendar"/>
-      </StackPanel>
-      <StackPanel VerticalAlignment="Center">
-        <TextBlock Text="{Binding SelectedMonthCaps}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellMuted}"/>
-        <TextBlock Text="{Binding SelectedBig}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
-      </StackPanel>
-    </DockPanel>
-    <!-- 1.0.3 the week of the chosen day: day name, number, a dot when orders / tasks are due -->
-    <ItemsControl x:Name="WeekStrip" ItemsSource="{Binding Week}" Visibility="Collapsed" Margin="0,0,0,4">
+    <!-- 1.0.4 Home header, redesigned: the month and the buttons on one line, the chosen day in full below (never cut off),
+         with how far it is from today -->
+    <StackPanel x:Name="WeekHeader" Margin="0,0,0,14" Visibility="Collapsed">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="TodayButton" Style="{StaticResource CalPillButton}" Content="Today" Command="{Binding TodayCommand}" Margin="0,0,6,0"
+                  ToolTip="Back to today" Visibility="{Binding SelectedIsToday, Converter={StaticResource InvBoolToVis}}"/>
+          <Button x:Name="PrevButton" Style="{StaticResource CalIconButton}" Content="&#xE76B;" Click="OnPrev" ToolTip="Previous week" AutomationProperties.Name="Previous"/>
+          <Button x:Name="NextButton" Style="{StaticResource CalIconButton}" Content="&#xE76C;" Click="OnNext" ToolTip="Next week" AutomationProperties.Name="Next"/>
+          <Button x:Name="ExpandButton" Style="{StaticResource CalIconButton}" Margin="6,0,0,0" Content="&#xE70D;" Click="OnExpand"
+                  ToolTip="Show the whole month" AutomationProperties.Name="Show the whole month"/>
+          <Button x:Name="YearButton" Style="{StaticResource CalIconButton}" Content="&#xE787;" Click="OnYear" ToolTip="Year calendar" AutomationProperties.Name="Year calendar"/>
+        </StackPanel>
+        <TextBlock Text="{Binding SelectedMonthCaps}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrandText}" VerticalAlignment="Center"/>
+      </DockPanel>
+      <DockPanel Margin="0,8,0,0">
+        <Border DockPanel.Dock="Right" CornerRadius="9" Padding="9,3" VerticalAlignment="Center" Background="{DynamicResource BrandTint}">
+          <TextBlock Text="{Binding SelectedFromToday}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}"/>
+        </Border>
+        <TextBlock x:Name="BigDate" Text="{Binding SelectedBig}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" TextWrapping="Wrap" Margin="0,0,10,0"/>
+      </DockPanel>
+    </StackPanel>
+    <!-- the week of the chosen day: day name, number, a dot when orders / tasks are due (1.0.4: the chosen day in the brand colour,
+         today ringed) -->
+    <ItemsControl x:Name="WeekStrip" ItemsSource="{Binding Week}" Visibility="Collapsed" Margin="-2,0,-2,4">
       <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7" Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate DataType="{x:Type vm:DayCell}">
-          <Border x:Name="Pill" Margin="2.5,0" CornerRadius="14" Padding="0,8,0,7" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" Cursor="Hand"
+          <Border x:Name="Pill" Margin="2,0" CornerRadius="16" Padding="0,9,0,8" Background="{DynamicResource ShellRaised}" BorderThickness="1.5" BorderBrush="Transparent" Cursor="Hand"
                   ToolTip="{Binding Tip}" MouseLeftButtonDown="OnDayDown" Tag="{Binding}" AutomationProperties.Name="{Binding Tip}">
             <StackPanel HorizontalAlignment="Center">
               <TextBlock x:Name="Name" Text="{Binding DayName}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource ShellMuted}" HorizontalAlignment="Center"/>
-              <TextBlock x:Name="Num" Text="{Binding DayText}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center" Margin="0,3,0,3"/>
+              <TextBlock x:Name="Num" Text="{Binding DayText}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource ShellText}" HorizontalAlignment="Center" Margin="0,3,0,4"/>
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="6">
-                <Ellipse Width="5" Height="5" Fill="{Binding Edge}" Margin="1,0" Visibility="{Binding HasCount, Converter={StaticResource BoolToVis}}"/>
-                <Ellipse Width="5" Height="5" Fill="{DynamicResource ShellPurple}" Margin="1,0" Visibility="{Binding HasTasks, Converter={StaticResource BoolToVis}}"/>
+                <Ellipse x:Name="CountDot" Width="6" Height="6" Fill="{Binding Edge}" Margin="1,0" Visibility="{Binding HasCount, Converter={StaticResource BoolToVis}}"/>
+                <Ellipse x:Name="TaskDot" Width="6" Height="6" Fill="{DynamicResource ShellPurple}" Margin="1,0" Visibility="{Binding HasTasks, Converter={StaticResource BoolToVis}}"/>
               </StackPanel>
             </StackPanel>
           </Border>
@@ -42,9 +86,12 @@
             <DataTrigger Binding="{Binding IsHoliday}" Value="True"><Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellHoliday}"/></DataTrigger>
             <DataTrigger Binding="{Binding IsToday}" Value="True"><Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Brand}"/></DataTrigger>
             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-              <Setter TargetName="Pill" Property="Background" Value="{DynamicResource ShellText}"/>
-              <Setter TargetName="Num" Property="Foreground" Value="{DynamicResource ShellPanel}"/>
-              <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource ShellPanel}"/>
+              <Setter TargetName="Pill" Property="Background" Value="{DynamicResource Brand}"/>
+              <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Brand}"/>
+              <Setter TargetName="Num" Property="Foreground" Value="{DynamicResource OnBrand}"/>
+              <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource OnBrand}"/>
+              <Setter TargetName="CountDot" Property="Stroke" Value="{DynamicResource OnBrand}"/>
+              <Setter TargetName="TaskDot" Property="Stroke" Value="{DynamicResource OnBrand}"/>
             </DataTrigger>
           </DataTemplate.Triggers>
         </DataTemplate>
