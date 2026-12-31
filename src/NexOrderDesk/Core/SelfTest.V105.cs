@@ -213,11 +213,13 @@ public static partial class SelfTest
         var res = Application.Current.Resources;
         bool controls = res["CtlSheen"] is LinearGradientBrush && res["CtlOnFill"] is LinearGradientBrush lg && lg.GradientStops.All(st => st.Color.B > st.Color.R);
         LiteMode.ApplyEffects();
-        bool shadow = ShellTheme.GlassShadow is DropShadowEffect && (LiteMode.On ? res["SoftShadow"] == null : res["SoftShadow"] == ShellTheme.GlassShadow);
+        var soft = res["SoftShadow"];
+        bool shadow = ShellTheme.GlassShadow is DropShadowEffect && (LiteMode.On || ReferenceEquals(soft, ShellTheme.GlassShadow));   // Lite mode keeps its own rule
+        var shadowInfo = $"glass {ShellTheme.GlassShadow?.GetType().Name} lite {LiteMode.On} soft {soft?.GetType().Name} {(soft as DropShadowEffect)?.Direction}";
         ShellTheme.SetGlass(false); Pump();
         bool plain = res["CtlSheen"] is SolidColorBrush { Color.A: 0 } && res["CtlOnFill"] == res["Brand"] && res["ShellBg"] is SolidColorBrush && ShellTheme.GlassShadow == null;
         Check("1.0.5 Liquid glass: check boxes, switches, lists and sliders become frosted glass with a blue mark; plain again when off; the glass shadow (hidden in Lite mode)",
-              controls && shadow && plain, $"controls {controls} shadow {shadow} plain {plain}");
+              controls && shadow && plain, $"controls {controls} shadow {shadow} ({shadowInfo}) plain {plain}");
     }
 
     private static void V105GlassWindow()

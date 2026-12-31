@@ -14,7 +14,7 @@ namespace NexOrderDesk.Views;
 public sealed class GlassModePicker : UserControl
 {
     private readonly UniformGrid _grid;
-    private readonly Dictionary<GlassMode, (Border Card, Border Tile, Border Pane, Border Check)> _cards = new();
+    private readonly Dictionary<GlassMode, (Border Card, Border Tile, Border Pane, Grid Check)> _cards = new();
     public event Action<GlassMode>? ModeChosen;
     public GlassMode Selected { get; private set; }
 
@@ -40,13 +40,21 @@ public sealed class GlassModePicker : UserControl
         };
         var tile = new Border { Height = compact ? 50 : 58, CornerRadius = new CornerRadius(9), ClipToBounds = true, Child = pane };
 
-        var check = new Border
+        // the frosted check: a small glass bead (sheen and a bright rim) over a restrained blue, with a crisp white tick
+        var sheen = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+        sheen.GradientStops.Add(new GradientStop(Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF), 0));
+        sheen.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.55));
+        var check = new Grid
         {
-            Width = 20, Height = 20, CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 6, 6, 0), BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed,
-            Background = new SolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF)), BorderBrush = new SolidColorBrush(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)),
-            Child = new TextBlock { Text = "\uE73E", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11, FontWeight = FontWeights.Bold,
-                                    Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 6, 0),
+            Visibility = Visibility.Collapsed,
+            Children =
+            {
+                new System.Windows.Shapes.Ellipse { Fill = new SolidColorBrush(Color.FromRgb(0x2F, 0x7B, 0xEA)) },
+                new System.Windows.Shapes.Ellipse { Fill = sheen, Stroke = new SolidColorBrush(Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF)), StrokeThickness = 1 },
+                new TextBlock { Text = "\uE73E", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 10.5, FontWeight = FontWeights.Bold,
+                                Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            }
         };
         var top = new Grid { Children = { tile, check } };
 
