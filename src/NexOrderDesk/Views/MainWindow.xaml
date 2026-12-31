@@ -128,7 +128,7 @@
       <!-- caption: drag area + window buttons (Windows 11 snap layouts on maximise) -->
       <StackPanel x:Name="CaptionButtons" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"/>
 
-      <Border Grid.Row="1" Margin="0,0,14,14" CornerRadius="18" Background="{DynamicResource ShellPanel}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1"
+      <Border Grid.Row="1" Margin="0,0,14,14" CornerRadius="18" Background="{DynamicResource ShellPanel}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="{DynamicResource GlassRim}"
               ClipToBounds="False">
         <Grid>
           <Grid.RowDefinitions><RowDefinition x:Name="TopRow" Height="66"/><RowDefinition Height="*"/></Grid.RowDefinitions>

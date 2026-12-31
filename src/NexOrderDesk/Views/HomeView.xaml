@@ -9,7 +9,7 @@
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Grid>
-              <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="20,16">
+              <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{DynamicResource GlassRim}" CornerRadius="14" Padding="20,16">
                 <ContentPresenter/>
               </Border>
               <Border x:Name="Hov" CornerRadius="14" Background="{DynamicResource ShellHover}" Opacity="0" IsHitTestVisible="False"/>
@@ -76,7 +76,7 @@
         <Border BorderBrush="{DynamicResource ShellLine}" BorderThickness="2,0,0,0" Padding="12,2,0,2" Margin="2,12,0,0" HorizontalAlignment="Left" MaxWidth="760">
           <StackPanel>
             <TextBlock x:Name="QuoteLine" Text="{Binding QuoteText}" FontSize="14.5" FontStyle="Italic" TextWrapping="Wrap" Foreground="{DynamicResource ShellMuted}"/>
-            <!-- 1.0.2 a personal daily line shows who wrote it -->
+            <!-- 1.0.2 personal daily line; 1.0.5 the writer's name is hidden (LineFrom stays empty) -->
             <TextBlock x:Name="LineFromText" Text="{Binding LineFrom}" FontSize="11.5" Foreground="{DynamicResource ShellFaint}" Margin="0,4,0,0"
                        Visibility="{Binding HasLineFrom, Converter={StaticResource BoolToVis}}"/>
           </StackPanel>
@@ -145,7 +145,7 @@
         <ItemsControl ItemsSource="{Binding ActiveOrders}">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type vm:ProgressItem}">
-              <Border x:Name="RowCard" Background="{DynamicResource ShellRow}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="10" Padding="22,0" Height="60" Margin="0,0,0,8">
+              <Border x:Name="RowCard" Background="{DynamicResource ShellRow}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="{DynamicResource GlassRim}" CornerRadius="10" Padding="22,0" Height="60" Margin="0,0,0,8">
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="2*" MinWidth="220"/><ColumnDefinition Width="70"/></Grid.ColumnDefinitions>
                   <TextBlock FontSize="13.5" Foreground="{DynamicResource ShellMuted}" VerticalAlignment="Center"><Run Text="Order "/><Run Text="{Binding OrderNumber, Mode=OneWay, StringFormat=#{0}}" FontWeight="Bold" Foreground="{DynamicResource BrandText}"/></TextBlock>
@@ -197,7 +197,7 @@
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
     <!-- 1.0.4 the clock card, redesigned: clean digits, a greeting, the week, the day ring -->
     <local:HomeClock x:Name="Clock" Margin="0,0,0,12" Small="True"/>
-    <Border Grid.Row="1" Background="{DynamicResource ShellPanel}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="1" CornerRadius="18" Padding="20,18">
+    <Border Grid.Row="1" Background="{DynamicResource ShellPanel}" BorderBrush="{DynamicResource ShellLine}" BorderThickness="{DynamicResource GlassRim}" CornerRadius="18" Padding="20,18">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
           <local:MonthCalendar DataContext="{Binding Calendar}" Compact="True" WeekMode="True"/>
@@ -237,7 +237,7 @@
           <ItemsControl ItemsSource="{Binding Calendar.DayOrders}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:ProgressItem}">
-                <Border CornerRadius="12" Padding="12,9" Margin="0,0,0,8" Background="{DynamicResource ShellRaised}" BorderBrush="{DynamicResource ShellLineSoft}" BorderThickness="1">
+                <Border CornerRadius="12" Padding="12,9" Margin="0,0,0,8" Background="{DynamicResource ShellRaised}" BorderBrush="{DynamicResource ShellLineSoft}" BorderThickness="{DynamicResource GlassRim}">
                   <DockPanel>
                     <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,5,10,0" VerticalAlignment="Top">
                       <Ellipse.Style>

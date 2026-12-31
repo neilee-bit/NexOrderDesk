@@ -35,6 +35,8 @@ public sealed class UiPrefs
     public Dictionary<string, double> DisplaySize { get; set; } = new();
     /// <summary>1.0.4 the "Liquid glass" look (My profile → Appearance), off by default.</summary>
     public bool LiquidGlass { get; set; }
+    /// <summary>1.0.5 the glass look (Midnight Crystal by default), each look's own settings, saved presets, appearance, quality.</summary>
+    public GlassConfig GlassSettings { get; set; } = new();
     /// <summary>v0.6.5 the main window's last place and size (left, top, width, height) - used only when it still fits the screen.</summary>
     public double[]? MainBounds { get; set; }
     public bool MainMaximized { get; set; }

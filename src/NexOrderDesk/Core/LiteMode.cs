@@ -36,7 +36,7 @@ public static class LiteMode
         var app = Application.Current;
         if (app == null) return;
         _shadow ??= FindShadow(app.Resources);
-        app.Resources["SoftShadow"] = On ? null : _shadow;
+        app.Resources["SoftShadow"] = On ? null : ShellTheme.GlassShadow ?? _shadow;      // 1.0.5 the glass look's own shadow
     }
 
     private static Effect? FindShadow(ResourceDictionary d)

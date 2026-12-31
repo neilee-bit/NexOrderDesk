@@ -4,10 +4,12 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using NexOrderDesk.Core;
+using NexOrderDesk.Views;
 namespace NexOrderDesk.Views.Sections;
 
 /// <summary>1.0.1 the DTF sheet's side column (Material, Qty, Special note). 1.0.2 NoteOnly: just the Special note (Flags sheets).
-/// 1.0.4 the Special note keeps formatting: bold, highlight, red / blue / black (buttons on its right while editing).</summary>
+/// 1.0.4 the Special note keeps formatting. 1.0.5 the formatting comes from a bar that pops up over selected text (or on a
+/// right-click) while editing: bold, italic, underline, strikethrough, highlighter colours and text colours.</summary>
 public partial class DtfSidePanel : UserControl
 {
     public static readonly DependencyProperty NoteOnlyProperty = DependencyProperty.Register(nameof(NoteOnly), typeof(bool), typeof(DtfSidePanel),
@@ -17,6 +19,7 @@ public partial class DtfSidePanel : UserControl
 
     private ViewModels.OrderViewModel? _vm;
     private bool _filling, _writing;
+    internal NoteFormatBar FormatBar { get; }
 
     public DtfSidePanel()
     {
@@ -24,6 +27,7 @@ public partial class DtfSidePanel : UserControl
         NoteBox.Document = new FlowDocument { PagePadding = new Thickness(0), FontFamily = new FontFamily("Segoe UI") };
         NoteBox.TextChanged += (_, _) => WriteBack();
         DataObject.AddPastingHandler(NoteBox, OnPaste);
+        FormatBar = new NoteFormatBar(NoteBox, () => _vm is { IsEditable: true }, WriteBack);
         DataContextChanged += (_, e) =>
         {
             if (_vm != null) _vm.PropertyChanged -= OnVm;
@@ -77,32 +81,12 @@ public partial class DtfSidePanel : UserControl
         else e.CancelCommand();
     }
 
-    // ---------------------------------------------------------------- the formatting buttons (they never take the focus)
-    private void Apply(DependencyProperty p, object? value)
-    {
-        if (_vm is not { IsEditable: true }) return;
-        var sel = NoteBox.Selection;
-        if (sel.IsEmpty) { NoteBox.Focus(); return; }
-        sel.ApplyPropertyValue(p, value);
-        WriteBack();
-        NoteBox.Focus();
-    }
-
-    internal void OnBold(object? sender, RoutedEventArgs? e)
-    {
-        var w = NoteBox.Selection.GetPropertyValue(TextElement.FontWeightProperty);
-        Apply(TextElement.FontWeightProperty, w is FontWeight fw && fw.ToOpenTypeWeight() >= FontWeights.Bold.ToOpenTypeWeight() ? FontWeights.SemiBold : FontWeights.Bold);
-    }
-
-    internal void OnMark(object? sender, RoutedEventArgs? e)
-    {
-        var b = NoteBox.Selection.GetPropertyValue(TextElement.BackgroundProperty);
-        Apply(TextElement.BackgroundProperty, b is SolidColorBrush { Color.A: > 0 } ? null : new SolidColorBrush(RichNote.Marker));
-    }
-
-    internal void OnRed(object? sender, RoutedEventArgs? e) => Apply(TextElement.ForegroundProperty, new SolidColorBrush(RichNote.Red));
-    internal void OnBlue(object? sender, RoutedEventArgs? e) => Apply(TextElement.ForegroundProperty, new SolidColorBrush(RichNote.Blue));
-    internal void OnBlack(object? sender, RoutedEventArgs? e) => Apply(TextElement.ForegroundProperty, new SolidColorBrush(RichNote.Black));
+    // ---------------------------------------------------------------- the format bar (for the self-test; people use the bar itself)
+    internal void OnBold(object? sender, RoutedEventArgs? e) => FormatBar.Bold();
+    internal void OnMark(object? sender, RoutedEventArgs? e) => FormatBar.SetMark("");
+    internal void OnRed(object? sender, RoutedEventArgs? e) => FormatBar.SetColour("r");
+    internal void OnBlue(object? sender, RoutedEventArgs? e) => FormatBar.SetColour("u");
+    internal void OnBlack(object? sender, RoutedEventArgs? e) => FormatBar.SetColour("k");
 
     /// <summary>For the self-test: select a part of the note (offsets count the letters only, not the line breaks).</summary>
     internal void SelectNote(int start, int length)

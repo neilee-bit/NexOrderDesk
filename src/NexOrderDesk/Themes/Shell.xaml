@@ -163,7 +163,7 @@
     <Setter Property="Background" Value="{DynamicResource ShellCard}"/>
     <Setter Property="CornerRadius" Value="7"/>
     <Setter Property="BorderBrush" Value="{DynamicResource ShellLine}"/>
-    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderThickness" Value="{DynamicResource GlassRim}"/>
   </Style>
 
   <!-- filter chips -->
@@ -407,11 +407,48 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
   </ControlTemplate>
+  <!-- 1.0.5 glass-ready defaults (Liquid glass replaces them; see GlassRenderer) -->
+  <Thickness x:Key="GlassRim">1</Thickness>
+  <SolidColorBrush x:Key="CtlSheen" Color="Transparent"/>
+  <SolidColorBrush x:Key="CtlRim" Color="Transparent"/>
+  <!-- 1.0.5 check box: a small rounded box with a crisp check; with Liquid glass a frosted glass element with a restrained blue -->
   <Style x:Key="ShellCheck" TargetType="CheckBox">
     <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="Margin" Value="0,3"/>
     <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <Grid Background="Transparent">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid Width="15" Height="15" VerticalAlignment="Center">
+              <Border x:Name="Box" CornerRadius="4" Background="{DynamicResource CtlBox}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1"/>
+              <Border x:Name="Fill" CornerRadius="4" Background="{DynamicResource CtlOnFill}" Opacity="0"/>
+              <Border CornerRadius="4" Background="{DynamicResource CtlSheen}" BorderBrush="{DynamicResource CtlRim}" BorderThickness="1" IsHitTestVisible="False"/>
+              <Path x:Name="Mark" Data="M3.4,7.7 L6.2,10.4 L11.7,4.6" Stroke="{DynamicResource CtlOnInk}" StrokeThickness="1.8" Opacity="0"
+                    StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+              <Rectangle x:Name="Dash" Width="7" Height="2" RadiusX="1" RadiusY="1" Fill="{DynamicResource CtlOnInk}" Opacity="0"/>
+              <Border x:Name="Focus" CornerRadius="6" Margin="-3" BorderThickness="1.5" BorderBrush="{DynamicResource ShellFocus}" Opacity="0"/>
+            </Grid>
+            <ContentPresenter x:Name="Text" Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="HasContent" Value="False"><Setter TargetName="Text" Property="Visibility" Value="Collapsed"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource ShellMuted}"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Fill" Property="Opacity" Value="1"/><Setter TargetName="Mark" Property="Opacity" Value="1"/>
+            </Trigger>
+            <Trigger Property="IsChecked" Value="{x:Null}">
+              <Setter TargetName="Fill" Property="Opacity" Value="1"/><Setter TargetName="Dash" Property="Opacity" Value="1"/>
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Focus" Property="Opacity" Value="1"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
   <!-- v0.6.5 switch (on / off) for settings: track + knob; the label is set next to it, not inside -->
   <Style x:Key="ToggleSwitch" TargetType="CheckBox">
@@ -425,15 +462,16 @@
           <Grid Width="38" Height="22" Background="Transparent">
             <Border x:Name="Focus" CornerRadius="13" Margin="-2" BorderThickness="1.5" BorderBrush="{DynamicResource Brand}" Opacity="0"/>
             <Border x:Name="Track" CornerRadius="11" Background="{DynamicResource SegPending}" BorderBrush="{DynamicResource ShellInputLine}" BorderThickness="1"/>
-            <Ellipse x:Name="Knob" Width="16" Height="16" HorizontalAlignment="Left" Margin="3,0,0,0" Fill="{DynamicResource ShellMuted}">
+            <Border CornerRadius="11" Background="{DynamicResource CtlSheen}" BorderBrush="{DynamicResource CtlRim}" BorderThickness="1" IsHitTestVisible="False"/>
+            <Ellipse x:Name="Knob" Width="16" Height="16" HorizontalAlignment="Left" Margin="3,0,0,0" Fill="{DynamicResource ShellMuted}" Stroke="{DynamicResource CtlRim}" StrokeThickness="0.8">
               <Ellipse.RenderTransform><TranslateTransform x:Name="KnobMove" X="0"/></Ellipse.RenderTransform>
             </Ellipse>
           </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsChecked" Value="True">
-              <Setter TargetName="Track" Property="Background" Value="{DynamicResource Brand}"/>
-              <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Brand}"/>
-              <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource OnBrand}"/>
+              <Setter TargetName="Track" Property="Background" Value="{DynamicResource CtlOnFill}"/>
+              <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource CtlOnFill}"/>
+              <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource CtlOnInk}"/>
               <Trigger.EnterActions>
                 <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="KnobMove" Storyboard.TargetProperty="X" To="16" Duration="0:0:0.15"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard>
               </Trigger.EnterActions>
@@ -444,7 +482,7 @@
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource ShellMuted}"/></Trigger>
             <MultiTrigger>
               <MultiTrigger.Conditions><Condition Property="IsMouseOver" Value="True"/><Condition Property="IsChecked" Value="True"/></MultiTrigger.Conditions>
-              <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Brand}"/>
+              <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource CtlOnFill}"/>
             </MultiTrigger>
             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Focus" Property="Opacity" Value="1"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
@@ -457,7 +495,7 @@
   <Style x:Key="SettingsCard" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource ShellCard}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource ShellLine}"/>
-    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderThickness" Value="{DynamicResource GlassRim}"/>
     <Setter Property="CornerRadius" Value="10"/>
     <Setter Property="Padding" Value="14,10,14,12"/>
     <Setter Property="Margin" Value="0,0,0,12"/>
@@ -479,11 +517,82 @@
     <Setter Property="TextWrapping" Value="Wrap"/>
     <Setter Property="Margin" Value="0,1,0,0"/>
   </Style>
+  <!-- 1.0.5 slider (Liquid glass settings): a thin track filled in the accent, a round knob -->
+  <Style x:Key="SliderFill" TargetType="RepeatButton">
+    <Setter Property="Focusable" Value="False"/><Setter Property="IsTabStop" Value="False"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton">
+      <Grid Background="Transparent"><Border Height="4" CornerRadius="2" Background="{DynamicResource CtlOnFill}"/></Grid>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="SliderRest" TargetType="RepeatButton">
+    <Setter Property="Focusable" Value="False"/><Setter Property="IsTabStop" Value="False"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton">
+      <Grid Background="Transparent"><Border Height="4" CornerRadius="2" Background="{DynamicResource SegPending}"/></Grid>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="SliderKnob" TargetType="Thumb">
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb">
+      <Grid Width="16" Height="16">
+        <Ellipse x:Name="K" Fill="#F4F6FA" Stroke="{DynamicResource ShellInputLine}" StrokeThickness="1"/>
+        <Ellipse Fill="{DynamicResource CtlSheen}" IsHitTestVisible="False"/>
+      </Grid>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="K" Property="Stroke" Value="{DynamicResource CtlOnFill}"/></Trigger>
+        <Trigger Property="IsDragging" Value="True"><Setter TargetName="K" Property="Stroke" Value="{DynamicResource CtlOnFill}"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="GlassSlider" TargetType="Slider">
+    <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/><Setter Property="IsMoveToPointEnabled" Value="True"/>
+    <Setter Property="IsSnapToTickEnabled" Value="True"/><Setter Property="TickFrequency" Value="1"/><Setter Property="SmallChange" Value="1"/><Setter Property="LargeChange" Value="5"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
+      <Grid Height="22" Background="Transparent">
+        <Border x:Name="Focus" CornerRadius="6" BorderThickness="1.5" BorderBrush="{DynamicResource ShellFocus}" Opacity="0" Margin="-4,0"/>
+        <Track x:Name="PART_Track">
+          <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource SliderFill}"/></Track.DecreaseRepeatButton>
+          <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource SliderRest}"/></Track.IncreaseRepeatButton>
+          <Track.Thumb><Thumb Style="{StaticResource SliderKnob}"/></Track.Thumb>
+        </Track>
+      </Grid>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Focus" Property="Opacity" Value="1"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <!-- 1.0.5 option button: a round glass-ready element with a dot -->
   <Style x:Key="ShellRadio" TargetType="RadioButton">
     <Setter Property="Foreground" Value="{DynamicResource ShellText}"/>
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="Margin" Value="0,0,14,0"/>
     <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Grid Background="Transparent">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid Width="15" Height="15" VerticalAlignment="Center">
+              <Ellipse x:Name="Ring" Fill="{DynamicResource CtlBox}" Stroke="{DynamicResource ShellInputLine}" StrokeThickness="1"/>
+              <Ellipse x:Name="Fill" Fill="{DynamicResource CtlOnFill}" Opacity="0"/>
+              <Ellipse Fill="{DynamicResource CtlSheen}" Stroke="{DynamicResource CtlRim}" StrokeThickness="1" IsHitTestVisible="False"/>
+              <Ellipse x:Name="Dot" Width="6" Height="6" Fill="{DynamicResource CtlOnInk}" Opacity="0"/>
+              <Ellipse x:Name="Focus" Margin="-3" Stroke="{DynamicResource ShellFocus}" StrokeThickness="1.5" Opacity="0"/>
+            </Grid>
+            <ContentPresenter x:Name="Text" Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="HasContent" Value="False"><Setter TargetName="Text" Property="Visibility" Value="Collapsed"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource ShellMuted}"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Fill" Property="Opacity" Value="1"/><Setter TargetName="Dot" Property="Opacity" Value="1"/>
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Focus" Property="Opacity" Value="1"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
   <Style x:Key="ShellLabel" TargetType="TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource ShellMuted}"/>
@@ -650,7 +759,7 @@
     <!-- 1.0.1 week days as small bordered chips (Sunday in red), like the new calendar -->
     <Setter Property="Background" Value="{DynamicResource ShellCard}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource ShellLine}"/>
-    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderThickness" Value="{DynamicResource GlassRim}"/>
     <Setter Property="CornerRadius" Value="6"/>
     <Setter Property="Margin" Value="2.5,0"/>
     <Setter Property="Padding" Value="0,4"/>
@@ -691,8 +800,11 @@
                 <ControlTemplate TargetType="ToggleButton">
                   <Border x:Name="Bd" Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=ComboBox}}"
                           BorderThickness="1" CornerRadius="7">
-                    <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource ShellMuted}"
-                               HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Grid>
+                      <Border CornerRadius="6" Background="{DynamicResource CtlSheen}" IsHitTestVisible="False"/>
+                      <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource ShellMuted}"
+                                 HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    </Grid>
                   </Border>
                   <ControlTemplate.Triggers>
                     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ShellMuted}"/></Trigger>

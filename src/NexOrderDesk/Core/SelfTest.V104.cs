@@ -132,9 +132,9 @@ public static partial class SelfTest
         try
         {
             Pump(); Pump();
-            var tools = (Panel)panel.FindName("NoteTools");
-            bool toolsWhileEditing = IsShown(tools);
-            panel.SelectNote(0, 10); panel.OnBold(null, null); Pump();
+            panel.SelectNote(0, 10); panel.FormatBar.Open(); Pump();
+            bool toolsWhileEditing = panel.FormatBar.IsOpen;            // 1.0.5 the bar pops up over the selection
+            panel.OnBold(null, null); Pump();
             panel.SelectNote(11, 4); panel.OnBlue(null, null); Pump();
             panel.SelectNote(15, 4); panel.OnMark(null, null); Pump();      // offsets count the text only (no line breaks)
             var pieces = RichNote.Parse(o.SpecialNoteFmt);
@@ -146,13 +146,15 @@ public static partial class SelfTest
             var back = NewOrder(s, SheetLayout.Dtf);
             back.ApplySheet(SheetDto.FromJson(dto.ToJson())!, new Dictionary<string, ImageSource>());
             back.SetEditable(false);
+            panel.FormatBar.Close();
             panel.DataContext = back; Pump(); Pump();
+            panel.SelectNote(0, 5); panel.FormatBar.Open(); Pump();
             var box = (RichTextBox)panel.FindName("NoteBox");
             var first = box.Document.Blocks.OfType<Paragraph>().First().Inlines.OfType<Run>().First();
-            bool kept = dto.SpecialNoteFmt is { Length: > 0 } && back.SpecialNoteFmt == dto.SpecialNoteFmt && !IsShown(tools)
+            bool kept = dto.SpecialNoteFmt is { Length: > 0 } && back.SpecialNoteFmt == dto.SpecialNoteFmt && !panel.FormatBar.IsOpen
                         && first.FontWeight == FontWeights.Bold && box.IsReadOnly;
             UiShot(w.Content as FrameworkElement ?? panel, "v104_special_note_submitted");
-            Check("1.0.4 Special note: select text → bold, highlight, blue (red / black too); kept with the sheet; the buttons only while editing",
+            Check("1.0.4 Special note: select text → bold, highlight, blue (red / black too); kept with the sheet; the format bar only while editing",
                   toolsWhileEditing && styled && kept, $"tools {toolsWhileEditing} styled {styled} kept {kept} fmt {o.SpecialNoteFmt}");
 
             // a note changed elsewhere (plain text) is shown plain red, never with old styles on the wrong words
@@ -223,14 +225,16 @@ public static partial class SelfTest
     {
         Check("1.0.4 Liquid glass is off by default", !new UiPrefs().LiquidGlass, "");
         AppSession.SignedIn(new Profile { Id = "v104-g", DisplayName = "Neilee (Admin)", Department = "admin", IsAdmin = true, Active = true });
+        ShellTheme.SetGlassConfig(new GlassConfig { Appearance = GlassAppearance.Follow }, save: false);   // 1.0.5: follow day / night here
         foreach (var dark in new[] { true, false })
         {
             ShellTheme.Apply(dark);
             ShellTheme.SetGlass(true); Pump();
             var tag = dark ? "night" : "day";
             var res = Application.Current.Resources;
-            bool glass = res["ShellBg"] is DrawingBrush && res["ShellPanel"] is SolidColorBrush { Color.A: < 0xFF } && res["ShellLine"] is LinearGradientBrush
-                         && res["ShellCard"] is SolidColorBrush { Color.A: >= 0xD0 };
+            // 1.0.5 the glass is drawn (a picture or drawing behind, lit panes, a lit rim) - see SelfTest.V105 for the looks
+            bool glass = res["ShellBg"] is TileBrush && res["ShellPanel"] is not SolidColorBrush && res["ShellLine"] is LinearGradientBrush
+                         && res["ShellCard"] is GradientBrush;
             var vm = new CalendarViewModel { Plan = () => null };
             var mc = new Views.MonthCalendar { DataContext = vm, Compact = true, WeekMode = true };
             var panel = new Border { Child = mc, Padding = new Thickness(20, 18, 20, 18), CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1), Margin = new Thickness(16) };
@@ -245,7 +249,7 @@ public static partial class SelfTest
                 Pump(); Pump();
                 UiShot(host, "v104_liquid_glass_" + tag);
                 Check($"1.0.4 Liquid glass ({tag}): frosted see-through panels over a soft colour field, a bright glass edge; cards and sheets stay readable",
-                      glass, $"bg {res["ShellBg"].GetType().Name} panel {(res["ShellPanel"] as SolidColorBrush)?.Color}");
+                      glass, $"bg {res["ShellBg"].GetType().Name} panel {res["ShellPanel"].GetType().Name}");
             }
             finally { w.Close(); }
             ShellTheme.SetGlass(false); Pump();

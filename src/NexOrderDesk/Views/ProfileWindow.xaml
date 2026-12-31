@@ -117,6 +117,7 @@
         <Border Style="{StaticResource SettingsCard}">
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <Border Width="56" Height="40" CornerRadius="10" Margin="0,0,14,0" VerticalAlignment="Center" ClipToBounds="True">
               <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#7FB2FF" Offset="0"/><GradientStop Color="#8EE6D2" Offset="0.55"/><GradientStop Color="#F5BE36" Offset="1"/></LinearGradientBrush>
@@ -127,9 +128,19 @@
             </Border>
             <StackPanel Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Center">
               <TextBlock Style="{StaticResource SettingTitle}" Text="Liquid glass"/>
-              <TextBlock Style="{StaticResource SettingHint}" Text="Frosted, see-through panels with a bright glass edge over a soft colour field - the look of the newest Windows and Android designs. Off by default; only on this PC."/>
+              <TextBlock Style="{StaticResource SettingHint}" Text="See-through glass panels with lit edges, in six looks. Off by default; only on this PC."/>
             </StackPanel>
             <CheckBox x:Name="GlassBox" Grid.Column="2" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Center" Click="OnGlass" AutomationProperties.Name="Liquid glass"/>
+            <!-- 1.0.5 the six looks (a click switches the app at once) and the full settings with a live preview -->
+            <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,12,0,0">
+              <ContentControl x:Name="GlassPickerHost" Focusable="False"/>
+              <DockPanel Margin="0,2,0,0">
+                <Button x:Name="GlassCustomize" DockPanel.Dock="Right" Style="{StaticResource ShellButton}" Click="OnGlassCustomize" AutomationProperties.Name="Customize and preview">
+                  <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE790;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"/><TextBlock Text="Customize &amp; preview" VerticalAlignment="Center"/></StackPanel>
+                </Button>
+                <TextBlock x:Name="GlassNow" Style="{StaticResource SettingHint}" VerticalAlignment="Center"/>
+              </DockPanel>
+            </StackPanel>
           </Grid>
         </Border>
         <!-- appearance & performance -->

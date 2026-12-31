@@ -1106,7 +1106,7 @@ public static partial class SelfTest
                     _ => null
                 };
                 if (b is System.Windows.Media.SolidColorBrush sb && sb.Color.A > 200 && sb.Opacity > 0.8) return sb.Color;
-                if (b is System.Windows.Media.GradientBrush or System.Windows.Media.ImageBrush) return null;    // cannot judge
+                if (b is System.Windows.Media.GradientBrush or System.Windows.Media.TileBrush) return null;    // cannot judge
             }
             return null;
         }

@@ -8,7 +8,7 @@ namespace NexOrderDesk.Views;
 /// <summary>
 /// 1.0.2 Admin → Users &amp; Permissions → right-click a user → Add Daily Lines: a compact window to write the lines one person sees,
 /// one per day on Home (in this order, then again from the top). Lines are added, edited and deleted here and saved to the
-/// database under that person's account. On Home the line shows who wrote it.
+/// database under that person's account. On Home the person sees only the line, not who wrote it (1.0.5).
 /// </summary>
 public sealed class DailyLinesWindow : Window
 {
@@ -45,7 +45,7 @@ public sealed class DailyLinesWindow : Window
         var head = new StackPanel { Margin = new Thickness(20, 16, 20, 12) };
         DockPanel.SetDock(head, Dock.Top);
         head.Children.Add(T($"Daily lines for {user.DisplayName}", 16, "ShellText", FontWeights.SemiBold));
-        var hint = T($"{FirstName(user.DisplayName)} sees one line a day on Home, in this order; after the last one it starts again. Each line shows who wrote it.", 11.5, "ShellMuted");
+        var hint = T($"{FirstName(user.DisplayName)} sees one line a day on Home, in this order; after the last one it starts again. They see only the line, not who wrote it.", 11.5, "ShellMuted");
         hint.Margin = new Thickness(0, 4, 0, 0);
         head.Children.Add(hint);
         root.Children.Add(head);

@@ -109,95 +109,107 @@ public static class ShellTheme
         ("StageComplete",  "#34C77B", "#1E9A58"),
     };
 
-    /// <summary>Puts the colours of the mode into the app resources (call once at start, then on every switch).</summary>
+    /// <summary>Puts the colours of the mode into the app resources (call once at start, then on every switch).
+    /// 1.0.5 with Liquid glass on and a fixed glass appearance (Dark / Light), switching day / night also switches the glass
+    /// appearance, so the sun button keeps working.</summary>
     public static void Apply(bool dark)
     {
+        if (_started && Glass && GlassCfg.Appearance != GlassAppearance.Follow && dark != (GlassCfg.Appearance == GlassAppearance.Dark))
+        {
+            GlassCfg.Appearance = dark ? GlassAppearance.Dark : GlassAppearance.Light;
+            SaveGlass();
+        }
+        _appDark = dark; _started = true;
+        Render();
+    }
+
+    private static bool _appDark = true, _started;
+    /// <summary>The app's own day / night switch (what the glass "Follow" appearance uses).</summary>
+    public static bool AppDark => _appDark;
+
+    /// <summary>Day or night as shown: the app's switch, or the glass appearance while Liquid glass is on.</summary>
+    public static bool EffectiveDark(bool appDark, bool glass, GlassConfig cfg) =>
+        glass && cfg.Appearance != GlassAppearance.Follow ? cfg.Appearance == GlassAppearance.Dark : appDark;
+
+    private static void Render()
+    {
+        var dark = EffectiveDark(_appDark, Glass, GlassCfg);
         IsDark = dark;
         var res = Application.Current?.Resources;
         if (res == null) return;
-        foreach (var (key, d, l) in Palette)
-        {
-            var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? d : l));
-            b.Freeze();
-            res[key] = b;
-        }
-        ApplyAccent(res, dark);
-        if (Glass) ApplyGlass(res, dark);
+        var built = BuildResources(dark, Glass, GlassCfg, null);
+        foreach (var key in built.Keys) res[key] = built[key];
+        GlassShadow = Glass ? built["GlassShadow"] as System.Windows.Media.Effects.Effect : null;
+        LiteMode.ApplyEffects();
         WindowFrame.RefreshAll();
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// 1.0.5 every colour of the app for day or night, with or without Liquid glass (also used for the live preview, with a
+    /// smaller picture behind the glass).
+    /// </summary>
+    public static ResourceDictionary BuildResources(bool dark, bool glass, GlassConfig cfg, Size? backdrop)
+    {
+        var d = new ResourceDictionary();
+        foreach (var (key, dk, l) in Palette)
+        {
+            var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? dk : l));
+            b.Freeze();
+            d[key] = b;
+        }
+        ApplyAccent(d, dark);
+        // the frosted-control keys: plain (no glass) values
+        d["CtlSheen"] = Brushes.Transparent; d["CtlRim"] = Brushes.Transparent;
+        d["CtlOnFill"] = d["Brand"]; d["CtlOnInk"] = d["OnBrand"]; d["CtlBox"] = d["ShellInput"];
+        d["GlassRim"] = new Thickness(1);
+        d["GlassShadow"] = null;
+        if (glass)
+        {
+            var brand = d["Brand"] is SolidColorBrush sb ? sb.Color : Colors.Gold;
+            var g = GlassRenderer.Build(cfg.Mode, cfg.For(cfg.Mode), dark, brand, GlassRenderer.UseQuality(cfg.Quality), cfg.ReduceTransparency,
+                                        backdrop ?? new Size(800, 500));
+            foreach (var key in g.Keys) d[key] = g[key];
+        }
+        return d;
+    }
+
     // ---------------------------------------------------------------- 1.0.4 Liquid glass (My profile → Appearance, off by default)
     /// <summary>
-    /// The "liquid glass" look of current Windows / Android / iOS designs: the app's surfaces become frosted, see-through panes
-    /// over a soft, slowly-blended colour field made from the accent colour; every pane gets a bright glass rim along its top
-    /// edge. Text stays on calm, readable surfaces (lists, menus and inputs stay nearly solid); the order sheets stay on white
-    /// paper. It costs nothing while running (no live blur, no animation).
+    /// The "liquid glass" look of current Windows / Android / iOS designs. 1.0.5: six looks (Midnight Crystal - the default -,
+    /// Clear Liquid, Frosted, Blur, Dark Crystal, Minimal), each with its own settings, drawn by GlassRenderer; presets and
+    /// a live preview in the Liquid glass window. The order sheets stay on white paper.
     /// </summary>
     public static bool Glass { get; private set; }
+    public static GlassConfig GlassCfg { get; private set; } = new();
+    /// <summary>The shadow of the current glass look (null without glass); Lite mode still hides shadows.</summary>
+    public static System.Windows.Media.Effects.Effect? GlassShadow { get; private set; }
+    public static event Action? GlassChanged;
 
     public static void SetGlass(bool on)
     {
         if (Glass == on) return;
         Glass = on;
-        Apply(IsDark);
+        Render();
+        GlassChanged?.Invoke();
+    }
+
+    /// <summary>A new glass look or new settings, shown everywhere at once (and kept on this PC).</summary>
+    public static void SetGlassConfig(GlassConfig cfg, bool save = true)
+    {
+        GlassCfg = cfg.Copy();
+        if (save) SaveGlass();
+        Render();
+        GlassChanged?.Invoke();
+    }
+
+    private static void SaveGlass()
+    {
+        try { Services.UiPrefs.Instance.GlassSettings = GlassCfg.Copy(); Services.UiPrefs.Instance.Save(); } catch { }
     }
 
     /// <summary>At start: the choice saved on this PC (before the first Apply).</summary>
-    public static void LoadGlass(bool on) => Glass = on;
-
-    private static void ApplyGlass(ResourceDictionary res, bool dark)
-    {
-        Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
-        void Put(string k, string hex) { var b = new SolidColorBrush(C(hex)); b.Freeze(); res[k] = b; }
-        var brand = res["Brand"] is SolidColorBrush sb ? sb.Color : C("#F5BE36");
-
-        // the colour field behind everything: a deep (night) / pale (day) base with three soft light pools
-        var field = new DrawingGroup();
-        var all = new RectangleGeometry(new Rect(0, 0, 1, 1));
-        field.Children.Add(new GeometryDrawing(new SolidColorBrush(C(dark ? "#070A12" : "#EEF2F8")), null, all));
-        void Pool(Color c, byte alpha, double x, double y, double r)
-        {
-            var g = new RadialGradientBrush { Center = new Point(x, y), GradientOrigin = new Point(x, y), RadiusX = r, RadiusY = r * 1.25 };
-            g.GradientStops.Add(new GradientStop(Color.FromArgb(alpha, c.R, c.G, c.B), 0));
-            g.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(alpha / 3), c.R, c.G, c.B), 0.55));
-            g.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1));
-            field.Children.Add(new GeometryDrawing(g, null, all));
-        }
-        Pool(brand, (byte)(dark ? 0x40 : 0x38), 0.12, 0.08, 0.55);
-        Pool(C(dark ? "#3A7BFF" : "#7FB2FF"), (byte)(dark ? 0x36 : 0x40), 0.92, 0.30, 0.50);
-        Pool(C(dark ? "#2BD4B4" : "#8EE6D2"), (byte)(dark ? 0x2A : 0x3A), 0.45, 1.02, 0.60);
-        var bg = new DrawingBrush(field) { Stretch = Stretch.Fill };
-        bg.Freeze();
-        res["ShellBg"] = bg;
-
-        // frosted panes: see-through where they are big (side bar, top bar, panels), nearly solid where text is dense
-        if (dark)
-        {
-            Put("ShellSide", "#99080C14"); Put("ShellBar", "#8A0A0F18"); Put("ShellPanel", "#990E141E");
-            Put("ShellCard", "#D9121926"); Put("ShellRow", "#E6141B28"); Put("ShellCardHover", "#E61C2534");
-            Put("ShellRaised", "#B81A2230"); Put("ShellInput", "#E60B0F17"); Put("ShellGlass", "#C7141B26");
-        }
-        else
-        {
-            Put("ShellSide", "#A6F4F7FC"); Put("ShellBar", "#99FFFFFF"); Put("ShellPanel", "#94FFFFFF");
-            Put("ShellCard", "#E6FFFFFF"); Put("ShellRow", "#F0FFFFFF"); Put("ShellCardHover", "#F5FFFFFF");
-            Put("ShellRaised", "#C2FFFFFF"); Put("ShellInput", "#F2FFFFFF"); Put("ShellGlass", "#D9FFFFFF");
-        }
-
-        // the glass rim: bright along the top edge, fading down (light catching the edge of the pane)
-        LinearGradientBrush Rim(string top, string bottom)
-        {
-            var g = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            g.GradientStops.Add(new GradientStop(C(top), 0));
-            g.GradientStops.Add(new GradientStop(C(bottom), 0.35));
-            g.GradientStops.Add(new GradientStop(C(bottom), 1));
-            g.Freeze();
-            return g;
-        }
-        res["ShellLine"] = dark ? Rim("#73FFFFFF", "#1FFFFFFF") : Rim("#FFFFFFFF", "#33475569");
-        res["ShellLineSoft"] = dark ? Rim("#40FFFFFF", "#12FFFFFF") : Rim("#E6FFFFFF", "#1F475569");
-    }
+    public static void LoadGlass(bool on, GlassConfig? cfg = null) { Glass = on; if (cfg != null) GlassCfg = cfg.Copy(); }
 
     /// <summary>1.0 the accent colour from My profile → Appearance, with its day / night versions.</summary>
     public static string AccentKey { get; private set; } = Accent.DefaultKey;
@@ -208,11 +220,15 @@ public static class ShellTheme
     public static void SetAccent(string key, string hex)
     {
         AccentKey = key; AccentHex = hex;
-        var res = Application.Current?.Resources;
-        if (res != null) ApplyAccent(res, IsDark);
-        WindowFrame.RefreshAll();
+        if (Glass) Render();                           // the glass colour field uses the accent
+        else
+        {
+            var res = Application.Current?.Resources;
+            if (res != null) { ApplyAccent(res, IsDark); res["CtlOnFill"] = res["Brand"]; res["CtlOnInk"] = res["OnBrand"]; }
+            WindowFrame.RefreshAll();
+            Changed?.Invoke();
+        }
         AccentChanged?.Invoke();
-        Changed?.Invoke();
     }
 
     /// <summary>At start: the accent saved on this PC.</summary>

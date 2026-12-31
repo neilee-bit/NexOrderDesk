@@ -191,7 +191,7 @@ public static partial class SelfTest
     // ------------------------------------------------------------------ personalized daily lines
     private static void V102DailyLines()
     {
-        Check("1.0.2 daily lines on Home: the line shows who wrote it", MainViewModel.PersonalFrom("Neilee") == "— from Neilee" && MainViewModel.PersonalFrom("") == "— from the Admin", "");
+        Check("1.0.5 daily lines on Home: the writer's name is hidden from the person", MainViewModel.PersonalFrom("Neilee") == "" && MainViewModel.PersonalFrom("") == "", "");
         AppSession.SignedIn(new Profile { Id = "v102-adm", DisplayName = "Neilee", Department = "admin", IsAdmin = true, Active = true });
         foreach (var dark in new[] { true, false })
         {

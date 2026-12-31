@@ -405,6 +405,7 @@ public partial class ProfileWindow : Window
         _sizeLoading = false;
         LiteBox.IsChecked = Core.LiteMode.On;
         GlassBox.IsChecked = Core.ShellTheme.Glass;
+        ShowGlass();
         StartupBox.IsChecked = StartupService.Enabled;
     }
 
@@ -420,7 +421,46 @@ public partial class ProfileWindow : Window
     {
         bool on = GlassBox.IsChecked == true;
         UiPrefs.Instance.LiquidGlass = on; UiPrefs.Instance.Save();
-        Core.ShellTheme.SetGlass(on);
+        GlassFade.Run(() => Core.ShellTheme.SetGlass(on));
+        ShowGlass();
+    }
+
+    // 1.0.5 the six glass looks right here (a click switches the whole app), the full settings in their own window
+    private GlassModePicker? _glassPicker;
+    internal GlassModePicker? GlassPicker => _glassPicker;
+
+    private void ShowGlass()
+    {
+        if (_glassPicker == null)
+        {
+            _glassPicker = new GlassModePicker(compact: true);
+            _glassPicker.ModeChosen += m =>
+            {
+                var cfg = Core.ShellTheme.GlassCfg.Copy();
+                cfg.Mode = m;
+                GlassFade.Run(() =>
+                {
+                    Core.ShellTheme.SetGlassConfig(cfg);
+                    if (!Core.ShellTheme.Glass) { UiPrefs.Instance.LiquidGlass = true; UiPrefs.Instance.Save(); Core.ShellTheme.SetGlass(true); }
+                });
+                ShowGlass();
+            };
+            GlassPickerHost.Content = _glassPicker;
+            Core.ShellTheme.GlassChanged += OnGlassChanged;
+            Closed += (_, _) => Core.ShellTheme.GlassChanged -= OnGlassChanged;
+        }
+        var g = Core.ShellTheme.GlassCfg;
+        _glassPicker.Refresh(g, Core.ShellTheme.EffectiveDark(Core.ShellTheme.AppDark, true, g));
+        GlassBox.IsChecked = Core.ShellTheme.Glass;
+        GlassNow.Text = Core.ShellTheme.Glass ? $"On: {Core.GlassStyle.Info(g.Mode).Name}" : $"Off - pick a look to turn it on ({Core.GlassStyle.Info(g.Mode).Name} is chosen).";
+    }
+
+    private void OnGlassChanged() => Dispatcher.BeginInvoke(ShowGlass);
+
+    private void OnGlassCustomize(object sender, RoutedEventArgs e)
+    {
+        GlassSettingsWindow.Open(this);
+        ShowGlass();
     }
 
     /// <summary>1.0.3 the new size shows at once in every PromoSys window.</summary>

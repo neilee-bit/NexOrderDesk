@@ -78,10 +78,10 @@ public partial class MainViewModel
     private DailyLineDto? _personal;
     private DateTime _personalDay;
     private string _lineFrom = "";
-    /// <summary>1.0.2 under a personal daily line: who wrote it.</summary>
+    /// <summary>1.0.2 under a personal daily line: who wrote it. 1.0.5: no longer shown to the person (only the Admin sees it, in Daily lines).</summary>
     public string LineFrom { get => _lineFrom; private set { if (Set(ref _lineFrom, value)) OnPropertyChanged(nameof(HasLineFrom)); } }
     public bool HasLineFrom => _lineFrom.Length > 0;
-    internal static string PersonalFrom(string by) => by.Trim().Length > 0 ? "— from " + by.Trim() : "— from the Admin";
+    internal static string PersonalFrom(string by) => "";
     /// <summary>v0.6.1: a new AI line when the part of the day changes (morning, afternoon, evening, night).</summary>
     private async Task RefreshQuoteAsync()
     {
@@ -90,7 +90,7 @@ public partial class MainViewModel
         _quoteSlot = key;
         var (q, a) = await DailyQuote.NowAsync(AppSession.User?.DisplayName.Split(' ').FirstOrDefault() ?? "");
         QuoteText = q; QuoteAuthor = a; LineFrom = "";
-        // 1.0.2 a line the Admin wrote for this person (one a day, in turn) takes the place of the general line, with who wrote it
+        // 1.0.2 a line the Admin wrote for this person (one a day, in turn) takes the place of the general line (1.0.5: without the writer's name)
         if (AppSession.IsOnline && _personalDay != DateTime.Today)
         {
             try { _personal = await PromoApi.Instance.MyDailyLineAsync(); } catch { _personal = null; }

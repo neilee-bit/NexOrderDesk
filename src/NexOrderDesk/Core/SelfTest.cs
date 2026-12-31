@@ -62,6 +62,7 @@ public static partial class SelfTest
             Step("promosys 1.0.3: login names, passwords, forgot password"); PromoV103();
             Step("promosys 1.0.3: search, approvals, ask for edit, copy, calendar, display size"); PromoV103b();
             Step("promosys 1.0.4: approval switch, approval window, special note, home, liquid glass"); PromoV104(s);
+            Step("promosys 1.0.5: note format bar, liquid glass looks, settings, presets, preview"); PromoV105(s);
             Step("promosys 1.0.1: performance measurements"); PromoPerf(s);
             Step("coordinator / T-shirt"); Coordinator(s, SheetLayout.Tops);
             Step("coordinator / jacket"); Coordinator(s, SheetLayout.Jacket);
